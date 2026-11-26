@@ -206,7 +206,7 @@ async def climate_tile(client, cfg) -> dict:
             for rm in raw_rooms if isinstance(rm, dict)
         ]
         # The freshest room says when the sensors last reported (age_s is
-        # climate service's own "seconds since this room's reading").
+        # the climate service's own "seconds since this room's reading").
         ages = [rm["age_s"] for rm in raw_rooms if isinstance(rm, dict)
                 and isinstance(rm.get("age_s"), (int, float))
                 and not isinstance(rm.get("age_s"), bool)]
@@ -235,7 +235,7 @@ async def climate_tile(client, cfg) -> dict:
         "indoor_rh": indoor_rh,
         "indoor_dp": indoor_dp,
     }
-    # One live sensor must not hide dead rooms: name the ones climate service
+    # One live sensor must not hide dead rooms: name the ones the climate service
     # itself calls stale.
     _note_ok("climate", time.time() - min(ages) if ages else None,
              stale_items=sorted(str(r.get("name")) for r in mapped if r.get("stale") is True))
