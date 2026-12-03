@@ -266,3 +266,136 @@ def test_main_base_PASSES_a_feature_pr_that_cuts_its_own_release(tmp_path, monke
     _git(repo, "add", "-A"); _git(repo, "commit", "-q", "-m", "feature + release")
     monkeypatch.setattr(cc, "REPO_ROOT", repo)
     assert cc.main(["--base", default]) == 0
+
+
+# --- changelog.d/ fragments ---------------------------------------------------
+
+def test_is_fragment_only_matches_flat_md_files_other_than_the_readme():
+    assert cc.is_fragment("changelog.d/feat-x.md")
+    assert not cc.is_fragment("changelog.d/README.md")
+    assert not cc.is_fragment("changelog.d/sub/x.md")
+    assert not cc.is_fragment("changelog.d/x.txt")
+    assert not cc.is_fragment("docs/changelog.d/x.md")
+
+
+def test_fragment_gained_entry_needs_a_bullet_the_base_lacked():
+    assert cc.fragment_gained_entry({}, {"changelog.d/a.md": "### Added\n- new\n"})
+    assert not cc.fragment_gained_entry({}, {"changelog.d/a.md": "### Added\n"})
+    assert not cc.fragment_gained_entry({"changelog.d/a.md": "- same\n"}, {"changelog.d/a.md": "- same\n"})
+    assert cc.fragment_gained_entry({"changelog.d/a.md": "- same\n"}, {"changelog.d/a.md": "- same\n- more\n"})
+    assert not cc.fragment_gained_entry({}, {"changelog.d/README.md": "- not an entry\n"})
+
+
+def test_a_release_that_deletes_fragments_is_still_a_release():
+    assert cc.is_release(["VERSION", "CHANGELOG.md", "src/family_hub/web/static/index.html",
+                          "changelog.d/feat-x.md"]) is True
+    assert cc.is_release(["VERSION", "src/family_hub/app.py", "changelog.d/feat-x.md"]) is False
+
+
+def test_main_staged_PASSES_a_src_change_with_a_new_fragment(tmp_path, monkeypatch):
+    repo = _repo(tmp_path)
+    _write(repo, "CHANGELOG.md", _SEED)
+    _write(repo, "src/family_hub/app.py", "x = 1\n")
+    _git(repo, "add", "-A"); _git(repo, "commit", "-q", "-m", "init")
+    _write(repo, "src/family_hub/app.py", "x = 2\n")
+    _write(repo, "changelog.d/feat-x.md", "### Added\n- the new thing\n")
+    _git(repo, "add", "-A")
+    monkeypatch.setattr(cc, "REPO_ROOT", repo)
+    assert cc.main(["--staged"]) == 0
+
+
+def test_main_staged_BLOCKS_a_src_change_with_an_empty_or_readme_only_fragment(tmp_path, monkeypatch):
+    repo = _repo(tmp_path)
+    _write(repo, "CHANGELOG.md", _SEED)
+    _write(repo, "src/family_hub/app.py", "x = 1\n")
+    _git(repo, "add", "-A"); _git(repo, "commit", "-q", "-m", "init")
+    _write(repo, "src/family_hub/app.py", "x = 2\n")
+    _write(repo, "changelog.d/feat-x.md", "### Added\n")          # a heading, no bullet
+    _write(repo, "changelog.d/README.md", "- explains the folder\n")
+    _git(repo, "add", "-A")
+    monkeypatch.setattr(cc, "REPO_ROOT", repo)
+    assert cc.main(["--staged"]) == 1
+
+
+def test_main_staged_BLOCKS_a_second_src_commit_that_adds_no_new_bullet(tmp_path, monkeypatch):
+    repo = _repo(tmp_path)
+    _write(repo, "CHANGELOG.md", _SEED)
+    _write(repo, "src/family_hub/app.py", "x = 1\n")
+    _write(repo, "changelog.d/feat-x.md", "### Added\n- the new thing\n")
+    _git(repo, "add", "-A"); _git(repo, "commit", "-q", "-m", "init")
+    _write(repo, "src/family_hub/app.py", "x = 2\n")             # more code, same bullet
+    _git(repo, "add", "-A")
+    monkeypatch.setattr(cc, "REPO_ROOT", repo)
+    assert cc.main(["--staged"]) == 1
+
+
+def test_main_base_PASSES_a_feature_pr_with_a_fragment_and_no_changelog_edit(tmp_path, monkeypatch):
+    repo = _repo(tmp_path)
+    _write(repo, "CHANGELOG.md", _SEED)
+    _write(repo, "src/family_hub/app.py", "x = 1\n")
+    _git(repo, "add", "-A"); _git(repo, "commit", "-q", "-m", "M")
+    default = _git(repo, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    _git(repo, "checkout", "-q", "-b", "feature")
+    _write(repo, "src/family_hub/app.py", "x = 2\n")
+    _write(repo, "changelog.d/feature.md", "### Fixed\n- the new fix\n")
+    _git(repo, "add", "-A"); _git(repo, "commit", "-q", "-m", "feature")
+    monkeypatch.setattr(cc, "REPO_ROOT", repo)
+    assert cc.main(["--base", default]) == 0
+    # and the same PR without the fragment is blocked
+    _git(repo, "rm", "-q", "changelog.d/feature.md"); _git(repo, "commit", "-q", "-m", "drop it")
+    assert cc.main(["--base", default]) == 1
+
+
+# --- the guard runs the release's own fragment-shape check -------------------
+
+def _staged_repo(tmp_path, monkeypatch, files):
+    repo = _repo(tmp_path)
+    _write(repo, "CHANGELOG.md", _SEED)
+    _write(repo, "src/family_hub/app.py", "x = 1\n")
+    _git(repo, "add", "-A"); _git(repo, "commit", "-q", "-m", "init")
+    _write(repo, "src/family_hub/app.py", "x = 2\n")
+    for rel, text in files.items():
+        _write(repo, rel, text)
+    _git(repo, "add", "-A")
+    monkeypatch.setattr(cc, "REPO_ROOT", repo)
+    return repo
+
+
+def test_guard_BLOCKS_a_fragment_with_a_bullet_but_no_category_heading(tmp_path, monkeypatch, capsys):
+    _staged_repo(tmp_path, monkeypatch, {"changelog.d/feat-x.md": "- the new thing\n"})
+    assert cc.main(["--staged"]) == 1
+    err = capsys.readouterr().err
+    assert "text before the first '### <category>' heading" in err   # release.py's message
+    assert "'### Added'" in err                                       # and how to fix it
+
+
+def test_guard_PASSES_a_well_formed_fragment(tmp_path, monkeypatch):
+    _staged_repo(tmp_path, monkeypatch, {"changelog.d/feat-x.md": "### Added\n\n- the new thing\n"})
+    assert cc.main(["--staged"]) == 0
+
+
+def test_guard_BLOCKS_a_non_md_file_or_a_subfolder_in_changelog_d(tmp_path, monkeypatch, capsys):
+    for name in ("changelog.d/notes.txt", "changelog.d/sub/feat-x.md"):
+        case = tmp_path / name.replace("/", "_")
+        case.mkdir()
+        _staged_repo(case, monkeypatch,
+                     {"changelog.d/feat-x.md": "### Added\n- ok\n", name: "### Added\n- x\n"})
+        assert cc.main(["--staged"]) == 1, name
+        assert "not a fragment" in capsys.readouterr().err
+
+
+def test_guard_checks_every_fragment_even_on_a_docs_only_change(tmp_path, monkeypatch):
+    repo = _repo(tmp_path)
+    _write(repo, "CHANGELOG.md", _SEED)
+    _write(repo, "changelog.d/old.md", "- no heading, committed earlier\n")
+    _git(repo, "add", "-A"); _git(repo, "commit", "-q", "-m", "init")
+    _write(repo, "docs/x.md", "hi\n")                       # exempt on its own
+    _git(repo, "add", "-A")
+    monkeypatch.setattr(cc, "REPO_ROOT", repo)
+    assert cc.main(["--staged"]) == 1
+
+
+def test_guard_BLOCKS_a_heading_with_no_bullet(tmp_path, monkeypatch, capsys):
+    _staged_repo(tmp_path, monkeypatch, {"changelog.d/feat-x.md": "### Added\n"})
+    assert cc.main(["--staged"]) == 1
+    assert "no bullet in the fragment" in capsys.readouterr().err

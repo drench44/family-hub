@@ -289,3 +289,101 @@ def test_release_commit_matches_the_ci_policy_main_allowlist(tmp_path, monkeypat
     files = _git(repo, "show", "--name-only", "--format=", "HEAD").split()
     allowed = {"VERSION", "CHANGELOG.md", "src/family_hub/web/static/index.html"}
     assert files and all(f in allowed for f in files), files
+
+
+# --- changelog.d/ fragments: a branch's own entry, rolled in at release -------
+
+FRAG_A = "### Added\n- Branch A thing\n"
+FRAG_B = "### Fixed\n- Branch B fix\n\n### Added\n- Branch B thing\n"
+
+
+def test_fragments_alone_make_a_release_and_group_by_category():
+    empty = "# Changelog\n\n## [Unreleased]\n\n## [1.0.0] \u2014 2026-08-17\n### Added\n- Baseline\n"
+    out = release.roll_changelog(empty, "1.1.0", "2026-08-20",
+                                 [("a.md", FRAG_A), ("b.md", FRAG_B)])
+    rolled = out.split("## [1.1.0] \u2014 2026-08-20", 1)[1].split("## [1.0.0]", 1)[0]
+    assert rolled.index("### Added") < rolled.index("### Fixed"), "Keep a Changelog order"
+    assert rolled.count("### Added") == 1, "same category merged"
+    assert "- Branch A thing" in rolled and "- Branch B thing" in rolled and "- Branch B fix" in rolled
+    assert rolled.index("Branch A thing") < rolled.index("Branch B thing"), "file-name order"
+    assert out.index("## [Unreleased]") < out.index("## [1.1.0]")
+
+
+def test_unreleased_bullets_and_fragments_roll_together():
+    out = release.roll_changelog(CHANGELOG, "1.1.0", "2026-08-20", [("a.md", FRAG_A)])
+    rolled = out.split("## [1.1.0] \u2014 2026-08-20", 1)[1].split("## [1.0.0]", 1)[0]
+    assert "- A new thing" in rolled and "- Branch A thing" in rolled
+    assert rolled.count("### Added") == 1
+
+
+def test_no_fragments_rolls_exactly_as_before():
+    assert release.roll_changelog(CHANGELOG, "1.1.0", "2026-08-20", []) == \
+        release.roll_changelog(CHANGELOG, "1.1.0", "2026-08-20")
+
+
+def test_a_release_with_neither_unreleased_nor_fragments_is_refused():
+    empty = "## [Unreleased]\n\n## [1.0.0] \u2014 2026-08-17\n- x\n"
+    with pytest.raises(release.ReleaseError):
+        release.roll_changelog(empty, "1.1.0", "2026-08-20", [])
+
+
+@pytest.mark.parametrize("text", ["- a bullet with no category\n", "### Added\n\n", ""])
+def test_a_malformed_fragment_aborts_the_release_loudly(text):
+    with pytest.raises(release.ReleaseError):
+        release.roll_changelog(CHANGELOG, "1.1.0", "2026-08-20", [("bad.md", text)])
+
+
+def test_read_fragments_skips_the_readme_and_refuses_anything_else(tmp_path):
+    d = tmp_path / "changelog.d"
+    d.mkdir()
+    (d / "README.md").write_text("explains the folder\n")
+    (d / "b-branch.md").write_text(FRAG_B)
+    (d / "a-branch.md").write_text(FRAG_A)
+    assert [n for n, _ in release.read_fragments(d)] == ["a-branch.md", "b-branch.md"]
+    (d / "notes.txt").write_text("x")
+    with pytest.raises(release.ReleaseError):
+        release.read_fragments(d)
+    assert release.read_fragments(tmp_path / "missing") == []
+
+
+def test_main_rolls_fragments_in_and_removes_them_in_the_release_commit(tmp_path, monkeypatch):
+    repo = _release_repo(tmp_path, monkeypatch)
+    frag_dir = repo / "changelog.d"
+    frag_dir.mkdir()
+    (frag_dir / "README.md").write_text("explains the folder\n")
+    (frag_dir / "feat-x.md").write_text(FRAG_A)
+    (frag_dir / "fix-y.md").write_text(FRAG_B)
+    _git(repo, "add", "-A"); _git(repo, "commit", "-q", "--no-verify", "-m", "fragments")
+    monkeypatch.setattr(release, "FRAGMENT_DIR", frag_dir)
+    assert release.main(["minor"]) == 0
+    text = (repo / "CHANGELOG.md").read_text(encoding="utf-8")
+    for bullet in ("Branch A thing", "Branch B thing", "Branch B fix", "a shipped-this-cycle thing"):
+        assert bullet in text, bullet
+    assert not (frag_dir / "feat-x.md").exists() and not (frag_dir / "fix-y.md").exists()
+    assert (frag_dir / "README.md").exists(), "the README stays"
+    assert _git(repo, "status", "--porcelain").strip() == "", "the removals are committed"
+    files = _git(repo, "show", "--name-only", "--format=", "HEAD").split()
+    assert "changelog.d/feat-x.md" in files and "changelog.d/fix-y.md" in files
+
+
+def test_two_branches_with_their_own_fragments_rebase_without_a_changelog_conflict(tmp_path, monkeypatch):
+    """The reason fragments exist: two branches that each write their entry
+    rebase over each other (and over a release on main) with no conflict in
+    CHANGELOG.md. The old shape, both editing [Unreleased], conflicted every time."""
+    repo = _release_repo(tmp_path, monkeypatch)
+    main_branch = _git(repo, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    frag_dir = repo / "changelog.d"
+    for name, frag in (("one", FRAG_A), ("two", FRAG_B)):
+        _git(repo, "checkout", "-q", "-b", name, main_branch)
+        frag_dir.mkdir(exist_ok=True)
+        (frag_dir / f"{name}.md").write_text(frag)
+        _git(repo, "add", "-A"); _git(repo, "commit", "-q", "--no-verify", "-m", name)
+    # branch one lands and is released on main
+    _git(repo, "checkout", "-q", main_branch)
+    _git(repo, "merge", "-q", "--ff-only", "one")
+    monkeypatch.setattr(release, "FRAGMENT_DIR", frag_dir)
+    assert release.main(["minor"]) == 0
+    # branch two rebases over the release commit: no conflict
+    _git(repo, "checkout", "-q", "two")
+    _git(repo, "rebase", main_branch)   # raises CalledProcessError on a conflict
+    assert (frag_dir / "two.md").exists() and not (frag_dir / "one.md").exists()
