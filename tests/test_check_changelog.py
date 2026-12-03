@@ -344,3 +344,58 @@ def test_main_base_PASSES_a_feature_pr_with_a_fragment_and_no_changelog_edit(tmp
     # and the same PR without the fragment is blocked
     _git(repo, "rm", "-q", "changelog.d/feature.md"); _git(repo, "commit", "-q", "-m", "drop it")
     assert cc.main(["--base", default]) == 1
+
+
+# --- the guard runs the release's own fragment-shape check -------------------
+
+def _staged_repo(tmp_path, monkeypatch, files):
+    repo = _repo(tmp_path)
+    _write(repo, "CHANGELOG.md", _SEED)
+    _write(repo, "src/family_hub/app.py", "x = 1\n")
+    _git(repo, "add", "-A"); _git(repo, "commit", "-q", "-m", "init")
+    _write(repo, "src/family_hub/app.py", "x = 2\n")
+    for rel, text in files.items():
+        _write(repo, rel, text)
+    _git(repo, "add", "-A")
+    monkeypatch.setattr(cc, "REPO_ROOT", repo)
+    return repo
+
+
+def test_guard_BLOCKS_a_fragment_with_a_bullet_but_no_category_heading(tmp_path, monkeypatch, capsys):
+    _staged_repo(tmp_path, monkeypatch, {"changelog.d/feat-x.md": "- the new thing\n"})
+    assert cc.main(["--staged"]) == 1
+    err = capsys.readouterr().err
+    assert "text before the first '### <category>' heading" in err   # release.py's message
+    assert "'### Added'" in err                                       # and how to fix it
+
+
+def test_guard_PASSES_a_well_formed_fragment(tmp_path, monkeypatch):
+    _staged_repo(tmp_path, monkeypatch, {"changelog.d/feat-x.md": "### Added\n\n- the new thing\n"})
+    assert cc.main(["--staged"]) == 0
+
+
+def test_guard_BLOCKS_a_non_md_file_or_a_subfolder_in_changelog_d(tmp_path, monkeypatch, capsys):
+    for name in ("changelog.d/notes.txt", "changelog.d/sub/feat-x.md"):
+        case = tmp_path / name.replace("/", "_")
+        case.mkdir()
+        _staged_repo(case, monkeypatch,
+                     {"changelog.d/feat-x.md": "### Added\n- ok\n", name: "### Added\n- x\n"})
+        assert cc.main(["--staged"]) == 1, name
+        assert "not a fragment" in capsys.readouterr().err
+
+
+def test_guard_checks_every_fragment_even_on_a_docs_only_change(tmp_path, monkeypatch):
+    repo = _repo(tmp_path)
+    _write(repo, "CHANGELOG.md", _SEED)
+    _write(repo, "changelog.d/old.md", "- no heading, committed earlier\n")
+    _git(repo, "add", "-A"); _git(repo, "commit", "-q", "-m", "init")
+    _write(repo, "docs/x.md", "hi\n")                       # exempt on its own
+    _git(repo, "add", "-A")
+    monkeypatch.setattr(cc, "REPO_ROOT", repo)
+    assert cc.main(["--staged"]) == 1
+
+
+def test_guard_BLOCKS_a_heading_with_no_bullet(tmp_path, monkeypatch, capsys):
+    _staged_repo(tmp_path, monkeypatch, {"changelog.d/feat-x.md": "### Added\n"})
+    assert cc.main(["--staged"]) == 1
+    assert "no bullet in the fragment" in capsys.readouterr().err
