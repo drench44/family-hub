@@ -29,11 +29,37 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 _BULLET = re.compile(r"^[-*]\s+(.+?)\s*$")
 
-_FIX = ("changelog-guard: code changed under src/ but CHANGELOG.md's "
-        "[Unreleased] gained no entry.\n"
-        "  Add a bullet under '## [Unreleased]' describing the change, e.g.:\n"
+_FIX = ("changelog-guard: code changed under src/ but no changelog entry was added.\n"
+        "  Write your entry in its own file, changelog.d/<branch>.md (the branch\n"
+        "  name with / turned into -), so it never conflicts with another branch:\n"
         "    ### Added\n    - What you added\n"
-        "  (docs-only and test-only changes are exempt.)")
+        "  (docs-only and test-only changes are exempt; see changelog.d/README.md.)")
+
+
+FRAGMENT_DIR = "changelog.d"
+
+
+def is_fragment(path: str) -> bool:
+    """A branch's own changelog entry: ``changelog.d/<name>.md`` (not the README)."""
+    return (path.startswith(FRAGMENT_DIR + "/") and path.endswith(".md")
+            and "/" not in path[len(FRAGMENT_DIR) + 1:]
+            and path != FRAGMENT_DIR + "/README.md")
+
+
+def fragment_gained_entry(base_texts: dict[str, str], head_texts: dict[str, str]) -> bool:
+    """True iff a changelog.d/ fragment holds a bullet the base did not have.
+    ``base_texts`` and ``head_texts`` map fragment path to text ('' / absent when
+    the fragment is new). A fragment is a branch's entry, so this is the same
+    "wrote a bullet nobody had before" test as ``gained_entry``."""
+    for path, head in head_texts.items():
+        if not is_fragment(path):
+            continue
+        seen = {m.group(1) for line in base_texts.get(path, "").splitlines()
+                if (m := _BULLET.match(line))}
+        if any((m := _BULLET.match(line)) and m.group(1) not in seen
+               for line in head.splitlines()):
+            return True
+    return False
 
 
 def requires_entry(changed_paths: list[str]) -> bool:
@@ -59,8 +85,9 @@ def is_release(changed_paths: list[str]) -> bool:
     It must touch VERSION and NOTHING outside RELEASE_FILES. Any VERSION change
     used to exempt the whole diff, so a feature PR that also bumped VERSION
     skipped the changelog rule."""
-    paths = set(changed_paths)
-    return "VERSION" in paths and paths <= RELEASE_FILES
+    # The release also deletes the changelog.d/ fragments it rolled in.
+    paths = {p for p in changed_paths if not is_fragment(p)}
+    return "VERSION" in set(changed_paths) and paths <= RELEASE_FILES
 
 
 _SECTION_HEAD = re.compile(r"^##\s*\[([^\]]+)\].*$", re.MULTILINE)
@@ -118,6 +145,16 @@ def _changelog_at(ref: str) -> str:
     return _git("show", f"{ref}:CHANGELOG.md")   # check=True — real errors fail loud
 
 
+def _file_at(ref: str, path: str) -> str:
+    """A file as of a VALID ref, or '' when it did not exist there (the same
+    fail-closed rule as _changelog_at: only a genuinely absent path is empty)."""
+    present = subprocess.run(["git", "cat-file", "-e", f"{ref}:{path}"],
+                             cwd=REPO_ROOT, capture_output=True, text=True)
+    if present.returncode != 0:
+        return ""
+    return _git("show", f"{ref}:{path}")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Enforce CHANGELOG [Unreleased] entries.")
     g = ap.add_mutually_exclusive_group()
@@ -140,12 +177,18 @@ def main(argv: list[str] | None = None) -> int:
         changed = _git("diff", "--name-only", base_ref, "HEAD").split()
 
     base_changelog = _changelog_at(base_ref)
+    fragment_paths = [p for p in changed if is_fragment(p)
+                      and (REPO_ROOT / p).is_file()]   # a deleted fragment gains nothing
 
     if not requires_entry(changed):
         return 0
     if is_release(changed):
         return 0   # a release rolls [Unreleased]; it can't (and shouldn't) add one
     if gained_entry(base_changelog, changelog_now):
+        return 0
+    if fragment_paths and fragment_gained_entry(
+            {p: _file_at(base_ref, p) for p in fragment_paths},
+            {p: (REPO_ROOT / p).read_text(encoding="utf-8") for p in fragment_paths}):
         return 0
     print(_FIX, file=sys.stderr)
     return 1

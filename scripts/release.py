@@ -5,14 +5,19 @@
 
 Steps, in order (aborting loudly on any precondition):
 
-  1. Refuse a dirty working tree and an empty ``## [Unreleased]`` (nothing to
-     release).
+  1. Refuse a dirty working tree, and a release with nothing in it (an empty
+     ``## [Unreleased]`` and no fragment in ``changelog.d/``).
   2. Bump ``VERSION`` by the given SemVer part.
-  3. Roll ``## [Unreleased]`` in CHANGELOG.md into ``## [x.y.z] — <today>`` and
-     open a fresh empty ``[Unreleased]`` above it.
+  3. Roll ``## [Unreleased]`` PLUS every ``changelog.d/<branch>.md`` fragment in
+     CHANGELOG.md into ``## [x.y.z] \u2014 <today>`` (bullets grouped by their
+     ``### Added|Changed|...`` heading) and open a fresh empty ``[Unreleased]``
+     above it. The fragments are deleted: a branch writes its entry in its own
+     file, so two open branches never edit the same lines of CHANGELOG.md and
+     cannot conflict on it (see changelog.d/README.md).
   4. Stamp every ``?v=`` cache-bust in index.html to the new version — one
      writer, one number, so the css/js busts can never drift again.
-  5. ``git commit`` the three files, then ``git tag vX.Y.Z``.
+  5. ``git commit`` those files (the consumed fragments are removed in the same
+     commit), then ``git tag vX.Y.Z``.
 
 It does NOT push (respects the pre-push privacy guard + operator control); it
 prints the ``git push --follow-tags`` reminder instead. ``--dry-run`` prints
@@ -33,11 +38,17 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 VERSION_FILE = REPO_ROOT / "VERSION"
 CHANGELOG_FILE = REPO_ROOT / "CHANGELOG.md"
 INDEX_HTML = REPO_ROOT / "src" / "family_hub" / "web" / "static" / "index.html"
+FRAGMENT_DIR = REPO_ROOT / "changelog.d"
 
 _SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 _UNRELEASED = re.compile(r"^##\s*\[Unreleased\]\s*$", re.MULTILINE | re.IGNORECASE)
 _NEXT_RELEASE = re.compile(r"^##\s*\[", re.MULTILINE)
 _CACHE_BUST = re.compile(r"(\?v=)[0-9A-Za-z._-]+")
+_CATEGORY = re.compile(r"^###\s+(.+?)\s*$")
+_FRAGMENT_NAME = re.compile(r"^[A-Za-z0-9._-]+\.md$")
+_BULLET_LINE = re.compile(r"^[-*]\s+\S")
+# Keep a Changelog's own order; any other heading follows, in the order seen.
+_CATEGORY_ORDER = ["added", "changed", "deprecated", "removed", "fixed", "security"]
 
 
 class ReleaseError(Exception):
@@ -71,19 +82,83 @@ def unreleased_body(changelog: str) -> str:
     return rest[:nxt.start()] if nxt else rest
 
 
-def roll_changelog(changelog: str, new_version: str, date: str) -> str:
-    """Move the ``[Unreleased]`` body into a dated ``[new_version]`` section and
-    open a fresh empty ``[Unreleased]`` above it. Refuses an empty unreleased."""
+def _sections(text: str, what: str) -> list[tuple[str, str]]:
+    """Split a changelog body into (category, text) sections. Anything before the
+    first ``### `` heading must be blank: a bullet with no category has no place
+    in the merged release."""
+    out: list[tuple[str, list[str]]] = []
+    for line in text.splitlines():
+        m = _CATEGORY.match(line)
+        if m:
+            out.append((m.group(1), []))
+        elif out:
+            out[-1][1].append(line)
+        elif line.strip():
+            raise ReleaseError(f"{what}: text before the first '### <category>' heading: {line.strip()[:60]!r}")
+    return [(c, "\n".join(lines).strip("\n")) for c, lines in out]
+
+
+def merge_changelog_bodies(unreleased: str, fragments: list[tuple[str, str]]) -> str:
+    """One release body from the ``[Unreleased]`` text and the branch fragments.
+
+    Same-named categories are merged (``[Unreleased]`` first, then fragments in
+    file-name order); the known categories come in Keep a Changelog order. Every
+    fragment must carry a category heading and at least one bullet, or the whole
+    release aborts: a fragment that quietly vanished from the notes is worse
+    than a loud stop."""
+    merged: dict[str, list[str]] = {}
+    names: dict[str, str] = {}
+
+    def add(text: str, what: str, need_bullet: bool) -> None:
+        secs = _sections(text, what)
+        if need_bullet and not any(_BULLET_LINE.match(ln) for _, body in secs for ln in body.splitlines()):
+            raise ReleaseError(f"{what}: no bullet in the fragment")
+        for cat, body in secs:
+            if body.strip():
+                key = cat.lower()
+                names.setdefault(key, cat)
+                merged.setdefault(key, []).append(body)
+
+    add(unreleased, "[Unreleased]", False)
+    for name, text in fragments:
+        add(text, f"changelog.d/{name}", True)
+    keys = sorted(merged, key=lambda k: (_CATEGORY_ORDER.index(k) if k in _CATEGORY_ORDER
+                                         else len(_CATEGORY_ORDER), list(merged).index(k)))
+    return "".join(f"\n### {names[k]}\n\n" + "\n".join(merged[k]) + "\n" for k in keys)
+
+
+def read_fragments(directory: Path) -> list[tuple[str, str]]:
+    """``(file name, text)`` of every fragment in ``changelog.d/``, by file name.
+    ``README.md`` is the folder's explanation, not a fragment. Any other file
+    there (a subfolder, another extension, an odd name) aborts the release."""
+    if not directory.is_dir():
+        return []
+    out = []
+    for f in sorted(directory.iterdir()):
+        if f.name == "README.md":
+            continue
+        if not f.is_file() or not _FRAGMENT_NAME.match(f.name):
+            raise ReleaseError(f"changelog.d/{f.name}: not a fragment (a flat '<branch>.md' file)")
+        out.append((f.name, f.read_text(encoding="utf-8")))
+    return out
+
+
+def roll_changelog(changelog: str, new_version: str, date: str,
+                   fragments: list[tuple[str, str]] | None = None) -> str:
+    """Move the ``[Unreleased]`` body (plus any branch fragments) into a dated
+    ``[new_version]`` section and open a fresh empty ``[Unreleased]`` above it.
+    Refuses a release with nothing in it."""
     m = _UNRELEASED.search(changelog)
     if not m:
         raise ReleaseError("no '## [Unreleased]' section in CHANGELOG.md")
     body = unreleased_body(changelog)
-    if not body.strip():
-        raise ReleaseError("'## [Unreleased]' is empty — nothing to release")
+    if not body.strip() and not fragments:
+        raise ReleaseError("'## [Unreleased]' is empty and changelog.d/ has no fragment, nothing to release")
     before = changelog[:m.start()]
     after = changelog[m.start() + len(m.group(0)) + len(body):]
+    text = merge_changelog_bodies(body, fragments) if fragments else body
     fresh = "## [Unreleased]\n\n"
-    dated = f"## [{new_version}] — {date}\n{body.rstrip()}\n\n"
+    dated = f"## [{new_version}] \u2014 {date}\n{text.rstrip()}\n\n"
     return f"{before}{fresh}{dated}{after.lstrip(chr(10))}"
 
 
@@ -125,13 +200,17 @@ def main(argv: list[str] | None = None) -> int:
         if not args.dry_run and _tag_exists(f"v{new}"):
             raise ReleaseError(f"tag v{new} already exists — refusing to re-release")
         today = dt.date.today().isoformat()
-        changelog = roll_changelog(CHANGELOG_FILE.read_text(encoding="utf-8"), new, today)
+        fragments = read_fragments(FRAGMENT_DIR)
+        changelog = roll_changelog(CHANGELOG_FILE.read_text(encoding="utf-8"), new, today,
+                                   fragments)
         html = stamp_assets(INDEX_HTML.read_text(encoding="utf-8"), new)
     except ReleaseError as e:
         print(f"release: {e}", file=sys.stderr)
         return 1
 
     print(f"release: {old} -> {new}  (tag v{new})")
+    if fragments:
+        print("release: rolling in changelog.d/: " + ", ".join(n for n, _ in fragments))
     if args.dry_run:
         print("release: --dry-run, nothing written")
         return 0
@@ -140,6 +219,11 @@ def main(argv: list[str] | None = None) -> int:
     VERSION_FILE.write_text(new + "\n", encoding="utf-8")
     CHANGELOG_FILE.write_text(changelog, encoding="utf-8")
     INDEX_HTML.write_text(html, encoding="utf-8")
+    # The fragments are consumed: remove them in the same commit, so main never
+    # carries one (the next release would roll the same bullets in again).
+    for name, _ in fragments:
+        (FRAGMENT_DIR / name).unlink()
+        rel_paths.append(str((FRAGMENT_DIR / name).relative_to(REPO_ROOT)))
 
     # Phase 1: stage + commit. If EITHER fails, the release commit did not land,
     # so restore the tree to HEAD and say so truthfully. `git checkout HEAD --`
