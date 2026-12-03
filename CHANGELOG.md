@@ -12,6 +12,12 @@ fragments, and anything under `## [Unreleased]`, into a dated version via
 
 ## [Unreleased]
 
+## [1.28.2] — 2026-12-03
+
+### Changed
+
+- Behind the scenes: each change now writes its own release note in a separate file, and a release checks those notes before it starts, so two changes in progress no longer clash over the release notes. Nothing changes on the wall.
+
 ## [1.28.1] — 2026-11-27
 
 ### Changed
