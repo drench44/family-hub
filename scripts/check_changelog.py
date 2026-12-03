@@ -20,6 +20,7 @@ Stdlib only; the pure predicates are unit-tested in tests/test_check_changelog.p
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import re
 import subprocess
 import sys
@@ -155,6 +156,30 @@ def _file_at(ref: str, path: str) -> str:
     return _git("show", f"{ref}:{path}")
 
 
+def _load_release():
+    """scripts/release.py, loaded from beside this file. The guard judges a
+    fragment with the release's OWN functions, so the two can never disagree
+    about what a well-formed fragment is."""
+    spec = importlib.util.spec_from_file_location(
+        "family_hub_release", Path(__file__).resolve().parent / "release.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def fragment_problem(directory: Path) -> str | None:
+    """None when every fragment in ``directory`` is one release.py will roll in;
+    otherwise release.py's own error message. Runs release.py's ``read_fragments``
+    (file names, subfolders) and ``merge_changelog_bodies`` (a ``### <category>``
+    heading and a bullet in each), the two steps that abort a release."""
+    rel = _load_release()
+    try:
+        rel.merge_changelog_bodies("", rel.read_fragments(directory))
+    except rel.ReleaseError as e:
+        return str(e)
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Enforce CHANGELOG [Unreleased] entries.")
     g = ap.add_mutually_exclusive_group()
@@ -175,6 +200,18 @@ def main(argv: list[str] | None = None) -> int:
         # on the base) pass for free and resurrect already-shipped bullets.
         base_ref = _git("merge-base", base, "HEAD").strip()
         changed = _git("diff", "--name-only", base_ref, "HEAD").split()
+
+    # Every fragment present, not only the changed ones, and before any exemption
+    # below: release.py aborts on ANY bad one, so a docs-only PR must not hide it.
+    problem = fragment_problem(REPO_ROOT / FRAGMENT_DIR)
+    if problem:
+        print(f"changelog-guard: {problem}\n"
+              "  The release script (scripts/release.py) would stop on this. Fix it\n"
+              "  now: each changelog.d/<branch>.md is a flat file that starts with a\n"
+              "  '### Added' (or Changed / Fixed ...) heading, then '- bullet' lines;\n"
+              "  delete any subfolder or non-.md file there (see changelog.d/README.md).",
+              file=sys.stderr)
+        return 1
 
     base_changelog = _changelog_at(base_ref)
     fragment_paths = [p for p in changed if is_fragment(p)
