@@ -236,14 +236,16 @@ gate below. A feature absent from demo is invisible everywhere that matters.*
 
 ## 10. Release
 
-- [ ] **Add a `## [Unreleased]` entry in `CHANGELOG.md`** describing the
-      change (`### Added/Changed/Fixed`). This is enforced: the CI
-      `changelog-guard` job and the local `.githooks/pre-commit` hook both
-      BLOCK a PR that touches `src/**` without a new entry (docs-only /
-      test-only diffs are exempt). Run `scripts/install-hooks.sh` once so the
-      local hook is active.
+- [ ] **Write the changelog entry in its own file, `changelog.d/<branch>.md`**
+      (the branch name with `/` turned into `-`), under `### Added/Changed/Fixed`.
+      Not in `CHANGELOG.md`: two branches editing `[Unreleased]` conflicted on
+      every rebase. This is enforced: the CI `changelog-guard` job and the
+      local `.githooks/pre-commit` hook both BLOCK a PR that touches `src/**`
+      without a new entry (docs-only / test-only diffs are exempt). Run
+      `scripts/install-hooks.sh` once so the local hook is active. See
+      `changelog.d/README.md`.
 - [ ] Cut the version with `python scripts/release.py {major|minor|patch}` —
-      it bumps `VERSION`, rolls `[Unreleased]` into a dated release, **stamps
+      it bumps `VERSION`, rolls `[Unreleased]` and the `changelog.d/` fragments into a dated release, **stamps
       every `?v=` in index.html to the new version**, commits, and tags. Do
       NOT hand-edit the `?v=` numbers: they are unified to the app version now,
       so one command busts every asset at once (a `test_static.py` guard fails

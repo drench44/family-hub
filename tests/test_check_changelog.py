@@ -266,3 +266,81 @@ def test_main_base_PASSES_a_feature_pr_that_cuts_its_own_release(tmp_path, monke
     _git(repo, "add", "-A"); _git(repo, "commit", "-q", "-m", "feature + release")
     monkeypatch.setattr(cc, "REPO_ROOT", repo)
     assert cc.main(["--base", default]) == 0
+
+
+# --- changelog.d/ fragments ---------------------------------------------------
+
+def test_is_fragment_only_matches_flat_md_files_other_than_the_readme():
+    assert cc.is_fragment("changelog.d/feat-x.md")
+    assert not cc.is_fragment("changelog.d/README.md")
+    assert not cc.is_fragment("changelog.d/sub/x.md")
+    assert not cc.is_fragment("changelog.d/x.txt")
+    assert not cc.is_fragment("docs/changelog.d/x.md")
+
+
+def test_fragment_gained_entry_needs_a_bullet_the_base_lacked():
+    assert cc.fragment_gained_entry({}, {"changelog.d/a.md": "### Added\n- new\n"})
+    assert not cc.fragment_gained_entry({}, {"changelog.d/a.md": "### Added\n"})
+    assert not cc.fragment_gained_entry({"changelog.d/a.md": "- same\n"}, {"changelog.d/a.md": "- same\n"})
+    assert cc.fragment_gained_entry({"changelog.d/a.md": "- same\n"}, {"changelog.d/a.md": "- same\n- more\n"})
+    assert not cc.fragment_gained_entry({}, {"changelog.d/README.md": "- not an entry\n"})
+
+
+def test_a_release_that_deletes_fragments_is_still_a_release():
+    assert cc.is_release(["VERSION", "CHANGELOG.md", "src/family_hub/web/static/index.html",
+                          "changelog.d/feat-x.md"]) is True
+    assert cc.is_release(["VERSION", "src/family_hub/app.py", "changelog.d/feat-x.md"]) is False
+
+
+def test_main_staged_PASSES_a_src_change_with_a_new_fragment(tmp_path, monkeypatch):
+    repo = _repo(tmp_path)
+    _write(repo, "CHANGELOG.md", _SEED)
+    _write(repo, "src/family_hub/app.py", "x = 1\n")
+    _git(repo, "add", "-A"); _git(repo, "commit", "-q", "-m", "init")
+    _write(repo, "src/family_hub/app.py", "x = 2\n")
+    _write(repo, "changelog.d/feat-x.md", "### Added\n- the new thing\n")
+    _git(repo, "add", "-A")
+    monkeypatch.setattr(cc, "REPO_ROOT", repo)
+    assert cc.main(["--staged"]) == 0
+
+
+def test_main_staged_BLOCKS_a_src_change_with_an_empty_or_readme_only_fragment(tmp_path, monkeypatch):
+    repo = _repo(tmp_path)
+    _write(repo, "CHANGELOG.md", _SEED)
+    _write(repo, "src/family_hub/app.py", "x = 1\n")
+    _git(repo, "add", "-A"); _git(repo, "commit", "-q", "-m", "init")
+    _write(repo, "src/family_hub/app.py", "x = 2\n")
+    _write(repo, "changelog.d/feat-x.md", "### Added\n")          # a heading, no bullet
+    _write(repo, "changelog.d/README.md", "- explains the folder\n")
+    _git(repo, "add", "-A")
+    monkeypatch.setattr(cc, "REPO_ROOT", repo)
+    assert cc.main(["--staged"]) == 1
+
+
+def test_main_staged_BLOCKS_a_second_src_commit_that_adds_no_new_bullet(tmp_path, monkeypatch):
+    repo = _repo(tmp_path)
+    _write(repo, "CHANGELOG.md", _SEED)
+    _write(repo, "src/family_hub/app.py", "x = 1\n")
+    _write(repo, "changelog.d/feat-x.md", "### Added\n- the new thing\n")
+    _git(repo, "add", "-A"); _git(repo, "commit", "-q", "-m", "init")
+    _write(repo, "src/family_hub/app.py", "x = 2\n")             # more code, same bullet
+    _git(repo, "add", "-A")
+    monkeypatch.setattr(cc, "REPO_ROOT", repo)
+    assert cc.main(["--staged"]) == 1
+
+
+def test_main_base_PASSES_a_feature_pr_with_a_fragment_and_no_changelog_edit(tmp_path, monkeypatch):
+    repo = _repo(tmp_path)
+    _write(repo, "CHANGELOG.md", _SEED)
+    _write(repo, "src/family_hub/app.py", "x = 1\n")
+    _git(repo, "add", "-A"); _git(repo, "commit", "-q", "-m", "M")
+    default = _git(repo, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    _git(repo, "checkout", "-q", "-b", "feature")
+    _write(repo, "src/family_hub/app.py", "x = 2\n")
+    _write(repo, "changelog.d/feature.md", "### Fixed\n- the new fix\n")
+    _git(repo, "add", "-A"); _git(repo, "commit", "-q", "-m", "feature")
+    monkeypatch.setattr(cc, "REPO_ROOT", repo)
+    assert cc.main(["--base", default]) == 0
+    # and the same PR without the fragment is blocked
+    _git(repo, "rm", "-q", "changelog.d/feature.md"); _git(repo, "commit", "-q", "-m", "drop it")
+    assert cc.main(["--base", default]) == 1
