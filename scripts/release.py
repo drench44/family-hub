@@ -2,6 +2,13 @@
 """Cut a family-hub release — the whole ceremony, atomically.
 
     python scripts/release.py {major|minor|patch} [--dry-run]
+    python scripts/release.py --check
+
+``--check`` runs exactly the changelog steps a release runs (read every
+``changelog.d/`` fragment, merge ``[Unreleased]`` with them, refuse an empty
+release) on the working tree, changes nothing, prints the same error and exits
+1, or exits 0. A landing tool runs it before the release is cut, so a fragment
+this script would abort on stops the landing early, with this script's own words.
 
 Steps, in order (aborting loudly on any precondition):
 
@@ -162,6 +169,23 @@ def roll_changelog(changelog: str, new_version: str, date: str,
     return f"{before}{fresh}{dated}{after.lstrip(chr(10))}"
 
 
+def release_problem(changelog: str, directory: Path, allow_empty: bool = False) -> str | None:
+    """None when the changelog steps of a release go through on this tree, else the
+    error a release would stop on. The ONE function behind ``--check`` and the
+    changelog guard (scripts/check_changelog.py), and the same steps ``main`` runs
+    (``read_fragments``, then ``roll_changelog``). ``allow_empty`` lets a tree with
+    nothing to release pass (the guard judges every PR, most of them not a release);
+    ``--check`` does not, since a release of nothing is refused."""
+    try:
+        fragments = read_fragments(directory)
+        if allow_empty and not fragments and not unreleased_body(changelog).strip():
+            return None
+        roll_changelog(changelog, "0.0.0", dt.date.today().isoformat(), fragments)
+    except ReleaseError as e:
+        return str(e)
+    return None
+
+
 def stamp_assets(html: str, version: str) -> str:
     """Rewrite every ``?v=...`` cache-bust in index.html to ``?v=<version>``."""
     return _CACHE_BUST.sub(rf"\g<1>{version}", html)
@@ -187,10 +211,23 @@ def _tag_exists(tag: str) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Cut a family-hub release.")
-    ap.add_argument("part", choices=["major", "minor", "patch"])
+    ap.add_argument("part", nargs="?", choices=["major", "minor", "patch"])
+    ap.add_argument("--check", action="store_true",
+                    help="run the release's changelog steps on the working tree and "
+                         "change nothing: exit 0, or print the error and exit 1")
     ap.add_argument("--dry-run", action="store_true",
                     help="print what would change and write nothing")
     args = ap.parse_args(argv)
+    if args.check == bool(args.part) or (args.check and args.dry_run):
+        ap.error("give a part (major, minor or patch), or --check on its own")
+
+    if args.check:
+        problem = release_problem(CHANGELOG_FILE.read_text(encoding="utf-8"), FRAGMENT_DIR)
+        if problem:
+            print(f"release: {problem}", file=sys.stderr)
+            return 1
+        print("release: --check, the changelog steps of a release go through")
+        return 0
 
     try:
         if not args.dry_run:

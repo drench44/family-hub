@@ -167,17 +167,16 @@ def _load_release():
     return mod
 
 
-def fragment_problem(directory: Path) -> str | None:
-    """None when every fragment in ``directory`` is one release.py will roll in;
-    otherwise release.py's own error message. Runs release.py's ``read_fragments``
-    (file names, subfolders) and ``merge_changelog_bodies`` (a ``### <category>``
-    heading and a bullet in each), the two steps that abort a release."""
-    rel = _load_release()
-    try:
-        rel.merge_changelog_bodies("", rel.read_fragments(directory))
-    except rel.ReleaseError as e:
-        return str(e)
-    return None
+def fragment_problem(directory: Path, changelog: str | None = None) -> str | None:
+    """None when a release would go through on this tree; otherwise release.py's
+    own error message. It calls ``release_problem``, the one function behind
+    ``release.py --check`` (read_fragments, then roll_changelog), so the guard and
+    the release cannot disagree: a bad fragment, a bad sibling file, or an
+    uncategorized [Unreleased] bullet beside a fragment all stop here too. A tree
+    with nothing to release passes (most PRs are not a release)."""
+    if changelog is None:
+        changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    return _load_release().release_problem(changelog, directory, allow_empty=True)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -203,7 +202,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # Every fragment present, not only the changed ones, and before any exemption
     # below: release.py aborts on ANY bad one, so a docs-only PR must not hide it.
-    problem = fragment_problem(REPO_ROOT / FRAGMENT_DIR)
+    problem = fragment_problem(REPO_ROOT / FRAGMENT_DIR, changelog_now)
     if problem:
         print(f"changelog-guard: {problem}\n"
               "  The release script (scripts/release.py) would stop on this. Fix it\n"
