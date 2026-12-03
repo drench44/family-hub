@@ -668,13 +668,19 @@ small **debug readout**: `GET /api/version` returns `{version, build}`, and the
 Settings overlay shows a quiet `family-hub v1.2.3` line so you can see what's
 deployed without a shell. Nothing release-notes-y shows on the family wall.
 
-Every code-changing PR adds a line under `## [Unreleased]`. This is enforced: a
+Every code-changing PR writes its changelog entry in its own file,
+`changelog.d/<branch>.md` (the branch name with `/` turned into `-`), starting
+with a `### Added`, `### Changed` or `### Fixed` heading. This is enforced: a
 CI check and a local `pre-commit` hook both block a `src/**` change that forgot
-its changelog entry (docs-only and test-only diffs are exempt). Run
-`scripts/install-hooks.sh` once to enable the local hook.
+its entry (docs-only and test-only diffs are exempt). Run
+`scripts/install-hooks.sh` once to enable the local hook. Separate files never
+touch the same lines of `CHANGELOG.md`, so two open branches cannot conflict on
+it (four of four rebases did when both edited `## [Unreleased]`); the release
+rolls every fragment into the dated section and deletes them
+([`changelog.d/README.md`](changelog.d/README.md)).
 
 Cut a release with one command — it bumps `VERSION`, dates the changelog
-section, stamps the static-asset cache-busts to the new version, commits, and
+section (rolling in `## [Unreleased]` and every `changelog.d/` fragment), stamps the static-asset cache-busts to the new version, commits, and
 tags:
 
 ```bash

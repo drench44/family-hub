@@ -5,10 +5,18 @@ All notable changes to family-hub are recorded here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-Every code-changing pull request adds a line under `## [Unreleased]`; a release
-rolls that section to a dated version via `python scripts/release.py`.
+Every code-changing pull request writes its entry in its own file,
+`changelog.d/<branch>.md` (see `changelog.d/README.md`); a release rolls those
+fragments, and anything under `## [Unreleased]`, into a dated version via
+`python scripts/release.py`.
 
 ## [Unreleased]
+
+## [1.28.2] — 2026-12-03
+
+### Changed
+
+- Behind the scenes: each change now writes its own release note in a separate file, and a release checks those notes before it starts, so two changes in progress no longer clash over the release notes. Nothing changes on the wall.
 
 ## [1.28.1] — 2026-11-27
 
