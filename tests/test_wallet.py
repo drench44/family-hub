@@ -655,10 +655,118 @@ def test_a_break_and_rebuild_to_100_pays_despite_an_old_floor(conn):
     run = _run(conn, pid, 0)
     assert run.streak == 100
     wallet.record_earning_on(conn, pid, run)          # floor at 100 on the seed run
-    _serve(conn, pid, 1, done=False)                  # missed: the run ends
-    for n in range(2, 102):
+    _serve(conn, pid, 1, done=False)                  # missed: the free shield
+    _serve(conn, pid, 2, done=False)                  # missed again: the run ends
+    for n in range(3, 103):
         _serve(conn, pid, n)
-    run = _run(conn, pid, 101)
-    assert run.streak == 100 and run.run_key == _day(2)
-    paid = wallet.award(conn, pid, run, SET, LAUNCH + dt.timedelta(days=101))
+    run = _run(conn, pid, 102)
+    assert run.streak == 100 and run.run_key == _day(3)
+    paid = wallet.award(conn, pid, run, SET, LAUNCH + dt.timedelta(days=102))
     assert [(r["at_streak"], r["cents"]) for r in paid] == [(100, 10000)]
+
+
+# The free shield (owner, 2026-12-04): one each, given once.
+
+def test_launch_gives_everyone_a_free_shield(conn):
+    a = fdb.add_person(conn, "Ava", "#5BC9F0")
+    b = fdb.add_person(conn, "Bo", "#5BF07A")
+    _launch(conn, {a: 5})
+    _serve(conn, a, 0)
+    assert _run(conn, a, 0).shields == 1
+    assert wallet.free_shield_day(conn, b) == _day(0)
+
+
+def test_free_shield_saves_one_miss_then_a_second_miss_resets(conn):
+    pid = fdb.add_person(conn, "Ava", "#5BC9F0")
+    _launch(conn, {pid: 5})
+    _serve(conn, pid, 0)
+    _serve(conn, pid, 1, done=False)
+    _serve(conn, pid, 2)
+    run = _run(conn, pid, 2)
+    assert run.streak == 7 and run.shields == 0
+    assert run.outcomes[_day(1)] == "saved"
+    _serve(conn, pid, 3, done=False)
+    _serve(conn, pid, 4)
+    assert _run(conn, pid, 4).streak == 1      # no second freebie
+
+
+def test_person_added_later_gets_theirs_when_first_seen(conn):
+    kid = fdb.add_person(conn, "Ava", "#5BC9F0")
+    _launch(conn, {kid: 5})
+    late = fdb.add_person(conn, "Bo", "#5BF07A")
+    assert wallet.free_shield_day(conn, late) is None
+    wallet.grant_free_shields(conn, LAUNCH + dt.timedelta(days=10))
+    assert wallet.free_shield_day(conn, late) == _day(10)
+    assert wallet.free_shield_day(conn, kid) == _day(0)   # never moved
+    for n in range(10, 13):
+        _serve(conn, late, n, cid=2)
+    assert _run(conn, late, 12).shields == 1
+
+
+def test_grant_is_once_per_person(conn):
+    pid = fdb.add_person(conn, "Ava", "#5BC9F0")
+    _launch(conn, {pid: 5})
+    wallet.grant_free_shields(conn, LAUNCH + dt.timedelta(days=30))
+    assert wallet.free_shield_day(conn, pid) == _day(0)
+
+
+def test_wallet_launched_before_the_freebie_gets_it_on_first_grant(conn):
+    pid = fdb.add_person(conn, "Ava", "#5BC9F0")
+    _launch(conn, {pid: 5})
+    conn.execute("DELETE FROM kv WHERE key = ?", (wallet.FREE_SHIELD_KEY,))
+    conn.commit()                                     # an older install
+    for n in range(0, 4):
+        _serve(conn, pid, n)
+    assert _run(conn, pid, 3).shields == 0
+    wallet.grant_free_shields(conn, LAUNCH + dt.timedelta(days=3))
+    assert _run(conn, pid, 3).shields == 1
+    _serve(conn, pid, 4, done=False)
+    _serve(conn, pid, 5)
+    assert _run(conn, pid, 5).streak == 10
+
+
+def test_reading_a_run_never_grants(conn):
+    """The grant must stay out of run reads: a payout reads runs inside its
+    own transaction, and a write there would commit it early."""
+    pid = fdb.add_person(conn, "Ava", "#5BC9F0")
+    _launch(conn, {pid: 5})
+    late = fdb.add_person(conn, "Bo", "#5BF07A")
+    _serve(conn, late, 0, cid=2)
+    run = _run(conn, late, 0)
+    wallet.award(conn, late, run, SET, LAUNCH)
+    assert wallet.free_shield_day(conn, late) is None
+
+
+def test_grant_refuses_inside_an_open_transaction(conn):
+    import pytest
+    pid = fdb.add_person(conn, "Ava", "#5BC9F0")
+    _launch(conn, {pid: 5})
+    late = fdb.add_person(conn, "Bo", "#5BF07A")
+    conn.execute("INSERT INTO kv(key, value) VALUES('caller.work', '1')")
+    assert conn.in_transaction
+    with pytest.raises(RuntimeError):
+        wallet.grant_free_shields(conn, LAUNCH)
+    assert conn.in_transaction                 # the caller's work untouched
+    conn.rollback()
+    assert wallet.free_shield_day(conn, late) is None
+
+
+def test_a_corrupt_gift_map_is_refused_not_overwritten(conn):
+    import pytest
+    pid = fdb.add_person(conn, "Ava", "#5BC9F0")
+    _launch(conn, {pid: 5})
+    fdb.kv_set(conn, wallet.FREE_SHIELD_KEY, ["junk"])
+    with pytest.raises(ValueError):
+        wallet.grant_free_shields(conn, LAUNCH + dt.timedelta(days=3))
+    assert fdb.kv_get(conn, wallet.FREE_SHIELD_KEY) == ["junk"]
+    assert not conn.in_transaction
+    assert wallet.free_shield_day(conn, pid) is None   # read as no gift
+
+
+def test_an_inactive_person_keeps_their_gift_for_later(conn):
+    pid = fdb.add_person(conn, "Ava", "#5BC9F0")
+    off = fdb.add_person(conn, "Bo", "#5BF07A")
+    conn.execute("UPDATE people SET active = 0 WHERE id = ?", (off,))
+    conn.commit()
+    _launch(conn, {pid: 5})
+    assert wallet.free_shield_day(conn, off) == _day(0)

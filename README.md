@@ -98,8 +98,9 @@ at one URL.
   that person's card, and a long streak earns more: a bonus at set days
   (default $100 at 100 days), higher pay per chore, or both. Streaks count
   calendar days, so a light schedule moves as fast as a full one, and shields
-  let one missed day pass without starting over. Personal goals (reading,
-  vitamins) stay on the card without earning. Settings shows the projected
+  let one missed day pass without starting over. Everyone gets one free
+  shield to start (once; a reset doesn't bring it back), then earns more.
+  Personal goals (reading, vitamins) stay on the card without earning. Settings shows the projected
   cost per week, month and year before you save, and keeps each child's
   payouts. Under each wallet it sums up what came in since the last payout
   ("Since Nov 26: 12 chores, $3.60. Streak 47 days."); tapping Paid zeroes
@@ -554,7 +555,8 @@ Bonuses and payouts are a ledger, and a bonus is paid once per run. Settings
 sums each wallet since its last payout; its total is the balance itself. With the
 wallet on, yesterday can be fixed until a morning cutoff (default 9:00) and
 anything older needs the parent PIN. Turning the wallet on keeps everyone's
-current streak and starts every wallet at $0. Turning a person's **Earns
+current streak, starts every wallet at $0 and gives each person one free
+shield (someone added later gets theirs the day the wall first shows them). Turning a person's **Earns
 money** off never rewrites the past: each row is frozen with whether it
 earned, so chores already done keep their pay and the unpaid balance stays
 in Settings until it is paid. Their run keeps counting (shields and the

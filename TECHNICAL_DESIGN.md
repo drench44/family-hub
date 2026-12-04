@@ -547,6 +547,19 @@ count like away days. The iPhone reminder sync records no tick older than the
 fix window (`wallet.edit_floor`), and deleting someone with money still owed
 needs the PIN.
 
+Everyone gets one free shield, once (the owner, 2026-12-04). kv
+`rewards.free_shield` maps person id to the day it was given:
+`wallet.launch` dates it on launch day, and the hub build
+(`wallet.grant_free_shields`) dates it today for anyone without one, so a
+wallet already running and a person added later both get one. It is
+written there, in one IMMEDIATE transaction, and never inside a run read
+(a payout reads runs in its own transaction); a failed grant is logged and
+retried on the next build without touching the wallet cards.
+`rewards.run_state(gift_day=...)` adds it on the first day on or after that
+date with shields on and room under the cap (until then it waits); after
+that it is held or spent like any earned shield, and a reset never returns
+it.
+
 A done chore is settled. `app._price_rows` stamps every row it prices with
 `earner` (who it pays if done now). When today is re-priced, a ticked row
 whose frozen copy has an `earner` keeps that row's `earner`, `kind` and
