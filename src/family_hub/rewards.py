@@ -15,7 +15,10 @@ Only rows frozen with kind 'house' count. 'personal' (a personal goal) and
 'once' (a one-time item) never earn or touch the streak.
 
 Shields: one for every ``shield_every`` kept days in the run, holding at most
-``shield_max``. A miss spends one automatically.
+``shield_max``. A miss spends one automatically. A free shield
+(``gift_day``) is a one-time gift: it lands on that day, or on the first
+day after it with shields on and room under the cap, and once spent it is
+gone.
 
 Money is integer cents. The streak reward is one of two styles or both:
 milestone bonuses (``milestones``: [[days, cents], ...], repeating every cycle
@@ -47,7 +50,8 @@ def run_state(rows_by_date: dict, done: set, *, start: dt.date, today: dt.date,
               away: set, served: set, seed: int = 0,
               seed_key: str | None = None, shield_every: int = 20,
               shield_max: int = 2, shields_on: bool = True,
-              shield_rules: list | None = None) -> Run:
+              shield_rules: list | None = None,
+              gift_day: str | None = None) -> Run:
     """Walk ``start`` .. ``today`` and return the run as of today.
 
     ``rows_by_date`` maps 'YYYY-MM-DD' -> the child's frozen rows that day
@@ -58,7 +62,11 @@ def run_state(rows_by_date: dict, done: set, *, start: dt.date, today: dt.date,
     ``shield_rules`` (optional) is [(from 'YYYY-MM-DD', on, every, max), ...]:
     each day is judged by the newest rule on or before it, so changing the
     shield settings never rewrites a day already behind it. Without it the
-    shields_on / shield_every / shield_max arguments apply to every day."""
+    shields_on / shield_every / shield_max arguments apply to every day.
+
+    ``gift_day`` ('YYYY-MM-DD' or None) is the person's one free shield: it
+    is added once, on the first day on or after it with shields on and
+    room under the cap (it never pushes past the cap, and never vanishes)."""
     rules = sorted(shield_rules or [(start.isoformat(), shields_on,
                                      shield_every, shield_max)])
 
@@ -71,11 +79,17 @@ def run_state(rows_by_date: dict, done: set, *, start: dt.date, today: dt.date,
     streak = seed
     run_key = seed_key if seed else None
     kept_in_run = shields = 0
+    gift_due = gift_day is not None
     outcomes: dict[str, str] = {}
     d = start
     while d <= today:
         ds = d.isoformat()
         d += dt.timedelta(days=1)
+        if gift_due and ds >= gift_day:
+            on, _every, cap = rule_on(ds)
+            if on and shields < cap:     # else it waits for room
+                shields += 1
+                gift_due = False
         if ds in away:
             outcomes[ds] = AWAY
             continue

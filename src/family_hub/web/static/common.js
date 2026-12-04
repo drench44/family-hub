@@ -1924,7 +1924,7 @@ const SETTING_TIPS = {
   'Each chore pays': 'What each finished house chore adds to that person’s wallet. For example, at 40¢ a chore, 3 chores is $1.20 that day. Personal goals and one-time items don’t earn money.',
   'Streak bonus': 'A one-time payment when a streak reaches a set number of days, for example $100 at 100 days. After the biggest step the steps start over, so the same streak pays again at 200 days.',
   'More per chore on a streak': 'Pays more for each chore once a streak is long enough. For example, if 25 days or more pays 35¢, someone on a 30 day streak earns 35¢ a chore. The highest step reached counts, and a broken streak goes back to the usual amount.',
-  'Shields': 'A shield saves the streak from one missed day, and a missed day uses one by itself. By default you earn one every 20 good days and can hold 2. A saved day doesn’t add to the streak, but it doesn’t end it either.',
+  'Shields': 'A shield saves the streak from one missed day, and a missed day uses one by itself. Everyone gets one free to start, then earns one every 20 good days and can hold 2 by default. A saved day doesn’t add to the streak, but it doesn’t end it either.',
   'Fix yesterday until': 'Until this time each morning, yesterday’s chores can still be checked or unchecked without the PIN. For example, at 9:00 AM a chore forgotten last night can be fixed at breakfast. After that, changing yesterday needs the parent PIN, if one is set.',
   'Projected cost': 'What the wallet could cost each week, month and year with these amounts. Perfect streak is the most it can cost, and usual pace is a guess from each person’s last 8 weeks. It updates as you type, before you save.',
   'Wallets': 'What each person has earned since they were last paid. Pay them yourself, then tap Paid to set their wallet back to $0. History shows past weeks, streak bonuses and payouts.',
@@ -2144,7 +2144,7 @@ function rewardsCardHtml(st) {
     + `<div class="settings-row">${tipLabelHtml('More per chore on a streak')}${RW_ONOFF('levels_on', s.levels_on)}</div>`
     + `<div class="rw-sub${s.levels_on ? '' : ' hidden'}" data-rw-for="levels_on">${rwStepsHtml('lv', s.levels)}</div>`
     + `<div class="settings-row">${tipLabelHtml('Shields')}${RW_ONOFF('shields_on', s.shields_on)}`
-    + `<span class="hint">One for every ${Number(s.shield_every)} good days, up to ${Number(s.shield_max)}. A missed day uses one.</span></div>`
+    + `<span class="hint">Everyone starts with one free. Then one for every ${Number(s.shield_every)} good days, up to ${Number(s.shield_max)}. A missed day uses one.</span></div>`
     + `<div class="settings-row">${tipLabelHtml('Fix yesterday until')}`
     + `<input class="txt-input rw-time" type="time" name="fix_cutoff" value="${escapeHtml(s.fix_cutoff)}" aria-label="Fix yesterday until"></div>`
     + `<div id="rw-projection" class="rw-projection" aria-live="polite"></div>`
@@ -2917,7 +2917,7 @@ function walletHelpParas(w) {
     `The 🔥 line counts days in a row where every house chore got done. A day with nothing due counts too, and away days are skipped.${bonuses ? ` The streak bonus pays ${bonuses}, and starts again after.` : ''}`,
   ];
   if (s.shields_on && s.shield_max > 0) {
-    paras.push(`Shields keep one bad day from wiping out a streak. You earn one for every ${s.shield_every} good days, up to ${s.shield_max}. A missed day uses a shield instead of starting over.`);
+    paras.push(`Shields keep one bad day from wiping out a streak. Everyone gets one free shield to start. After that you earn one for every ${s.shield_every} good days, up to ${s.shield_max}. A missed day uses a shield instead of starting over.`);
   }
   paras.push(`Forgot to tap something? Yesterday can be fixed until ${cutoff}. After that a parent needs to enter the PIN.`);
   paras.push('A parent can set someone to streak only, with Earns money under Wallets in Settings. Their streak and shields still count, but their chores add no money and no streak bonus is paid.');

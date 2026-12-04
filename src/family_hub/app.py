@@ -1580,6 +1580,13 @@ def _add_rewards(c, plan: list, rows: list, today: dt.date,
         for entry in plan:
             entry["reward"] = dict(failed)
         return
+    try:
+        wallet.grant_free_shields(c, today)   # anyone new gets theirs today
+    except Exception:
+        # a gift, not the wallet: the cards carry on without it, and the
+        # next build tries again
+        log.error("free shield grant failed; will retry next build",
+                  exc_info=True)
     by_id = {r["chore_id"]: r for r in rows}
     for entry in plan:
         pid = entry["person"]["id"]
