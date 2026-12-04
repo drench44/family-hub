@@ -15,7 +15,9 @@ Only rows frozen with kind 'house' count. 'personal' (a personal goal) and
 'once' (a one-time item) never earn or touch the streak.
 
 Shields: one for every ``shield_every`` kept days in the run, holding at most
-``shield_max``. A miss spends one automatically.
+``shield_max``. A miss spends one automatically. A free shield
+(``gift_day``) is a one-time gift: it lands on that day (or the first day
+after it with shields on), up to the cap, and once spent it is gone.
 
 Money is integer cents. The streak reward is one of two styles or both:
 milestone bonuses (``milestones``: [[days, cents], ...], repeating every cycle
@@ -47,7 +49,8 @@ def run_state(rows_by_date: dict, done: set, *, start: dt.date, today: dt.date,
               away: set, served: set, seed: int = 0,
               seed_key: str | None = None, shield_every: int = 20,
               shield_max: int = 2, shields_on: bool = True,
-              shield_rules: list | None = None) -> Run:
+              shield_rules: list | None = None,
+              gift_day: str | None = None) -> Run:
     """Walk ``start`` .. ``today`` and return the run as of today.
 
     ``rows_by_date`` maps 'YYYY-MM-DD' -> the child's frozen rows that day
@@ -71,11 +74,17 @@ def run_state(rows_by_date: dict, done: set, *, start: dt.date, today: dt.date,
     streak = seed
     run_key = seed_key if seed else None
     kept_in_run = shields = 0
+    gift_due = gift_day is not None
     outcomes: dict[str, str] = {}
     d = start
     while d <= today:
         ds = d.isoformat()
         d += dt.timedelta(days=1)
+        if gift_due and ds >= gift_day:
+            on, _every, cap = rule_on(ds)
+            if on:
+                shields = min(cap, shields + 1)
+                gift_due = False
         if ds in away:
             outcomes[ds] = AWAY
             continue
