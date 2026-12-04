@@ -277,3 +277,48 @@ def test_since_payout_skips_a_bonus_paid_before_the_payout_on_the_same_day():
                         launch_day="2026-11-26", streak=3)
     assert (s["since"], s["bonus_cents"], s["chores"], s["total_cents"]) == \
         ("2026-12-08", 0, 0, 0)
+
+
+# The free shield: a one-time gift (owner, 2026-12-04, "give everyone one
+# freebie to start with"). It lands on its day and is then held or spent like
+# any earned shield; a reset never brings it back.
+
+def test_free_shield_saves_the_first_miss():
+    r = _run("kkm" + "kk", gift_day=D0.isoformat())
+    assert r.streak == 4 and r.shields == 0
+    assert r.outcomes[(D0 + dt.timedelta(days=2)).isoformat()] == "saved"
+
+
+def test_free_shield_is_held_until_used():
+    assert _run("kkkk", gift_day=D0.isoformat()).shields == 1
+
+
+def test_free_shield_is_given_once_not_after_a_reset():
+    r = _run("kmm" + "k" + "m" + "k", gift_day=D0.isoformat())
+    # the first miss spends the gift, the second ends the run, the new run
+    # starts with no shield, so the third miss ends it too
+    assert r.streak == 1 and r.shields == 0
+
+
+def test_free_shield_lands_on_its_day_not_before():
+    late = (D0 + dt.timedelta(days=3)).isoformat()
+    r = _run("kkm" + "kk", gift_day=late)
+    assert r.streak == 2          # the miss on day 2 came before the gift
+    assert _run("kkkk", gift_day=late).shields == 1
+
+
+def test_free_shield_counts_toward_the_cap():
+    assert _run("k" * 60, gift_day=D0.isoformat()).shields == 2
+    r = _run("k" * 20, gift_day=D0.isoformat())
+    assert r.shields == 2         # the gift plus one earned at day 20
+
+
+def test_free_shield_waits_while_shields_are_off():
+    later = (D0 + dt.timedelta(days=2)).isoformat()
+    rules = [(D0.isoformat(), False, 20, 2), (later, True, 20, 2)]
+    r = _run("kk" + "kmk", gift_day=D0.isoformat(), shield_rules=rules)
+    assert r.streak == 4 and r.shields == 0   # given once shields came on
+
+
+def test_no_gift_day_means_no_free_shield():
+    assert _run("kkkk").shields == 0

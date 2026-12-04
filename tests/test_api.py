@@ -7296,6 +7296,22 @@ def _enable(client):
     return r.json()
 
 
+def test_hub_gives_a_person_added_later_their_free_shield(client, app_mod):
+    """Owner, 2026-12-04: everyone starts with one free shield, including
+    someone added after the wallet was turned on (given the day the wall
+    first shows them), and only once."""
+    _kid_with_history(client, app_mod)
+    _enable(client)
+    late = _mk_person(client, "Bo")
+    c = app_mod._db()
+    assert wallet.free_shield_day(c, late) is None
+    client.get("/api/hub")
+    assert wallet.free_shield_day(c, late) == _today().isoformat()
+    before = fdb.kv_get(c, wallet.FREE_SHIELD_KEY)
+    client.get("/api/hub")
+    assert fdb.kv_get(c, wallet.FREE_SHIELD_KEY) == before
+
+
 def test_hub_has_no_reward_when_off(client, app_mod):
     _kid_with_history(client, app_mod)
     hub = client.get("/api/hub").json()
@@ -7324,7 +7340,7 @@ def test_hub_reward_block_shape(client, app_mod):
     _enable(client)
     p = client.get("/api/hub").json()["people"][0]
     r = p["reward"]
-    assert r["streak"] == 3 and r["goal"] == 100 and r["shields"] == 0
+    assert r["streak"] == 3 and r["goal"] == 100 and r["shields"] == 1  # the free one
     assert r["shield_max"] == 2 and r["wallet_cents"] == 0 and r["rate_cents"] == 30
     assert r["next_bonus"] == {"at": 100, "cents": 10000}
     assert r["next_level"] is None and r["bonus_today_cents"] == 0

@@ -28,6 +28,7 @@ LAUNCH_KEY = "rewards.launch"
 SHIELD_RULES_KEY = "rewards.shield_rules"
 MS_FLOOR_KEY = "rewards.ms_floor"
 SETTINGS_KEY = "rewards.settings"
+FREE_SHIELD_KEY = "rewards.free_shield"
 FIX_CUTOFF_DEFAULT = "09:00"
 
 log = logging.getLogger("family_hub")
@@ -94,6 +95,25 @@ def record_earning_on(conn, pid: int, run) -> None:
         return
     floors[str(pid)] = [run.run_key, int(run.streak)]
     fdb.kv_set(conn, MS_FLOOR_KEY, floors)
+
+
+def grant_free_shields(conn, today: dt.date) -> None:
+    """Give every person who has never had one their one free shield, dated
+    ``today`` (owner, 2026-12-04: "give everyone one freebie to start
+    with"). Stored as {person id: day}; the run adds it on that day, so it
+    is given once and a reset never brings it back. Writes only when someone
+    is new, and never inside a run read (a payout reads runs in its own
+    transaction)."""
+    gifts = fdb.kv_get(conn, FREE_SHIELD_KEY) or {}
+    new = {str(p["id"]): today.isoformat()
+           for p in fdb.list_people(conn, include_inactive=True)
+           if str(p["id"]) not in gifts}
+    if new:
+        fdb.kv_set(conn, FREE_SHIELD_KEY, {**gifts, **new})
+
+
+def free_shield_day(conn, pid: int) -> str | None:
+    return (fdb.kv_get(conn, FREE_SHIELD_KEY) or {}).get(str(pid))
 
 
 def earns(conn, pid: int) -> bool:
@@ -167,7 +187,8 @@ def person_run(conn, pid: int, today: dt.date, settings: dict, launch: dict,
         away=set(away) | paused_days(conn, pid, today),
         served=fdb.served_between(conn, start, today.isoformat()),
         seed=seed, seed_key=seed_key,
-        shield_rules=shield_rules(conn, settings, launch))
+        shield_rules=shield_rules(conn, settings, launch),
+        gift_day=free_shield_day(conn, pid))
 
 
 def _run_start(run_key: str, launch_day: str) -> str:
@@ -364,6 +385,7 @@ def launch(conn, today: dt.date, settings: dict, seeds: dict) -> dict:
                                          bool(settings.get("shields_on", True)),
                                          int(settings.get("shield_every", 20)),
                                          int(settings.get("shield_max", 2))]])
+    grant_free_shields(conn, today)
     if settings.get("bonus_on"):
         for pid, n in seeds.items():
             if not earns(conn, int(pid)):
