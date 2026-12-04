@@ -209,6 +209,18 @@ def _tag_exists(tag: str) -> bool:
                                capture_output=True, text=True).returncode == 0)
 
 
+def _require_paths_inside_root() -> None:
+    """Every file a release writes or deletes must sit inside the repo it
+    commits in. A fragment folder pointed elsewhere once made a test release
+    delete the real checkout's changelog fragment (2026-12-04: the test's
+    throwaway repo moved REPO_ROOT but not FRAGMENT_DIR)."""
+    root = Path(REPO_ROOT).resolve()
+    for p in (VERSION_FILE, CHANGELOG_FILE, INDEX_HTML, FRAGMENT_DIR):
+        if not Path(p).resolve().is_relative_to(root):
+            raise ReleaseError(f"{p} is outside the repo {root}; refusing to "
+                               "write or delete anything")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Cut a family-hub release.")
     ap.add_argument("part", nargs="?", choices=["major", "minor", "patch"])
@@ -230,7 +242,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     try:
-        if not args.dry_run:
+        if not args.dry_run:             # a dry run writes nothing
+            _require_paths_inside_root()
             _require_clean_tree()
         old = VERSION_FILE.read_text(encoding="utf-8").strip()
         new = bump_version(old, args.part)
@@ -259,8 +272,8 @@ def main(argv: list[str] | None = None) -> int:
     # The fragments are consumed: remove them in the same commit, so main never
     # carries one (the next release would roll the same bullets in again).
     for name, _ in fragments:
-        (FRAGMENT_DIR / name).unlink()
         rel_paths.append(str((FRAGMENT_DIR / name).relative_to(REPO_ROOT)))
+        (FRAGMENT_DIR / name).unlink()
 
     # Phase 1: stage + commit. If EITHER fails, the release commit did not land,
     # so restore the tree to HEAD and say so truthfully. `git checkout HEAD --`
