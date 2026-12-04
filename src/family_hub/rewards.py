@@ -16,8 +16,9 @@ Only rows frozen with kind 'house' count. 'personal' (a personal goal) and
 
 Shields: one for every ``shield_every`` kept days in the run, holding at most
 ``shield_max``. A miss spends one automatically. A free shield
-(``gift_day``) is a one-time gift: it lands on that day (or the first day
-after it with shields on), up to the cap, and once spent it is gone.
+(``gift_day``) is a one-time gift: it lands on that day, or on the first
+day after it with shields on and room under the cap, and once spent it is
+gone.
 
 Money is integer cents. The streak reward is one of two styles or both:
 milestone bonuses (``milestones``: [[days, cents], ...], repeating every cycle
@@ -61,7 +62,11 @@ def run_state(rows_by_date: dict, done: set, *, start: dt.date, today: dt.date,
     ``shield_rules`` (optional) is [(from 'YYYY-MM-DD', on, every, max), ...]:
     each day is judged by the newest rule on or before it, so changing the
     shield settings never rewrites a day already behind it. Without it the
-    shields_on / shield_every / shield_max arguments apply to every day."""
+    shields_on / shield_every / shield_max arguments apply to every day.
+
+    ``gift_day`` ('YYYY-MM-DD' or None) is the person's one free shield: it
+    is added once, on the first day on or after it with shields on and
+    room under the cap (it never pushes past the cap, and never vanishes)."""
     rules = sorted(shield_rules or [(start.isoformat(), shields_on,
                                      shield_every, shield_max)])
 
@@ -82,8 +87,8 @@ def run_state(rows_by_date: dict, done: set, *, start: dt.date, today: dt.date,
         d += dt.timedelta(days=1)
         if gift_due and ds >= gift_day:
             on, _every, cap = rule_on(ds)
-            if on:
-                shields = min(cap, shields + 1)
+            if on and shields < cap:     # else it waits for room
+                shields += 1
                 gift_due = False
         if ds in away:
             outcomes[ds] = AWAY

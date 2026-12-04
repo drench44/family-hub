@@ -295,8 +295,9 @@ def test_free_shield_is_held_until_used():
 
 def test_free_shield_is_given_once_not_after_a_reset():
     r = _run("kmm" + "k" + "m" + "k", gift_day=D0.isoformat())
-    # the first miss spends the gift, the second ends the run, the new run
-    # starts with no shield, so the third miss ends it too
+    # the first miss spends the gift and the second ends the run. The new
+    # run starts with no shield, so the miss on day 4 ends it too (a regrant
+    # would have saved it)
     assert r.streak == 1 and r.shields == 0
 
 
@@ -316,9 +317,45 @@ def test_free_shield_counts_toward_the_cap():
 def test_free_shield_waits_while_shields_are_off():
     later = (D0 + dt.timedelta(days=2)).isoformat()
     rules = [(D0.isoformat(), False, 20, 2), (later, True, 20, 2)]
+    # a miss while shields are off ends the run: the gift was not there yet
+    r = _run("km" + "kk", gift_day=D0.isoformat(), shield_rules=rules)
+    assert r.streak == 2 and r.shields == 1   # it arrived once they came on
+    assert r.outcomes[(D0 + dt.timedelta(days=1)).isoformat()] == "missed"
+
+
+def test_free_shield_waits_for_room_under_the_cap():
+    # two shields earned by day 40 (the 20th and 40th kept days), so on the
+    # gift day (day 41) there is no room and the gift waits
+    gift = (D0 + dt.timedelta(days=41)).isoformat()
+    r = _run("k" * 42, gift_day=gift)
+    assert r.shields == 2
+    r = _run("k" * 42 + "m" + "k", gift_day=gift)
+    # the miss spends one, and the waiting gift fills the space next day
+    assert r.streak == 43 and r.shields == 2
+    r = _run("k" * 42 + "m" + "k", gift_day=None)
+    assert r.shields == 1                     # without the gift: one left
+
+
+def test_free_shield_waits_while_the_cap_is_zero():
+    later = (D0 + dt.timedelta(days=2)).isoformat()
+    rules = [(D0.isoformat(), True, 20, 0), (later, True, 20, 2)]
     r = _run("kk" + "kmk", gift_day=D0.isoformat(), shield_rules=rules)
-    assert r.streak == 4 and r.shields == 0   # given once shields came on
+    assert r.streak == 4 and r.shields == 0
+    assert r.outcomes[(D0 + dt.timedelta(days=3)).isoformat()] == "saved"
+
+
+def test_free_shield_saves_a_miss_on_its_own_day():
+    r = _run("kkmk", gift_day=(D0 + dt.timedelta(days=2)).isoformat())
+    assert r.streak == 3
+    assert r.outcomes[(D0 + dt.timedelta(days=2)).isoformat()] == "saved"
+
+
+def test_free_shield_given_on_an_away_day_is_kept():
+    r = _run("ka" + "mk", gift_day=(D0 + dt.timedelta(days=1)).isoformat())
+    assert r.streak == 2
+    assert r.outcomes[(D0 + dt.timedelta(days=2)).isoformat()] == "saved"
 
 
 def test_no_gift_day_means_no_free_shield():
     assert _run("kkkk").shields == 0
+    assert _run("kkmk").streak == 1           # the miss ends the run

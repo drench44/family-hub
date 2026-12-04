@@ -1575,12 +1575,18 @@ def _add_rewards(c, plan: list, rows: list, today: dt.date,
             raise RuntimeError("today's chores could not be priced")
         settings, launch = reward_settings(c), fdb.kv_get(c, wallet.LAUNCH_KEY)
         away_by = _wallet_away(c, launch["day"], today)
-        wallet.grant_free_shields(c, today)   # anyone new gets theirs today
     except Exception:
         log.error("chore wallet unavailable; every card says so", exc_info=True)
         for entry in plan:
             entry["reward"] = dict(failed)
         return
+    try:
+        wallet.grant_free_shields(c, today)   # anyone new gets theirs today
+    except Exception:
+        # a gift, not the wallet: the cards carry on without it, and the
+        # next build tries again
+        log.error("free shield grant failed; will retry next build",
+                  exc_info=True)
     by_id = {r["chore_id"]: r for r in rows}
     for entry in plan:
         pid = entry["person"]["id"]
