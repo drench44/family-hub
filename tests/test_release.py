@@ -183,7 +183,23 @@ def _release_repo(tmp_path, monkeypatch):
     monkeypatch.setattr(release, "CHANGELOG_FILE", repo / "CHANGELOG.md")
     monkeypatch.setattr(release, "INDEX_HTML",
                         repo / "src" / "family_hub" / "web" / "static" / "index.html")
+    # every path, the fragment folder included: left pointing at the real
+    # checkout, a branch's own fragment got rolled in and deleted (2026-12-04)
+    monkeypatch.setattr(release, "FRAGMENT_DIR", repo / "changelog.d")
     return repo
+
+
+def test_release_refuses_a_path_outside_the_repo_and_deletes_nothing(
+        tmp_path, monkeypatch):
+    repo = _release_repo(tmp_path, monkeypatch)
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    frag = outside / "feat-x.md"
+    frag.write_text("### Added\n\n- a thing\n", encoding="utf-8")
+    monkeypatch.setattr(release, "FRAGMENT_DIR", outside)
+    assert release.main(["minor"]) == 1
+    assert frag.exists()
+    assert (repo / "VERSION").read_text(encoding="utf-8") == "1.0.0\n"
 
 
 def test_main_release_commits_and_tags_despite_the_pre_commit_hook(tmp_path, monkeypatch):
