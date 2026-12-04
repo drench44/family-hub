@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import logging
 
 from . import db as fdb
@@ -103,17 +104,46 @@ def grant_free_shields(conn, today: dt.date) -> None:
     with"). Stored as {person id: day}; the run adds it on that day, so it
     is given once and a reset never brings it back. Writes only when someone
     is new, and never inside a run read (a payout reads runs in its own
-    transaction)."""
-    gifts = fdb.kv_get(conn, FREE_SHIELD_KEY) or {}
-    new = {str(p["id"]): today.isoformat()
-           for p in fdb.list_people(conn, include_inactive=True)
-           if str(p["id"]) not in gifts}
-    if new:
-        fdb.kv_set(conn, FREE_SHIELD_KEY, {**gifts, **new})
+    transaction).
+
+    The read and the write are one IMMEDIATE transaction, so two hub builds
+    at once cannot drop each other's grants. A connection already inside a
+    transaction is left alone (committing would commit the caller's work):
+    it raises, and the caller logs it and tries again on the next build."""
+    if conn.in_transaction:
+        raise RuntimeError("free shield grant inside an open transaction")
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        gifts = _gift_map(conn)
+        new = {str(p["id"]): today.isoformat()
+               for p in fdb.list_people(conn, include_inactive=True)
+               if str(p["id"]) not in gifts}
+        if new:
+            conn.execute("INSERT OR REPLACE INTO kv(key, value) VALUES(?, ?)",
+                         (FREE_SHIELD_KEY, json.dumps({**gifts, **new})))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+
+
+def _gift_map(conn) -> dict:
+    gifts = fdb.kv_get(conn, FREE_SHIELD_KEY)
+    if gifts is None:
+        return {}
+    if not isinstance(gifts, dict):
+        raise ValueError(f"{FREE_SHIELD_KEY} is not a map: {gifts!r:.80}")
+    return gifts
 
 
 def free_shield_day(conn, pid: int) -> str | None:
-    return (fdb.kv_get(conn, FREE_SHIELD_KEY) or {}).get(str(pid))
+    """The day this person's free shield was given, or None. A corrupt map
+    is logged and read as no gift, so one bad value never hides the wallet."""
+    try:
+        return _gift_map(conn).get(str(pid))
+    except ValueError:
+        log.error("free shield map unreadable; no gift counted", exc_info=True)
+        return None
 
 
 def earns(conn, pid: int) -> bool:

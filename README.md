@@ -99,8 +99,8 @@ at one URL.
   (default $100 at 100 days), higher pay per chore, or both. Streaks count
   calendar days, so a light schedule moves as fast as a full one, and shields
   let one missed day pass without starting over. Everyone gets one free
-  shield to start (once; a reset doesn't bring it back), then earns more. Personal goals (reading,
-  vitamins) stay on the card without earning. Settings shows the projected
+  shield to start (once; a reset doesn't bring it back), then earns more.
+  Personal goals (reading, vitamins) stay on the card without earning. Settings shows the projected
   cost per week, month and year before you save, and keeps each child's
   payouts. Under each wallet it sums up what came in since the last payout
   ("Since Nov 26: 12 chores, $3.60. Streak 47 days."); tapping Paid zeroes

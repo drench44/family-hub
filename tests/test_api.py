@@ -7312,6 +7312,28 @@ def test_hub_gives_a_person_added_later_their_free_shield(client, app_mod):
     assert fdb.kv_get(c, wallet.FREE_SHIELD_KEY) == before
 
 
+def test_hub_grants_nothing_while_the_wallet_is_off(client, app_mod):
+    _kid_with_history(client, app_mod)
+    client.get("/api/hub")
+    assert fdb.kv_get(app_mod._db(), wallet.FREE_SHIELD_KEY) is None
+
+
+def test_a_failed_free_shield_grant_leaves_the_wallets_up(
+        client, app_mod, monkeypatch, caplog):
+    """The gift is not the wallet: if saving it fails, every card still
+    shows its wallet, the failure is logged, and the next build retries."""
+    _kid_with_history(client, app_mod)
+    _enable(client)
+
+    def boom(conn, today):
+        raise RuntimeError("database is locked")
+    monkeypatch.setattr(wallet, "grant_free_shields", boom)
+    with caplog.at_level(logging.ERROR, logger="family_hub"):
+        r = client.get("/api/hub").json()["people"][0]["reward"]
+    assert "error" not in r and r["streak"] == 3
+    assert "free shield grant failed" in caplog.text
+
+
 def test_hub_has_no_reward_when_off(client, app_mod):
     _kid_with_history(client, app_mod)
     hub = client.get("/api/hub").json()

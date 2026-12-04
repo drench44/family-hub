@@ -536,8 +536,10 @@ def test_demo_payload_has_rewards(demo_client):
 
 def test_clear_demo_also_clears_the_wallet(demo_app):
     c = demo_app._db()
+    assert db.kv_get(c, "rewards.free_shield")        # the demo gave them
     demo.clear_demo(c)
     assert db.kv_get(c, "rewards.launch") is None
+    assert db.kv_get(c, "rewards.free_shield") is None
     assert db.kv_get(c, "rewards.pin") is None
     assert db.ledger_for(c) == []
     assert demo.is_unseeded(c)
