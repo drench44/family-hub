@@ -30,6 +30,8 @@ SHIELD_RULES_KEY = "rewards.shield_rules"
 MS_FLOOR_KEY = "rewards.ms_floor"
 SETTINGS_KEY = "rewards.settings"
 FREE_SHIELD_KEY = "rewards.free_shield"
+SHIELD_CHOICE_KEY = "rewards.shield_choice"
+KEEP, GIVE_BACK = "kept", "given_back"
 FIX_CUTOFF_DEFAULT = "09:00"
 
 log = logging.getLogger("family_hub")
@@ -146,6 +148,64 @@ def free_shield_day(conn, pid: int) -> str | None:
         return None
 
 
+def shield_choices(conn, pid: int) -> dict:
+    """This person's answers about saved days: {'YYYY-MM-DD': 'kept' |
+    'given_back'}. Stored as {person id: {day: choice}}. A corrupt map
+    raises ValueError: a give-back is history, so reading it as "no
+    choices" would quietly bring an ended run back (and could pay a bonus
+    on it). The card says "Wallet unavailable" instead, like any other
+    wallet failure."""
+    choices = fdb.kv_get(conn, SHIELD_CHOICE_KEY) or {}
+    if not isinstance(choices, dict):
+        raise ValueError(f"{SHIELD_CHOICE_KEY} is not a map: {choices!r:.80}")
+    mine = choices.get(str(pid)) or {}
+    if not isinstance(mine, dict):
+        raise ValueError(f"{SHIELD_CHOICE_KEY}[{pid}] is not a map: {mine!r:.80}")
+    return mine
+
+
+def bonus_paid_today(conn, pid: int, run_key: str | None, today: dt.date) -> bool:
+    """A streak bonus was paid today on this run. Then yesterday's save has
+    already paid off, so its shield can no longer be given back (a child
+    would keep both the bonus and the shield)."""
+    ts = today.isoformat()
+    return bool(run_key) and any(
+        r["kind"] == "bonus" and r["run_key"] == run_key and r["day"] == ts
+        for r in fdb.ledger_for(conn, pid))
+
+
+def given_back_days(conn, pid: int) -> set:
+    return {d for d, ch in shield_choices(conn, pid).items() if ch == GIVE_BACK}
+
+
+def set_shield_choice(conn, pid: int, day: str, choice: str | None) -> None:
+    """Record (or with None, clear) this person's answer for a saved day.
+    The read and the write are one IMMEDIATE transaction, so two taps at
+    once cannot drop each other's answers. A corrupt map refuses the write
+    rather than overwrite what is there."""
+    if choice not in (KEEP, GIVE_BACK, None):
+        raise ValueError(f"unknown shield choice {choice!r}")
+    if conn.in_transaction:
+        raise RuntimeError("shield choice inside an open transaction")
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        choices = fdb.kv_get(conn, SHIELD_CHOICE_KEY) or {}
+        if not isinstance(choices, dict):
+            raise ValueError(f"{SHIELD_CHOICE_KEY} is not a map: {choices!r:.80}")
+        mine = dict(choices.get(str(pid)) or {})
+        if choice is None:
+            mine.pop(day, None)
+        else:
+            mine[day] = choice
+        choices[str(pid)] = mine
+        conn.execute("INSERT OR REPLACE INTO kv(key, value) VALUES(?, ?)",
+                     (SHIELD_CHOICE_KEY, json.dumps(choices)))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+
+
 def earns(conn, pid: int) -> bool:
     """The person's "Earns money" switch (a person who is gone earns nothing)."""
     return bool(fdb.get_person_earns(conn, pid))
@@ -218,7 +278,8 @@ def person_run(conn, pid: int, today: dt.date, settings: dict, launch: dict,
         served=fdb.served_between(conn, start, today.isoformat()),
         seed=seed, seed_key=seed_key,
         shield_rules=shield_rules(conn, settings, launch),
-        gift_day=free_shield_day(conn, pid))
+        gift_day=free_shield_day(conn, pid),
+        given_back=given_back_days(conn, pid))
 
 
 def _run_start(run_key: str, launch_day: str) -> str:
