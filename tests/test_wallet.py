@@ -1,6 +1,8 @@
 """The chore wallet's money: balances, streak bonuses, payouts, launch."""
 import datetime as dt
 
+import pytest
+
 from family_hub import db as fdb
 from family_hub import wallet
 
@@ -770,3 +772,47 @@ def test_an_inactive_person_keeps_their_gift_for_later(conn):
     conn.commit()
     _launch(conn, {pid: 5})
     assert wallet.free_shield_day(conn, off) == _day(0)
+
+
+# Shield choices (owner, 2026-12-07): a child's answer about a saved day.
+
+def test_shield_choices_are_kept_per_person_and_per_day(conn):
+    wallet.set_shield_choice(conn, 1, "2026-12-06", wallet.GIVE_BACK)
+    wallet.set_shield_choice(conn, 2, "2026-12-06", wallet.KEEP)
+    wallet.set_shield_choice(conn, 1, "2026-12-09", wallet.KEEP)
+    assert wallet.shield_choices(conn, 1) == {"2026-12-06": "given_back",
+                                              "2026-12-09": "kept"}
+    assert wallet.shield_choices(conn, 2) == {"2026-12-06": "kept"}
+    assert wallet.given_back_days(conn, 1) == {"2026-12-06"}
+    wallet.set_shield_choice(conn, 1, "2026-12-06", None)      # an undo
+    assert wallet.shield_choices(conn, 1) == {"2026-12-09": "kept"}
+    assert wallet.shield_choices(conn, 2) == {"2026-12-06": "kept"}
+    assert wallet.shield_choices(conn, 3) == {}
+
+
+def test_a_shield_choice_write_refuses_bad_input_and_leaves_the_map(conn):
+    wallet.set_shield_choice(conn, 1, "2026-12-06", wallet.KEEP)
+    with pytest.raises(ValueError):
+        wallet.set_shield_choice(conn, 1, "2026-12-06", "maybe")
+    conn.execute("BEGIN")
+    with pytest.raises(RuntimeError):
+        wallet.set_shield_choice(conn, 1, "2026-12-06", wallet.GIVE_BACK)
+    conn.rollback()
+    fdb.kv_set(conn, wallet.SHIELD_CHOICE_KEY, ["bad"])
+    with pytest.raises(ValueError):
+        wallet.set_shield_choice(conn, 1, "2026-12-06", wallet.GIVE_BACK)
+    assert fdb.kv_get(conn, wallet.SHIELD_CHOICE_KEY) == ["bad"]
+    assert not conn.in_transaction
+    with pytest.raises(ValueError):
+        wallet.shield_choices(conn, 1)
+
+
+def test_bonus_paid_today_is_about_this_run_and_today(conn):
+    pid = fdb.add_person(conn, "Ava", "#5BC9F0")
+    fdb.add_ledger(conn, person_id=pid, kind="bonus", cents=1000,
+                   day=_day(5), run_key=_day(0), at_streak=5, note="5-day streak")
+    today = LAUNCH + dt.timedelta(days=5)
+    assert wallet.bonus_paid_today(conn, pid, _day(0), today)
+    assert not wallet.bonus_paid_today(conn, pid, _day(1), today)
+    assert not wallet.bonus_paid_today(conn, pid, _day(0), today + dt.timedelta(days=1))
+    assert not wallet.bonus_paid_today(conn, pid, None, today)

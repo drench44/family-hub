@@ -539,12 +539,19 @@ def test_demo_payload_has_rewards(demo_client):
                             headers={"X-Parent-Pin": "1234"}).status_code == 204
 
 
-def test_clear_demo_also_clears_the_wallet(demo_app):
+def test_clear_demo_also_clears_the_wallet(demo_app, demo_client):
     c = demo_app._db()
     assert db.kv_get(c, "rewards.free_shield")        # the demo gave them
+    ava = next(p for p in demo_client.get("/api/hub").json()["people"]
+               if p["person"]["name"] == "Ava")
+    day = ava["reward"]["shield_offer"]["day"]
+    assert demo_client.post(f"/api/rewards/shield/{ava['person']['id']}",
+                            json={"day": day, "choice": "give_back"}).status_code == 200
+    assert db.kv_get(c, "rewards.shield_choice")       # a tap on the demo wall
     demo.clear_demo(c)
     assert db.kv_get(c, "rewards.launch") is None
     assert db.kv_get(c, "rewards.free_shield") is None
+    assert db.kv_get(c, "rewards.shield_choice") is None
     assert db.kv_get(c, "rewards.pin") is None
     assert db.ledger_for(c) == []
     assert demo.is_unseeded(c)

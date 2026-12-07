@@ -238,7 +238,8 @@ def _seed_wallet(conn, today: dt.date, seeds: dict) -> None:
     """Turn the chore wallet on for the demo, two days ago, with carried-over
     streaks: Ava is part way to 100 (45, +1 kept day = 46, then yesterday's
     miss saved by her free shield), Ruby reached 100 yesterday so the first
-    serve pays her $100 today, and Milo's 12 is paused while he is away. The two days since launch pay 30 cents a house chore."""
+    serve pays her $100 today, and Milo's 12 is paused while he is away.
+    The two days since launch pay 30 cents a house chore."""
     from . import parent_pin, wallet
     launch = today - dt.timedelta(days=2)
     for i in range(1, 7):

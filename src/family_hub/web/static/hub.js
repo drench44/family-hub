@@ -4868,7 +4868,8 @@ async function toggleChore(id, done, rowDay) {
    give_back then a stale second answer). A refusal says why in a toast and
    the poll repaints the card as it really stands. */
 const shieldWrites = new Set();
-async function shieldChoice(pid, day, choice) {
+async function shieldChoice(pidIn, day, choice) {
+  const pid = String(pidIn);   // 3 and '3' are the same card
   if (shieldWrites.has(pid)) return;
   shieldWrites.add(pid);
   try {

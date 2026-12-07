@@ -1880,11 +1880,13 @@ function shieldOfferHtml(r, pid, opts = {}) {
 
 /* The toast for a refused shield answer. A 422 is a day that has ended
    (the wall still showed yesterday's question after midnight); a 409 means
-   the card was out of date; anything else is the hub not answering. Pure. */
+   the card was out of date; a 503 is wallet data the hub can't read;
+   anything else is the hub not answering. Pure. */
 function shieldChoiceMessage(err) {
   const status = err && err.status;
   if (status === 422) return 'That day has ended, so the shield can’t change now.';
   if (status === 409) return 'That changed already. The card shows where it stands now.';
+  if (status === 503) return 'The wallet can’t be read right now. Nothing was changed. A parent needs to check the hub.';
   // a timeout may still have landed: the card (repainted next) is the truth
   return 'The hub didn’t answer. Check the card before trying again.';
 }
@@ -1965,7 +1967,7 @@ const SETTING_TIPS = {
   'Each chore pays': 'What each finished house chore adds to that person’s wallet. For example, at 40¢ a chore, 3 chores is $1.20 that day. Personal goals and one-time items don’t earn money.',
   'Streak bonus': 'A one-time payment when a streak reaches a set number of days, for example $100 at 100 days. After the biggest step the steps start over, so the same streak pays again at 200 days.',
   'More per chore on a streak': 'Pays more for each chore once a streak is long enough. For example, if 25 days or more pays 35¢, someone on a 30 day streak earns 35¢ a chore. The highest step reached counts, and a broken streak goes back to the usual amount.',
-  'Shields': 'A shield saves the streak from one missed day, and a missed day uses one by itself. Everyone gets one free to start, then earns one every 20 good days and can hold 2 by default. A saved day doesn’t add to the streak, but it doesn’t end it either. The next day the card asks: keep the save, or give the shield back to start over at 0 and keep it for a longer streak.',
+  'Shields': 'A missed day uses a shield by itself, so the streak doesn’t end. Everyone gets one free to start, then earns one every 20 good days and can hold 2 by default. The next day the card asks whether to keep that save or give the shield back and start over at 0.',
   'Fix yesterday until': 'Until this time each morning, yesterday’s chores can still be checked or unchecked without the PIN. For example, at 9:00 AM a chore forgotten last night can be fixed at breakfast. After that, changing yesterday needs the parent PIN, if one is set.',
   'Projected cost': 'What the wallet could cost each week, month and year with these amounts. Perfect streak is the most it can cost, and usual pace is a guess from each person’s last 8 weeks. It updates as you type, before you save.',
   'Wallets': 'What each person has earned since they were last paid. Pay them yourself, then tap Paid to set their wallet back to $0. History shows past weeks, streak bonuses and payouts.',

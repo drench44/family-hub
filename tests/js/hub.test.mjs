@@ -1846,6 +1846,7 @@ test('shieldOfferHtml: keep or give back the day after a save, then Undo', () =>
 test('shieldChoiceMessage: an ended day, a stale card, or no answer', () => {
   assert.match(sandbox.shieldChoiceMessage({ status: 422 }), /day has ended/);
   assert.match(sandbox.shieldChoiceMessage({ status: 409 }), /changed already/);
+  assert.match(sandbox.shieldChoiceMessage({ status: 503 }), /can’t be read.*parent/);
   assert.match(sandbox.shieldChoiceMessage(new Error('timeout')), /didn’t answer/);
   assert.match(sandbox.shieldChoiceMessage(null), /didn’t answer/);
 });
@@ -2502,7 +2503,7 @@ test('info tips: one ⓘ button per label, wired for a screen reader, closed by 
   assert.match(h, /aria-controls="tip-shields"/);
   assert.match(h, /aria-label="What is Shields\?"/);
   assert.match(h, /<div class="tip-body" id="tip-shields" data-tip-body="Shields" hidden>/);
-  assert.match(h, /A shield saves/, 'the explanation is in the markup, so opening it needs no fetch');
+  assert.match(h, /A missed day uses a shield/, 'the explanation is in the markup, so opening it needs no fetch');
 });
 
 test('info tips: the open tip stays open through a repaint, and only that one', () => {

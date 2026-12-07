@@ -575,8 +575,14 @@ accepts only yesterday, so the choice closes at midnight and an older run
 is never rewritten; it needs no PIN, because the choice only ever costs the
 child's own streak and pays nothing (a bonus already paid on the run stays
 paid; a run that comes back with Undo cannot pay a milestone twice, since
-bonuses are keyed by run and streak length). A corrupt choice map is logged
-and read as no choices, so every save stands. A miss on a 0-day streak is
+bonuses are keyed by run and streak length). Once a streak bonus is paid
+today on the saved run, the save has paid off: the question goes away and
+a give-back is refused, so a child can't keep both the bonus and the
+shield. Chores already ticked today keep the pay they were ticked at (the
+settled-row rule), even if a give-back lowers the streak's pay level. A
+corrupt choice map raises: the card says "Wallet unavailable" and a tap is
+refused (503), because reading it as "no choices" would quietly bring an
+ended run back. A miss on a 0-day streak is
 a plain miss that spends nothing and keeps any shield held (there is no
 run to save).
 
