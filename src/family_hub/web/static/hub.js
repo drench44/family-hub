@@ -556,6 +556,7 @@ function personCardHtml(p, opts = {}) {
     + streak
     + weekStripHtml(p.week, wallet ? p.reward.outcomes7 : null)
     + `</div>`
+    + shieldOfferHtml(p.reward, p.person.id, { readonly, editing })
     + rows
     + addRow
     + walletLineHtml(p.reward)
@@ -4862,6 +4863,30 @@ async function toggleChore(id, done, rowDay) {
   if (openView === 'chores') renderChoresFull(hubData ? hubData.people : null);
 }
 
+/* A child's answer to "a shield saved your streak": keep, give it back, or
+   undo a give-back. One write per card at a time (a double tap would send
+   give_back then a stale second answer). A refusal says why in a toast and
+   the poll repaints the card as it really stands. */
+const shieldWrites = new Set();
+async function shieldChoice(pidIn, day, choice) {
+  const pid = String(pidIn);   // 3 and '3' are the same card
+  if (shieldWrites.has(pid)) return;
+  shieldWrites.add(pid);
+  try {
+    await j(`/api/rewards/shield/${encodeURIComponent(pid)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ day, choice }),
+    });
+  } catch (e) {
+    showToast(shieldChoiceMessage(e));
+  } finally {
+    shieldWrites.delete(pid);
+  }
+  await poll();
+  if (openView === 'chores') renderChoresFull(hubData ? hubData.people : null);
+}
+
 /* ----------------------------------------------- chore editor (add / edit) */
 
 /* The shared chore form (common.js buildChoreForm), opened from the all-chores
@@ -5451,6 +5476,12 @@ document.addEventListener('click', (e) => {
     const wasDone = rowEl.classList.contains('done');
     rowEl.classList.toggle('done', !wasDone);
     toggleReminder(remrow.dataset.reminder, !wasDone);
+    return;
+  }
+  const shieldBtn = e.target.closest('[data-shield-choice]');
+  if (shieldBtn) {
+    const d = shieldBtn.dataset;
+    shieldChoice(d.shieldPid, d.shieldDay, d.shieldChoice);
     return;
   }
   // home surfaces (readonly rows carry no data-chore — look, don't touch)

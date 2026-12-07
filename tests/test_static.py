@@ -241,6 +241,20 @@ def test_todo_and_reminder_rows_and_actions_are_big_tap_targets():
     assert am and int(am.group(1)) >= 44, ".todo-act (delete/move) must be a >= 44px tap target"
 
 
+def test_shield_answer_buttons_are_44px_targets():
+    # The day after a save, a child taps Keep it / Give it back / Undo on the
+    # card (2026-12-07). Each is its own tap target, and no later rule may
+    # shrink it; the line is in the card's flow, never fixed or blurred.
+    rule = _css_rule(".shield-btn")
+    m = re.search(r"min-height:\s*(\d+)px", rule)
+    assert m and int(m.group(1)) >= 44, ".shield-btn must be a >= 44px tap target"
+    for later in re.findall(r"\.shield-btn[^{]*\{([^}]*)\}", CSS):
+        h = re.search(r"min-height:\s*(\d+)px", later)
+        assert not h or int(h.group(1)) >= 44, "a .shield-btn rule shrinks the tap target"
+    offer = _css_rule(".shield-offer")
+    assert "position: fixed" not in offer and "backdrop-filter" not in offer
+
+
 def test_todo_digest_card_tier_classes_are_styled():
     # The wall To-Do card is a 3-tier digest (todoDigest/todoCardHtml in hub.js):
     # a labelled head per tier, its open count, and a "+N more" tap-through. Pin

@@ -7648,6 +7648,269 @@ def test_turning_shields_off_does_not_rewrite_a_saved_day(client, app_mod):
     assert client.get("/api/hub").json()["people"][0]["reward"]["streak"] == before
 
 
+# Giving a shield back (owner, 2026-12-07). The day after a shield saved a
+# run, the card asks; the child may keep the save or give the shield back.
+
+def _saved_yesterday(client, app_mod, kept=4):
+    """A child with ``kept`` kept days, then a miss yesterday that the free
+    shield saved. Today is open (nothing done yet)."""
+    pid, cid, _ = _kid_with_history(client, app_mod, days_done=0)
+    c = app_mod._db()
+    _enable(client)
+    launch = _today() - dt.timedelta(days=kept + 1)
+    rec = fdb.kv_get(c, "rewards.launch")
+    rec["day"], rec["seeds"] = launch.isoformat(), {}
+    fdb.kv_set(c, "rewards.launch", rec)
+    fdb.kv_set(c, "rewards.shield_rules", [[launch.isoformat(), True, 20, 2]])
+    fdb.kv_set(c, wallet.FREE_SHIELD_KEY, {str(pid): launch.isoformat()})
+    for back in range(1, kept + 2):
+        ds = (_today() - dt.timedelta(days=back)).isoformat()
+        fdb.replace_day_log(c, ds, [{"chore_id": cid, "person_id": pid,
+                                     "title": "Dishes", "icon": "", "rot": 0}])
+        fdb.mark_served(c, ds)
+        if back != 1:
+            fdb.set_completion(c, cid, ds, pid)
+    return pid, cid
+
+
+def _card(client):
+    return client.get("/api/hub").json()["people"][0]["reward"]
+
+
+def _shield(client, pid, choice, day=None):
+    day = day or (_today() - dt.timedelta(days=1)).isoformat()
+    return client.post(f"/api/rewards/shield/{pid}",
+                       json={"day": day, "choice": choice})
+
+
+def test_the_card_asks_the_day_after_a_save(client, app_mod):
+    pid, _ = _saved_yesterday(client, app_mod)
+    r = _card(client)
+    assert r["streak"] == 4 and r["shields"] == 0
+    assert r["shield_offer"] == {
+        "day": (_today() - dt.timedelta(days=1)).isoformat(),
+        "state": "saved", "streak": 4}
+
+
+def test_giving_the_shield_back_zeroes_the_streak_and_keeps_the_shield(client, app_mod):
+    pid, _ = _saved_yesterday(client, app_mod)
+    r = _shield(client, pid, "give_back")
+    assert r.status_code == 200, r.text
+    assert r.json()["streak"] == 0 and r.json()["shields"] == 1
+    assert r.json()["shield_offer"]["state"] == "given_back"
+    card = _card(client)
+    assert card["streak"] == 0 and card["shields"] == 1
+    assert card["outcomes7"][-2] == "given_back"
+
+
+def test_undo_puts_the_save_back(client, app_mod):
+    pid, _ = _saved_yesterday(client, app_mod)
+    assert _shield(client, pid, "give_back").status_code == 200
+    r = _shield(client, pid, "undo")
+    assert r.status_code == 200, r.text
+    assert r.json()["streak"] == 4 and r.json()["shields"] == 0
+    assert r.json()["shield_offer"]["state"] == "saved"
+    assert wallet.shield_choices(app_mod._db(), pid) == {}
+
+
+def test_keep_hides_the_question_and_keeps_the_streak(client, app_mod):
+    pid, _ = _saved_yesterday(client, app_mod)
+    r = _shield(client, pid, "keep")
+    assert r.status_code == 200, r.text
+    assert r.json()["shield_offer"] is None
+    card = _card(client)
+    assert card["streak"] == 4 and card["shields"] == 0
+    assert card["shield_offer"] is None
+    # changing their mind later the same day still works
+    assert _shield(client, pid, "give_back").json()["streak"] == 0
+
+
+def test_finishing_today_then_giving_back_starts_the_new_run_today(client, app_mod):
+    pid, cid = _saved_yesterday(client, app_mod)
+    assert client.post(f"/api/chores/{cid}/complete").status_code == 200
+    r = _card(client)
+    assert r["streak"] == 5 and r["shield_offer"]["streak"] == 4
+    after = _shield(client, pid, "give_back").json()
+    assert after["streak"] == 1 and after["shields"] == 1
+
+
+def test_the_question_ends_at_midnight_and_the_choice_stays(client, app_mod, monkeypatch):
+    pid, _ = _saved_yesterday(client, app_mod)
+    yday = (_today() - dt.timedelta(days=1)).isoformat()
+    assert _shield(client, pid, "give_back").status_code == 200
+    tomorrow = _today() + dt.timedelta(days=1)
+    monkeypatch.setattr(app_mod, "_today", lambda: tomorrow)
+    r = _card(client)
+    assert r["shield_offer"] is None and r["shields"] == 1
+    # the old day can no longer change, either way
+    assert _shield(client, pid, "undo", day=yday).status_code == 422
+
+
+def test_a_shield_choice_is_refused_when_nothing_was_saved(client, app_mod):
+    pid, _, _ = _kid_with_history(client, app_mod)
+    _enable(client)
+    assert _shield(client, pid, "give_back").status_code == 409
+    assert _shield(client, pid, "undo").status_code == 409
+
+
+def test_a_shield_choice_is_checked(client, app_mod):
+    pid, _ = _saved_yesterday(client, app_mod)
+    assert _shield(client, pid, "maybe").status_code == 422
+    two_ago = (_today() - dt.timedelta(days=2)).isoformat()
+    assert _shield(client, pid, "give_back", day=two_ago).status_code == 422
+    assert _shield(client, pid + 99, "give_back").status_code == 404
+    assert wallet.shield_choices(app_mod._db(), pid) == {}
+
+
+def test_a_shield_choice_needs_the_wallet_on(client, app_mod):
+    pid, _, _ = _kid_with_history(client, app_mod)
+    assert _shield(client, pid, "give_back").status_code == 409
+
+
+def test_a_corrupt_choice_map_says_wallet_unavailable(client, app_mod, caplog):
+    """A give-back is history: reading a corrupt map as "no choices" would
+    quietly bring an ended run back. The card says so instead, and a tap
+    is refused with a clear reason, never an overwrite."""
+    pid, _ = _saved_yesterday(client, app_mod)
+    assert _shield(client, pid, "give_back").status_code == 200
+    bad = ["not", "a", "map"]
+    fdb.kv_set(app_mod._db(), wallet.SHIELD_CHOICE_KEY, bad)
+    with caplog.at_level(logging.ERROR, logger="family_hub"):
+        assert _card(client) == {"error": True}
+        r = _shield(client, pid, "undo")
+    assert r.status_code == 503
+    assert "choices unreadable" in caplog.text
+    assert fdb.kv_get(app_mod._db(), wallet.SHIELD_CHOICE_KEY) == bad
+
+
+def test_bad_choices_say_wallet_unavailable_never_a_wrong_streak(client, app_mod):
+    """Today's prices need every child's run, so one person's unreadable
+    choices stop pricing and every card says "Wallet unavailable" (the
+    wallet's rule for a pricing failure) rather than show a run that
+    ignores a give-back."""
+    pid, _ = _saved_yesterday(client, app_mod)
+    _mk_person(client, "Bo")
+    fdb.kv_set(app_mod._db(), wallet.SHIELD_CHOICE_KEY, {str(pid): "oops"})
+    people = client.get("/api/hub").json()["people"]
+    assert len(people) == 2
+    assert all(p["reward"] == {"error": True} for p in people)
+
+
+def test_a_saved_choice_whose_card_redraw_fails_still_answers(
+        client, app_mod, monkeypatch, caplog):
+    pid, _ = _saved_yesterday(client, app_mod)
+
+    def boom(*a, **k):
+        raise RuntimeError("redraw failed")
+    monkeypatch.setattr(app_mod, "_reward_block", boom)
+    with caplog.at_level(logging.ERROR, logger="family_hub"):
+        r = _shield(client, pid, "give_back")
+    assert r.status_code == 200 and r.json() == {"saved": True}
+    assert "could not be rebuilt" in caplog.text
+    assert wallet.shield_choices(app_mod._db(), pid) == {
+        (_today() - dt.timedelta(days=1)).isoformat(): "given_back"}
+
+
+def _bonuses(c, pid):
+    return [x for x in fdb.ledger_for(c, pid) if x["kind"] == "bonus"]
+
+
+def test_a_bonus_reached_today_ends_the_question(client, app_mod):
+    """The save carried the run to a milestone today: the bonus pays, the
+    question goes away and a give-back is refused, so a child never keeps
+    both the bonus and the shield. Polling never pays it twice."""
+    pid, cid = _saved_yesterday(client, app_mod)
+    c = app_mod._db()
+    assert client.put("/api/rewards/settings", headers=PIN,
+                      json={"milestones": [[5, 1000]]}).status_code == 200
+    assert client.post(f"/api/chores/{cid}/complete").status_code == 200
+    r = _card(client)
+    assert r["streak"] == 5 and r["bonus_today_cents"] == 1000
+    assert r["shield_offer"] is None
+    assert _shield(client, pid, "give_back").status_code == 409
+    _card(client)
+    assert len(_bonuses(c, pid)) == 1
+    assert _card(client)["shields"] == 0
+
+
+def test_give_back_is_refused_when_the_tick_landed_before_a_redraw(client, app_mod):
+    """The child ticks the last chore and taps Give it back before the wall
+    redraws: the milestone is paid first and the give-back refused."""
+    pid, cid = _saved_yesterday(client, app_mod)
+    c = app_mod._db()
+    assert client.put("/api/rewards/settings", headers=PIN,
+                      json={"milestones": [[5, 1000]]}).status_code == 200
+    _card(client)                         # the card they saw: streak 4, asking
+    assert client.post(f"/api/chores/{cid}/complete").status_code == 200
+    assert _shield(client, pid, "give_back").status_code == 409
+    assert len(_bonuses(c, pid)) == 1
+
+
+def test_give_back_and_undo_never_pay_a_bonus_twice(client, app_mod):
+    """Give back, finish today (a new 1-day run reaches the 1-day bonus),
+    undo, give back again: each run is paid at most once."""
+    pid, cid = _saved_yesterday(client, app_mod)
+    c = app_mod._db()
+    assert client.put("/api/rewards/settings", headers=PIN,
+                      json={"milestones": [[1, 50], [100, 10000]]}).status_code == 200
+    assert _shield(client, pid, "give_back").status_code == 200
+    assert client.post(f"/api/chores/{cid}/complete").status_code == 200
+    r = _card(client)
+    assert r["streak"] == 1 and r["shields"] == 1
+    paid = _bonuses(c, pid)
+    assert [(x["at_streak"], x["run_key"]) for x in paid] == [(1, _today().isoformat())]
+    assert _shield(client, pid, "undo").json()["streak"] == 5
+    assert _shield(client, pid, "give_back").status_code == 200
+    for _ in range(2):
+        _card(client)
+    assert len(_bonuses(c, pid)) == 1
+    assert _card(client)["wallet_cents"] == r["wallet_cents"]
+
+
+def test_pay_level_follows_the_streak_after_a_give_back(client, app_mod):
+    pid, _ = _saved_yesterday(client, app_mod)
+    assert client.put("/api/rewards/settings", headers=PIN,
+                      json={"levels_on": True, "levels": [[3, 50]]}).status_code == 200
+    assert _card(client)["rate_cents"] == 50
+    after = _shield(client, pid, "give_back").json()
+    assert after["rate_cents"] == 30
+    assert after["next_level"] == {"at": 3, "cents": 50}
+
+
+def test_a_streak_only_child_can_give_back_with_no_money(client, app_mod):
+    pid, cid = _saved_yesterday(client, app_mod)
+    assert client.put(f"/api/rewards/people/{pid}/earns", headers=PIN,
+                      json={"earns": False}).status_code == 200
+    r = _shield(client, pid, "give_back")
+    assert r.status_code == 200 and r.json()["streak"] == 0
+    client.post(f"/api/chores/{cid}/complete")
+    _card(client)
+    assert _bonuses(app_mod._db(), pid) == []
+
+
+def test_answers_that_no_longer_fit_are_refused(client, app_mod):
+    pid, _ = _saved_yesterday(client, app_mod)
+    assert _shield(client, pid, "give_back").status_code == 200
+    # a second screen still showing the question
+    assert _shield(client, pid, "give_back").status_code == 409
+    assert _shield(client, pid, "keep").status_code == 409
+    assert _shield(client, pid, "undo").status_code == 200
+    assert _shield(client, pid, "keep").status_code == 200
+    assert _shield(client, pid, "undo").status_code == 409
+    assert _shield(client, pid, "give_back", day="not-a-day").status_code == 422
+    tomorrow = (_today() + dt.timedelta(days=1)).isoformat()
+    assert _shield(client, pid, "give_back", day=tomorrow).status_code == 422
+
+
+def test_turning_shields_off_keeps_a_given_back_day(client, app_mod):
+    pid, _ = _saved_yesterday(client, app_mod)
+    assert _shield(client, pid, "give_back").status_code == 200
+    assert client.put("/api/rewards/settings", headers=PIN,
+                      json={"shields_on": False}).status_code == 200
+    r = _card(client)
+    assert r["streak"] == 0 and r["outcomes7"][-2] == "given_back"
+
+
 def test_pricing_failure_does_not_freeze_today_unpaid(client, app_mod, monkeypatch):
     pid, cid, _ = _kid_with_history(client, app_mod)
     _enable(client)

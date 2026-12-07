@@ -8,7 +8,10 @@ moves toward a goal as fast as one with chores every day:
 - **away** / **unserved**: the child was away, or the wall never served the
   day (an outage). Neither counts nor breaks;
 - **saved**: a miss that spent a shield. Doesn't count, doesn't break;
-- **missed**: a miss with no shield. The run ends;
+- **given back**: a saved day the child chose not to save, the day after
+  (``given_back``). The run ends and the shield stays held for later;
+- **missed**: a miss with no shield. The run ends. A miss with no streak to
+  save (0 days) is missed too, and any shield held stays held;
 - **open**: today, not finished yet. Not judged until it ends.
 
 Only rows frozen with kind 'house' count. 'personal' (a personal goal) and
@@ -20,6 +23,11 @@ Shields: one for every ``shield_every`` kept days in the run, holding at most
 day after it with shields on and room under the cap, and once spent it is
 gone.
 
+A child may give a saved day's shield back (owner, 2026-12-07: a shield
+spent on a 2-day streak was not worth it to them). The shield is spent
+automatically, so a child who never looks never loses a long run; the day
+after, they can choose to start over instead and keep the shield.
+
 Money is integer cents. The streak reward is one of two styles or both:
 milestone bonuses (``milestones``: [[days, cents], ...], repeating every cycle
 of the largest day count) and higher pay per chore (``levels``: [[days,
@@ -30,8 +38,8 @@ from __future__ import annotations
 import datetime as dt
 from dataclasses import dataclass, field
 
-KEPT, SAVED, MISSED, AWAY, UNSERVED, OPEN = (
-    "kept", "saved", "missed", "away", "unserved", "open")
+KEPT, SAVED, GIVEN_BACK, MISSED, AWAY, UNSERVED, OPEN = (
+    "kept", "saved", "given_back", "missed", "away", "unserved", "open")
 
 
 @dataclass(frozen=True)
@@ -51,7 +59,8 @@ def run_state(rows_by_date: dict, done: set, *, start: dt.date, today: dt.date,
               seed_key: str | None = None, shield_every: int = 20,
               shield_max: int = 2, shields_on: bool = True,
               shield_rules: list | None = None,
-              gift_day: str | None = None) -> Run:
+              gift_day: str | None = None,
+              given_back: frozenset | set = frozenset()) -> Run:
     """Walk ``start`` .. ``today`` and return the run as of today.
 
     ``rows_by_date`` maps 'YYYY-MM-DD' -> the child's frozen rows that day
@@ -66,7 +75,12 @@ def run_state(rows_by_date: dict, done: set, *, start: dt.date, today: dt.date,
 
     ``gift_day`` ('YYYY-MM-DD' or None) is the person's one free shield: it
     is added once, on the first day on or after it with shields on and
-    room under the cap (it never pushes past the cap, and never vanishes)."""
+    room under the cap (it never pushes past the cap, and never vanishes).
+
+    ``given_back`` holds the days whose shield the child gave back: a miss
+    on one of them ends the run as a miss does, but the shields held stay
+    held. A day in it that was kept, or had no shield to give, is judged as
+    usual."""
     rules = sorted(shield_rules or [(start.isoformat(), shields_on,
                                      shield_every, shield_max)])
 
@@ -109,6 +123,16 @@ def run_state(rows_by_date: dict, done: set, *, start: dt.date, today: dt.date,
             run_key = run_key or ds
             if on and kept_in_run % every == 0 and shields < cap:
                 shields += 1
+        elif streak == 0:
+            # nothing to save: a shield is never spent on a 0-day streak,
+            # and the shields held stay held
+            outcomes[ds] = MISSED
+            kept_in_run = 0
+            run_key = None
+        elif on and shields and ds in given_back:
+            outcomes[ds] = GIVEN_BACK
+            streak = kept_in_run = 0
+            run_key = None
         elif on and shields:
             outcomes[ds] = SAVED
             shields -= 1

@@ -359,3 +359,66 @@ def test_free_shield_given_on_an_away_day_is_kept():
 def test_no_gift_day_means_no_free_shield():
     assert _run("kkkk").shields == 0
     assert _run("kkmk").streak == 1           # the miss ends the run
+
+
+# Giving a shield back (owner, 2026-12-07: a shield spent on a 2-day streak
+# wasn't worth it to the child). The shield is still spent automatically;
+# a day the child gave back ends the run and keeps the shield for later.
+
+def _ds(i):
+    return (D0 + dt.timedelta(days=i)).isoformat()
+
+
+def test_a_given_back_day_ends_the_run_and_keeps_the_shield():
+    r = _run("kkm" + "k", gift_day=D0.isoformat(), given_back={_ds(2)})
+    assert r.outcomes[_ds(2)] == "given_back"
+    assert r.streak == 1 and r.shields == 1
+    assert r.run_key == _ds(3)              # a new run starts after it
+
+
+def test_without_giving_back_the_same_day_is_saved():
+    r = _run("kkm" + "k", gift_day=D0.isoformat())
+    assert r.outcomes[_ds(2)] == "saved"
+    assert r.streak == 3 and r.shields == 0
+
+
+def test_the_kept_shield_saves_a_later_miss():
+    r = _run("kkm" + "kkm" + "k", gift_day=D0.isoformat(), given_back={_ds(2)})
+    assert r.outcomes[_ds(5)] == "saved"
+    assert r.streak == 3 and r.shields == 0
+
+
+def test_an_earned_shield_given_back_stays_held():
+    r = _run("k" * 20 + "m" + "k", given_back={_ds(20)})
+    assert r.outcomes[_ds(20)] == "given_back"
+    assert r.streak == 1 and r.shields == 1
+
+
+def test_giving_back_a_day_that_needed_no_shield_changes_nothing():
+    # kept, or no shield held: judged as usual
+    assert _run("kkk", given_back={_ds(1)}).streak == 3
+    r = _run("kkm" + "k", given_back={_ds(2)})
+    assert r.outcomes[_ds(2)] == "missed" and r.streak == 1 and r.shields == 0
+
+
+def test_giving_back_while_shields_are_off_is_a_plain_miss():
+    rules = [(D0.isoformat(), False, 20, 2)]
+    r = _run("kkm" + "k", gift_day=D0.isoformat(), given_back={_ds(2)},
+             shield_rules=rules)
+    assert r.outcomes[_ds(2)] == "missed" and r.streak == 1
+
+
+def test_a_shield_is_never_spent_on_a_zero_day_streak():
+    # the gift lands on day 0, which is missed: nothing to save, so the
+    # miss is a plain miss and the shield is still there for the next one
+    r = _run("m" + "kk", gift_day=D0.isoformat())
+    assert r.outcomes[_ds(0)] == "missed"
+    assert r.streak == 2 and r.shields == 1
+    r = _run("m" + "km" + "k", gift_day=D0.isoformat())
+    assert r.outcomes[_ds(2)] == "saved" and r.streak == 2 and r.shields == 0
+
+
+def test_a_zero_day_miss_after_a_give_back_keeps_the_shield():
+    r = _run("kkm" + "m" + "kk", gift_day=D0.isoformat(), given_back={_ds(2)})
+    assert r.outcomes[_ds(3)] == "missed"
+    assert r.streak == 2 and r.shields == 1

@@ -560,6 +560,32 @@ date with shields on and room under the cap (until then it waits); after
 that it is held or spent like any earned shield, and a reset never returns
 it.
 
+A shield can be given back (the owner, 2026-12-07, after one was spent on a
+child's 2-day streak). A miss still spends a shield by itself, so a child
+who never looks never loses a long run. The day after a saved day, the
+card's `reward.shield_offer` (`{day, state: 'saved', streak}`) draws one
+line under the card head: **Keep it** or **Give it back**. kv
+`rewards.shield_choice` maps person id to `{day: 'kept' | 'given_back'}`
+(`wallet.set_shield_choice`, one IMMEDIATE transaction).
+`rewards.run_state(given_back=...)` judges a given-back day `given_back`:
+the run ends (streak 0, a new run key) and the shields held stay held.
+After a give-back the offer reads `state: 'given_back'` with an Undo. `POST
+/api/rewards/shield/{pid}` (`{day, choice: keep | give_back | undo}`)
+accepts only yesterday, so the choice closes at midnight and an older run
+is never rewritten; it needs no PIN, because the choice only ever costs the
+child's own streak and pays nothing (a bonus already paid on the run stays
+paid; a run that comes back with Undo cannot pay a milestone twice, since
+bonuses are keyed by run and streak length). Once a streak bonus is paid
+today on the saved run, the save has paid off: the question goes away and
+a give-back is refused, so a child can't keep both the bonus and the
+shield. Chores already ticked today keep the pay they were ticked at (the
+settled-row rule), even if a give-back lowers the streak's pay level. A
+corrupt choice map raises: the card says "Wallet unavailable" and a tap is
+refused (503), because reading it as "no choices" would quietly bring an
+ended run back. A miss on a 0-day streak is
+a plain miss that spends nothing and keeps any shield held (there is no
+run to save).
+
 A done chore is settled. `app._price_rows` stamps every row it prices with
 `earner` (who it pays if done now). When today is re-priced, a ticked row
 whose frozen copy has an `earner` keeps that row's `earner`, `kind` and

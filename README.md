@@ -100,6 +100,10 @@ at one URL.
   calendar days, so a light schedule moves as fast as a full one, and shields
   let one missed day pass without starting over. Everyone gets one free
   shield to start (once; a reset doesn't bring it back), then earns more.
+  A missed day uses a shield by itself, and the next day the card asks:
+  **Keep it**, or **Give it back** to start over at 0 and save the shield
+  for a longer streak (with an Undo until midnight). A shield is never
+  used on a streak of 0.
   Personal goals (reading, vitamins) stay on the card without earning. Settings shows the projected
   cost per week, month and year before you save, and keeps each child's
   payouts. Under each wallet it sums up what came in since the last payout
@@ -556,7 +560,10 @@ sums each wallet since its last payout; its total is the balance itself. With th
 wallet on, yesterday can be fixed until a morning cutoff (default 9:00) and
 anything older needs the parent PIN. Turning the wallet on keeps everyone's
 current streak, starts every wallet at $0 and gives each person one free
-shield (someone added later gets theirs the day the wall first shows them). Turning a person's **Earns
+shield (someone added later gets theirs the day the wall first shows them). The day after a shield
+saves a run, that card asks whether to keep the save or give the shield back
+(streak to 0, shield kept); the choice is open until midnight, needs no PIN
+and never pays anything. Turning a person's **Earns
 money** off never rewrites the past: each row is frozen with whether it
 earned, so chores already done keep their pay and the unpaid balance stays
 in Settings until it is paid. Their run keeps counting (shields and the

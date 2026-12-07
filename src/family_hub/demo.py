@@ -51,7 +51,8 @@ _SEEDED_TABLES = ("completions", "occurrence_log", "served_days", "ledger",
 # The chore wallet's kv keys the demo writes (its PIN, settings, launch).
 _SEEDED_KV = ("calendar_status", "calendar_colors", "rewards.pin",
               "rewards.pin_lock", "rewards.settings", "rewards.launch",
-              "rewards.shield_rules", "rewards.ms_floor", "rewards.free_shield")
+              "rewards.shield_rules", "rewards.ms_floor", "rewards.free_shield",
+              "rewards.shield_choice")
 # The demo's parent PIN, so anyone trying the demo can open every money
 # setting. Printed in the README's demo section; never a real wall's PIN.
 DEMO_PIN = "1234"
@@ -180,8 +181,10 @@ def seed_demo(conn, today: dt.date) -> None:
     # day reads "partial" and the week strip looks like a real household's.
     def completed_for(i: int) -> set[int]:
         done: set[int] = set()
-        # Ava: all four on days 1..3, three of four on days 4..6 (dog skipped).
-        if i <= 3:
+        # Ava: all four on days 2..3, three of four on days 1 and 4..6 (dog
+        # skipped). Yesterday's miss spends her free shield, so her card asks
+        # whether to keep the save or give the shield back.
+        if 2 <= i <= 3:
             done |= {ava_laundry, ava_cage, ava_workout, ava_dog}
         else:
             done |= {ava_laundry, ava_cage, ava_workout}
@@ -233,9 +236,10 @@ def seed_demo(conn, today: dt.date) -> None:
 
 def _seed_wallet(conn, today: dt.date, seeds: dict) -> None:
     """Turn the chore wallet on for the demo, two days ago, with carried-over
-    streaks: Ava is part way to 100 (45, +2 kept days = 47), Ruby reached 100
-    yesterday so the first serve pays her $100 today, and Milo's 12 is paused
-    while he is away. The two days since launch pay 30 cents a house chore."""
+    streaks: Ava is part way to 100 (45, +1 kept day = 46, then yesterday's
+    miss saved by her free shield), Ruby reached 100 yesterday so the first
+    serve pays her $100 today, and Milo's 12 is paused while he is away.
+    The two days since launch pay 30 cents a house chore."""
     from . import parent_pin, wallet
     launch = today - dt.timedelta(days=2)
     for i in range(1, 7):
