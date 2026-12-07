@@ -6,4 +6,3 @@
 
 - A shield is no longer used up on a streak of 0 days. There is nothing to save, so the shield stays for the next time.
 - If a streak bonus is paid on a saved streak, the shield can't be given back that day, so nobody keeps both. If the wall can't read the saved answers, the card says the wallet is unavailable instead of showing the wrong streak.
-- The shield question on a card reads on one line with its buttons underneath, instead of a squeezed column.
