@@ -1260,6 +1260,27 @@ body {
   100% { opacity: 0; transform: translateY(-22px); }
 }
 .card-bonus { box-shadow: 0 0 0 2px var(--warn), 0 0 28px color-mix(in srgb, var(--warn) 45%, transparent); }
+/* The day after a shield saved a run: keep the save, or give the shield
+   back and start over. One quiet line in the shield's warm hue, under the
+   card head; it is gone at midnight. Buttons are 44px tap targets. */
+.shield-offer {
+  display: flex; align-items: center; gap: 8px;
+  margin: 2px 0 4px; padding: 0 4px 0 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  font-size: 14px; color: var(--ink);
+}
+.shield-offer .shield { flex: none; }
+.shield-offer-text { flex: 1; min-width: 0; }
+.shield-offer-back .shield-offer-text { color: var(--dim); }
+.shield-btn {
+  flex: none; min-height: 44px; padding: 0 12px;
+  border: 0; border-radius: 8px; background: none;
+  font: inherit; font-weight: 600; color: var(--ink);
+  cursor: pointer;
+}
+.shield-btn-keep { color: var(--warn); }
+.shield-btn-quiet { color: var(--dim); }
 
 .chore-row {
   display: flex; align-items: center; gap: 12px;

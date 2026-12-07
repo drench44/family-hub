@@ -950,6 +950,60 @@ test('toggleChore shows NO toast when the write succeeds', async () => {
   assert.equal(document.getElementById('toast'), null, 'no toast on a good save');
 });
 
+test('shieldChoice posts the answer, refreshes, and toasts only on a refusal', async () => {
+  const { document, sandbox } = newHub();
+  const sent = [];
+  let polls = 0;
+  sandbox.j = async (url, opts) => { sent.push([url, JSON.parse(opts.body)]); return {}; };
+  sandbox.poll = async () => { polls += 1; };
+
+  await sandbox.shieldChoice('3', '2026-12-06', 'give_back');
+
+  assert.deepEqual(sent, [['/api/rewards/shield/3', { day: '2026-12-06', choice: 'give_back' }]]);
+  assert.equal(polls, 1, 'the card repaints from the server');
+  assert.equal(document.getElementById('toast'), null, 'no toast on a good answer');
+
+  sandbox.j = async () => { const e = new Error('ended'); e.status = 422; throw e; };
+  await sandbox.shieldChoice('3', '2026-12-06', 'undo');
+  assert.match(document.getElementById('toast').textContent, /day has ended/);
+  assert.equal(polls, 2, 'a refusal still repaints the card as it stands');
+});
+
+test('shieldChoice sends one answer per card at a time', async () => {
+  const { sandbox } = newHub();
+  let calls = 0;
+  let release;
+  // the first answer hangs until released; later ones come back at once
+  sandbox.j = () => { calls += 1; return calls === 1 ? new Promise((r) => { release = r; }) : Promise.resolve({}); };
+  sandbox.poll = async () => {};
+  const first = sandbox.shieldChoice('3', '2026-12-06', 'give_back');
+  await sandbox.shieldChoice('3', '2026-12-06', 'keep');   // a double tap
+  assert.equal(calls, 1);
+  release({});
+  await first;
+  await sandbox.shieldChoice('3', '2026-12-06', 'undo');   // the next tap goes
+  assert.equal(calls, 2);
+});
+
+test('a card with a saved day draws the shield line, and a tap answers it', async () => {
+  const { sandbox } = newHub();
+  const html = sandbox.personCardHtml({
+    person: { id: 3, name: 'Ava', color: '#4a8' }, chores: [], week: ['done', 'done', 'done', 'done', 'done', 'none', 'none'],
+    reward: { streak: 2, goal: 100, shields: 0, shield_max: 2, wallet_cents: 0, earns: true,
+      outcomes7: ['kept', 'kept', 'kept', 'kept', 'kept', 'saved', 'open'],
+      shield_offer: { day: '2026-12-06', state: 'saved', streak: 2 } },
+  });
+  assert.match(html, /class="shield-offer"/);
+  const past = sandbox.personCardHtml({
+    person: { id: 3, name: 'Ava', color: '#4a8' }, chores: [], week: [],
+    reward: { streak: 2, shield_offer: { day: '2026-12-06', state: 'saved', streak: 2 } },
+  }, { readonly: true });
+  assert.doesNotMatch(past, /shield-offer/, 'a past day only looks');
+  // the wall's one click listener routes a shield button to shieldChoice
+  // with the button's own person, day and answer
+  assert.match(hubSrc, /closest\('\[data-shield-choice\]'\)[\s\S]{0,160}shieldChoice\(d\.shieldPid, d\.shieldDay, d\.shieldChoice\)/);
+});
+
 test('renderCalendar maps event title/time/all-day into the calendar DOM', () => {
   const { document, sandbox } = newHub();
   const data = {
