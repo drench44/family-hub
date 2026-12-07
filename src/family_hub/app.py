@@ -1561,7 +1561,25 @@ def _reward_block(c, pid: int, today: dt.date, settings: dict, launch: dict,
         "next_level": {"at": nl[0], "cents": nl[1]} if nl else None,
         "bonus_today_cents": bonus_today,
         "outcomes7": [run.outcomes.get(ds, "before") for ds in days],
+        "shield_offer": _shield_offer(c, pid, run, today, kept_today),
     }
+
+
+def _shield_offer(c, pid: int, run, today: dt.date, kept_today: bool) -> dict | None:
+    """The day after a shield saved a run, the card asks whether to keep
+    the save or give the shield back and start over (owner, 2026-12-07).
+    None when there is nothing to ask: yesterday was not saved, or the
+    child already chose to keep it. A day given back stays offered with an
+    Undo until midnight. ``streak`` is the run the shield saved (today's
+    kept day not counted)."""
+    day = (today - dt.timedelta(days=1)).isoformat()
+    out = run.outcomes.get(day)
+    if out == rewards.GIVEN_BACK:
+        return {"day": day, "state": "given_back"}
+    if out == rewards.SAVED and wallet.shield_choices(c, pid).get(day) != wallet.KEEP:
+        return {"day": day, "state": "saved",
+                "streak": run.streak - (1 if kept_today else 0)}
+    return None
 
 
 def _add_rewards(c, plan: list, rows: list, today: dt.date,
@@ -2464,6 +2482,45 @@ def rewards_enable(request: Request):
                  for e in plan}
         wallet.launch(c, _today(), reward_settings(c), seeds)
     return _rewards_state(c)
+
+
+class ShieldChoiceBody(BaseModel):
+    day: str
+    choice: str          # 'keep' | 'give_back' | 'undo'
+
+
+@app.post("/api/rewards/shield/{pid}")
+def rewards_shield_choice(pid: int, body: ShieldChoiceBody):
+    """A child's answer about yesterday's saved day, on the wall. 'keep'
+    leaves the save and hides the question; 'give_back' ends the run and
+    keeps the shield; 'undo' takes a give-back back. Only yesterday, and
+    only until midnight, so an old run can never be rewritten. No parent
+    PIN: the choice only ever costs the child's own streak, never pays.
+
+    Answers with the card's fresh wallet block, so the wall can redraw."""
+    c = _db()
+    if not rewards_active(c):
+        raise HTTPException(409, "the chore wallet is not on")
+    if not any(p["id"] == pid for p in fdb.list_people(c)):
+        raise HTTPException(404, "no such person")
+    today = _today()
+    if body.day != (today - dt.timedelta(days=1)).isoformat():
+        raise HTTPException(422, "only yesterday's save can be changed, until midnight")
+    settings, launch = reward_settings(c), fdb.kv_get(c, wallet.LAUNCH_KEY)
+    away = _wallet_away(c, launch["day"], today).get(pid, set())
+    out = wallet.person_run(c, pid, today, settings, launch, away).outcomes.get(body.day)
+    if body.choice == "undo":
+        if out != rewards.GIVEN_BACK:
+            raise HTTPException(409, "that day's shield was not given back")
+        wallet.set_shield_choice(c, pid, body.day, None)
+    elif body.choice in ("keep", "give_back"):
+        if out != rewards.SAVED:
+            raise HTTPException(409, "no shield saved that day")
+        wallet.set_shield_choice(c, pid, body.day, wallet.KEEP if body.choice == "keep"
+                                 else wallet.GIVE_BACK)
+    else:
+        raise HTTPException(422, "choice must be keep, give_back or undo")
+    return _reward_block(c, pid, today, settings, launch, away)
 
 
 @app.post("/api/rewards/payout/{pid}")

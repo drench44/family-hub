@@ -63,7 +63,8 @@ def test_demo_hub_seeds_the_sample_family(demo_client):
     assert {"Laundry", "Clean rabbit cage", "Workout", "Brush the dog",
             "Feed the fish"} <= titles
     assert ava["done_count"] == 3 and ava["total"] == 5
-    assert ava["streak"] >= 1 and len(ava["week"]) == 7
+    # her plain streak broke yesterday; the wallet run (a shield saved it) goes on
+    assert ava["reward"]["streak"] >= 1 and len(ava["week"]) == 7
     covering = next(c for c in ava["chores"] if c["title"] == "Feed the fish")
     assert covering["covering_for"] == milo["person"]["id"]
     # Milo's own two chores are scheduled off today AND he's away, so his card
@@ -519,12 +520,16 @@ def test_demo_refresh_button_sync_is_a_noop(demo_client, demo_app, monkeypatch):
 
 def test_demo_payload_has_rewards(demo_client):
     """The demo wall shows the chore wallet on: a child part way to the
-    $100, one who reached 100 yesterday and is paid today, a personal goal,
-    and an away child whose streak is paused."""
+    $100 whose shield saved yesterday (so the card asks to keep it or give
+    it back), one who reached 100 yesterday and is paid today, a personal
+    goal, and an away child whose streak is paused."""
     hub = demo_client.get("/api/hub").json()
     by = {p["person"]["name"]: p for p in hub["people"]}
     ava, ruby, milo = by["Ava"]["reward"], by["Ruby"]["reward"], by["Milo"]["reward"]
-    assert ava["streak"] == 47 and ava["goal"] == 100 and ava["wallet_cents"] > 0
+    assert ava["streak"] == 46 and ava["goal"] == 100 and ava["wallet_cents"] > 0
+    assert ava["outcomes7"][-2] == "saved" and ava["shields"] == 0
+    assert ava["shield_offer"]["state"] == "saved" and ava["shield_offer"]["streak"] == 46
+    assert ruby["shield_offer"] is None and milo["shield_offer"] is None
     workout = next(c for c in by["Ava"]["chores"] if c["title"] == "Workout")
     assert workout["kind"] == "personal" and workout["cents"] == 0
     assert ruby["streak"] == 100 and ruby["bonus_today_cents"] == 10000

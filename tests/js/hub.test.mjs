@@ -1818,6 +1818,38 @@ test('walletLineHtml: the wallet and what comes next', () => {
   assert.equal(sandbox.walletLineHtml(undefined), '');
 });
 
+test('shieldOfferHtml: keep or give back the day after a save, then Undo', () => {
+  const saved = { ...R, shield_offer: { day: '2026-12-06', state: 'saved', streak: 2 } };
+  const h = sandbox.shieldOfferHtml(saved, 3);
+  assert.match(h, /A shield saved your 2-day streak yesterday\./);
+  assert.match(h, /data-shield-choice="keep" data-shield-pid="3" data-shield-day="2026-12-06"/);
+  assert.match(h, /data-shield-choice="give_back"/);
+  assert.match(h, />Keep it</);
+  assert.match(h, />Give it back</);
+  assert.doesNotMatch(h, /undo/);
+  const back = sandbox.shieldOfferHtml({ ...R, shield_offer: { day: '2026-12-06', state: 'given_back' } }, 3);
+  assert.match(back, /Started over at 0\. Shield kept for later\./);
+  assert.match(back, /data-shield-choice="undo"/);
+  assert.doesNotMatch(back, /give_back|"keep"/);
+  // nothing to ask, a wallet error, a past day or edit mode: no line
+  assert.equal(sandbox.shieldOfferHtml(R, 3), '');
+  assert.equal(sandbox.shieldOfferHtml({ error: true }, 3), '');
+  assert.equal(sandbox.shieldOfferHtml(undefined, 3), '');
+  assert.equal(sandbox.shieldOfferHtml(saved, 3, { readonly: true }), '');
+  assert.equal(sandbox.shieldOfferHtml(saved, 3, { editing: true }), '');
+  assert.equal(sandbox.shieldOfferHtml({ ...R, shield_offer: { day: 'x', state: 'odd' } }, 3), '');
+  // the day is escaped into the attribute, never raw markup
+  const evil = sandbox.shieldOfferHtml({ ...R, shield_offer: { day: '"><b>', state: 'saved', streak: 1 } }, 3);
+  assert.doesNotMatch(evil, /<b>/);
+});
+
+test('shieldChoiceMessage: an ended day, a stale card, or no answer', () => {
+  assert.match(sandbox.shieldChoiceMessage({ status: 422 }), /day has ended/);
+  assert.match(sandbox.shieldChoiceMessage({ status: 409 }), /changed already/);
+  assert.match(sandbox.shieldChoiceMessage(new Error('timeout')), /didn’t answer/);
+  assert.match(sandbox.shieldChoiceMessage(null), /didn’t answer/);
+});
+
 test('choreMoneyHtml: what a row pays, a personal goal tag, or nothing', () => {
   assert.match(sandbox.choreMoneyHtml({ kind: 'house', cents: 30 }), /\+30¢/);
   assert.match(sandbox.choreMoneyHtml({ kind: 'personal', cents: 0 }), /personal goal/);
