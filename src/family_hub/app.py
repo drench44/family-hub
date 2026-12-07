@@ -1571,12 +1571,14 @@ def _shield_offer(c, pid: int, run, today: dt.date, kept_today: bool) -> dict | 
     None when there is nothing to ask: yesterday was not saved, or the
     child already chose to keep it. A day given back stays offered with an
     Undo until midnight. ``streak`` is the run the shield saved (today's
-    kept day not counted)."""
+    kept day not counted). Once a streak bonus is paid today on the saved
+    run, the save has paid off and the question goes away."""
     day = (today - dt.timedelta(days=1)).isoformat()
     out = run.outcomes.get(day)
     if out == rewards.GIVEN_BACK:
         return {"day": day, "state": "given_back"}
-    if out == rewards.SAVED and wallet.shield_choices(c, pid).get(day) != wallet.KEEP:
+    if (out == rewards.SAVED and wallet.shield_choices(c, pid).get(day) != wallet.KEEP
+            and not wallet.bonus_paid_today(c, pid, run.run_key, today)):
         return {"day": day, "state": "saved",
                 "streak": run.streak - (1 if kept_today else 0)}
     return None
@@ -2506,21 +2508,39 @@ def rewards_shield_choice(pid: int, body: ShieldChoiceBody):
     today = _today()
     if body.day != (today - dt.timedelta(days=1)).isoformat():
         raise HTTPException(422, "only yesterday's save can be changed, until midnight")
+    if body.choice not in ("keep", "give_back", "undo"):
+        raise HTTPException(422, "choice must be keep, give_back or undo")
     settings, launch = reward_settings(c), fdb.kv_get(c, wallet.LAUNCH_KEY)
     away = _wallet_away(c, launch["day"], today).get(pid, set())
-    out = wallet.person_run(c, pid, today, settings, launch, away).outcomes.get(body.day)
-    if body.choice == "undo":
-        if out != rewards.GIVEN_BACK:
+    try:
+        run = wallet.person_run(c, pid, today, settings, launch, away)
+        out = run.outcomes.get(body.day)
+        if body.choice == "undo" and out != rewards.GIVEN_BACK:
             raise HTTPException(409, "that day's shield was not given back")
-        wallet.set_shield_choice(c, pid, body.day, None)
-    elif body.choice in ("keep", "give_back"):
-        if out != rewards.SAVED:
+        if body.choice != "undo" and out != rewards.SAVED:
             raise HTTPException(409, "no shield saved that day")
-        wallet.set_shield_choice(c, pid, body.day, wallet.KEEP if body.choice == "keep"
-                                 else wallet.GIVE_BACK)
-    else:
-        raise HTTPException(422, "choice must be keep, give_back or undo")
-    return _reward_block(c, pid, today, settings, launch, away)
+        if body.choice == "give_back":
+            # a milestone today's tick reached is paid first (the wall may
+            # not have redrawn since); then the save has paid off
+            wallet.award(c, pid, run, settings, today)
+            if wallet.bonus_paid_today(c, pid, run.run_key, today):
+                raise HTTPException(409, "a streak bonus was paid on this streak today")
+        wallet.set_shield_choice(c, pid, body.day, {
+            "undo": None, "keep": wallet.KEEP, "give_back": wallet.GIVE_BACK}[body.choice])
+    except ValueError:
+        # the stored choices are unreadable: the card already says "Wallet
+        # unavailable"; say the same here rather than "the hub didn't answer"
+        log.error("shield choice for person %s refused: choices unreadable",
+                  pid, exc_info=True)
+        raise HTTPException(503, "the wallet can't be read right now")
+    try:
+        return _reward_block(c, pid, today, settings, launch, away)
+    except Exception:
+        # the choice is saved; only the redraw failed, and the wall's next
+        # poll shows the card as it stands
+        log.error("shield choice saved for person %s, but its card could not "
+                  "be rebuilt", pid, exc_info=True)
+        return {"saved": True}
 
 
 @app.post("/api/rewards/payout/{pid}")

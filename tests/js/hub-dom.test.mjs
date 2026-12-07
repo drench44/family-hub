@@ -983,6 +983,11 @@ test('shieldChoice sends one answer per card at a time', async () => {
   await first;
   await sandbox.shieldChoice('3', '2026-12-06', 'undo');   // the next tap goes
   assert.equal(calls, 2);
+  // a number and its string name the same card
+  const held = sandbox.shieldChoice(4, '2026-12-06', 'give_back');
+  await sandbox.shieldChoice('4', '2026-12-06', 'keep');
+  await held;
+  assert.equal(calls, 3);
 });
 
 test('a card with a saved day draws the shield line, and a tap answers it', async () => {

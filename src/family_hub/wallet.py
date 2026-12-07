@@ -150,20 +150,28 @@ def free_shield_day(conn, pid: int) -> str | None:
 
 def shield_choices(conn, pid: int) -> dict:
     """This person's answers about saved days: {'YYYY-MM-DD': 'kept' |
-    'given_back'}. Stored as {person id: {day: choice}}. A corrupt map is
-    logged and read as no choices (every save stands, the safe default), so
-    one bad value never hides the wallet."""
-    try:
-        choices = fdb.kv_get(conn, SHIELD_CHOICE_KEY) or {}
-        if not isinstance(choices, dict):
-            raise ValueError(f"{SHIELD_CHOICE_KEY} is not a map: {choices!r:.80}")
-        mine = choices.get(str(pid)) or {}
-        if not isinstance(mine, dict):
-            raise ValueError(f"{SHIELD_CHOICE_KEY}[{pid}] is not a map: {mine!r:.80}")
-        return mine
-    except ValueError:
-        log.error("shield choices unreadable; every save stands", exc_info=True)
-        return {}
+    'given_back'}. Stored as {person id: {day: choice}}. A corrupt map
+    raises ValueError: a give-back is history, so reading it as "no
+    choices" would quietly bring an ended run back (and could pay a bonus
+    on it). The card says "Wallet unavailable" instead, like any other
+    wallet failure."""
+    choices = fdb.kv_get(conn, SHIELD_CHOICE_KEY) or {}
+    if not isinstance(choices, dict):
+        raise ValueError(f"{SHIELD_CHOICE_KEY} is not a map: {choices!r:.80}")
+    mine = choices.get(str(pid)) or {}
+    if not isinstance(mine, dict):
+        raise ValueError(f"{SHIELD_CHOICE_KEY}[{pid}] is not a map: {mine!r:.80}")
+    return mine
+
+
+def bonus_paid_today(conn, pid: int, run_key: str | None, today: dt.date) -> bool:
+    """A streak bonus was paid today on this run. Then yesterday's save has
+    already paid off, so its shield can no longer be given back (a child
+    would keep both the bonus and the shield)."""
+    ts = today.isoformat()
+    return bool(run_key) and any(
+        r["kind"] == "bonus" and r["run_key"] == run_key and r["day"] == ts
+        for r in fdb.ledger_for(conn, pid))
 
 
 def given_back_days(conn, pid: int) -> set:
