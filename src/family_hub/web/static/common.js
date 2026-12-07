@@ -1865,17 +1865,19 @@ function shieldOfferHtml(r, pid, opts = {}) {
   if (o.state === 'given_back') {
     return `<div class="shield-offer shield-offer-back">${SHIELD_SVG(true)}`
       + `<span class="shield-offer-text">Started over at 0. Shield kept for later.</span>`
+      + `<span class="shield-offer-acts">`
       + btn('undo', 'Undo', 'shield-btn-quiet', 'Put the save back and keep the streak')
-      + `</div>`;
+      + `</span></div>`;
   }
   if (o.state !== 'saved') return '';
   const n = Math.max(0, Number(o.streak) || 0);
   return `<div class="shield-offer">${SHIELD_SVG(true)}`
     + `<span class="shield-offer-text">A shield saved your ${n}-day streak yesterday.</span>`
+    + `<span class="shield-offer-acts">`
     + btn('keep', 'Keep it', 'shield-btn-keep', 'Keep the streak going')
     + btn('give_back', 'Give it back', 'shield-btn-quiet',
       'Start over at 0 and keep the shield for a longer streak')
-    + `</div>`;
+    + `</span></div>`;
 }
 
 /* The toast for a refused shield answer. A 422 is a day that has ended
