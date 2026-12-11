@@ -109,7 +109,9 @@ at one URL.
   payouts. Under each wallet it sums up what came in since the last payout
   ("Since Nov 26: 12 chores, $3.60. Streak 47 days."); tapping Paid zeroes
   the wallet and starts that summary over, so there is nothing else to
-  reset. Each person has an **Earns money** switch (on by default): off is
+  reset. Paid is also one tap from the wall: tap the wallet on a card to see
+  what it's for and mark it paid (the parent PIN still applies).
+  Each person has an **Earns money** switch (on by default): off is
   streak only, for someone who keeps a streak but isn't paid. Their card
   shows the streak and shields with no wallet, their chores add nothing, no
   streak bonus pays, and they drop out of the projected cost. An optional
