@@ -890,12 +890,18 @@ def _log_values(date: str, r: dict) -> tuple:
             0 if r.get("earning", 1) in (0, False) else 1)
 
 
-def replace_day_log(conn, date: str, rows: list[dict]) -> None:
-    """Freeze ``date``'s plan: fully replace that day's log rows."""
-    with conn:
+def replace_day_log(conn, date: str, rows: list[dict], commit: bool = True) -> None:
+    """Freeze ``date``'s plan: fully replace that day's log rows. With
+    ``commit`` False the caller owns the transaction (and its lock)."""
+    def write():
         conn.execute("DELETE FROM occurrence_log WHERE date = ?", (date,))
         conn.executemany(
             _LOG_INSERT, [_log_values(date, r) for r in rows])
+    if not commit:
+        write()
+        return
+    with conn:
+        write()
 
 
 def day_log(conn, date: str) -> list[dict]:

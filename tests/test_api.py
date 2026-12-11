@@ -8244,6 +8244,121 @@ def test_a_done_chore_paid_out_today_keeps_its_kind_and_pay_when_retagged(
     assert _today_row(app_mod, cid, now)["kind"] == "personal"
 
 
+def test_a_payout_before_the_tick_does_not_lock_a_retag(client, app_mod, monkeypatch):
+    now = _house_now(12)
+    pid, cid = _wallet_on(client, app_mod, monkeypatch, now)
+    client.get("/api/hub")
+    assert client.post(f"/api/rewards/payout/{pid}", headers=PIN).status_code == 200
+    before = _earned(app_mod, pid)
+    assert client.post(f"/api/chores/{cid}/complete").status_code == 200
+    client.get("/api/hub")
+    assert _earned(app_mod, pid) == before + 30
+    assert client.patch(f"/api/admin/chores/{cid}", json={"kind": "personal"},
+                        headers=PIN).status_code == 200
+    client.get("/api/hub")
+    assert _today_row(app_mod, cid, now)["kind"] == "personal"
+    assert _earned(app_mod, pid) == before
+
+
+def test_only_the_earners_payout_locks_a_retagged_done_chore(
+        client, app_mod, monkeypatch):
+    """The backup did the away owner's chore, then the owner came back the same
+    day: the row pays the backup. The owner's payout does not lock it; the
+    backup's does."""
+    now = _house_now(8)
+    pid, cid = _wallet_on(client, app_mod, monkeypatch, now)
+    c = app_mod._db()
+    backup = _mk_person(client, "Ben")
+    period = fdb.add_away_period(c, pid, (now.date() - dt.timedelta(days=2)).isoformat(),
+                                 None, backup)
+    client.get("/api/hub")
+    assert client.post(f"/api/chores/{cid}/complete").status_code == 200
+    client.get("/api/hub")
+    assert client.post(f"/api/admin/away/{period}/back").status_code == 200
+    client.get("/api/hub")
+    row = _today_row(app_mod, cid, now)
+    assert row["earner"] == backup and row["person_id"] == pid
+    client.post(f"/api/rewards/payout/{pid}", headers=PIN)      # the owner's, not the earner's
+    assert client.patch(f"/api/admin/chores/{cid}", json={"kind": "personal"},
+                        headers=PIN).status_code == 200
+    client.get("/api/hub")
+    assert _today_row(app_mod, cid, now)["kind"] == "personal"
+    assert _earned(app_mod, backup) == 0
+    # back to a house chore, then the backup is paid: now it is locked
+    assert client.patch(f"/api/admin/chores/{cid}", json={"kind": "house"},
+                        headers=PIN).status_code == 200
+    client.get("/api/hub")
+    assert _today_row(app_mod, cid, now)["kind"] == "house"
+    assert client.post(f"/api/rewards/payout/{backup}", headers=PIN).status_code == 200
+    assert client.patch(f"/api/admin/chores/{cid}", json={"kind": "personal"},
+                        headers=PIN).status_code == 200
+    client.get("/api/hub")
+    assert _today_row(app_mod, cid, now)["kind"] == "house"
+
+
+def test_a_done_goal_made_a_house_chore_is_streak_only_when_earns_is_off(
+        client, app_mod, monkeypatch):
+    now = _house_now(12)
+    pid, cid = _wallet_on(client, app_mod, monkeypatch, now)
+    assert client.patch(f"/api/admin/chores/{cid}", json={"kind": "personal"},
+                        headers=PIN).status_code == 200
+    client.get("/api/hub")
+    assert client.post(f"/api/chores/{cid}/complete").status_code == 200
+    client.get("/api/hub")
+    assert _earns(client, pid, False).status_code == 200
+    assert client.patch(f"/api/admin/chores/{cid}", json={"kind": "house"},
+                        headers=PIN).status_code == 200
+    client.get("/api/hub")
+    row = _today_row(app_mod, cid, now)
+    assert row["kind"] == "house" and row["cents"] == 0 and not row["earning"]
+    assert _earned(app_mod, pid) == 0
+
+
+def test_a_payout_that_never_counted_a_done_goal_does_not_lock_its_retag(
+        client, app_mod, monkeypatch):
+    """A personal goal ticked at 0, then Paid for other money, then made a
+    house chore: the payout never counted it, so it pays today."""
+    now = _house_now(12)
+    pid, cid = _wallet_on(client, app_mod, monkeypatch, now)
+    assert client.patch(f"/api/admin/chores/{cid}", json={"kind": "personal"},
+                        headers=PIN).status_code == 200
+    client.get("/api/hub")
+    assert client.post(f"/api/chores/{cid}/complete").status_code == 200
+    client.get("/api/hub")
+    assert client.post(f"/api/rewards/payout/{pid}", headers=PIN).status_code == 200
+    before = _earned(app_mod, pid)
+    assert client.patch(f"/api/admin/chores/{cid}", json={"kind": "house"},
+                        headers=PIN).status_code == 200
+    client.get("/api/hub")
+    assert _today_row(app_mod, cid, now)["kind"] == "house"
+    assert _earned(app_mod, pid) == before + 30
+
+
+def test_a_paid_landing_between_pricing_and_saving_keeps_the_chores_pay(
+        client, app_mod, monkeypatch):
+    """Paid is tapped after a retag was priced but before today was saved: the
+    save re-checks under Paid's lock and keeps the pay that payout counted."""
+    now = _house_now(12)
+    pid, cid = _wallet_on(client, app_mod, monkeypatch, now)
+    client.get("/api/hub")
+    assert client.post(f"/api/chores/{cid}/complete").status_code == 200
+    client.get("/api/hub")
+    assert client.patch(f"/api/admin/chores/{cid}", json={"kind": "personal"},
+                        headers=PIN).status_code == 200
+    real = app_mod._price_rows
+
+    def price_then_pay(c, rows, today):
+        out = real(c, rows, today)
+        assert wallet.pay_out(c, pid, today) is not None   # counts the 30
+        return out
+    monkeypatch.setattr(app_mod, "_price_rows", price_then_pay)
+    client.get("/api/hub")
+    row = _today_row(app_mod, cid, now)
+    assert row["kind"] == "house" and row["cents"] == 30
+    c = app_mod._db()
+    assert wallet.balance_cents(c, pid, fdb.kv_get(c, "rewards.launch")["day"]) == 0
+
+
 def test_a_chore_ticked_before_the_wallet_was_on_is_priced_once_it_is(
         client, app_mod, monkeypatch):
     now = _house_now(12)
