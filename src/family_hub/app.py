@@ -1284,10 +1284,57 @@ def _locked_done_ids(c, d_str: str, planned: set) -> set:
     return (done - planned) & live & served
 
 
-def _freeze_day(c, d_str: str, rows: list[dict]) -> None:
+def _last_payouts(c) -> dict[int, str]:
+    """{person_id: created_at of their latest payout}."""
+    out: dict[int, str] = {}
+    for p in fdb.ledger_for(c):
+        if p["kind"] == "payout":
+            out[p["person_id"]] = max(out.get(p["person_id"], ""), p["created_at"])
+    return out
+
+
+def _paid_out_since_tick(was: dict, done_at, last_paid: dict[int, str]) -> bool:
+    """True when a Paid for this frozen done row's earner came after the tick
+    while the row held money, so that payout counted it. A row at 0 has
+    nothing a payout could have counted. A missing tick time counts as paid:
+    when unsure, money stays where it is."""
+    if (was.get("earner") is None or (was.get("kind") or "house") != "house"
+            or int(was.get("cents") or 0) <= 0):
+        return False
+    return not done_at or last_paid.get(was["earner"], "") >= done_at
+
+
+def _keep_paid_rows(c, d_str: str, rows: list[dict]) -> list[dict]:
+    """Re-check, inside the write lock, that no row about to be frozen changes
+    the pay of a done chore a payout already counted (a Paid that landed
+    between pricing and freezing). Such a row keeps its frozen kind and pay;
+    its owner (person_id) still follows the plan."""
+    frozen = {r["chore_id"]: r for r in fdb.day_log(c, d_str)}
+    if not frozen:
+        return rows
+    done_at = fdb.completion_times(c, d_str)
+    last_paid = _last_payouts(c)
+    out = []
+    for r in rows:
+        was = frozen.get(r["chore_id"])
+        if (r["chore_id"] in done_at and was is not None
+                and _paid_out_since_tick(was, done_at[r["chore_id"]], last_paid)
+                and ((r.get("kind") or "house"), int(r.get("cents") or 0),
+                     r.get("earner")) != ("house", int(was["cents"]), was["earner"])):
+            r = {**r, "kind": "house", "cents": int(was["cents"]),
+                 "earner": was["earner"],
+                 "earning": 0 if was.get("earning", 1) in (0, False) else 1}
+        out.append(r)
+    return out
+
+
+def _freeze_day(c, d_str: str, rows: list[dict]) -> list[dict]:
     """Write the day's live-resolved plan into the occurrence log — the moment
     history becomes frozen. Skips the write when the frozen rows already match,
-    so the wall's constant polling doesn't churn the DB."""
+    so the wall's constant polling doesn't churn the DB. A write runs under
+    BEGIN IMMEDIATE, the lock Paid (wallet.pay_out) takes, so a payout can't
+    land between the re-check of paid rows and the write. Returns the rows as
+    frozen."""
     def key(r):
         # covering_for is part of the identity of a frozen row: person_id
         # already changes whenever the covering does, but including it keeps
@@ -1298,9 +1345,20 @@ def _freeze_day(c, d_str: str, rows: list[dict]) -> None:
                 r.get("covering_for"), r.get("kind") or "house",
                 int(r.get("cents") or 0), r.get("earner"),
                 0 if r.get("earning", 1) in (0, False) else 1)
-    if sorted(key(r) for r in fdb.day_log(c, d_str)) != \
+    if sorted(key(r) for r in fdb.day_log(c, d_str)) == \
             sorted(key(r) for r in rows):
-        fdb.replace_day_log(c, d_str, rows)
+        return rows
+    if c.in_transaction:
+        c.commit()
+    c.execute("BEGIN IMMEDIATE")
+    try:
+        rows = _keep_paid_rows(c, d_str, rows)
+        fdb.replace_day_log(c, d_str, rows, commit=False)
+        c.commit()
+    except Exception:
+        c.rollback()
+        raise
+    return rows
 
 
 def _away_view(c, d: dt.date):
@@ -1367,7 +1425,7 @@ def _people_day(c, d: dt.date, report: dict | None = None) -> tuple[list[dict], 
             log.warning("today's chore log not saved (chore wallet pricing "
                         "failed); the next serve retries")
         elif d == today and away_ok:
-            _freeze_day(c, d_str, rows)
+            rows = _freeze_day(c, d_str, rows)
             if report is not None:
                 report["frozen"] = True
             # served even when nobody had anything today: the chore wallet
@@ -1470,12 +1528,7 @@ def _price_rows(c, rows: list[dict], today: dt.date):
         done = {r["chore_id"] for r in fdb.completions_between(c, d_str, d_str)}
         served = {r["chore_id"]: r for r in fdb.day_log(c, d_str)} if done else {}
         done_at = fdb.completion_times(c, d_str) if done else {}
-        last_paid: dict[int, str] = {}
-        if done:
-            for p in fdb.ledger_for(c):
-                if p["kind"] == "payout":
-                    last_paid[p["person_id"]] = max(
-                        last_paid.get(p["person_id"], ""), p["created_at"])
+        last_paid = _last_payouts(c) if done else {}
         rate: dict[int, int] = {}
         out = []
         for r in rows:
@@ -1483,13 +1536,19 @@ def _price_rows(c, rows: list[dict], today: dt.date):
             was = served.get(r["chore_id"]) if r["chore_id"] in done else None
             if (was is not None and was.get("earner") is not None
                     and (was.get("kind") or "house") != (r.get("kind") or "house")
-                    and last_paid.get(was["earner"], "") < done_at.get(r["chore_id"], "")):
+                    and not _paid_out_since_tick(
+                        was, done_at.get(r["chore_id"]), last_paid)):
                 # Retagged after it was ticked (house chore <-> personal goal):
                 # the new kind applies today and the row is priced afresh, as
                 # the parent who saved it expects (owner, 2026-12-11). Only a
-                # Paid tapped since the tick keeps it settled below, so money
-                # already paid out never moves.
+                # Paid that counted this row's money keeps it settled below, so
+                # money already paid out never moves (_freeze_day re-checks
+                # that under the lock Paid takes). The pay stays with whoever
+                # did it (the earner), like any settled row.
                 was = None
+                pay_to = served[r["chore_id"]]["earner"]
+            else:
+                pay_to = r["person_id"]
             if r.get("locked"):
                 pass                     # a kept done row keeps its frozen pay and earner
             elif was is not None and was.get("earner") is not None:
@@ -1511,12 +1570,12 @@ def _price_rows(c, rows: list[dict], today: dt.date):
                 r["cents"] = int(was.get("cents") or 0) if r["kind"] == "house" else 0
                 r["earning"] = 0 if was.get("earning", 1) in (0, False) else 1
             elif (r.get("kind") or "house") == "house" and not earns.get(
-                    r["person_id"], False):
+                    pay_to, False):
                 r["cents"] = 0            # streak only: counts, never pays
                 r["earning"] = 0
-                r["earner"] = r["person_id"]
+                r["earner"] = pay_to
             elif (r.get("kind") or "house") == "house":
-                pid = r["person_id"]
+                pid = pay_to
                 if pid not in rate:
                     run = wallet.person_run(c, pid, today, settings, launch,
                                             away_by.get(pid, set()))
@@ -1527,7 +1586,7 @@ def _price_rows(c, rows: list[dict], today: dt.date):
             else:
                 r["cents"] = 0
                 r["earning"] = 1
-                r["earner"] = r["person_id"]
+                r["earner"] = pay_to
             out.append(r)
         return out, True
     except Exception:
