@@ -8191,7 +8191,38 @@ def test_a_retick_before_the_next_serve_pays_the_price_the_wall_showed(
     assert _earned(app_mod, pid) == 30
 
 
-def test_retagging_a_done_chore_never_changes_what_it_paid(client, app_mod, monkeypatch):
+def test_retagging_a_done_chore_applies_today_until_it_is_paid_out(
+        client, app_mod, monkeypatch):
+    """Owner, 2026-12-11: a done house chore changed to a personal goal becomes
+    one today and its pay comes off (it was the settled-row rule's "retag never
+    reprices", which read as the save not working). The other way round, a done
+    goal made a house chore pays today. Once Paid was tapped after the tick,
+    the row stays as it was so money already paid never moves."""
+    now = _house_now(12)
+    pid, cid = _wallet_on(client, app_mod, monkeypatch, now)
+    client.get("/api/hub")
+    assert client.post(f"/api/chores/{cid}/complete").status_code == 200
+    client.get("/api/hub")
+    assert _earned(app_mod, pid) == 30
+    assert client.patch(f"/api/admin/chores/{cid}", json={"kind": "personal"},
+                        headers=PIN).status_code == 200
+    hub = client.get("/api/hub").json()
+    assert _today_row(app_mod, cid, now)["kind"] == "personal"
+    assert _today_row(app_mod, cid, now)["cents"] == 0
+    assert _earned(app_mod, pid) == 0
+    card = next(p for p in hub["people"] if p["person"]["id"] == pid)
+    row = next(ch for ch in card["chores"] if ch["id"] == cid)
+    assert row["done"] and row["kind"] == "personal" and row["cents"] == 0
+    # and back: the done goal made a house chore pays again today
+    assert client.patch(f"/api/admin/chores/{cid}", json={"kind": "house"},
+                        headers=PIN).status_code == 200
+    client.get("/api/hub")
+    assert _today_row(app_mod, cid, now)["kind"] == "house"
+    assert _earned(app_mod, pid) == 30
+
+
+def test_a_done_chore_paid_out_today_keeps_its_kind_and_pay_when_retagged(
+        client, app_mod, monkeypatch):
     now = _house_now(12)
     pid, cid = _wallet_on(client, app_mod, monkeypatch, now)
     client.get("/api/hub")
@@ -8199,23 +8230,18 @@ def test_retagging_a_done_chore_never_changes_what_it_paid(client, app_mod, monk
     client.get("/api/hub")
     paid = _earned(app_mod, pid)
     assert paid == 30
+    assert client.post(f"/api/rewards/payout/{pid}", headers=PIN).status_code == 200
     assert client.patch(f"/api/admin/chores/{cid}", json={"kind": "personal"},
                         headers=PIN).status_code == 200
     client.get("/api/hub")
-    assert _earned(app_mod, pid) == paid                 # done as a house chore: still pays
     assert _today_row(app_mod, cid, now)["kind"] == "house"
-    # and a personal goal done today does not start paying when made a house chore
-    goal = client.post("/api/admin/chores", json={
-        "title": "Vitamins", "schedule_kind": "daily", "assign_kind": "fixed",
-        "fixed_person_id": pid, "kind": "personal"}).json()["id"]
+    assert _earned(app_mod, pid) == paid                 # what Paid counted stays
+    # unticking and ticking again after the payout is a fresh tick: it follows the chore
+    assert client.delete(f"/api/chores/{cid}/complete").status_code == 200
     client.get("/api/hub")
-    assert client.post(f"/api/chores/{goal}/complete").status_code == 200
+    assert client.post(f"/api/chores/{cid}/complete").status_code == 200
     client.get("/api/hub")
-    assert client.patch(f"/api/admin/chores/{goal}", json={"kind": "house"},
-                        headers=PIN).status_code == 200
-    client.get("/api/hub")
-    assert _earned(app_mod, pid) == paid
-    # tomorrow the new kinds apply as usual (only done rows are settled)
+    assert _today_row(app_mod, cid, now)["kind"] == "personal"
 
 
 def test_a_chore_ticked_before_the_wallet_was_on_is_priced_once_it_is(

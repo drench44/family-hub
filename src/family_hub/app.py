@@ -1469,11 +1469,27 @@ def _price_rows(c, rows: list[dict], today: dt.date):
         d_str = today.isoformat()
         done = {r["chore_id"] for r in fdb.completions_between(c, d_str, d_str)}
         served = {r["chore_id"]: r for r in fdb.day_log(c, d_str)} if done else {}
+        done_at = fdb.completion_times(c, d_str) if done else {}
+        last_paid: dict[int, str] = {}
+        if done:
+            for p in fdb.ledger_for(c):
+                if p["kind"] == "payout":
+                    last_paid[p["person_id"]] = max(
+                        last_paid.get(p["person_id"], ""), p["created_at"])
         rate: dict[int, int] = {}
         out = []
         for r in rows:
             r = dict(r)
             was = served.get(r["chore_id"]) if r["chore_id"] in done else None
+            if (was is not None and was.get("earner") is not None
+                    and (was.get("kind") or "house") != (r.get("kind") or "house")
+                    and last_paid.get(was["earner"], "") < done_at.get(r["chore_id"], "")):
+                # Retagged after it was ticked (house chore <-> personal goal):
+                # the new kind applies today and the row is priced afresh, as
+                # the parent who saved it expects (owner, 2026-12-11). Only a
+                # Paid tapped since the tick keeps it settled below, so money
+                # already paid out never moves.
+                was = None
             if r.get("locked"):
                 pass                     # a kept done row keeps its frozen pay and earner
             elif was is not None and was.get("earner") is not None:

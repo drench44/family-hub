@@ -592,7 +592,10 @@ whose frozen copy has an `earner` keeps that row's `earner`, `kind` and
 `cents`. A same-day trip change or a parent's reassignment still moves the
 row's `person_id`, so the streak and the card follow the plan, but the pay
 stays with who did the work, and the other card shows no pay for it. A rate
-change or retag after a payout cannot reprice what was paid. A row frozen
+change after the tick, or a retag after a payout, cannot reprice what was
+paid. A retag (house chore to personal goal or back) with no Paid since the
+tick does apply today: the row takes the new kind and is priced afresh
+(owner, 2026-12-11). A row frozen
 while the wallet was off has no `earner` and is priced afresh when it comes
 back on. Unticking a chore unsettles it. Pay queries read
 `COALESCE(earner, person_id)`; `pace()` stays on `person_id`, since it

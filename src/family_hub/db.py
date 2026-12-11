@@ -982,6 +982,12 @@ def set_completion(conn, chore_id: int, date: str, person_id: int) -> None:
             (chore_id, date, person_id, _now_iso()))
 
 
+def completion_times(conn, date: str) -> dict[int, str]:
+    """{chore_id: done_at} for the chores done on ``date``."""
+    return {r["chore_id"]: r["done_at"] for r in conn.execute(
+        "SELECT chore_id, done_at FROM completions WHERE date = ?", (date,))}
+
+
 def clear_completion(conn, chore_id: int, date: str) -> None:
     with conn:
         conn.execute("DELETE FROM completions WHERE chore_id = ? AND date = ?",
