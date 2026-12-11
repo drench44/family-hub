@@ -454,8 +454,50 @@ function openEventDetail(eid) {
 }
 
 function closeEventDetail() {
-  document.getElementById('ev-modal').classList.add('hidden');
+  const m = document.getElementById('ev-modal');
+  m.classList.add('hidden');
+  m.setAttribute('aria-label', 'Event details');   // the wallet box renames it
   dialogClosed('ev-modal');
+}
+
+/* "Pay <name>": a tap on a card's wallet opens it in the event card's
+   shell, with the latest balance and summary from /api/rewards. */
+let walletPaySeq = 0;      // only the newest tap may open the box
+async function openWalletPay(pid) {
+  const seq = ++walletPaySeq;
+  let st;
+  try {
+    st = await j('/api/rewards');
+  } catch (e) {
+    if (seq === walletPaySeq) showToast(`Couldn’t load the wallet. ${e.message || ''}`.trim());
+    return;
+  }
+  if (seq !== walletPaySeq) return;
+  const k = (st.people || []).find((p) => Number(p.id) === Number(pid));
+  if (!k) { showToast('Couldn’t find that wallet. Try again.'); return; }
+  const m = document.getElementById('ev-modal');
+  document.getElementById('ev-card').innerHTML = walletPayCardHtml(k, st.today);
+  m.setAttribute('aria-label', `Pay ${k.name}`);
+  m.classList.remove('hidden');
+  const paid = document.querySelector('#ev-card [data-wallet-paid]');
+  dialogOpened('ev-modal', paid && !paid.disabled ? paid : document.querySelector('#ev-card .ev-close'));
+  armIdle();
+}
+
+async function walletPaid(btn) {
+  const pid = Number(btn.dataset.walletPaid);
+  btn.disabled = true;       // a double tap must not send a second payout
+  try {
+    const r = await jParent(`/api/rewards/payout/${pid}`, { method: 'POST' },
+      'Marking a wallet paid needs a parent.');
+    closeEventDetail();
+    showToast(payoutToastText(r && r.paid, data_date));
+  } catch (ex) {
+    btn.disabled = false;
+    showToast(ex.message);
+    return;
+  }
+  await poll();
 }
 
 /* --------------------------------------------------------------- people */
@@ -559,7 +601,7 @@ function personCardHtml(p, opts = {}) {
     + shieldOfferHtml(p.reward, p.person.id, { readonly, editing })
     + rows
     + addRow
-    + walletLineHtml(p.reward)
+    + walletLineHtml(p.reward, readonly ? null : p.person.id)
     + `</div>`;
 }
 
@@ -5331,10 +5373,15 @@ document.addEventListener('click', (e) => {
     closeChoreEditor(); return;
   }
   // event detail card first: close controls, then any tapped event row/chip
-  if (e.target.closest('.ev-close')
+  if (e.target.closest('.ev-close') || e.target.closest('[data-wallet-cancel]')
       || (e.target.closest('.ev-modal') && !e.target.closest('.ev-card'))) {
     closeEventDetail(); return;
   }
+  const wPaid = e.target.closest('[data-wallet-paid]');
+  if (wPaid) { if (!wPaid.disabled) walletPaid(wPaid); return; }
+  // a card's wallet amount: "Pay <name>" (before the card's own tap-through)
+  const wPay = e.target.closest('[data-wallet-pay]');
+  if (wPay) { openWalletPay(wPay.dataset.walletPay); return; }
   // trips: the ✈ Trip button (wall header, chores overlay, people admin), the
   // banner's Back early / Cancel trip and Edit. Before the generic .expand
   // handler, since the wall's Trip button wears .expand for its look.

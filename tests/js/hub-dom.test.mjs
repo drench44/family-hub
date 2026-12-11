@@ -13082,6 +13082,82 @@ test('toggleChore: a cancelled PIN prompt writes nothing more and says why', asy
   assert.match(document.getElementById('toast').textContent, /needs a parent/);
 });
 
+const W_KID = { id: 7, name: 'Ava', color: '#e0a', balance_cents: 1850, earns: true,
+  summary: { since: '2026-12-01', chores: 12, chore_cents: 1850, bonus_cents: 0, total_cents: 1850 } };
+
+test('wallet tap: opens Pay <name> with the latest balance, and Not now closes it', async () => {
+  const { document, sandbox, fire } = newHub();
+  const got = [];
+  document.getElementById('ev-modal').classList.add('hidden');   // seeded open
+  sandbox.j = async (url) => { got.push(url); return { today: '2026-12-11', people: [W_KID] }; };
+  await sandbox.openWalletPay('7');
+  assert.deepEqual(got, ['/api/rewards']);
+  const modal = document.getElementById('ev-modal');
+  assert.equal(modal.classList.contains('hidden'), false);
+  assert.match(document.getElementById('ev-card').innerHTML, /Pay Ava/);
+  assert.match(document.getElementById('ev-card').innerHTML, /\$18\.50/);
+  const cancel = { closest: (s) => (s === '[data-wallet-cancel]' ? cancel : null) };
+  fire('click', { target: cancel, preventDefault() {} });
+  assert.ok(modal.classList.contains('hidden'), 'Not now closes the box');
+});
+
+test('wallet tap: the card amount is routed to openWalletPay before the card tap-through', () => {
+  const { sandbox, fire } = newHub();
+  const opened = [];
+  sandbox.openWalletPay = (pid) => { opened.push(pid); };
+  sandbox.openOverlay = () => { throw new Error('the card tap-through must not run'); };
+  const btn = { dataset: { walletPay: '7' } };
+  btn.closest = (s) => (s === '[data-wallet-pay]' || s === '.tile' ? btn : null);
+  fire('click', { target: btn, preventDefault() {} });
+  assert.deepEqual(opened, ['7']);
+});
+
+test('wallet tap: a failed load says so and opens nothing', async () => {
+  const { document, sandbox } = newHub();
+  document.getElementById('ev-modal').classList.add('hidden');   // seeded open
+  sandbox.j = async () => { throw new Error('offline'); };
+  await sandbox.openWalletPay('7');
+  assert.ok(document.getElementById('ev-modal').classList.contains('hidden'));
+  assert.match(document.getElementById('toast').textContent, /Couldn’t load the wallet\. offline/);
+  sandbox.j = async () => ({ today: '2026-12-11', people: [] });
+  await sandbox.openWalletPay('7');
+  assert.ok(document.getElementById('ev-modal').classList.contains('hidden'));
+  assert.match(document.getElementById('toast').textContent, /Couldn’t find that wallet/);
+});
+
+test('wallet Paid: asks through the parent PIN, posts the payout, closes and refreshes', async () => {
+  const { document, sandbox } = newHub();
+  sandbox.j = async () => ({ today: '2026-12-11', people: [W_KID] });
+  await sandbox.openWalletPay('7');
+  const calls = [];
+  let polled = 0;
+  sandbox.jParent = async (url, opts, msg) => { calls.push([url, opts.method, msg]); return { paid: { cents: 1850 } }; };
+  sandbox.poll = async () => { polled++; };
+  const btn = { dataset: { walletPaid: '7' }, disabled: false };
+  await sandbox.walletPaid(btn);
+  assert.deepEqual(calls[0].slice(0, 2), ['/api/rewards/payout/7', 'POST']);
+  assert.match(calls[0][2], /needs a parent/);
+  assert.ok(document.getElementById('ev-modal').classList.contains('hidden'));
+  assert.match(document.getElementById('toast').textContent, /Paid \$18\.50/);
+  assert.equal(polled, 1);
+  assert.equal(btn.disabled, true, 'stays disabled: no second payout from the same box');
+});
+
+test('wallet Paid: a refused PIN keeps the box open and Paid tappable again', async () => {
+  const { document, sandbox } = newHub();
+  sandbox.j = async () => ({ today: '2026-12-11', people: [W_KID] });
+  await sandbox.openWalletPay('7');
+  sandbox.jParent = async () => { throw new Error('That PIN didn’t match. Nothing was changed.'); };
+  let polled = 0;
+  sandbox.poll = async () => { polled++; };
+  const btn = { dataset: { walletPaid: '7' }, disabled: false };
+  await sandbox.walletPaid(btn);
+  assert.equal(document.getElementById('ev-modal').classList.contains('hidden'), false);
+  assert.equal(btn.disabled, false);
+  assert.match(document.getElementById('toast').textContent, /PIN didn’t match/);
+  assert.equal(polled, 0);
+});
+
 const rwEvent = (attr, dataset = {}) => ({
   target: { closest: (sel) => (sel === `[${attr}]` ? { dataset, disabled: false } : null) },
 });
