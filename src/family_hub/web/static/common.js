@@ -1831,8 +1831,10 @@ function rewardHeadHtml(r) {
 
 /* The wallet line under a card's chores. Someone set to streak only
    (earns false) gets none: no amount and no bonus progress, only the
-   streak and shields in the card head. Pure. */
-function walletLineHtml(r) {
+   streak and shields in the card head. With ``pid`` and money in it, the
+   amount is a button that opens "Pay <name>" (walletPayCardHtml), so a
+   parent can mark it paid from the card instead of Settings. Pure. */
+function walletLineHtml(r, pid) {
   if (!r) return '';
   // the server could not work the wallet out: say so, never show a stale $0
   if (r.error) return `<div class="wallet-line wallet-down">Wallet unavailable right now</div>`;
@@ -1845,7 +1847,33 @@ function walletLineHtml(r) {
   } else if (r.next_level) {
     right = `<span class="wallet-next">${formatCents(r.next_level.cents)} a chore at ${Number(r.next_level.at)}</span>`;
   }
-  return `<div class="wallet-line"><span class="wallet-amt">Wallet <b class="num">${formatCents(r.wallet_cents)}</b></span>${right}</div>`;
+  const amt = `Wallet <b class="num">${formatCents(r.wallet_cents)}</b>`;
+  const pay = Number.isInteger(Number(pid)) && pid !== null && pid !== undefined
+    && Number(r.wallet_cents) > 0;
+  const left = pay
+    ? `<button type="button" class="wallet-amt wallet-pay" data-wallet-pay="${Number(pid)}"`
+      + ` aria-label="Wallet ${formatCents(r.wallet_cents)}. Tap to mark paid.">${amt}</button>`
+    : `<span class="wallet-amt">${amt}</span>`;
+  return `<div class="wallet-line">${left}${right}</div>`;
+}
+
+/* The "Pay <name>" box a tap on a card's wallet opens: the amount, what it
+   is for (walletSummaryText) and Paid, which asks for the parent PIN like
+   Settings' Paid. ``k`` is that person's row from /api/rewards. Pure. */
+function walletPayCardHtml(k, today) {
+  const bal = Math.round(Number(k.balance_cents) || 0);
+  const sum = k.summary ? walletSummaryText(k.summary, today) : '';
+  return `<button class="ev-close" type="button" aria-label="Close">✕</button>`
+    + `<div class="ev-title">Pay ${escapeHtml(k.name)}</div>`
+    + `<div class="wpay-amt num" style="color:${safeColor(k.color)}">${formatCents(bal)}</div>`
+    + (sum ? `<div class="confirm-sub">${escapeHtml(sum)}</div>` : '')
+    + `<div class="confirm-sub">${bal > 0
+      ? 'Pay them yourself, then tap Paid. Their wallet goes back to $0 and the payout is kept in their history.'
+      : 'Nothing to pay right now.'}</div>`
+    + `<div class="confirm-actions">`
+    + `<button class="confirm-cancel" type="button" data-wallet-cancel>Not now</button>`
+    + `<button class="pin-ok" type="button" data-wallet-paid="${Number(k.id)}" data-wallet-cents="${bal}"${bal > 0 ? '' : ' disabled'}>Paid</button>`
+    + `</div>`;
 }
 
 /* The day after a shield saved a run, one line under the card head asks
@@ -2938,7 +2966,7 @@ const HELP_STATUS_IDS = new Set(['laundry', 'google_calendar', 'icloud_caldav'])
 /* The chore wallet's help, in this wall's own numbers (the hub payload's
    `wallet` rules; the defaults until it loads). Pure. */
 function walletHelpParas(w) {
-  const pay = 'When you pay someone, open Settings, find Chore wallet and tap Paid. Their wallet goes back to $0 and the payout is kept in their history.';
+  const pay = 'When you pay someone, tap the wallet on their card (or open Settings, find Chore wallet) and tap Paid. Their wallet goes back to $0 and the payout is kept in their history.';
   const int = (v) => Number.isInteger(v) && v >= 0;
   const steps = (v) => Array.isArray(v) && v.every((x) => Array.isArray(x) && x.length === 2 && int(x[0]) && int(x[1]));
   const ok = w && !w.error && int(w.cents_per_chore) && int(w.shield_every) && int(w.shield_max)

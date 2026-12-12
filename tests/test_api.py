@@ -7450,6 +7450,26 @@ def test_payout_route(client, app_mod):
     assert client.post("/api/rewards/payout/999", headers=PIN).status_code == 404
 
 
+def test_payout_with_the_amount_shown_refuses_a_changed_wallet(client, app_mod):
+    """The wall's Pay box sends the amount it showed: a wallet that changed
+    since (a chore ticked, a payout elsewhere) pays nothing and says what it
+    holds now."""
+    pid, cid, _ = _kid_with_history(client, app_mod)
+    _enable(client)
+    client.get("/api/hub")
+    client.post(f"/api/chores/{cid}/complete")
+    c = app_mod._db()
+    r = client.post(f"/api/rewards/payout/{pid}?expect=20", headers=PIN)
+    assert r.status_code == 409
+    assert r.json()["detail"] == {"balance_changed": True, "balance_cents": 30}
+    assert not [x for x in fdb.ledger_for(c, pid) if x["kind"] == "payout"]
+    r = client.post(f"/api/rewards/payout/{pid}?expect=30", headers=PIN)
+    assert r.status_code == 200 and r.json()["paid"]["cents"] == 30
+    # a second screen showing the old amount now finds $0: refused, not "paid"
+    r = client.post(f"/api/rewards/payout/{pid}?expect=30", headers=PIN)
+    assert r.status_code == 409 and r.json()["detail"]["balance_cents"] == 0
+
+
 def test_rewards_lists_each_wallet_summary_and_payout_starts_it_over(client, app_mod):
     pid, cid, _ = _kid_with_history(client, app_mod)
     _enable(client)

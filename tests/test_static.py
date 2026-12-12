@@ -2994,3 +2994,22 @@ def test_every_info_tip_text_is_used_by_a_label():
     js = ALL_JS.replace(block, "")
     unused = sorted(k for k in keys if not k.startswith("integ:") and f"'{k}'" not in js)
     assert not unused, f"tips no label uses: {unused}"
+
+
+def test_wallet_box_gives_the_shared_shell_its_event_name_back():
+    """The Pay box borrows #ev-modal and renames it; every close (✕, Not now,
+    Escape, idle) goes through closeEventDetail, which must name it back."""
+    m = re.search(r"function closeEventDetail\(\) \{(.*?)\n\}", HUB, re.S)
+    assert m and "setAttribute('aria-label', 'Event details')" in m.group(1)
+    assert 'id="ev-modal" role="dialog" aria-modal="true" aria-label="Event details"' in ALL_HTML
+
+
+def test_wallet_pay_button_keeps_the_wallet_line_where_it_was():
+    """The card's wallet amount is a button with a 44px+ tap area: its padding
+    and negative margin must cancel, or the wallet line moves on every card."""
+    rule = _css_rule(".wallet-pay")
+    pad = re.search(r"padding:\s*(\d+)px\s+(\d+)px", rule)
+    mar = re.search(r"margin:\s*-(\d+)px\s+-(\d+)px", rule)
+    assert pad and mar, rule
+    assert pad.groups() == mar.groups()
+    assert 2 * int(pad.group(1)) + 20 >= 44      # the ~26px line + padding (50px measured)

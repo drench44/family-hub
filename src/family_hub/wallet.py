@@ -423,10 +423,24 @@ def summary(conn, pid: int, launch_day: str, streak) -> dict:
     return out
 
 
-def pay_out(conn, pid: int, today: dt.date) -> dict | None:
+class BalanceChanged(Exception):
+    """pay_out was told the balance the parent saw, and it is not the balance
+    now (a chore ticked, or a payout from another screen, in between)."""
+
+    def __init__(self, cents: int):
+        super().__init__(f"the wallet is now {cents} cents")
+        self.cents = cents
+
+
+def pay_out(conn, pid: int, today: dt.date,
+            expect_cents: int | None = None) -> dict | None:
     """Pay out the whole balance. The read and the write are one IMMEDIATE
     transaction, so two taps at once (two requests, two connections) see
     one balance: the second waits, then finds $0 and pays nothing.
+
+    With ``expect_cents`` (the amount the parent was shown), a different
+    balance pays nothing and raises BalanceChanged with the balance now, so
+    nobody marks paid money they never handed over.
 
     The payout row keeps the chore count it paid for (``chores_n``), so the
     summary starts over from it, and the result carries the summary of what
@@ -440,6 +454,9 @@ def pay_out(conn, pid: int, today: dt.date) -> dict | None:
     try:
         paid_for = summary(conn, pid, launch["day"], None)
         bal = paid_for["total_cents"]
+        if expect_cents is not None and bal != expect_cents:
+            conn.rollback()
+            raise BalanceChanged(bal)
         if bal <= 0:
             conn.rollback()
             return None
