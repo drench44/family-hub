@@ -645,6 +645,9 @@ function personCardHtml(p, opts = {}) {
     + shieldOfferHtml(p.reward, p.person.id, { readonly, editing })
     + rows
     + addRow
+    // another day whose goal tags and pay couldn't be worked out: say so,
+    // so a row with no tag never reads as "pays nothing"
+    + (p.pay_unknown ? `<div class="wallet-line wallet-down">Pay and goal tags unavailable right now</div>` : '')
     + walletLineHtml(p.reward, readonly ? null : p.person.id)
     + `</div>`;
 }
