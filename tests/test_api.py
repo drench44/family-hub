@@ -9125,4 +9125,5 @@ def test_other_days_show_no_tags_when_the_wallet_state_is_unreadable(
             rows = [ch for p in r.json()["people"] for ch in p["chores"]]
             assert rows and all("kind" not in ch and "cents" not in ch
                                 for ch in rows)
+            assert all(p["pay_unknown"] is True for p in r.json()["people"])
     assert "chore wallet state unreadable" in caplog.text
