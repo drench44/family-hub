@@ -1494,6 +1494,11 @@ def _people_day(c, d: dt.date, report: dict | None = None) -> tuple[list[dict], 
         _add_rewards(c, plan, rows, today, priced_ok)
     elif other_wallet:
         _tag_other_day(c, plan, rows, d, today)
+    elif d != today and other_wallet is None:
+        # wallet state unreadable (logged): don't let untagged rows read as
+        # "pays nothing"
+        for entry in plan:
+            entry["pay_unknown"] = True
     return plan, away_ok
 
 
