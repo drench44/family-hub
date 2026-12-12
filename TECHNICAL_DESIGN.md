@@ -592,7 +592,16 @@ whose frozen copy has an `earner` keeps that row's `earner`, `kind` and
 `cents`. A same-day trip change or a parent's reassignment still moves the
 row's `person_id`, so the streak and the card follow the plan, but the pay
 stays with who did the work, and the other card shows no pay for it. A rate
-change or retag after a payout cannot reprice what was paid. A row frozen
+change after the tick, or a retag after a payout that counted the row,
+cannot reprice what was paid. A retag (house chore to personal goal or
+back) applies today unless a Paid for the row's `earner` came after the
+tick while the row held money (a row at 0 has nothing a payout counted).
+`_freeze_day` re-checks that inside `BEGIN IMMEDIATE`, the lock Paid
+takes, so a Paid landing between pricing and saving can't be undone. The
+retagged row takes the new kind and is priced afresh for its
+`earner` (who did it), by today's rate and Earns money switch (owner,
+2026-12-11). So a house chore retagged to a goal and back while that
+person's switch is off comes back streak only: the retag took the pay off. A row frozen
 while the wallet was off has no `earner` and is priced afresh when it comes
 back on. Unticking a chore unsettles it. Pay queries read
 `COALESCE(earner, person_id)`; `pace()` stays on `person_id`, since it

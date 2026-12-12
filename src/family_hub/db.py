@@ -890,12 +890,18 @@ def _log_values(date: str, r: dict) -> tuple:
             0 if r.get("earning", 1) in (0, False) else 1)
 
 
-def replace_day_log(conn, date: str, rows: list[dict]) -> None:
-    """Freeze ``date``'s plan: fully replace that day's log rows."""
-    with conn:
+def replace_day_log(conn, date: str, rows: list[dict], commit: bool = True) -> None:
+    """Freeze ``date``'s plan: fully replace that day's log rows. With
+    ``commit`` False the caller owns the transaction (and its lock)."""
+    def write():
         conn.execute("DELETE FROM occurrence_log WHERE date = ?", (date,))
         conn.executemany(
             _LOG_INSERT, [_log_values(date, r) for r in rows])
+    if not commit:
+        write()
+        return
+    with conn:
+        write()
 
 
 def day_log(conn, date: str) -> list[dict]:
@@ -980,6 +986,12 @@ def set_completion(conn, chore_id: int, date: str, person_id: int) -> None:
             "INSERT OR REPLACE INTO completions(chore_id, date, person_id, done_at) "
             "VALUES(?, ?, ?, ?)",
             (chore_id, date, person_id, _now_iso()))
+
+
+def completion_times(conn, date: str) -> dict[int, str]:
+    """{chore_id: done_at} for the chores done on ``date``."""
+    return {r["chore_id"]: r["done_at"] for r in conn.execute(
+        "SELECT chore_id, done_at FROM completions WHERE date = ?", (date,))}
 
 
 def clear_completion(conn, chore_id: int, date: str) -> None:
