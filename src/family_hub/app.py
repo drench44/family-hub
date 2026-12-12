@@ -1473,7 +1473,8 @@ def _people_day(c, d: dt.date, report: dict | None = None) -> tuple[list[dict], 
     # With the wallet on, the old chore-day streak is a different count from
     # the wallet streak on today's card, so other days show none (audit,
     # 2026-11-26). Today's card carries the wallet streak in "reward".
-    old_streak = d == today or not _rewards_on_safe(c)
+    other_wallet = None if d == today else _rewards_on_safe(c)
+    old_streak = d == today or not other_wallet
     for entry in plan:
         pid = entry["person"]["id"]
         occ = occ_by_pid.get(pid, {})
@@ -1491,7 +1492,57 @@ def _people_day(c, d: dt.date, report: dict | None = None) -> tuple[list[dict], 
         entry["week"] = chlogic.week_strip(occ, cbd, d, away_dates)
     if d == today and wallet_on:
         _add_rewards(c, plan, rows, today, priced_ok)
+    elif other_wallet:
+        _tag_other_day(c, plan, rows, d, today)
     return plan, away_ok
+
+
+def _tag_other_day(c, plan: list, rows: list, d: dt.date,
+                   today: dt.date) -> None:
+    """Give another day's rows the same kind and pay today's card shows, so
+    paging the day view still says which rows are personal goals and what a
+    chore pays (owner, 2026-12-11). A past day shows its frozen rows (what each
+    paid, or pays if ticked late); a future day shows each child's pay rate
+    today, the streak it would be priced at if the day started now. Rows paid
+    to someone else, and a streak-only child's rows, show no amount, as on
+    today's card. On a failure the rows are left untagged and it is logged:
+    the day still shows, only without the tags."""
+    by_id = {r["chore_id"]: r for r in rows}
+    rate: dict[int, int] = {}
+    try:
+        if d > today:
+            settings, launch = reward_settings(c), fdb.kv_get(c, wallet.LAUNCH_KEY)
+            away_by = _wallet_away(c, launch["day"], today)
+            earns = {p["id"]: bool(p["earns"])
+                     for p in fdb.list_people(c, include_inactive=True)}
+        tags = []
+        for entry in plan:
+            pid = entry["person"]["id"]
+            for ch in entry["chores"]:
+                r = by_id.get(ch["id"], {})
+                kind = r.get("kind") or "house"
+                if kind != "house":
+                    cents = 0
+                elif d < today:
+                    mine = (r.get("earner") or pid) == pid
+                    earning = r.get("earning", 1) not in (0, False)
+                    cents = int(r.get("cents") or 0) if mine and earning else 0
+                elif not earns.get(pid, False):
+                    cents = 0
+                else:
+                    if pid not in rate:
+                        run = wallet.person_run(c, pid, today, settings, launch,
+                                                away_by.get(pid, set()))
+                        rate[pid] = _rate_today(run, today, settings)
+                    cents = rate[pid]
+                tags.append((ch, kind, cents))
+    except Exception:
+        log.error("chore wallet could not tag %s's chores; the day shows "
+                  "without goal tags and pay", d.isoformat(), exc_info=True)
+        return
+    for ch, kind, cents in tags:
+        ch["kind"] = kind
+        ch["cents"] = cents
 
 
 def _rewards_on_safe(c) -> bool | None:

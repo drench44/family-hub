@@ -8925,3 +8925,83 @@ def test_yesterday_frozen_while_earning_still_pays_after_a_switch_off(
     assert fdb.log_row(app_mod._db(), cid, y)["cents"] == 30
     assert client.post(f"/api/chores/{cid}/complete", json={"date": y}).status_code == 200
     assert _earned(app_mod, pid) == 30
+
+
+def _day_rows(client, day, pid):
+    people = client.get(f"/api/chores/day?date={day}").json()["people"]
+    return {ch["title"]: ch for p in people if p["person"]["id"] == pid
+            for ch in p["chores"]}
+
+
+def test_other_days_show_which_rows_are_goals_and_what_they_pay(client, app_mod):
+    """Owner, 2026-12-11: paging the day view forward or back showed no
+    "personal goal" tag and no pay; only today had them. A past day shows what
+    its frozen rows paid, a future day the child's pay rate today."""
+    pid, cid, goal = _kid_with_history(client, app_mod)
+    _enable(client)
+    c = app_mod._db()
+    y = (_today() - dt.timedelta(days=1)).isoformat()
+    fdb.replace_day_log(c, y, [
+        {"chore_id": cid, "person_id": pid, "title": "Dishes", "icon": "",
+         "rot": 0, "cents": 40, "earner": pid},
+        {"chore_id": goal, "person_id": pid, "title": "Read", "icon": "",
+         "rot": 0, "kind": "personal", "earner": pid}])
+    past = _day_rows(client, y, pid)
+    assert past["Dishes"]["kind"] == "house" and past["Dishes"]["cents"] == 40
+    assert past["Read"]["kind"] == "personal" and past["Read"]["cents"] == 0
+
+    today_rows = {ch["title"]: ch for ch in
+                  client.get("/api/hub").json()["people"][0]["chores"]}
+    rate = today_rows["Dishes"]["cents"]
+    assert rate > 0
+    tomorrow = (_today() + dt.timedelta(days=1)).isoformat()
+    fut = _day_rows(client, tomorrow, pid)
+    assert fut["Dishes"]["kind"] == "house" and fut["Dishes"]["cents"] == rate
+    assert fut["Read"]["kind"] == "personal" and fut["Read"]["cents"] == 0
+
+
+def test_other_days_carry_no_wallet_tags_while_the_wallet_is_off(client, app_mod):
+    pid, cid, goal = _kid_with_history(client, app_mod)
+    for day in (_today() - dt.timedelta(days=1), _today() + dt.timedelta(days=1)):
+        rows = _day_rows(client, day.isoformat(), pid)
+        assert "kind" not in rows["Dishes"] and "kind" not in rows["Read"]
+
+
+def test_a_future_day_shows_no_pay_for_a_streak_only_child(client, app_mod):
+    pid, cid, goal = _kid_with_history(client, app_mod)
+    _enable(client)
+    assert client.put(f"/api/rewards/people/{pid}/earns", headers=PIN,
+                      json={"earns": False}).status_code == 200
+    tomorrow = (_today() + dt.timedelta(days=1)).isoformat()
+    fut = _day_rows(client, tomorrow, pid)
+    assert fut["Dishes"]["kind"] == "house" and fut["Dishes"]["cents"] == 0
+    assert fut["Read"]["kind"] == "personal"
+
+
+def test_a_past_row_paid_to_someone_else_shows_no_pay_on_this_card(client, app_mod):
+    """Same rule as today's card: a row whose pay went to the backup who did
+    it shows no amount on the owner's card."""
+    pid, cid, goal = _kid_with_history(client, app_mod)
+    other = _mk_person(client, "Bo")
+    _enable(client)
+    y = (_today() - dt.timedelta(days=1)).isoformat()
+    fdb.replace_day_log(app_mod._db(), y, [
+        {"chore_id": cid, "person_id": pid, "title": "Dishes", "icon": "",
+         "rot": 0, "cents": 40, "earner": other}])
+    assert _day_rows(client, y, pid)["Dishes"]["cents"] == 0
+
+
+def test_a_day_whose_tags_fail_still_shows_and_says_so_in_the_log(
+        client, app_mod, monkeypatch, caplog):
+    pid, cid, goal = _kid_with_history(client, app_mod)
+    _enable(client)
+
+    def boom(*a, **k):
+        raise RuntimeError("database is locked")
+    monkeypatch.setattr(wallet, "person_run", boom)
+    tomorrow = (_today() + dt.timedelta(days=1)).isoformat()
+    with caplog.at_level(logging.ERROR, logger="family_hub"):
+        rows = _day_rows(client, tomorrow, pid)
+    assert set(rows) == {"Dishes", "Read"}
+    assert all("kind" not in ch for ch in rows.values())
+    assert "could not tag" in caplog.text
