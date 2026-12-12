@@ -2619,7 +2619,10 @@ def rewards_shield_choice(pid: int, body: ShieldChoiceBody):
 
 
 @app.post("/api/rewards/payout/{pid}")
-def rewards_payout(pid: int, request: Request):
+def rewards_payout(pid: int, request: Request, expect: int | None = None):
+    """Pay out the whole wallet. ``expect`` (cents) is the amount the parent
+    was shown; when the wallet holds something else now, nothing is paid and
+    the 409 carries the balance now, so the screen can show it."""
     c = _db()
     require_parent(request)
     if not any(p["id"] == pid for p in fdb.list_people(c, include_inactive=True)):
@@ -2627,7 +2630,11 @@ def rewards_payout(pid: int, request: Request):
     launch = fdb.kv_get(c, wallet.LAUNCH_KEY)
     if not launch:
         raise HTTPException(409, "the chore wallet is not on")
-    paid = wallet.pay_out(c, pid, _today())
+    try:
+        paid = wallet.pay_out(c, pid, _today(), expect_cents=expect)
+    except wallet.BalanceChanged as e:
+        raise HTTPException(409, {"balance_changed": True,
+                                  "balance_cents": e.cents}) from None
     return {"paid": paid,
             "balance_cents": wallet.balance_cents(c, pid, launch["day"]) if launch else 0}
 
