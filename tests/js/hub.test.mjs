@@ -1818,6 +1818,41 @@ test('walletLineHtml: the wallet and what comes next', () => {
   assert.equal(sandbox.walletLineHtml(undefined), '');
 });
 
+test('walletLineHtml: with a person id, money in the wallet is a button that opens Pay', () => {
+  const w = sandbox.walletLineHtml(R, 7);
+  assert.match(w, /<button type="button" class="wallet-amt wallet-pay" data-wallet-pay="7"/);
+  assert.match(w, /aria-label="Wallet \$18\.50\. Tap to mark paid\."/);
+  assert.equal((w.match(/<button/g) || []).length, (w.match(/<\/button>/g) || []).length);
+  // no id (a past or future day), nothing owed, or owing back: a plain line
+  assert.doesNotMatch(sandbox.walletLineHtml(R), /data-wallet-pay/);
+  assert.doesNotMatch(sandbox.walletLineHtml(R, null), /data-wallet-pay/);
+  assert.doesNotMatch(sandbox.walletLineHtml({ ...R, wallet_cents: 0 }, 7), /data-wallet-pay/);
+  assert.doesNotMatch(sandbox.walletLineHtml({ ...R, wallet_cents: -30 }, 7), /data-wallet-pay/);
+  assert.match(sandbox.walletLineHtml({ ...R, wallet_cents: 0 }, 7), /<span class="wallet-amt">Wallet <b class="num">\$0\.00/);
+  // streak only and wallet trouble stay as they were
+  assert.equal(sandbox.walletLineHtml({ ...R, earns: false }, 7), '');
+  assert.doesNotMatch(sandbox.walletLineHtml({ error: true }, 7), /data-wallet-pay/);
+});
+
+test('walletPayCardHtml: the amount, what it is for, and Paid', () => {
+  const k = { id: 7, name: 'Ava <b>', color: '#e0a', balance_cents: 1850,
+    summary: { since: '2026-12-01', chores: 12, chore_cents: 1850, bonus_cents: 0, total_cents: 1850 } };
+  const h = sandbox.walletPayCardHtml(k, '2026-12-11');
+  assert.match(h, /Pay Ava &lt;b&gt;/);
+  assert.match(h, /class="wpay-amt num"[^>]*>\$18\.50</);
+  assert.match(h, /12 chores, \$18\.50/);
+  assert.match(h, /data-wallet-paid="7" data-wallet-cents="1850">Paid</);
+  assert.match(h, /data-wallet-cancel>Not now</);
+  assert.match(h, /class="ev-close"/);
+  assert.equal((h.match(/<button/g) || []).length, 3);
+  assert.equal((h.match(/<div/g) || []).length, (h.match(/<\/div>/g) || []).length);
+  const none = sandbox.walletPayCardHtml({ ...k, balance_cents: 0, summary: null }, '2026-12-11');
+  assert.match(none, /data-wallet-paid="7" data-wallet-cents="0" disabled>Paid</);
+  assert.match(none, /Nothing to pay right now/);
+  const bad = sandbox.walletPayCardHtml({ ...k, color: 'red;background:url(x)' }, '2026-12-11');
+  assert.doesNotMatch(bad, /url\(x\)/);
+});
+
 test('shieldOfferHtml: keep or give back the day after a save, then Undo', () => {
   const saved = { ...R, shield_offer: { day: '2026-12-06', state: 'saved', streak: 2 } };
   const h = sandbox.shieldOfferHtml(saved, 3);
