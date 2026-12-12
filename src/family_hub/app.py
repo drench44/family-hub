@@ -1499,25 +1499,33 @@ def _people_day(c, d: dt.date, report: dict | None = None) -> tuple[list[dict], 
 
 def _tag_other_day(c, plan: list, rows: list, d: dt.date,
                    today: dt.date) -> None:
-    """Give another day's rows the same kind and pay today's card shows, so
-    paging the day view still says which rows are personal goals and what a
-    chore pays (owner, 2026-12-11). A past day shows its frozen rows (what each
-    paid, or pays if ticked late); a future day shows each child's pay rate
-    today, the streak it would be priced at if the day started now. Rows paid
-    to someone else, and a streak-only child's rows, show no amount, as on
-    today's card. On a failure the rows are left untagged and it is logged:
-    the day still shows, only without the tags."""
+    """Give another day's rows the kind and pay today's card shows, so paging
+    the day view still says which rows are personal goals and what a chore
+    pays (owner, 2026-12-11). A past day shows its frozen rows: what each
+    paid, or pays if ticked late, even if the child is streak only now (that
+    money is still owed). A future day shows each child's pay rate today; the
+    rate can change by the time the day comes. A row paid to someone else, or
+    served streak only, shows no amount. A failure marks that child's card
+    "pay_unknown" (the day view says so) and is logged, so a missing tag never
+    reads as "pays nothing"."""
     by_id = {r["chore_id"]: r for r in rows}
-    rate: dict[int, int] = {}
     try:
         if d > today:
             settings, launch = reward_settings(c), fdb.kv_get(c, wallet.LAUNCH_KEY)
             away_by = _wallet_away(c, launch["day"], today)
             earns = {p["id"]: bool(p["earns"])
                      for p in fdb.list_people(c, include_inactive=True)}
-        tags = []
+    except Exception:
+        log.error("chore wallet could not tag %s's chores; the day says pay "
+                  "is unavailable", d.isoformat(), exc_info=True)
         for entry in plan:
-            pid = entry["person"]["id"]
+            entry["pay_unknown"] = True
+        return
+    for entry in plan:
+        pid = entry["person"]["id"]
+        try:
+            rate = None
+            tags = []
             for ch in entry["chores"]:
                 r = by_id.get(ch["id"], {})
                 kind = r.get("kind") or "house"
@@ -1530,19 +1538,21 @@ def _tag_other_day(c, plan: list, rows: list, d: dt.date,
                 elif not earns.get(pid, False):
                     cents = 0
                 else:
-                    if pid not in rate:
+                    if rate is None:
                         run = wallet.person_run(c, pid, today, settings, launch,
                                                 away_by.get(pid, set()))
-                        rate[pid] = _rate_today(run, today, settings)
-                    cents = rate[pid]
+                        rate = _rate_today(run, today, settings)
+                    cents = rate
                 tags.append((ch, kind, cents))
-    except Exception:
-        log.error("chore wallet could not tag %s's chores; the day shows "
-                  "without goal tags and pay", d.isoformat(), exc_info=True)
-        return
-    for ch, kind, cents in tags:
-        ch["kind"] = kind
-        ch["cents"] = cents
+        except Exception:
+            log.error("chore wallet could not tag person %s's chores on %s; "
+                      "their card says pay is unavailable", pid, d.isoformat(),
+                      exc_info=True)
+            entry["pay_unknown"] = True
+            continue
+        for ch, kind, cents in tags:
+            ch["kind"] = kind
+            ch["cents"] = cents
 
 
 def _rewards_on_safe(c) -> bool | None:
