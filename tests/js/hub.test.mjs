@@ -1841,13 +1841,13 @@ test('walletPayCardHtml: the amount, what it is for, and Paid', () => {
   assert.match(h, /Pay Ava &lt;b&gt;/);
   assert.match(h, /class="wpay-amt num"[^>]*>\$18\.50</);
   assert.match(h, /12 chores, \$18\.50/);
-  assert.match(h, /data-wallet-paid="7">Paid</);
+  assert.match(h, /data-wallet-paid="7" data-wallet-cents="1850">Paid</);
   assert.match(h, /data-wallet-cancel>Not now</);
   assert.match(h, /class="ev-close"/);
   assert.equal((h.match(/<button/g) || []).length, 3);
   assert.equal((h.match(/<div/g) || []).length, (h.match(/<\/div>/g) || []).length);
   const none = sandbox.walletPayCardHtml({ ...k, balance_cents: 0, summary: null }, '2026-12-11');
-  assert.match(none, /data-wallet-paid="7" disabled>Paid</);
+  assert.match(none, /data-wallet-paid="7" data-wallet-cents="0" disabled>Paid</);
   assert.match(none, /Nothing to pay right now/);
   const bad = sandbox.walletPayCardHtml({ ...k, color: 'red;background:url(x)' }, '2026-12-11');
   assert.doesNotMatch(bad, /url\(x\)/);

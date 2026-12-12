@@ -423,9 +423,14 @@ function calNav(dir) {
 
 /* ------------------------------------------------------ event detail card */
 
+// Bumped by every open and close of the shared #ev-modal shell, so a wallet
+// box still loading never lands over another card or after a close.
+let walletPaySeq = 0;
+
 function openEventDetail(eid) {
   const ev = evIndex[eid];
   if (!ev) return;
+  walletPaySeq++;          // a wallet box still loading must not replace this card
   const color = safeColor(eventColor(ev));
   const todayStr = data_date || '';
   const dayLine = `${dayLabel(ev.start_ts.slice(0, 10), todayStr)} · ${fmtTimeRange(ev)}`;
@@ -454,6 +459,7 @@ function openEventDetail(eid) {
 }
 
 function closeEventDetail() {
+  walletPaySeq++;          // nor reopen after the shell was closed
   const m = document.getElementById('ev-modal');
   m.classList.add('hidden');
   m.setAttribute('aria-label', 'Event details');   // the wallet box renames it
@@ -462,7 +468,6 @@ function closeEventDetail() {
 
 /* "Pay <name>": a tap on a card's wallet opens it in the event card's
    shell, with the latest balance and summary from /api/rewards. */
-let walletPaySeq = 0;      // only the newest tap may open the box
 async function openWalletPay(pid) {
   const seq = ++walletPaySeq;
   let st;
@@ -486,18 +491,47 @@ async function openWalletPay(pid) {
 
 async function walletPaid(btn) {
   const pid = Number(btn.dataset.walletPaid);
+  const shown = Number(btn.dataset.walletCents);
   btn.disabled = true;       // a double tap must not send a second payout
   try {
-    const r = await jParent(`/api/rewards/payout/${pid}`, { method: 'POST' },
+    // the amount on screen goes along: if the wallet changed since, the
+    // server pays nothing and says what it holds now
+    const r = await jParent(`/api/rewards/payout/${pid}?expect=${shown}`, { method: 'POST' },
       'Marking a wallet paid needs a parent.');
     closeEventDetail();
     showToast(payoutToastText(r && r.paid, data_date));
   } catch (ex) {
-    btn.disabled = false;
-    showToast(ex.message);
+    if (ex && ex.status === 409 && ex.detail && ex.detail.balance_changed) {
+      // show the amount it holds now; nothing was paid
+      if (modalShown('ev-modal')) await openWalletPay(pid);
+      showToast(`The wallet changed to ${formatCents(ex.detail.balance_cents)}. Nothing was paid. Check the amount, then tap Paid again.`);
+    } else {
+      await walletPayFailed(pid, shown, btn, ex);
+    }
     return;
   }
   await poll();
+}
+
+/* Paid failed with no answer we can trust (a dropped connection can lose the
+   reply to a payout that went through). Look at the wallet again: empty now
+   means it was paid; otherwise say what went wrong and show the box afresh. */
+async function walletPayFailed(pid, shown, btn, ex) {
+  let k = null;
+  try {
+    const st = await j('/api/rewards');
+    k = (st.people || []).find((p) => Number(p.id) === pid) || null;
+  } catch (e) { /* still unreachable: say what the payout said */ }
+  if (k && shown > 0 && Math.round(Number(k.balance_cents) || 0) === 0) {
+    closeEventDetail();
+    showToast(`That payout went through. ${k.name}'s wallet is back to $0.`);
+    await poll();
+    return;
+  }
+  btn.disabled = false;
+  showToast(ex.message);
+  // still open: show what the wallet holds now (a payout from another screen)
+  if (k && modalShown('ev-modal')) await openWalletPay(pid);
 }
 
 /* --------------------------------------------------------------- people */

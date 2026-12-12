@@ -13133,9 +13133,9 @@ test('wallet Paid: asks through the parent PIN, posts the payout, closes and ref
   let polled = 0;
   sandbox.jParent = async (url, opts, msg) => { calls.push([url, opts.method, msg]); return { paid: { cents: 1850 } }; };
   sandbox.poll = async () => { polled++; };
-  const btn = { dataset: { walletPaid: '7' }, disabled: false };
+  const btn = { dataset: { walletPaid: '7', walletCents: '1850' }, disabled: false };
   await sandbox.walletPaid(btn);
-  assert.deepEqual(calls[0].slice(0, 2), ['/api/rewards/payout/7', 'POST']);
+  assert.deepEqual(calls[0].slice(0, 2), ['/api/rewards/payout/7?expect=1850', 'POST']);
   assert.match(calls[0][2], /needs a parent/);
   assert.ok(document.getElementById('ev-modal').classList.contains('hidden'));
   assert.match(document.getElementById('toast').textContent, /Paid \$18\.50/);
@@ -13150,12 +13150,80 @@ test('wallet Paid: a refused PIN keeps the box open and Paid tappable again', as
   sandbox.jParent = async () => { throw new Error('That PIN didn’t match. Nothing was changed.'); };
   let polled = 0;
   sandbox.poll = async () => { polled++; };
-  const btn = { dataset: { walletPaid: '7' }, disabled: false };
+  const btn = { dataset: { walletPaid: '7', walletCents: '1850' }, disabled: false };
   await sandbox.walletPaid(btn);
   assert.equal(document.getElementById('ev-modal').classList.contains('hidden'), false);
   assert.equal(btn.disabled, false);
   assert.match(document.getElementById('toast').textContent, /PIN didn’t match/);
   assert.equal(polled, 0);
+});
+
+test('wallet Paid: a wallet that changed since the box opened pays nothing and shows the new amount', async () => {
+  const { document, sandbox } = newHub();
+  document.getElementById('ev-modal').classList.add('hidden');
+  let kid = W_KID;
+  sandbox.j = async () => ({ today: '2026-12-11', people: [kid] });
+  await sandbox.openWalletPay('7');
+  kid = { ...W_KID, balance_cents: 1880 };            // a chore ticked meanwhile
+  sandbox.jParent = async () => {
+    const e = new Error('/api/rewards/payout/7 -> HTTP 409');
+    e.status = 409; e.detail = { balance_changed: true, balance_cents: 1880 };
+    throw e;
+  };
+  let polled = 0;
+  sandbox.poll = async () => { polled++; };
+  await sandbox.walletPaid({ dataset: { walletPaid: '7', walletCents: '1850' }, disabled: false });
+  assert.equal(document.getElementById('ev-modal').classList.contains('hidden'), false);
+  assert.match(document.getElementById('ev-card').innerHTML, /\$18\.80/);
+  assert.match(document.getElementById('ev-card').innerHTML, /data-wallet-cents="1880"/);
+  assert.match(document.getElementById('toast').textContent, /changed to \$18\.80\. Nothing was paid/);
+  assert.equal(polled, 0);
+});
+
+test('wallet Paid: a lost reply to a payout that went through says it went through', async () => {
+  const { document, sandbox } = newHub();
+  document.getElementById('ev-modal').classList.add('hidden');
+  let kid = W_KID;
+  sandbox.j = async () => ({ today: '2026-12-11', people: [kid] });
+  await sandbox.openWalletPay('7');
+  sandbox.jParent = async () => { kid = { ...W_KID, balance_cents: 0 }; throw new Error('/api/rewards/payout/7 -> HTTP 502'); };
+  let polled = 0;
+  sandbox.poll = async () => { polled++; };
+  await sandbox.walletPaid({ dataset: { walletPaid: '7', walletCents: '1850' }, disabled: false });
+  assert.ok(document.getElementById('ev-modal').classList.contains('hidden'));
+  assert.match(document.getElementById('toast').textContent, /That payout went through\. Ava's wallet is back to \$0/);
+  assert.equal(polled, 1);
+});
+
+test('wallet tap: a slow load never lands over another card or after a close', async () => {
+  const { document, sandbox } = newHub();
+  const modal = document.getElementById('ev-modal');
+  modal.classList.add('hidden');
+  let release;
+  sandbox.j = () => new Promise((r) => { release = () => r({ today: '2026-12-11', people: [W_KID] }); });
+  const slow = sandbox.openWalletPay('7');
+  sandbox.closeEventDetail();                 // Escape / idle while it loads
+  release();
+  await slow;
+  assert.ok(modal.classList.contains('hidden'), 'a closed shell stays closed');
+  // the newest of two taps wins
+  const answers = [];
+  sandbox.j = () => new Promise((r) => { answers.push(r); });
+  const first = sandbox.openWalletPay('7');
+  const second = sandbox.openWalletPay('8');
+  answers[1]({ today: '2026-12-11', people: [{ ...W_KID, id: 8, name: 'Milo' }] });
+  await second;
+  answers[0]({ today: '2026-12-11', people: [W_KID] });
+  await first;
+  assert.match(document.getElementById('ev-card').innerHTML, /Pay Milo/);
+});
+
+test('person card: today\'s wallet is tappable, a past or future day only looks', () => {
+  const { sandbox } = newHub();
+  const p = { person: { id: 3, name: 'Ava', color: '#4a8' }, chores: [], week: [],
+    reward: { streak: 2, goal: 100, shields: 0, shield_max: 2, wallet_cents: 390, earns: true, outcomes7: [] } };
+  assert.match(sandbox.personCardHtml(p), /data-wallet-pay="3"/);
+  assert.doesNotMatch(sandbox.personCardHtml(p, { readonly: true }), /data-wallet-pay/);
 });
 
 const rwEvent = (attr, dataset = {}) => ({

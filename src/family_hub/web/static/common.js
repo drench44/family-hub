@@ -1872,7 +1872,7 @@ function walletPayCardHtml(k, today) {
       : 'Nothing to pay right now.'}</div>`
     + `<div class="confirm-actions">`
     + `<button class="confirm-cancel" type="button" data-wallet-cancel>Not now</button>`
-    + `<button class="pin-ok" type="button" data-wallet-paid="${Number(k.id)}"${bal > 0 ? '' : ' disabled'}>Paid</button>`
+    + `<button class="pin-ok" type="button" data-wallet-paid="${Number(k.id)}" data-wallet-cents="${bal}"${bal > 0 ? '' : ' disabled'}>Paid</button>`
     + `</div>`;
 }
 
