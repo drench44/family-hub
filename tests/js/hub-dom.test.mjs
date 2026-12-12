@@ -13226,6 +13226,16 @@ test('person card: today\'s wallet is tappable, a past or future day only looks'
   assert.doesNotMatch(sandbox.personCardHtml(p, { readonly: true }), /data-wallet-pay/);
 });
 
+test('person card: another day whose pay could not be worked out says so', () => {
+  const { sandbox } = newHub();
+  const p = { person: { id: 3, name: 'Ava', color: '#4a8' }, week: [],
+    chores: [{ id: 1, title: 'Dishes', done: false }] };
+  assert.doesNotMatch(sandbox.personCardHtml(p, { readonly: true }), /unavailable/);
+  const html = sandbox.personCardHtml({ ...p, pay_unknown: true }, { readonly: true });
+  assert.match(html, /Pay and goal tags unavailable right now/);
+  assert.match(html, /Dishes/);
+});
+
 test('wallet Paid: a second tap after a lost reply says the wallet is already paid, not "nothing was paid"', async () => {
   const { document, sandbox } = newHub();
   document.getElementById('ev-modal').classList.add('hidden');

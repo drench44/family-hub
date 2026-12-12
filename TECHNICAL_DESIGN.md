@@ -607,6 +607,17 @@ back on. Unticking a chore unsettles it. Pay queries read
 `COALESCE(earner, person_id)`; `pace()` stays on `person_id`, since it
 measures each person's chore load, not their money.
 
+The day browser (`/api/chores/day`) tags other days the same way
+(`_tag_other_day`, owner 2026-12-11). A past day shows its frozen rows'
+`kind` and `cents` (no amount on a row paid to someone else or served
+streak only; a row ticked while earning keeps its pay even if the child
+is streak only now, since that money is still owed). A future day shows
+the live `kind` and each child's rate today, which can change by the time
+the day comes. Wallet off, no tags. A failure is logged and marks the
+child's card `pay_unknown`, which says "Pay and goal tags unavailable
+right now", so a row with no tag never reads as paying nothing. One
+child's failure leaves the others tagged.
+
 Settings shows each wallet's summary since its last payout (owner,
 2026-11-27): chores, their money, streak bonuses, the total and the current
 streak. `rewards.since_payout` is pure. A payout row keeps `chores_n`, the
