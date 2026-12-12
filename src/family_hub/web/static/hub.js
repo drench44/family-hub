@@ -492,6 +492,7 @@ async function openWalletPay(pid) {
 async function walletPaid(btn) {
   const pid = Number(btn.dataset.walletPaid);
   const shown = Number(btn.dataset.walletCents);
+  const seq = walletPaySeq;  // still this box? (any close or other card bumps it)
   btn.disabled = true;       // a double tap must not send a second payout
   try {
     // the amount on screen goes along: if the wallet changed since, the
@@ -502,11 +503,19 @@ async function walletPaid(btn) {
     showToast(payoutToastText(r && r.paid, data_date));
   } catch (ex) {
     if (ex && ex.status === 409 && ex.detail && ex.detail.balance_changed) {
+      const now = Math.round(Number(ex.detail.balance_cents) || 0);
+      if (shown > 0 && now === 0) {
+        // already paid: an earlier tap whose reply was lost, or another screen
+        if (walletPaySeq === seq) closeEventDetail();
+        showToast('This wallet is already paid. It’s back to $0.');
+        await poll();
+        return;
+      }
       // show the amount it holds now; nothing was paid
-      if (modalShown('ev-modal')) await openWalletPay(pid);
-      showToast(`The wallet changed to ${formatCents(ex.detail.balance_cents)}. Nothing was paid. Check the amount, then tap Paid again.`);
+      if (walletPaySeq === seq) await openWalletPay(pid);
+      showToast(`The wallet changed to ${formatCents(now)}. Nothing was paid. Check the amount, then tap Paid again.`);
     } else {
-      await walletPayFailed(pid, shown, btn, ex);
+      await walletPayFailed(pid, shown, btn, ex, seq);
     }
     return;
   }
@@ -516,22 +525,23 @@ async function walletPaid(btn) {
 /* Paid failed with no answer we can trust (a dropped connection can lose the
    reply to a payout that went through). Look at the wallet again: empty now
    means it was paid; otherwise say what went wrong and show the box afresh. */
-async function walletPayFailed(pid, shown, btn, ex) {
+async function walletPayFailed(pid, shown, btn, ex, seq) {
   let k = null;
   try {
     const st = await j('/api/rewards');
     k = (st.people || []).find((p) => Number(p.id) === pid) || null;
   } catch (e) { /* still unreachable: say what the payout said */ }
   if (k && shown > 0 && Math.round(Number(k.balance_cents) || 0) === 0) {
-    closeEventDetail();
-    showToast(`That payout went through. ${k.name}'s wallet is back to $0.`);
+    // paid: this tap's lost reply, or another screen; either way it's $0 now
+    if (walletPaySeq === seq) closeEventDetail();
+    showToast(`${k.name}'s wallet is already paid. It’s back to $0.`);
     await poll();
     return;
   }
   btn.disabled = false;
   showToast(ex.message);
-  // still open: show what the wallet holds now (a payout from another screen)
-  if (k && modalShown('ev-modal')) await openWalletPay(pid);
+  // still this box: show what the wallet holds now
+  if (k && walletPaySeq === seq) await openWalletPay(pid);
 }
 
 /* --------------------------------------------------------------- people */
