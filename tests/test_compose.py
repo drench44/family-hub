@@ -64,9 +64,29 @@ def test_go2rtc_has_room_above_the_peak_that_killed_it():
     assert heap and int(heap.group(1)) <= _mb(go2rtc["mem_limit"]) - 128
 
 
+def _override(var, image):
+    """The default of "${VAR:-image}". The camera images may be overridden
+    from .env (GO2RTC_IMAGE, WYZE_BRIDGE_IMAGE) so a box can run a newer
+    release than the repo default without editing this file."""
+    m = re.fullmatch(r"\$\{" + var + r":-([^}]+)\}", image)
+    assert m, f"{image} does not read {var}"
+    return m.group(1)
+
+
 def test_go2rtc_image_is_pinned_to_an_exact_release():
-    image = _services()["go2rtc"]["image"]
+    image = _override("GO2RTC_IMAGE", _services()["go2rtc"]["image"])
     assert re.fullmatch(r"alexxit/go2rtc:\d+\.\d+\.\d+(@sha256:[0-9a-f]{64})?", image), image
+
+
+def test_wyze_bridge_image_is_pinned_to_an_exact_release():
+    image = _override("WYZE_BRIDGE_IMAGE", _services()["wyze-bridge"]["image"])
+    assert re.fullmatch(r"idisposablegithub365/wyze-bridge:\d+\.\d+\.\d+(@sha256:[0-9a-f]{64})?", image), image
+
+
+def test_camera_image_overrides_are_documented_in_env_example():
+    example = (COMPOSE.parent / ".env.example").read_text()
+    for var in ("GO2RTC_IMAGE", "WYZE_BRIDGE_IMAGE"):
+        assert f"# {var}=" in example, var
 
 
 def _secs(v):
