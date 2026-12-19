@@ -12,6 +12,12 @@ fragments, and anything under `## [Unreleased]`, into a dated version via
 
 ## [Unreleased]
 
+## [1.31.2] — 2026-12-18
+
+### Changed
+
+- The camera services' versions can now be set from the box's `.env` (`GO2RTC_IMAGE`, `WYZE_BRIDGE_IMAGE`), so a nightly updater can move them forward and a redeploy keeps the version it set.
+
 ## [1.31.1] — 2026-12-11
 
 ### Fixed
