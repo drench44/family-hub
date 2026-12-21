@@ -7423,6 +7423,16 @@ def test_hub_carries_the_streak_moment(client, app_mod):
             assert got["id"] == m["id"] and got["gold"] is gold, back
 
 
+def test_a_broken_moment_never_takes_the_wallet_down(client, app_mod, monkeypatch):
+    _kid_with_history(client, app_mod)
+    _enable(client)
+    def boom(*a, **k):
+        raise RuntimeError("no")
+    monkeypatch.setattr(app_mod.wallet, "moment", boom)
+    r = client.get("/api/hub").json()["people"][0]["reward"]
+    assert r["moment"] is None and "error" not in r and "wallet_cents" in r
+
+
 def test_moment_for_streak_only_reads_the_run_and_shows_no_money(app_mod):
     from family_hub import rewards as rw, wallet
     c = app_mod._db()
@@ -7442,6 +7452,20 @@ def test_moment_for_streak_only_reads_the_run_and_shows_no_money(app_mod):
     assert at(107, ["kept"] * 8) is None         # a week on
     assert at(100, ["kept"], {**cfg, "bonus_on": False}) is None
     assert at(0, ["missed", "kept"]) is None
+
+
+def test_hub_gives_a_streak_only_child_the_moment_without_money(client, app_mod):
+    pid, cid, _ = _kid_with_history(client, app_mod)
+    c = app_mod._db()
+    _enable(client)
+    rec = fdb.kv_get(c, "rewards.launch")
+    rec["seeds"] = {str(pid): 99}
+    fdb.kv_set(c, "rewards.launch", rec)
+    assert _earns(client, pid, False).status_code == 200
+    client.post(f"/api/chores/{cid}/complete")
+    m = _moment(client)
+    assert (m["at"], m["cents"], m["gold"]) == (100, 0, True)
+    assert [x for x in fdb.ledger_for(c, pid) if x["kind"] == "bonus"] == []
 
 
 def test_two_milestones_paid_on_one_day_are_one_moment(app_mod):

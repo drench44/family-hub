@@ -1783,6 +1783,8 @@ let momentStop = null;           // stops the running scene
 let momentOpenedAt = 0;
 let momentShowing = null;       // the id on screen
 let momentTimer = null;
+let momentDue = 0;               // when that timer fires
+const momentsHeld = new Set();   // held back by a dim wall: these wait for a touch
 
 function momentSeen(id) {
   if (momentsSeen.has(id)) return true;
@@ -1809,22 +1811,34 @@ function momentBlocked() {
 }
 
 /* The first unseen milestone this screen may play now, or null. A phone in a
-   hand plays it any time. The wall waits out the dim (night, or nobody home),
-   and once the day has turned it waits for a touch, so it never plays to an
-   empty room at six in the morning. */
+   hand plays it any time. The wall waits out the dim (night, or nobody home)
+   and then for a touch, so it never plays to an empty room at six in the
+   morning. One from an earlier day waits for a touch too. */
 function nextMoment() {
-  if (!hubData || momentBlocked()) return null;
-  const wall = !phoneLayoutActive();
-  if (wall && document.body.classList.contains('is-night')) return null;
-  const touched = Date.now() - lastInteraction < INTERACTION_QUIET_MS;
-  return (hubData.people || []).find((p) => {
+  if (!hubData) return null;
+  const waiting = (hubData.people || []).filter((p) => {
     const m = p.reward && !p.reward.error && p.reward.moment;
-    return m && !momentSeen(m.id) && (!wall || m.day === data_date || touched);
-  }) || null;
+    return m && !momentSeen(m.id);
+  });
+  const wall = !phoneLayoutActive();
+  if (wall && document.body.classList.contains('is-night')) {
+    waiting.forEach((p) => momentsHeld.add(p.reward.moment.id));
+    return null;
+  }
+  if (momentBlocked()) return null;
+  const touched = Date.now() - lastInteraction < INTERACTION_QUIET_MS;
+  return waiting.find(({ reward: { moment: m } }) => !wall || touched
+    || (m.day === data_date && !momentsHeld.has(m.id))) || null;
 }
 
 function soonPlayMoment(ms = 600) {
-  if (momentTimer) return;
+  // the later of two asks wins, so a tap's own ask can't cut the confetti short
+  const due = Date.now() + ms;
+  if (momentTimer) {
+    if (due <= momentDue) return;
+    clearTimeout(momentTimer);
+  }
+  momentDue = due;
   momentTimer = setTimeout(() => {
     momentTimer = null;
     const p = nextMoment();
@@ -1849,6 +1863,12 @@ function openMoment(p) {
   momentOpenedAt = Date.now();
   momentShowing = m.id;
   dialogOpened('streak-moment');
+  // a full screen layer must never get stuck: any failure, now or mid-scene, closes it
+  const failed = (e) => {
+    console.error('streak celebration could not play', e);
+    momentsSeen.add(m.id);   // don't retry every poll; the card's button still can
+    closeMoment();
+  };
   let still = false;
   try { still = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* play it */ }
   try {
@@ -1858,22 +1878,21 @@ function openMoment(p) {
       // seen once the number has landed: a phone locked before that gets it again
       onLand: () => { root.classList.add('landed'); markMomentSeen(m.id); },
       onEnd: closeMoment,
+      onError: failed,
     });
-  } catch (e) {
-    console.error('streak celebration could not play', e);
-    momentsSeen.add(m.id);   // don't retry every poll; the card's button still can
-    closeMoment();
-  }
+  } catch (e) { failed(e); }
 }
 
-/* `byHand`: a tap or Escape, which counts as having seen it. */
+/* `byHand`: a tap or Escape. */
 function closeMoment(byHand) {
   const root = document.getElementById('streak-moment');
   if (!root || root.classList.contains('hidden')) return;
   if (byHand === true) {
     // the tap that ticked the last chore may still be bouncing
-    if (Date.now() - momentOpenedAt < 700) return;
-    markMomentSeen(momentShowing);
+    if (Date.now() - momentOpenedAt < 1500) return;
+    // closed before the number landed, maybe by a tap meant for a chore: not
+    // again on this page, but not used up either
+    momentsSeen.add(momentShowing);
   }
   if (momentStop) { momentStop(); momentStop = null; }
   momentShowing = null;
@@ -2855,6 +2874,8 @@ function surfaceOpen() {
    event card or the popover up keeps its place when that closes. */
 function idleReturnHome() {
   idleTimer = null;
+  // a celebration ends by itself; go home after it
+  if (modalShown('streak-moment')) { armIdle(); return; }
   if (overlayOpen()) { closeAllOverlays(); return; }
   Object.values(MODAL_CLOSERS).forEach((close) => close());
   closeThemePop();

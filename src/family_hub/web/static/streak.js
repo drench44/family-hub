@@ -78,7 +78,8 @@ function streakProgress(t) {
 }
 
 /* Play the scene on `canvas`. `o`: days, color, still (reduced motion: the
-   finished picture, no movement), onDay(n), onLand(), onEnd(). Returns stop().
+   finished picture, no movement), onDay(n), onLand(), onEnd(), onError(e). Returns
+   stop().
    Time only runs while frames are drawn, so a tab in the background pauses
    instead of skipping to the end. */
 function streakScene(canvas, o) {
@@ -215,34 +216,31 @@ function streakScene(canvas, o) {
     g.globalAlpha = 1;
   };
 
-  if (o.still) {
-    draw(STREAK_T.end);
-    o.onDay(o.days);
-    o.onLand();
-    const redraw = () => draw(STREAK_T.end);
-    window.addEventListener('resize', redraw);
-    const timer = setTimeout(o.onEnd, STREAK_T.end * 1000);
-    return () => { clearTimeout(timer); window.removeEventListener('resize', redraw); };
-  }
-
   let t = 0;
   let last = null;
   let raf = 0;
   let day = -1;
   let landed = false;
-  const frame = (now) => {
-    raf = requestAnimationFrame(frame);
+  const step = (now) => {
     t += last === null ? 0 : Math.min(0.1, (now - last) / 1000);
     last = now;
-    const d = Math.floor(streakProgress(t) * o.days);
+    // still: the finished picture from the start, on the same clock
+    const at = o.still ? STREAK_T.end : t;
+    const d = Math.floor(streakProgress(at) * o.days);
     if (d !== day) { day = d; o.onDay(d); }
-    if (!landed && t >= STREAK_T.land) { landed = true; o.onLand(); }
-    if (t >= nextBurst && t < STREAK_T.end - 1.9) {
+    if (!landed && t >= (o.still ? 1.5 : STREAK_T.land)) { landed = true; o.onLand(); }
+    if (!o.still && t >= nextBurst && t < STREAK_T.end - 1.9) {
       addBurst(t);
       nextBurst = t + 0.3 + Math.random() * 0.35;
     }
-    draw(t);
-    if (t >= STREAK_T.end) { cancelAnimationFrame(raf); o.onEnd(); }
+    draw(at);
+    return t < STREAK_T.end;
+  };
+  const frame = (now) => {
+    raf = 0;
+    let more;
+    try { more = step(now); } catch (e) { o.onError(e); return; }
+    if (more) raf = requestAnimationFrame(frame); else o.onEnd();
   };
   raf = requestAnimationFrame(frame);
   return () => cancelAnimationFrame(raf);

@@ -62,7 +62,63 @@ test('bonusCountdown: only the last week, and the last day says what to do', () 
   assert.equal(c({ ...R, next_bonus: null }), null);
   assert.equal(c({ error: true }), null);
   assert.equal(c(undefined), null);
+  assert.equal(c({ ...R, bonus_today_cents: 500 }), null, 'paid today: say that instead');
   assert.match(common.walletLineHtml(R), /wallet-near">7 days to go for \$100</);
+});
+
+// ---- the scene itself, on a canvas that records nothing
+function scene(over = {}, ctx = {}) {
+  const g = new Proxy(ctx, { get: (t, k) => (k in t ? t[k] : () => {}), set: () => true });
+  const queue = [];
+  const log = [];
+  const w = vm.createContext({
+    Math, window: { devicePixelRatio: 1 },
+    document: { createElement: () => ({ getContext: () => g }) },
+    requestAnimationFrame: (f) => queue.push(f), cancelAnimationFrame: () => { queue.length = 0; },
+  });
+  vm.runInContext(src('streak.js'), w);
+  const stop = w.streakScene({ getContext: () => g, clientWidth: 1920, clientHeight: 1080 }, {
+    days: 100, color: '#5BC9F0', still: false,
+    onDay: (d) => log.push(d), onLand: () => log.push('land'), onEnd: () => log.push('end'),
+    onError: () => log.push('error'), ...over,
+  });
+  let now = 0;
+  const run = (s) => { for (let i = 0; i < s * 20 && queue.length; i++) { now += 50; queue.shift()(now); } };
+  return { log, run, stop, queue };
+}
+
+test('streakScene: counts every day up, lands, ends once and stops asking for frames', () => {
+  const s = scene();
+  s.run(20);
+  const days = s.log.filter(Number.isFinite);
+  assert.deepEqual([days[0], days.at(-1)], [0, 100]);
+  assert.deepEqual([...days], [...days].sort((x, y) => x - y));
+  assert.deepEqual(s.log.slice(-2), ['land', 'end']);
+  assert.equal(s.queue.length, 0);
+});
+
+test('streakScene: reduced motion shows the finished number, and only counts as seen after a moment', () => {
+  const s = scene({ still: true });
+  s.run(1);
+  assert.deepEqual(s.log, [100]);
+  s.run(20);
+  assert.deepEqual(s.log, [100, 'land', 'end']);
+});
+
+test('streakScene: a drawing error mid-scene reports once and stops', () => {
+  let n = 0;
+  const s = scene({}, { clearRect: () => { if (++n > 30) throw new Error('lost'); } });
+  s.run(20);
+  assert.equal(s.log.filter((x) => x === 'error').length, 1);
+  assert.equal(s.log.includes('end'), false);
+  assert.equal(s.queue.length, 0);
+});
+
+test('streakScene: a long gap (a hidden tab) pauses it instead of skipping ahead', () => {
+  const s = scene();
+  s.run(2);
+  s.queue.shift()(9e6);
+  assert.equal(s.log.includes('land'), false);
 });
 
 // ---- hub.js: just the celebration's own block, against small stand-ins
@@ -101,11 +157,12 @@ function stage(people, over = {}) {
       body: { classList: { contains: () => box.night } },
     },
     modalShown: (id) => (id === 'streak-moment' ? !els[id].classList.contains('hidden') : box.modal === id),
-    hasClassOn: () => false, overlayOpen: () => !!box.openView,
+    hasClassOn: (id) => id === 'theme-pop' && !!box.popover, overlayOpen: () => !!box.openView,
     isTextField: () => box.typing, phoneLayoutActive: () => box.phone,
     dialogOpened() {}, dialogClosed() {},
     safeColor: (c) => c, escapeHtml: common.escapeHtml, formatBonus: common.formatBonus,
-    setTimeout: (fn) => { timers.push(fn); return timers.length; },
+    setTimeout: (fn, ms) => { timers.push(fn); box.waits.push(ms); return timers.length; },
+    clearTimeout: () => { timers.length = 0; }, waits: [],
     streakScene: (_c, o) => { scenes.push(o); return () => { o.stopped = true; }; },
     ...over,
   };
@@ -132,12 +189,23 @@ test('plays once per device, and is remembered only after the number lands', () 
   assert.equal(s.scenes.length, 2, 'the card button still plays it');
 });
 
+test('a reload remembers it was seen', () => {
+  const s = stage([kid(1, M('b1'))]);
+  s.store.set('fh.moments', '["b1"]');
+  s.go();
+  assert.equal(s.scenes.length, 0);
+  s.store.set('fh.moments', '{broken');
+  s.go();
+  s.scenes[0].onLand();
+  assert.equal(s.store.get('fh.moments'), '["b1"]', 'a corrupt list is replaced');
+});
+
 test('two people on one day: one after the other', () => {
   const s = stage([kid(1, M('b1')), kid(2, M('b2'))]);
   s.go();
-  s.box.now += 1000;
+  s.box.now += 2000;
   s.box.closeMoment(true);   // a tap skips the first, and only the first
-  assert.equal(s.store.get('fh.moments'), '["b1"]');
+  assert.equal(s.store.get('fh.moments'), undefined, 'closed before it landed: not used up');
   s.go();
   assert.equal(s.scenes.length, 2);
   assert.match(s.els['sm-words'].innerHTML, /Kid &lt;2&gt;/);
@@ -146,7 +214,7 @@ test('two people on one day: one after the other', () => {
 test('the tap that finished the last chore cannot close it', () => {
   const s = stage([kid(1, M('b1'))]);
   s.go();
-  s.box.now += 300;
+  s.box.now += 1000;
   s.box.closeMoment(true);
   assert.equal(s.open(), true);
 });
@@ -155,7 +223,9 @@ test('a dim wall waits; after midnight it waits for a touch; a phone never waits
   const s = stage([kid(1, M('b1'))]);
   s.box.night = true; s.go();
   assert.equal(s.scenes.length, 0, 'dim');
-  s.box.night = false; s.box.data_date = '2026-12-29'; s.go();
+  s.box.night = false; s.go();
+  assert.equal(s.scenes.length, 0, 'lit again the same day (a rest day pays at midnight): still nobody there');
+  s.box.data_date = '2026-12-29'; s.go();
   assert.equal(s.scenes.length, 0, 'morning, nobody there');
   s.box.lastInteraction = s.box.now; s.go();
   assert.equal(s.scenes.length, 1, 'first touch');
@@ -164,11 +234,30 @@ test('a dim wall waits; after midnight it waits for a touch; a phone never waits
   assert.equal(p.scenes.length, 1);
 });
 
+test('an earlier day waits for a touch even on a wall that was never dim', () => {
+  const s = stage([kid(1, M('b1', '2026-12-27'))]);
+  s.go();
+  assert.equal(s.scenes.length, 0);
+  s.box.lastInteraction = s.box.now; s.go();
+  assert.equal(s.scenes.length, 1);
+});
+
+test('soonPlayMoment: the later ask wins, so the confetti gets its second', () => {
+  const s = stage([kid(1, M('b1'))]);
+  s.box.soonPlayMoment(600);
+  s.box.soonPlayMoment(1100);
+  s.box.soonPlayMoment(600);
+  assert.deepEqual([...s.box.waits], [600, 1100]);
+  s.go();
+  assert.equal(s.scenes.length, 1);
+});
+
 test('never covers a prompt, typing, or another view; All chores is fine', () => {
   const s = stage([kid(1, M('b1'))]);
   s.box.modal = 'pin-modal'; s.go();
   s.box.modal = null; s.box.typing = true; s.go();
-  s.box.typing = false; s.box.openView = 'cameras'; s.go();
+  s.box.typing = false; s.box.popover = true; s.go();
+  s.box.popover = false; s.box.openView = 'cameras'; s.go();
   s.box.openView = 'chores'; s.box.choreState.editing = true; s.go();
   s.box.choreState.editing = false; s.box.document.visibilityState = 'hidden'; s.go();
   assert.equal(s.scenes.length, 0);
@@ -189,7 +278,7 @@ test('blocked storage or a broken canvas: once per page load, never every poll',
 });
 
 test('no money line for streak only, and a failed wallet plays nothing', () => {
-  const s = stage([{ person: { id: 9, name: 'X', color: '#fff' }, reward: { error: true } },
+  const s = stage([{ person: { id: 9, name: 'X', color: '#fff' }, reward: { error: true, moment: M('x') } },
     kid(1, { ...M('s1'), cents: 0 })]);
   s.go();
   assert.equal(s.scenes.length, 1);
