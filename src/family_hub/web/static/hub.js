@@ -635,13 +635,20 @@ function personCardHtml(p, opts = {}) {
       + `<span class="chore-body"><span class="chore-title">Add chore</span></span>`
       + `</button>`
     : '';
+  // the last week before a bonus glows a little more each day (--near), and
+  // the day it lands turns the card gold
+  const live = !readonly && !editing;
+  const near = live ? bonusCountdown(p.reward) : null;
+  const replay = live ? momentReplayHtml(p.reward, p.person.id) : '';
+  const mood = replay ? ' card-gold' : near ? ' card-near' : '';
   // --pc drives the done check + strike color: completion wears YOUR color
-  return `<div class="card person-card${editing ? ' is-editing' : ''}" data-person="${p.person.id}" style="--pc:${safeColor(p.person.color)}">`
+  return `<div class="card person-card${editing ? ' is-editing' : ''}${mood}" data-person="${p.person.id}" style="--pc:${safeColor(p.person.color)}${near ? `;--near:${8 - near.days}` : ''}">`
     + `<div class="person-head">`
     + `<span class="person-name" style="color:${safeColor(p.person.color)}">${escapeHtml(p.person.name)}</span>`
     + streak
     + weekStripHtml(p.week, wallet ? p.reward.outcomes7 : null)
     + `</div>`
+    + replay
     + shieldOfferHtml(p.reward, p.person.id, { readonly, editing })
     + rows
     + addRow
@@ -1762,35 +1769,141 @@ function fireCelebrations(people) {
     const card = document.querySelector(`.person-card[data-person="${p.person.id}"]`);
     if (card) celebrate(card, p.person.color);
   });
-  // The chore wallet's big moment: a streak bonus landed today. Fires on the
-  // poll that first carries it (a load of a day already paid stays quiet).
-  people.forEach((p) => {
-    const now = p.reward ? Number(p.reward.bonus_today_cents) || 0 : 0;
-    const key = `bonus:${p.person.id}:${data_date}`;
-    if (!now || celebrated.has(key)) return;
-    celebrated.add(key);
-    const prev = lastPeople.find((q) => q.person.id === p.person.id);
-    if (!prev || !prev.reward || Number(prev.reward.bonus_today_cents)) return;
-    const card = document.querySelector(`.person-card[data-person="${p.person.id}"]`);
-    if (card) celebrateBonus(card, p.person.color);
-  });
+  // a streak milestone gets the whole screen, after this card's own confetti
+  soonPlayMoment(1100);
 }
 
-function celebrateBonus(card, color) {
-  celebrate(card, color);
-  card.classList.add('card-bonus');
-  const burst = document.createElement('div');
-  burst.className = 'confetti confetti-big';
-  for (let i = 0; i < 18; i++) {
-    const bit = document.createElement('span');
-    bit.className = 'confetti-particle';
-    bit.style.background = i % 3 ? color : 'var(--warn)';
-    bit.style.setProperty('--dx', `${Math.round((i - 8.5) * 18)}px`);
-    bit.style.setProperty('--dy', `${40 + (i % 4) * 22}px`);
-    burst.appendChild(bit);
+/* ------------------------------------------------- streak celebration
+   A streak milestone (reward.moment from /api/hub) takes the whole screen
+   once on every device: streak.js draws it, this decides when. */
+
+const MOMENTS_KEY = 'fh.moments';
+const momentsSeen = new Set();   // this page load's copy: storage can be blocked
+let momentStop = null;           // stops the running scene
+let momentOpenedAt = 0;
+let momentShowing = null;       // the id on screen
+let momentTimer = null;
+let momentDue = 0;               // when that timer fires
+const momentsHeld = new Set();   // held back by a dim wall: these wait for a touch
+
+function momentSeen(id) {
+  if (momentsSeen.has(id)) return true;
+  try { return JSON.parse(localStorage.getItem(MOMENTS_KEY) || '[]').includes(id); } catch (e) { return false; }
+}
+
+function markMomentSeen(id) {
+  momentsSeen.add(id);
+  try {
+    let ids = [];
+    try { ids = JSON.parse(localStorage.getItem(MOMENTS_KEY) || '[]'); } catch (e) { /* unreadable: start over */ }
+    if (!Array.isArray(ids)) ids = [];
+    localStorage.setItem(MOMENTS_KEY, JSON.stringify([...ids.filter((x) => x !== id), id].slice(-30)));
+  } catch (e) { /* storage blocked: once per page load */ }
+}
+
+/* Something the celebration must not cover. All chores is fine: it is where
+   the last chore may just have been ticked. */
+function momentBlocked() {
+  return Object.keys(MODAL_CLOSERS).some(modalShown) || hasClassOn('theme-pop', 'open')
+    || (overlayOpen() && (openView !== 'chores' || choreState.editing))
+    || isTextField(document.activeElement)
+    || document.visibilityState === 'hidden';
+}
+
+/* The first unseen milestone this screen may play now, or null. A phone in a
+   hand plays it any time. The wall waits out the dim (night, or nobody home)
+   and then for a touch, so it never plays to an empty room at six in the
+   morning. One from an earlier day waits for a touch too. */
+function nextMoment() {
+  if (!hubData) return null;
+  const waiting = (hubData.people || []).filter((p) => {
+    const m = p.reward && !p.reward.error && p.reward.moment;
+    return m && !momentSeen(m.id);
+  });
+  const wall = !phoneLayoutActive();
+  if (wall && document.body.classList.contains('is-night')) {
+    waiting.forEach((p) => momentsHeld.add(p.reward.moment.id));
+    return null;
   }
-  card.appendChild(burst);
-  setTimeout(() => { card.classList.remove('card-bonus'); burst.remove(); }, 1800);
+  if (momentBlocked()) return null;
+  const touched = Date.now() - lastInteraction < INTERACTION_QUIET_MS;
+  return waiting.find(({ reward: { moment: m } }) => !wall || touched
+    || (m.day === data_date && !momentsHeld.has(m.id))) || null;
+}
+
+function soonPlayMoment(ms = 600) {
+  // the later of two asks wins, so a tap's own ask can't cut the confetti short
+  const due = Date.now() + ms;
+  if (momentTimer) {
+    if (due <= momentDue) return;
+    clearTimeout(momentTimer);
+  }
+  momentDue = due;
+  momentTimer = setTimeout(() => {
+    momentTimer = null;
+    const p = nextMoment();
+    if (p) openMoment(p);
+  }, ms);
+}
+
+function openMoment(p) {
+  const root = document.getElementById('streak-moment');
+  const m = p.reward && p.reward.moment;
+  if (!root || !m || modalShown('streak-moment')) return;
+  const color = safeColor(p.person.color);
+  const words = document.getElementById('sm-words');
+  const day = document.getElementById('sm-day');
+  root.style.setProperty('--pc', color);
+  root.classList.remove('landed');
+  day.textContent = '';
+  words.innerHTML = `<div class="sm-name">${escapeHtml(p.person.name)}</div>`
+    + `<div class="sm-streak">${Number(m.at)} days in a row</div>`
+    + (Number(m.cents) > 0 ? `<div class="sm-prize">${formatBonus(m.cents)} earned</div>` : '');
+  root.classList.remove('hidden');
+  momentOpenedAt = Date.now();
+  momentShowing = m.id;
+  dialogOpened('streak-moment');
+  // a full screen layer must never get stuck: any failure, now or mid-scene, closes it
+  const failed = (e) => {
+    console.error('streak celebration could not play', e);
+    momentsSeen.add(m.id);   // don't retry every poll; the card's button still can
+    closeMoment();
+  };
+  let still = false;
+  try { still = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* play it */ }
+  try {
+    momentStop = streakScene(document.getElementById('sm-canvas'), {
+      days: Number(m.at), color, still,
+      onDay: (n) => { day.textContent = `Day ${n}`; },
+      // seen once the number has landed: a phone locked before that gets it again
+      onLand: () => { root.classList.add('landed'); markMomentSeen(m.id); },
+      onEnd: closeMoment,
+      onError: failed,
+    });
+  } catch (e) { failed(e); }
+}
+
+/* `byHand`: a tap or Escape. */
+function closeMoment(byHand) {
+  const root = document.getElementById('streak-moment');
+  if (!root || root.classList.contains('hidden')) return;
+  if (byHand === true) {
+    // the tap that ticked the last chore may still be bouncing
+    if (Date.now() - momentOpenedAt < 1500) return;
+    // closed before the number landed, maybe by a tap meant for a chore: not
+    // again on this page, but not used up either
+    momentsSeen.add(momentShowing);
+  }
+  if (momentStop) { momentStop(); momentStop = null; }
+  momentShowing = null;
+  root.classList.add('hidden');
+  dialogClosed('streak-moment');
+  soonPlayMoment();   // two on one day: the next one follows
+}
+
+function replayMoment(pid) {
+  const p = hubData && hubData.people.find((q) => String(q.person.id) === String(pid));
+  if (p) openMoment(p);
 }
 
 function celebrate(card, color) {
@@ -2704,6 +2817,7 @@ function closeOverlay() {
   openView = null;
   if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
   dialogClosed('overlay');
+  soonPlayMoment();    // one may have been waiting for this view to close
   scrollPageToTop();   // coming home always lands at the top of the page
 }
 
@@ -2714,6 +2828,7 @@ function closeOverlay() {
    the idle-timer/#overlay-home pair drifted apart in the first place (issue
    #34: only closeOverlay() knew to close the overlay, nothing closed these). */
 const MODAL_CLOSERS = {
+  'streak-moment': () => closeMoment(),
   'pin-modal': () => closePinPrompt(null),
   'ev-modal': () => closeEventDetail(),
   'chore-modal': () => closeChoreEditor(),
@@ -2759,6 +2874,8 @@ function surfaceOpen() {
    event card or the popover up keeps its place when that closes. */
 function idleReturnHome() {
   idleTimer = null;
+  // a celebration ends by itself; go home after it
+  if (modalShown('streak-moment')) { armIdle(); return; }
   if (overlayOpen()) { closeAllOverlays(); return; }
   Object.values(MODAL_CLOSERS).forEach((close) => close());
   closeThemePop();
@@ -5398,6 +5515,9 @@ async function confirmDelete() {
 document.addEventListener('click', (e) => {
   const tabBtn = e.target.closest('.tab-btn');
   if (tabBtn) { setTab(tabBtn.dataset.tab); return; }
+  if (e.target.closest('#streak-moment')) { closeMoment(true); return; }
+  const again = e.target.closest('[data-moment]');
+  if (again) { replayMoment(again.dataset.moment); return; }
   // parent PIN prompt (above everything): Cancel or a backdrop tap answers null
   if (e.target.closest('[data-pin-cancel]')
       || (e.target.closest('.pin-modal') && !e.target.closest('.pin-card'))) {
@@ -5602,7 +5722,9 @@ document.addEventListener('click', (e) => {
 // Any touch restarts the idle countdown while something is open (armIdle is a
 // no-op on the bare wall), popover and home-feed event card included.
 ['pointerdown', 'touchstart', 'keydown'].forEach((evt) =>
-  document.addEventListener(evt, () => { noteInteraction(); armIdle(); }, { passive: true }));
+  document.addEventListener(evt, () => { noteInteraction(); armIdle(); soonPlayMoment(); }, { passive: true }));
+// back to a phone tab left open since before the milestone
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') soonPlayMoment(); });
 
 /* Keyboard access: the calendar's event rows, month day cells and "+N more"
    chips are focusable <div>/<span>s (role="button"), not real buttons, so the
@@ -7601,6 +7723,7 @@ document.addEventListener('keydown', (e) => {
     if (gear) { try { gear.focus({ preventScroll: true }); } catch (err) { /* not focusable */ } }
     return;
   }
+  if (modalShown('streak-moment')) { closeMoment(true); return; }
   if (modalShown('pin-modal')) { closePinPrompt(null); return; }
   if (modalShown('confirm-modal')) { closeDeleteConfirm(); return; }
   if (modalShown('chore-modal')) { closeChoreEditor(); return; }

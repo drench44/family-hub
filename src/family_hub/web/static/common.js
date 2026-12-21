@@ -1829,6 +1829,29 @@ function rewardHeadHtml(r) {
     + `🔥 <span class="num">${Number(r.streak)} / ${Number(r.goal)}</span></span>` + shields;
 }
 
+/* The last week before a streak bonus: {days, text}, or null outside it.
+   `days` counts today while today's chores are still open, so on the last day
+   it says what to do. Pure. */
+function bonusCountdown(r) {
+  if (!r || r.error || r.earns === false || !r.next_bonus) return null;
+  if (Number(r.bonus_today_cents) > 0) return null;
+  const days = Number(r.next_bonus.at) - Number(r.streak);
+  if (!(days >= 1 && days <= 7)) return null;
+  const prize = formatBonus(r.next_bonus.cents);
+  const last = (r.outcomes7 || [])[(r.outcomes7 || []).length - 1];
+  const text = days > 1 ? `${days} days to go for ${prize}`
+    : last === 'open' ? `Finish today for ${prize}` : `1 day to go for ${prize}`;
+  return { days, text };
+}
+
+/* The gold card's button: plays the celebration again. Pure. */
+function momentReplayHtml(r, pid) {
+  const m = r && !r.error ? r.moment : null;
+  if (!m || !m.gold) return '';
+  return `<button type="button" class="moment-replay" data-moment="${Number(pid)}">`
+    + `<b class="num">${Number(m.at)}</b> days in a row<span>Play it again</span></button>`;
+}
+
 /* The wallet line under a card's chores. Someone set to streak only
    (earns false) gets none: no amount and no bonus progress, only the
    streak and shields in the card head. With ``pid`` and money in it, the
@@ -1842,6 +1865,8 @@ function walletLineHtml(r, pid) {
   let right = '';
   if (Number(r.bonus_today_cents) > 0) {
     right = `<span class="wallet-bonus">+${formatBonus(r.bonus_today_cents)} bonus today</span>`;
+  } else if (bonusCountdown(r)) {
+    right = `<span class="wallet-near">${bonusCountdown(r).text}</span>`;
   } else if (r.next_bonus) {
     right = `<span class="wallet-next">next bonus ${formatBonus(r.next_bonus.cents)} at ${Number(r.next_bonus.at)}</span>`;
   } else if (r.next_level) {

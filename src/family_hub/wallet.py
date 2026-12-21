@@ -324,6 +324,45 @@ def award(conn, pid: int, run: rw.Run, settings: dict, today: dt.date) -> list:
     return paid
 
 
+MOMENT_DAYS = 7   # how long a screen that hasn't shown a milestone still will
+
+
+def moment(conn, pid: int, run: rw.Run, settings: dict, today: dt.date,
+           earning: bool) -> dict | None:
+    """The newest streak milestone reached in the last MOMENT_DAYS days, for
+    the wall's full-screen celebration, or None.
+
+    ``id`` is stable for one milestone, so each screen can remember it played.
+    ``gold`` marks the card that day and the next. A paid milestone comes from
+    the ledger (two paid the same day are one moment: the higher count, the
+    money together). Someone on streak only has no ledger row, so theirs is
+    read back from the run's own kept days, and shows no money."""
+    since = (today - dt.timedelta(days=MOMENT_DAYS - 1)).isoformat()
+    yesterday = (today - dt.timedelta(days=1)).isoformat()
+    paid = [r for r in fdb.ledger_for(conn, pid)
+            if r["kind"] == "bonus" and since <= r["day"] <= today.isoformat()]
+    if paid:
+        day = max(r["day"] for r in paid)
+        rows = [r for r in paid if r["day"] == day]
+        return {"id": f"b{max(r['id'] for r in rows)}", "day": day,
+                "at": max(int(r["at_streak"]) for r in rows),
+                "cents": sum(int(r["cents"]) for r in rows) if earning else 0,
+                "gold": day >= yesterday}
+    if earning or not settings.get("bonus_on"):
+        return None
+    n = run.streak
+    for ds in sorted(run.outcomes, reverse=True):
+        if ds < since or n <= 0:
+            break
+        if run.outcomes[ds] != rw.KEPT:
+            continue
+        if rw.milestones_crossed(n - 1, n, settings.get("milestones") or []):
+            return {"id": f"s{pid}:{run.run_key}:{n}", "day": ds, "at": n,
+                    "cents": 0, "gold": ds >= yesterday}
+        n -= 1
+    return None
+
+
 _EARNED = ("FROM occurrence_log o "
            "JOIN completions c ON c.chore_id = o.chore_id AND c.date = o.date "
            "WHERE COALESCE(o.earner, o.person_id) = ? AND o.kind = 'house' "

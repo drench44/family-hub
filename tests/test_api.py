@@ -7392,6 +7392,97 @@ def test_hub_pays_the_bonus_on_the_day(client, app_mod):
     assert len([x for x in fdb.ledger_for(c, pid) if x["kind"] == "bonus"]) == 1
 
 
+def _moment(client):
+    return client.get("/api/hub").json()["people"][0]["reward"]["moment"]
+
+
+def test_hub_carries_the_streak_moment(client, app_mod):
+    """The celebration's payload: nothing at 99, the paid milestone at 100
+    with one stable id however often the wall polls, still there next day
+    (a phone opened late plays it), gone after a week."""
+    pid, cid, _ = _kid_with_history(client, app_mod)
+    c = app_mod._db()
+    _enable(client)
+    rec = fdb.kv_get(c, "rewards.launch")
+    rec["seeds"] = {str(pid): 99}
+    fdb.kv_set(c, "rewards.launch", rec)
+    assert _moment(client) is None
+    client.post(f"/api/chores/{cid}/complete")
+    m = _moment(client)
+    assert (m["at"], m["cents"], m["gold"]) == (100, 10000, True)
+    assert _moment(client) == m
+    today = dt.date.fromisoformat(m["day"])
+    for back, shown, gold in ((1, True, True), (2, True, False),
+                              (6, True, False), (7, False, None)):
+        with c:
+            c.execute("UPDATE ledger SET day = ? WHERE kind = 'bonus'",
+                      ((today - dt.timedelta(days=back)).isoformat(),))
+        got = _moment(client)
+        assert (got is not None) is shown, back
+        if got:
+            assert got["id"] == m["id"] and got["gold"] is gold, back
+
+
+def test_a_broken_moment_never_takes_the_wallet_down(client, app_mod, monkeypatch):
+    _kid_with_history(client, app_mod)
+    _enable(client)
+    def boom(*a, **k):
+        raise RuntimeError("no")
+    monkeypatch.setattr(app_mod.wallet, "moment", boom)
+    r = client.get("/api/hub").json()["people"][0]["reward"]
+    assert r["moment"] is None and "error" not in r and "wallet_cents" in r
+
+
+def test_moment_for_streak_only_reads_the_run_and_shows_no_money(app_mod):
+    from family_hub import rewards as rw, wallet
+    c = app_mod._db()
+    today = dt.date(2026, 12, 20)
+    day = lambda n: (today - dt.timedelta(days=n)).isoformat()
+    cfg = {"bonus_on": True, "milestones": [[100, 10000]]}
+    def at(streak, outcomes, settings=cfg):
+        run = rw.Run(streak, 0, "2026-09-01", {day(i): o for i, o in enumerate(outcomes)})
+        return wallet.moment(c, 987, run, settings, today, False)
+    assert at(99, ["kept", "kept"]) is None
+    m = at(100, ["kept", "kept"])
+    assert (m["day"], m["at"], m["cents"], m["gold"]) == (day(0), 100, 0, True)
+    # today still open, a saved day and an away day between: the day it landed
+    late = at(101, ["open", "kept", "saved", "away", "kept", "kept"])
+    assert (late["day"], late["at"], late["gold"]) == (day(4), 100, False)
+    assert late["id"] == m["id"]                 # one milestone, one id
+    assert at(107, ["kept"] * 8) is None         # a week on
+    assert at(100, ["kept"], {**cfg, "bonus_on": False}) is None
+    assert at(0, ["missed", "kept"]) is None
+
+
+def test_hub_gives_a_streak_only_child_the_moment_without_money(client, app_mod):
+    pid, cid, _ = _kid_with_history(client, app_mod)
+    c = app_mod._db()
+    _enable(client)
+    rec = fdb.kv_get(c, "rewards.launch")
+    rec["seeds"] = {str(pid): 99}
+    fdb.kv_set(c, "rewards.launch", rec)
+    assert _earns(client, pid, False).status_code == 200
+    client.post(f"/api/chores/{cid}/complete")
+    m = _moment(client)
+    assert (m["at"], m["cents"], m["gold"]) == (100, 0, True)
+    assert [x for x in fdb.ledger_for(c, pid) if x["kind"] == "bonus"] == []
+
+
+def test_two_milestones_paid_on_one_day_are_one_moment(app_mod):
+    from family_hub import rewards as rw, wallet
+    c = app_mod._db()
+    today = dt.date(2026, 12, 20)
+    pid = fdb.add_person(c, "Kid", "#5BC9F0") if hasattr(fdb, "add_person") else 1
+    for at, cents in ((50, 500), (100, 10000)):
+        fdb.add_ledger(c, person_id=pid, kind="bonus", cents=cents,
+                       day=today.isoformat(), run_key="k", at_streak=at, note="")
+    run = rw.Run(100, 0, "k", {})
+    m = wallet.moment(c, pid, run, {}, today, True)
+    assert (m["at"], m["cents"]) == (100, 10500)
+    # switched to streak only since: the milestone still counts, no money shown
+    assert wallet.moment(c, pid, run, {}, today, False)["cents"] == 0
+
+
 def test_reward_failure_is_fail_soft(client, app_mod, monkeypatch):
     _kid_with_history(client, app_mod)
     _enable(client)
