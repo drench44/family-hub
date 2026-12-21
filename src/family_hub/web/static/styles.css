@@ -3343,6 +3343,104 @@ body.integ-off-todos .todo-slot { display: none; }
   --accent:#B05A3A; --accent-ink:#FFFFFF; --accent-soft:rgba(176,90,58,.12);
 }
 
+/* ---- New Year's: shared by every newyear-* look ----
+   Midnight blue and warm gold: a low champagne glow over the photo, foil
+   confetti tumbling slowly over the cards (seasonFoilHtml in hub.js), gold
+   glints far behind the glass, and the photo's own lights glowing in place. */
+:root[data-look^="newyear-"],
+.look-swatch[data-look^="newyear-"] {
+  --sn-foil-1:#F2B632; --sn-foil-2:#FFD97A; --sn-foil-3:#DDE6F2; --sn-foil-shade:rgba(40,26,0,.4);
+  --sn-haze:radial-gradient(70% 45% at 50% 100%, rgba(255,200,110,.14), transparent 72%);
+}
+
+/* ---- Mountain Village: fireworks over a snowy village in the mountains (made with FLUX.2, AI) ---- */
+:root[data-look="newyear-mountain-village"][data-theme][data-accent],
+.look-swatch[data-look="newyear-mountain-village"] {
+  --accent:#F4CE7E; --accent-ink:#2A1C00; --accent-soft:rgba(244,206,126,.18);
+  --sn-scene:url("seasons/newyear-mountain-village.webp"); --sn-glass:url("seasons/glass/newyear-mountain-village.webp"); --sn-pos:50% 45%;
+}
+:root[data-look="newyear-mountain-village"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="newyear-mountain-village"] {
+  --accent:#80600F; --accent-ink:#FFFFFF; --accent-soft:rgba(128,96,15,.13);
+}
+
+/* ---- Sky Lanterns: paper lanterns rising over a frozen lake (made with FLUX.2, AI) ---- */
+:root[data-look="newyear-sky-lanterns"][data-theme][data-accent],
+.look-swatch[data-look="newyear-sky-lanterns"] {
+  --accent:#F4CE7E; --accent-ink:#2A1C00; --accent-soft:rgba(244,206,126,.18);
+  --sn-scene:url("seasons/newyear-sky-lanterns.webp"); --sn-glass:url("seasons/glass/newyear-sky-lanterns.webp"); --sn-pos:50% 45%;
+}
+:root[data-look="newyear-sky-lanterns"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="newyear-sky-lanterns"] {
+  --accent:#80600F; --accent-ink:#FFFFFF; --accent-soft:rgba(128,96,15,.13);
+}
+
+/* ---- Harbor: gold fireworks mirrored in a quiet harbor (made with FLUX.2, AI) ---- */
+:root[data-look="newyear-harbor"][data-theme][data-accent],
+.look-swatch[data-look="newyear-harbor"] {
+  --accent:#F4CE7E; --accent-ink:#2A1C00; --accent-soft:rgba(244,206,126,.18);
+  --sn-scene:url("seasons/newyear-harbor.webp"); --sn-glass:url("seasons/glass/newyear-harbor.webp"); --sn-pos:48% 45%;
+}
+:root[data-look="newyear-harbor"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="newyear-harbor"] {
+  --accent:#80600F; --accent-ink:#FFFFFF; --accent-soft:rgba(128,96,15,.13);
+}
+
+/* ---- Window Seat: fireworks over town from a cozy window seat (made with FLUX.2, AI) ---- */
+:root[data-look="newyear-window-seat"][data-theme][data-accent],
+.look-swatch[data-look="newyear-window-seat"] {
+  --accent:#F4CE7E; --accent-ink:#2A1C00; --accent-soft:rgba(244,206,126,.18);
+  --sn-scene:url("seasons/newyear-window-seat.webp"); --sn-glass:url("seasons/glass/newyear-window-seat.webp"); --sn-pos:50% 50%;
+}
+:root[data-look="newyear-window-seat"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="newyear-window-seat"] {
+  --accent:#80600F; --accent-ink:#FFFFFF; --accent-soft:rgba(128,96,15,.13);
+}
+
+/* ---- Sparklers: sparklers glittering in fresh snow (made with FLUX.2, AI) ---- */
+:root[data-look="newyear-sparklers"][data-theme][data-accent],
+.look-swatch[data-look="newyear-sparklers"] {
+  --accent:#F4CE7E; --accent-ink:#2A1C00; --accent-soft:rgba(244,206,126,.18);
+  --sn-scene:url("seasons/newyear-sparklers.webp"); --sn-glass:url("seasons/glass/newyear-sparklers.webp"); --sn-pos:50% 50%;
+}
+:root[data-look="newyear-sparklers"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="newyear-sparklers"] {
+  --accent:#80600F; --accent-ink:#FFFFFF; --accent-soft:rgba(128,96,15,.13);
+}
+
+/* ---- Cabin: a log cabin aglow under far-off fireworks (made with FLUX.2, AI) ---- */
+:root[data-look="newyear-cabin"][data-theme][data-accent],
+.look-swatch[data-look="newyear-cabin"] {
+  --accent:#F4CE7E; --accent-ink:#2A1C00; --accent-soft:rgba(244,206,126,.18);
+  --sn-scene:url("seasons/newyear-cabin.webp"); --sn-glass:url("seasons/glass/newyear-cabin.webp"); --sn-pos:58% 50%;
+}
+:root[data-look="newyear-cabin"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="newyear-cabin"] {
+  --accent:#80600F; --accent-ink:#FFFFFF; --accent-soft:rgba(128,96,15,.13);
+}
+
+/* ---- Castle: a storybook castle over a frozen lake (made with FLUX.2, AI) ---- */
+:root[data-look="newyear-castle"][data-theme][data-accent],
+.look-swatch[data-look="newyear-castle"] {
+  --accent:#F4CE7E; --accent-ink:#2A1C00; --accent-soft:rgba(244,206,126,.18);
+  --sn-scene:url("seasons/newyear-castle.webp"); --sn-glass:url("seasons/glass/newyear-castle.webp"); --sn-pos:50% 45%;
+}
+:root[data-look="newyear-castle"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="newyear-castle"] {
+  --accent:#80600F; --accent-ink:#FFFFFF; --accent-soft:rgba(128,96,15,.13);
+}
+
+/* ---- City Lights: a bright skyline and a sky full of fireworks (made with FLUX.2, AI) ---- */
+:root[data-look="newyear-city"][data-theme][data-accent],
+.look-swatch[data-look="newyear-city"] {
+  --accent:#F4CE7E; --accent-ink:#2A1C00; --accent-soft:rgba(244,206,126,.18);
+  --sn-scene:url("seasons/newyear-city.webp"); --sn-glass:url("seasons/glass/newyear-city.webp"); --sn-pos:50% 45%;
+}
+:root[data-look="newyear-city"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="newyear-city"] {
+  --accent:#80600F; --accent-ink:#FFFFFF; --accent-soft:rgba(128,96,15,.13);
+}
+
 /* ---- Christmas: shared by every christmas-* look ----
    Warm shelter in a snowy world: a low candle-gold glow rising from the
    bottom of the screen over the photo and the theme's wash, snow falling in
@@ -3805,7 +3903,7 @@ body.integ-off-todos .todo-slot { display: none; }
   :root:not([data-layout="desktop"])[data-look]:not([data-look="none"]) .season-mark { display: none; }
   :root:not([data-layout="desktop"])[data-look]:not([data-look="none"]) .wordmark { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   /* a strand of lights needs room to hang on the phone too */
-  :root:not([data-layout="desktop"])[data-look]:is([data-look^="christmas-"], [data-look^="halloween-"]) .topbar { margin-bottom: 22px; }
+  :root:not([data-layout="desktop"])[data-look]:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"]) .topbar { margin-bottom: 22px; }
 }
 
 /* ---- still glass on wide screens ----
@@ -4014,6 +4112,50 @@ body.integ-off-todos .todo-slot { display: none; }
   :root:not([data-layout="desktop"]) .sn-snow.pane .sn-flake:nth-child(n+31) { display: none; }
 }
 
+/* ---- New Year's foil (every newyear-* look) ----
+   Near: a few pieces of foil confetti drifting down over the cards. A real
+   piece of foil tumbles, so the inner <b> turns in 3D while the outer span
+   falls (snow's own fall). Far: tiny gold glints behind the glass that
+   shimmer as they sink. Transform and opacity only. */
+.sn-foil { display: none; position: absolute; inset: 0; }
+:root[data-look^="newyear-"] body > .season-fx .sn-foil,
+:root[data-look^="newyear-"] body > .season .sn-foil,
+.look-swatch[data-look^="newyear-"] .sn-foil { display: block; }
+.sn-bit { position: absolute; left: var(--x); top: 0; width: var(--s); height: calc(var(--s) * var(--r, 1));
+  animation: sn-snowfall var(--d) linear var(--dl) infinite; }
+.sn-bit b { display: block; width: 100%; height: 100%; background: linear-gradient(135deg, var(--c) 30%, #FFFDF2 47%, var(--c) 58%);
+  border-radius: var(--round, 1px); opacity: var(--o, .8); animation: sn-tumble var(--sw, 6s) linear var(--dl) infinite; }
+/* the shadow is part of the piece and turns with it: a filter on the outer
+   span would be redrawn on every frame of the tumble */
+.sn-foil.front .sn-bit b { box-shadow: 0 1px 2px var(--sn-foil-shade); }
+.sn-foil.back .sn-bit b,
+.sn-foil.still .sn-bit b { border-radius: 50%; background: radial-gradient(circle, #FFFFFF 0 18%, var(--c) 42%, transparent 72%);
+  animation: sn-twinkle var(--sw, 6s) ease-in-out var(--dl) infinite; }
+@keyframes sn-tumble { from { transform: rotate3d(1, .6, .3, 0deg); } to { transform: rotate3d(1, .6, .3, 360deg); } }
+:root[data-look]:not([data-look="none"]) body.is-night > .season .sn-foil { display: none; }
+@media (max-width: 1000px) {
+  :root:not([data-layout="desktop"]) .sn-foil.back .sn-bit:nth-child(n+17),
+  :root:not([data-layout="desktop"]) .sn-foil.front .sn-bit:nth-child(n+7) { display: none; }
+}
+
+/* ---- New Year's on the interface: gold glitter and confetti ----
+   A light dusting of separate glitter specks in two corners of each card,
+   and foil confetti lying in loose drifts along its top edge. Both were made
+   in ComfyUI on black and cut out (art/finish_trim.py). The first try was a
+   thick spray that hid names and a temperature: the specks lie over the
+   card's text, so they stay small, sparse and see-through. */
+:where(:root[data-look^="newyear-"] .wrap) .card { position: relative; }
+:where(:root[data-look^="newyear-"] .wrap) .card::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: .6;
+  background: url("seasons/glitter-corner.webp") top left / 96px auto no-repeat, url("seasons/glitter-corner-br.webp") bottom right / 96px auto no-repeat;
+}
+:where(:root[data-look^="newyear-"] .wrap) .card::before {
+  content: ""; position: absolute; left: 10px; right: 10px; top: -8px; height: 10px; pointer-events: none;
+  background: url("seasons/confetti-edge.webp") bottom left / auto 10px repeat-x;
+  -webkit-mask: radial-gradient(28% 100% at 20% 100%, #000 35%, transparent), radial-gradient(17% 85% at 84% 100%, #000 30%, transparent);
+  mask: radial-gradient(28% 100% at 20% 100%, #000 35%, transparent), radial-gradient(17% 85% at 84% 100%, #000 30%, transparent);
+}
+
 /* ---- Christmas on the interface: lights, frost and snow on the wall itself ----
    The owner asked for the season ON the wall, not just behind it: "drape
    christmas lights around things, put frost on things". A strand of warm
@@ -4046,23 +4188,25 @@ body.integ-off-todos .todo-slot { display: none; }
   filter: drop-shadow(0 1px 1px var(--sn-drift-shade));
 }
 /* the strand: any season that sets --sn-strand hangs one (Christmas in red,
-   green, gold and white; Halloween in neon orange, purple and green) */
+   green, gold and white; New Year's in gold and champagne; Halloween in neon
+   orange, purple and green) */
 :root[data-look^="christmas-"] { --sn-strand: url("seasons/lights-strand.svg"); --sn-strand-glow: url("seasons/lights-glow.svg"); }
+:root[data-look^="newyear-"] { --sn-strand: url("seasons/lights-newyear-strand.svg"); --sn-strand-glow: url("seasons/lights-newyear-glow.svg"); }
 :root[data-look^="halloween-"] { --sn-strand: url("seasons/lights-halloween-strand.svg"); --sn-strand-glow: url("seasons/lights-halloween-glow.svg"); }
-:where(:root:is([data-look^="christmas-"], [data-look^="halloween-"])) .topbar::before,
-:where(:root:is([data-look^="christmas-"], [data-look^="halloween-"])) .topbar::after {
+:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .topbar::before,
+:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .topbar::after {
   content: ""; position: absolute; left: 16px; right: 16px; top: calc(100% - 5px); height: 42px; pointer-events: none;
   background: var(--sn-strand) 0 0 / auto 42px round no-repeat;
 }
-:where(:root:is([data-look^="christmas-"], [data-look^="halloween-"])) .topbar::before {
+:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .topbar::before {
   background-image: var(--sn-strand-glow);
   animation: sn-strand 3.8s ease-in-out infinite alternate;
 }
 @keyframes sn-strand { from { opacity: .45; } to { opacity: 1; } }
 /* room for the bulbs to hang clear of the section titles below */
-:where(:root:is([data-look^="christmas-"], [data-look^="halloween-"])) .topbar { margin-bottom: 22px; }
+:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .topbar { margin-bottom: 22px; }
 /* a dark kitchen at night: the bulbs hold still */
-:where(:root:is([data-look^="christmas-"], [data-look^="halloween-"])) .is-night .topbar::before { animation: none; opacity: .5; }
+:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .is-night .topbar::before { animation: none; opacity: .5; }
 
 /* ---- Halloween on the interface: cobwebs in the card corners ----
    The corner web (spider-web.svg, its center on the corner, so a quarter of
@@ -4133,7 +4277,7 @@ body.integ-off-todos .todo-slot { display: none; }
 :where(:root:is([data-look^="fall-"], [data-look^="thanksgiving-"]) .is-night .wrap) .card.todo::before { animation: none; }
 /* the weather card clips its corners (overflow: hidden): a leaf or a drift
    poking above it would be cut in half, so it carries none */
-:where(:root:is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="christmas-"]) .wrap) .card.wx::before { display: none; }
+:where(:root:is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="christmas-"], [data-look^="newyear-"]) .wrap) .card.wx::before { display: none; }
 /* Thanksgiving's wheat: two tied bundles laid in the empty middle of the
    top bar, heads outward, like a harvest swag on a mantel; clear of the
    wordmark, the clock and the gear. The phone's bar has no room: none there. */
@@ -4158,7 +4302,7 @@ body.integ-off-todos .todo-slot { display: none; }
    uneven loops, so nothing blinks, chases or syncs: a lamp breathes, a fire
    flickers, a bulb shimmers. --i staggers neighbours. */
 .sn-lights { display: none; position: absolute; inset: 0; }
-:root[data-look^="christmas-"] body > .season-fx .sn-lights { display: block; }
+:root:is([data-look^="christmas-"], [data-look^="newyear-"]) body > .season-fx .sn-lights { display: block; }
 .sn-glow { position: absolute; width: var(--g); height: var(--g); margin: calc(var(--g) / -2) 0 0 calc(var(--g) / -2);
   border-radius: 50%; pointer-events: none; }
 .sn-glow.lamp { background: radial-gradient(circle, rgba(255,204,128,.34), rgba(255,170,80,.12) 45%, transparent 70%);
@@ -4376,6 +4520,8 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 /* the tile's snow hangs still where each flake's own delay puts it, a
    dusting over the preview: paused, never running (the tile's mini glass
    card blurs live), on a fall the tile's own height */
+.look-swatch .sn-foil.still .sn-bit { animation: none; top: var(--y); }
+.look-swatch .sn-foil.still .sn-bit b { animation: none; }
 .look-swatch .sn-snow.still .sn-flake { animation-name: sn-snowfall-tile; animation-play-state: paused; }
 .look-swatch .sn-snow.still .sn-flake b { animation-play-state: paused; }
 /* an indoor look's tile keeps the snow outside too: none in the room */
@@ -4413,6 +4559,8 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 .look-swatch[data-look^="thanksgiving-"] .look-mark { --mark: url("seasons/grains.svg"); }
 [data-look^="christmas-"] .season-mark,
 .look-swatch[data-look^="christmas-"] .look-mark { --mark: url("seasons/snowflake.svg"); }
+[data-look^="newyear-"] .season-mark,
+.look-swatch[data-look^="newyear-"] .look-mark { --mark: url("seasons/sparkle.svg"); }
 [data-look^="halloween-"] .season-mark,
 .look-swatch[data-look^="halloween-"] .look-mark { --mark: url("seasons/bat.svg"); }
 
@@ -4592,9 +4740,10 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
   :root[data-look]:not([data-look="none"]) body > .season .sn-bat { display: none; }
   .sn-flock, .sn-goose b::before { animation: none; }
   :root[data-look]:not([data-look="none"]) body > .season .sn-flock { display: none; }
-  :where(:root:is([data-look^="christmas-"], [data-look^="halloween-"])) .topbar::before { animation: none; }
+  :where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .topbar::before { animation: none; }
   :where(:root:is([data-look^="fall-"], [data-look^="thanksgiving-"]) .wrap) .card.todo::before { animation: none; }
-  .sn-flake, .sn-flake b, .sn-glow.lamp, .sn-glow.fire, .sn-glow.fire.spill, .sn-glow.twinkle { animation: none; }
-  :root[data-look]:not([data-look="none"]) body > .season .sn-snow { display: none; }
+  .sn-bit, .sn-bit b, .sn-foil.back .sn-bit b, .sn-foil.still .sn-bit b, .sn-flake, .sn-flake b, .sn-glow.lamp, .sn-glow.fire, .sn-glow.fire.spill, .sn-glow.twinkle { animation: none; }
+  :root[data-look]:not([data-look="none"]) body > .season .sn-snow,
+  :root[data-look]:not([data-look="none"]) body > .season .sn-foil { display: none; }
   :root[data-look]:not([data-look="none"]) body > .season-fx { display: none; }
 }

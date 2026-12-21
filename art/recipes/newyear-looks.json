@@ -1,0 +1,60 @@
+{
+ "what": "newyear-looks",
+ "generator": {
+  "model": "FLUX.2 klein 4B (gen.py klein)",
+  "width": 1536,
+  "height": 864,
+  "upscale": "SeedVR2 7B (gen.py upscale), seed 1"
+ },
+ "finish": "Seasonal look backgrounds. Finish: scripts/prep-season-photo.py (webp plus glass copy).",
+ "pictures": [
+  {
+   "output": "newyear-mountain-village",
+   "candidate": "newyear-mountain-village-a",
+   "seed": 4011,
+   "prompt": "Big gold and silver fireworks over a cozy snowy mountain village at midnight, glowing cottage windows, snow on every roof, tall dark pines, starry deep blue sky, snowy peaks lit by the bursts. Magical New Year's Eve atmosphere, joyful and elegant, midnight blue, warm gold and champagne colors with a little silver, sparkling light, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no numbers, no letters, no logos."
+  },
+  {
+   "output": "newyear-sky-lanterns",
+   "candidate": "newyear-lanterns-a",
+   "seed": 4021,
+   "prompt": "Hundreds of glowing paper sky lanterns rising over a frozen lake on New Year's Eve, snowy pines on the shore, warm orange and gold light reflected in the ice, deep blue starry sky. Magical New Year's Eve atmosphere, joyful and elegant, midnight blue, warm gold and champagne colors with a little silver, sparkling light, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no numbers, no letters, no logos."
+  },
+  {
+   "output": "newyear-harbor",
+   "candidate": "newyear-harbor-a",
+   "seed": 4001,
+   "prompt": "Golden fireworks bursting over a calm harbor at midnight, a small snowy waterfront town with hundreds of glowing windows along the shore, sailboats strung with warm lights, the fireworks reflected as long gold streaks in the still water. Magical New Year's Eve atmosphere, joyful and elegant, midnight blue, warm gold and champagne colors with a little silver, sparkling light, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no numbers, no letters, no logos."
+  },
+  {
+   "output": "newyear-window-seat",
+   "candidate": "newyear-window-b",
+   "seed": 4032,
+   "prompt": "A cozy living room window seat at midnight on New Year's Eve looking out on golden fireworks over a snowy town, warm string lights around the window frame, a soft blanket, two mugs of cocoa on the sill, candles glowing. Magical New Year's Eve atmosphere, joyful and elegant, midnight blue, warm gold and champagne colors with a little silver, sparkling light, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no numbers, no letters, no logos."
+  },
+  {
+   "output": "newyear-sparklers",
+   "candidate": "newyear-sparkler-snow-a",
+   "seed": 4051,
+   "prompt": "Bright golden sparklers standing in fresh snow at night, throwing long glittering sparks, soft round gold and blue lights blurred behind, a snowy garden with string lights in the trees. Magical New Year's Eve atmosphere, joyful and elegant, midnight blue, warm gold and champagne colors with a little silver, sparkling light, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no numbers, no letters, no logos."
+  },
+  {
+   "output": "newyear-cabin",
+   "candidate": "newyear-porch-b",
+   "seed": 4092,
+   "prompt": "A cozy snowy cabin at midnight with warm glowing windows and gold string lights along the roof, golden fireworks far off over the dark forest and frozen lake, sparkling snow, stars. Magical New Year's Eve atmosphere, joyful and elegant, midnight blue, warm gold and champagne colors with a little silver, sparkling light, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no numbers, no letters, no logos."
+  },
+  {
+   "output": "newyear-castle",
+   "candidate": "newyear-castle-a",
+   "seed": 4081,
+   "prompt": "A fairytale castle on a snowy hill at midnight with gold and violet fireworks bursting above its towers, glowing windows, a frozen moat reflecting the light, pine trees with snow. Magical New Year's Eve atmosphere, joyful and elegant, midnight blue, warm gold and champagne colors with a little silver, sparkling light, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no numbers, no letters, no logos."
+  },
+  {
+   "output": "newyear-city",
+   "candidate": "newyear-city-b",
+   "seed": 4062,
+   "prompt": "A glittering city skyline across a wide river at midnight, enormous gold, blue and white fireworks filling the sky, thousands of lit windows, bridge strung with lights, colors shimmering on the water. Magical New Year's Eve atmosphere, joyful and elegant, midnight blue, warm gold and champagne colors with a little silver, sparkling light, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no numbers, no letters, no logos."
+  }
+ ]
+}
