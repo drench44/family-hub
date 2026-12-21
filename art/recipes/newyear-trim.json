@@ -1,0 +1,26 @@
+{
+ "what": "newyear-trim",
+ "generator": {
+  "model": "FLUX.2 klein 4B (gen.py klein)",
+  "width": 1536,
+  "height": 864,
+  "upscale": "SeedVR2 7B (gen.py upscale), seed 1"
+ },
+ "finish": [
+  "python art/finish_trim.py glitter-corner.png glitter-corner --crop 0 .4 .3 .86 --width 260 --floor .35 --fade corner",
+  "python art/finish_trim.py glitter-corner.png glitter-corner-br --crop 0 .4 .3 .86 --width 260 --floor .35 --fade corner --turn",
+  "python art/finish_trim.py confetti-edge.png confetti-edge --crop 0 .585 1 .74 --width 560 --tile"
+ ],
+ "pictures": [
+  {
+   "output": "glitter-corner",
+   "seed": 4201,
+   "prompt": "Fine shimmering gold glitter dust sprayed diagonally out of the top left corner, very dense and bright in the top left corner, thinning quickly to a few single specks toward the middle, bottom right completely empty black, isolated on a pure solid black background, no surface, no reflection, no gradient, studio macro photograph, crisp focus, no text, no people, no objects"
+  },
+  {
+   "output": "confetti-edge",
+   "seed": 4213,
+   "prompt": "A long low heap of small shiny gold and silver foil confetti pieces, circles, stars and thin strips, lying along the bottom edge of the frame seen exactly from the side, everything above the heap is empty black, isolated on a pure solid black background, no surface, no reflection, no gradient, studio macro photograph, crisp focus, no text, no people, no objects"
+  }
+ ]
+}

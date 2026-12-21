@@ -10,6 +10,7 @@
   {"name": "dark", "label": "Blue", "scene": "wall-mount-b", "theme": "dark", "look": null},
   {"name": "light", "label": "Light", "scene": "counter-a", "theme": "light", "look": null, "glow": 1.0},
   {"name": "christmas", "label": "Christmas", "scene": "evening-b", "theme": "dark", "look": "christmas-santa-moon"},
+  {"name": "newyear", "label": "New Year's", "scene": "evening-b", "theme": "dark", "look": "newyear-mountain-village"},
   {"name": "halloween", "label": "Halloween", "scene": "evening-b", "theme": "dark", "look": "halloween-moonrise"},
   {"name": "thanksgiving", "label": "Thanksgiving", "scene": "wall-mount-b", "theme": "grey", "look": "thanksgiving-golden-hour"}
  ],
