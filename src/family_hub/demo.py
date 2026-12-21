@@ -50,7 +50,7 @@ _SEEDED_TABLES = ("completions", "occurrence_log", "served_days", "ledger",
                   "todos", "events", "chores", "away_periods", "people")
 # The chore wallet's kv keys the demo writes (its PIN, settings, launch).
 _SEEDED_KV = ("calendar_status", "calendar_colors", "rewards.pin",
-              "rewards.pin_lock", "rewards.settings", "rewards.launch",
+              "rewards.pin_lock", "rewards.settings", "rewards.launch", "rewards.badges",
               "rewards.shield_rules", "rewards.ms_floor", "rewards.free_shield",
               "rewards.shield_choice")
 # The demo's parent PIN, so anyone trying the demo can open every money
@@ -250,6 +250,10 @@ def _seed_wallet(conn, today: dt.date, seeds: dict) -> None:
     parent_pin.set_pin(conn, DEMO_PIN, current=None)
     wallet.launch(conn, launch, {"bonus_on": True, "milestones": [[100, 10000]]},
                   seeds)
+    # Ava reached 100 on an earlier streak: the badge outlives it
+    ava = next(p["id"] for p in fdb.list_people(conn) if p["name"] == "Ava")
+    past = (today - dt.timedelta(days=60)).isoformat()
+    fdb.kv_set(conn, wallet.BADGES_KEY, {str(ava): [[past, 100, past]]})
 
 
 def _seed_todos(conn) -> None:

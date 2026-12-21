@@ -594,6 +594,19 @@ function choreRowHtml(ch, firstName, opts = {}) {
   return `<button class="${cls}" type="button" data-chore="${ch.id}"${dayAttr}>${body}</button>`;
 }
 
+// Every streak milestone this person has ever reached, as gold seals in a row
+// under the name. They stay when a streak breaks; one reached twice says ×2.
+function badgesHtml(r) {
+  const list = r && !r.error && Array.isArray(r.badges) ? r.badges : [];
+  if (!list.length) return '';
+  return `<div class="badges" role="list" aria-label="Streak badges">` + list.map((b) => {
+    const at = Math.floor(Number(b.at)) || 0, times = Math.floor(Number(b.times)) || 1;
+    const say = `${at}-day streak badge${times > 1 ? `, earned ${times} times` : ''}`;
+    return `<span class="badge${at > 999 ? ' long' : ''}" role="listitem" title="${say}" aria-label="${say}">`
+      + `<span aria-hidden="true">${at}</span>${times > 1 ? `<i aria-hidden="true">×${times}</i>` : ''}</span>`;
+  }).join('') + `</div>`;
+}
+
 function personCardHtml(p, opts = {}) {
   const { readonly = false, editing = false, nameById = null, day = '' } = opts;
   const first = (p.person.name || '').split(' ')[0];
@@ -648,6 +661,7 @@ function personCardHtml(p, opts = {}) {
     + streak
     + weekStripHtml(p.week, wallet ? p.reward.outcomes7 : null)
     + `</div>`
+    + (editing ? '' : badgesHtml(p.reward))
     + replay
     + shieldOfferHtml(p.reward, p.person.id, { readonly, editing })
     + rows
