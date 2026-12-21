@@ -1,17 +1,15 @@
 # family-hub
 
+**One screen in the kitchen that answers "what's today?", "whose turn is it?" and "is the laundry done?"**
+
+family-hub turns a cheap touchscreen into your family's wall display. Everyone's
+calendars, chores, to-dos, cameras, weather and laundry sit on one page, and the
+same page works on every phone in the house. It is free, it runs on your own
+computer, and there is no account, no subscription and no tracking.
+
 [![CI](https://github.com/drench44/family-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/drench44/family-hub/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/drench44/family-hub?sort=semver)](https://github.com/drench44/family-hub/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-
-A self-hosted **family wall display** built for a touchscreen on the kitchen
-wall, with the same page mobile-optimized for phones. Google Calendar and
-Apple/ICS calendars front and center, a per-person daily chore tracker with
-one-tap check-off, live security-camera tiles (UniFi Protect, Wyze, anything
-go2rtc speaks), at-a-glance weather and per-room climate cards that
-expand to your full dashboards on a tap, and a laundry card that counts a
-washer or dryer cycle down and remembers when the load finished, all in a
-light or dark theme with an accent color you pick.
 
 <p align="center"><a href="docs/gallery/dark.jpg"><img src="docs/gallery/dark.jpg" alt="family-hub on a kitchen all-in-one: chores, calendar, cameras, weather and laundry" width="100%"></a></p>
 
@@ -26,196 +24,389 @@ light or dark theme with an accent color you pick.
 <br><sub><b>Blue</b> · <b>Light</b> · <b>Christmas</b> · <b>New Year's</b> · <b>Halloween</b> · <b>Thanksgiving</b> · <b>Phone</b>. Tap one to see it full size.</sub>
 </p>
 
-*The kitchen wall: one card system across chores, the shared calendar with to-dos, cameras, at-a-glance weather + per-room climate, the laundry portholes and the 3D printer, shown with the demo's sample data. On a phone the same page reflows to six tabs. The full page is in [`docs/hub.png`](docs/hub.png). Every picture here is rebuilt by one script, [`art/make_gallery.py`](art/README.md).*
+**[Try it with a sample family](#try-the-demo)** · **[Set it up](#quick-start)** · **[Put it on a wall](#put-it-on-a-wall)** · **[Everything it does](#everything-it-does)**
 
-Runs on any always-on Linux box with Docker. No cloud service of its own, no
-accounts, no telemetry: it lives on your LAN and only talks out to the
-calendars and services you connect. Point a wall screen (or any browser, or a phone)
-at one URL.
+## What it changes at home
 
-## What it looks like
+| At home | With the hub |
+|---|---|
+| "What's going on this week?" | Google, Apple and school calendars together, each in its own color |
+| "Whose turn is it?" | Chores rotate by themselves, and the card shows whose week it is |
+| "I already did it!" | One tap checks it off, on the wall or on a phone, and everyone sees it |
+| "Do I get paid for this?" | Optional chore money, with a wallet per child and a bonus for long streaks |
+| "Did anyone move the wash?" | The laundry card counts down, then waits in amber until the load is moved |
+| "Who's at the door?" | Live cameras on the wall and on phones, picture only, never sound |
+| "We're away next week" | Tap Trip. Chores pause, and nobody loses a streak |
 
-- **Wall (1920×1080):** chores | calendar + to-dos | cameras | weather +
-  climate + laundry + fleet + 3D printer, all in one card system. **Five display modes** (light, soft, blue,
-  grey, black) **with a pick-your-accent color** (cyan, violet, amber, or green)
-  and an optional subtle column
-  separation, set from the wall itself or any phone and remembered per device.
-- **Seasonal looks:** turn **Season** on in the gear menu and the wall follows
-  the calendar: a real photograph fills the screen and the dashboard floats
-  on it as frosted glass in your theme's colours, leaves fall at two depths
-  (over the cards and softly behind them), and a matching accent and a small
-  mark sit beside the wordmark. Fall (Sep 1 to
-  Nov 30) offers **Aspen Grove** (the default), **Misty Road**, **Maple
-  Sky**, **Golden Light**, **Aspen Sky**, **Autumn Road**, and paintings by
-  Cropsey, Inness and Monet, and **Halloween** takes October with **Lantern Night** (the
-  default), **Witching Hour**, **Haunted Pines**, **Moonrise** and **Bare
-  Branches** — bats cross the sky, a spider lets itself down on its thread,
-  another lives on the glass, and webs hang in the corners. **Thanksgiving**
-  takes November with **Pumpkin Patch** (the default), **Golden Hour**,
-  **Cranberry Bog**, **Cranberry Harvest**, **Corn Shocks**, **Vine Rows** and **Hudson Autumn**: leaves fall in
-  each photo's colours and a skein of birds crosses the sky now and then.
-  **Christmas** runs to December 26 with twenty looks, from festive scenes like
-  **Santa and the Moon** (the default), North Pole, Christmas Morning, a
-  gingerbread house and a snow globe to quiet cabins and firesides: windows
-  and string lights twinkle and snow drifts past. **New Year's** (Dec 27 to
-  Jan 2) lights fireworks over a **Mountain Village** (the default), a harbor,
-  a castle, a city and more, eight looks in all, with gold lights under the
-  top bar, glitter on the cards and foil confetti drifting down.
-  Each look is picked per device under **All settings → Seasonal looks**
-  from live preview tiles, and none is locked to its dates: **Calendar**
-  follows them, while tapping any look (**Pick one**) keeps it all year. Each of the five themes keeps its own glass: Light and
-  Soft show the photo bright and airy, Blue, Grey and Black at dusk. Nothing
-  moves at night or for reduced motion, and the art (public domain, CC0,
-  CC-BY and MIT) ships inside the app.
-  Adding a season or holiday follows [`docs/seasonal-looks.md`](docs/seasonal-looks.md).
+![The 100-day streak celebration on the wall and on a phone](docs/streak.jpg)
 
-  ![Seasonal looks: Christmas (Santa and the Moon, Snow Globe) and Halloween (Lantern Night, Haunted Pines)](docs/seasons.jpg)
-- **Dimming:** every screen dims from 10pm to 6am, and **All settings →
-  Display → Dim hours** changes the hours (a window can cross midnight or sit
-  inside one day) or turns the time-of-day dim off. It is one setting for the
-  house, so every wall and phone follows it. With Home Assistant connected, the
-  **Dim when nobody is home** switch (off until you turn it on) also dims the
-  wall while the house is empty: the hub asks Home Assistant once a minute
-  (`zone.home`, or the people you list) and dims after two nobody-home
-  answers in a row. A Home Assistant that is still starting (people read
-  unknown), no answer, or a wall that can't reach the hub all leave it bright,
-  and Settings says why. Phones never dim for an empty house.
-  Whatever night stills or hides, an empty house does too.
-- **Phone / tablet (≤1000px):** the same page reflows to bottom tabs —
-  Chores / To-Dos / Calendar / Cameras / Weather / Laundry. On iPhone, open the
-  hub in **Safari** and use Share → **Add to Home Screen** for a full-screen
-  app with no browser toolbar (and no browser quirks); a normal browser tab
-  also self-heals the occasional stuck-height reload on its own.
-- **Calendar:** next-5-days home feed, full-screen month grid + week agenda +
-  day drill-in, tap-any-event detail cards, your own Google sidebar colors,
-  multi-day events drawn as one bar across their span (Google-style), ended
-  events struck through. The wall's **↻** button pulls the calendars right
-  away (it waits up to 10 seconds) and then reloads the page, so a change made
-  a minute ago shows without waiting for the 5-minute sync.
-- **Chores:** per-person cards in each person's color, streaks (🔥), a 7-day
-  week strip, deterministic rotations (a new person each time, or one person
-  for the whole week and the next person next week), every-other-week and
-  every-few-days schedules, one-time chores due on a single date, a
-  browsable day history, an away/pause mode so a trip never breaks a streak,
-  and a one-shot confetti celebration when someone clears their day.
-- **Chore wallet (optional):** each house chore adds money to a wallet on
-  that person's card, and a long streak earns more: a bonus at set days
-  (default $100 at 100 days), higher pay per chore, or both. Every bonus
-  reached leaves a gold badge on the card for good. Streaks count
-  calendar days, so a light schedule moves as fast as a full one, and shields
-  let one missed day pass without starting over. Everyone gets one free
-  shield to start (once; a reset doesn't bring it back), then earns more.
-  A missed day uses a shield by itself, and the next day the card asks:
-  **Keep it**, or **Give it back** to start over at 0 and save the shield
-  for a longer streak (with an Undo until midnight). A shield is never
-  used on a streak of 0.
-  Personal goals (reading, vitamins) stay on the card without earning. Settings shows the projected
-  cost per week, month and year before you save, and keeps each child's
-  payouts. Under each wallet it sums up what came in since the last payout
-  ("Since Nov 26: 12 chores, $3.60. Streak 47 days."); tapping Paid zeroes
-  the wallet and starts that summary over, so there is nothing else to
-  reset. Paid is also one tap from the wall: tap the wallet on a card to see
-  what it's for and mark it paid (the parent PIN still applies).
-  Each person has an **Earns money** switch (on by default): off is
-  streak only, for someone who keeps a streak but isn't paid. Their card
-  shows the streak and shields with no wallet, their chores add nothing, no
-  streak bonus pays, and they drop out of the projected cost. An optional
-  parent PIN guards the money settings, payouts, the Earns money switch and
-  fixes to old days. Off until a parent turns it on in Settings.
-  **Hitting a milestone takes over the whole screen.** Bulbs spell the number
-  and light one at a time in that person's color, then their name and the money
-  land with fireworks. Every phone in the house plays it once too, a dark wall
-  saves it for the next touch, and the card stays gold through the next day with
-  a button to play it again. The week before, the card counts down the days and
-  glows a little more each one.
+## Make it yours
 
-  ![The 100-day streak celebration on the wall and on a phone](docs/streak.jpg)
-- **To-Dos:** one shared household list for the stuff that isn't a scheduled
-  chore — anyone adds, anyone checks off. Grouped Now / Soon / Later, items
-  carry over until done, a checked item stays struck-through for five minutes
-  (tap it again to undo) and then moves to a 30-day "recently done" list that
-  can restore it. In the full list, drag an item by its handle to another
-  list or another place in its list (touch, mouse or arrow keys), or tap it
-  to rename it, move it or delete it.
-- **Weather & climate:** a glanceable weather card (temperature, a 24h
-  temperature curve, UV index, air quality, humidity, dew point, and a 5-day
-  high/low strip) and a per-room indoor climate card (temp + humidity, with a
-  warn state when a room runs hot or a sensor goes stale). Tap **⛶ Full** on
-  either to open your full weather or climate dashboard. Both fail soft: a dead
-  feed quietly hides its card, never the wall. The weather feed's shape is
-  documented in [`docs/weather-feed.md`](docs/weather-feed.md) (the 5-day strip
-  needs a `dailyForecast` array on the feed and stays hidden without one).
-- **Laundry:** washer + dryer as porthole cards fed by Home Assistant. The
-  ring around each door shows how much of the cycle is left (against the
-  machine's own cycle length when HA reports one, else a 60-minute dial),
-  the drum tumbles while a cycle runs (wash water and suds in the washer, a
-  heat glow in the dryer), and the words say what the machine is doing
-  ("Sensing load", "Rinsing", "Cooling, almost done"). A finished load shows
-  a check with *when* it finished, held for half an hour even after the
-  machine shuts itself down. After that a finished **wash** turns amber and
-  reads **Waiting** until the load is moved: the dryer starting, or the
-  washer being turned on, ends it (a wet load can sit for hours; this
-  household's median was about 100 minutes). It gives up after 12 hours,
-  and then the card keeps a quiet "last load" line. Errors name the fault
-  when the machine does ("won't drain", "load is unbalanced"), and a delayed
-  start says when it will start. LG's placeholder "1 min left" at the start
-  of a dryer cycle is caught and replaced with the real length. The card is
-  real-time: a
-  server-side watcher re-reads Home Assistant every 5 seconds for the whole
-  cycle and pushes each change to open walls over a live stream
-  (`GET /api/laundry/stream`, server-sent events), so a status change shows
-  in seconds — machines that power themselves off right after the
-  end-of-cycle chime can't slip through, and a finish that still lands
-  between reads is reconstructed and shown as Done. Every observed phase
-  transition is also logged in the database (`GET /api/laundry/log`, a year
-  of cycle history, covered by the standard backups) so the finish
-  heuristics can be tuned from real cycles — and because the server does
-  the observing, the log fills even with no wall open. Built for LG
-  ThinQ's sensors, but any HA integration exposing a status enum + a
-  remaining-time timestamp works. Fails soft like weather/climate.
-- **Fleet Console:** an optional card proxying a separate home-lab dashboard's
-  compact status rollup: a system-health line ("N of M hosts up", the worst
-  problem in words when something's down), the vitals grid and the internet
-  line. Rides the panels column under Laundry (and the 3D printer card, when
-  shown) on the wall and the Weather tab on the phone (no tab of its own). Tap **⛶ Console** to open the full
-  dashboard full-screen, when configured. Fails soft like weather/climate;
-  off entirely with no `fleet` config block.
-- **3D printer:** its own card above Fleet, from the same rollup (a Bambu Lab
-  printer's live MQTT report, via the fleet console): a progress ring, when
-  the print will be done, the layer count, nozzle / bed / chamber temps (with
-  "heating to" while warming up), what the printer is busy with (changing
-  filament, leveling the bed ...), any error code, the speed mode, and every
-  AMS spool drawn in its real filament color, with what's left on tagged
-  spools and the spool feeding the nozzle lit. Has its own switch in
-  Settings, so either card can be turned off alone.
-- **Manage:** tap **Edit chores** on the wall's Chores page to add/edit chores
-  and people (rename, recolor, deactivate, or delete) right on the touchscreen,
-  no phone needed. Going out of town? Tap **✈ Trip** on the Chores card, pick
-  who's going, the day you leave and the day chores resume, and chores pause and
-  come back on their own. A banner on the card shows the trip with **Back
-  early** and **Edit**, and a trip can be planned ahead. The same page works
-  from any browser on the LAN, so a phone or laptop manages everything too. No
-  app to install. The chore form asks plain questions ("How often?", "Who
-  does it?"), shows who does the chore on the next few days before you save,
-  and can add the same chore for several people at once; the page lists
-  every chore, including the ones not on today.
-- **Settings:** the gear opens one page with a menu along the top that jumps
-  to each part: **Display** (theme, accent and column separation), **Looks**
-  (the seasonal looks above), **This screen** (what only the device you are
-  holding decides: Auto or Desktop layout, and whether it drifts back to the
-  home wall when idle), **Features**
-  (a switch for every card and calendar source, so a wall can be slimmed down),
-  **Chore wallet**, **Backups** and **How it works**. Every setting has a
-  small ⓘ beside its name. Tap it for a short plain explanation right under
-  the label, with an example, and tap it again to close it.
-- **How it works:** a plain-words guide in Settings (gear → **How it works**),
-  one tap-to-open topic per feature that is turned on, so anyone in the house
-  can find out what a card does without asking.
-- **Backups:** the hub copies its database every hour into a backup folder,
-  and with a backup password it also saves its settings files, locked with
-  that password. Settings → **Backups** shows where they go, the last good
-  copy and a **Back up now** button. Point the folder at a NAS and the copies
-  leave the box (see [Backup](#backup)).
+- **Show only what you use.** Every card has its own switch. Start with just
+  chores and a calendar, and add the rest whenever you like.
+- **Pick the look.** Five themes, four accent colors and 49 seasonal looks,
+  from falling leaves to New Year's fireworks. Each screen keeps its own.
+- **Set your own rules.** Choose what a chore pays, how long a streak earns a
+  bonus and how big it is, who earns money, and when the screen dims at night.
+- **Use what you already have.** Google Calendar, iCloud, any calendar link,
+  Home Assistant, UniFi and Wyze cameras, and your own dashboards.
+- **Change it from the couch.** People, chores and settings are all edited on
+  the wall or a phone. No app to install.
+
+![Seasonal looks: Christmas (Santa and the Moon, Snow Globe) and Halloween (Lantern Night, Haunted Pines)](docs/seasons.jpg)
+
+## Is it a good fit?
+
+**Yes, if** you have a computer that stays on and can run Docker, and a screen
+with a web browser. Our wall is a used all-in-one PC that cost $150.
+
+**Good to know first.** Your chores and cameras stay in your house, and
+the hub only talks out to the calendars and services you connect.
+There is no login, so anyone on your home network can use it, and it should
+never be opened to the internet. Calendars and cameras are connected by editing
+a settings file, so somebody at home should be comfortable with that.
+
+## Try the demo
+
+Want to see the whole wall before wiring up anything? Run it with `DEMO=1` and
+it comes up as a fully populated sample: a fake family (Ava, Milo, Ruby) with
+chores, streaks, a week strip and the chore wallet (demo parent PIN
+`1234`), a shared to-do list, a few calendar events,
+canned weather and per-room climate cards, and placeholder camera tiles. No
+config, no calendars, no cameras, no feeds needed. Nothing reaches the network.
+
+Needs Python 3.12 and the runtime dependencies (a virtualenv is tidiest):
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+
+DEMO=1 DB_PATH="$(mktemp -d)/demo.db" CONFIG_PATH=config.demo.json \
+  PYTHONPATH=src DISABLE_SYNC=1 \
+  python3 -m uvicorn family_hub.app:app --port 8139
+```
+
+Then open `http://localhost:8139/`. Everything is fake sample data seeded on
+first launch, so it's safe to poke at. (`docker compose` users can pass the
+same `DEMO=1` in the `web` service's environment.)
+
+## Quick start
+
+```bash
+git clone https://github.com/drench44/family-hub.git && cd family-hub
+cp config.example.json config.json     # edit: your calendars/cameras/panels
+cp .env.example .env                   # edit: your server's LAN IP + timezone
+mkdir -p data && chmod 700 data
+docker compose up -d --build web       # just the hub; cameras come later
+curl -s http://<your-server>:8138/health   # {"status":"ok"}
+```
+
+Open the wall at `http://<your-server>:8138/`, open **All chores**, tap **Edit chores**,
+and add your people and chores. The wall comes alive. Everything below is
+optional and independent, so add the pieces you have.
+
+> The frontend is **baked into the image**: after changing anything under
+> `src/family_hub/web/static`, `docker compose build web`. A bare restart
+> keeps the old files.
+
+## Put it on a wall
+
+Any always-on browser works. Two setups are written up:
+
+- **A used all-in-one touchscreen PC (what we run).** One box, with the
+  screen, touch, speakers and power built in, and nothing to wire up. Ours is
+  a used HP All-in-One 24 (23.8", 1920×1080, 10-point touch, Intel i3,
+  16 GB), bought for $150. A used all-in-one is often cheaper than a
+  Raspberry Pi plus a touchscreen, and faster. See
+  **[docs/all-in-one-wall.md](docs/all-in-one-wall.md)** for what to look for
+  and the setup tips we learned the hard way (sleep, overnight dimming,
+  full screen at login, power-on after an outage).
+- **A Raspberry Pi kiosk.** It boots straight into the dashboard, full screen,
+  with no browser chrome or cursor, and never sleeps. See
+  **[docs/raspberry-pi-kiosk.md](docs/raspberry-pi-kiosk.md)**, with
+  copy-paste files in [`docs/kiosk/`](docs/kiosk/).
+
+**Typing on the wall.** A wall has no keyboard, so tapping a text field pops up
+a built-in on-screen keyboard (letters, symbols, and emoji). It's for the wall
+only (phones and laptops keep their own keyboard), so open the hub on the wall
+once with **`?kiosk=1`** to turn it on (the setting is then remembered;
+`?kiosk=0` clears it). The same setting hides the mouse pointer after a finger tap
+and brings it back when someone uses a mouse. See
+**[docs/on-screen-keyboard.md](docs/on-screen-keyboard.md)**.
+
+## Everything it does
+<details>
+<summary><b>Wall (1920×1080)</b>: one page, five themes, four accent colors</summary>
+
+chores | calendar + to-dos | cameras | weather +
+climate + laundry + fleet + 3D printer, all in one card system. **Five display modes** (light, soft, blue,
+grey, black) **with a pick-your-accent color** (cyan, violet, amber, or green)
+and an optional subtle column
+separation, set from the wall itself or any phone and remembered per device.
+
+</details>
+
+<details>
+<summary><b>Seasonal looks</b>: 49 looks from fall leaves to New Year's fireworks</summary>
+
+turn **Season** on in the gear menu and the wall follows
+the calendar: a real photograph fills the screen and the dashboard floats
+on it as frosted glass in your theme's colors, leaves fall at two depths
+(over the cards and softly behind them), and a matching accent and a small
+mark sit beside the wordmark. Fall (Sep 1 to
+Nov 30) offers **Aspen Grove** (the default), **Misty Road**, **Maple
+Sky**, **Golden Light**, **Aspen Sky**, **Autumn Road**, and paintings by
+Cropsey, Inness and Monet, and **Halloween** takes October with **Lantern Night** (the
+default), **Witching Hour**, **Haunted Pines**, **Moonrise** and **Bare
+Branches**. Bats cross the sky, a spider lets itself down on its thread,
+another lives on the glass, and webs hang in the corners. **Thanksgiving**
+takes November with **Pumpkin Patch** (the default), **Golden Hour**,
+**Cranberry Bog**, **Cranberry Harvest**, **Corn Shocks**, **Vine Rows** and **Hudson Autumn**: leaves fall in
+each photo's colors and a skein of birds crosses the sky now and then.
+**Christmas** runs to December 26 with twenty looks, from festive scenes like
+**Santa and the Moon** (the default), North Pole, Christmas Morning, a
+gingerbread house and a snow globe to quiet cabins and firesides: windows
+and string lights twinkle and snow drifts past. **New Year's** (Dec 27 to
+Jan 2) lights fireworks over a **Mountain Village** (the default), a harbor,
+a castle, a city and more, eight looks in all, with gold lights under the
+top bar, glitter on the cards and foil confetti drifting down.
+Each look is picked per device under **All settings → Seasonal looks**
+from live preview tiles, and none is locked to its dates: **Calendar**
+follows them, while tapping any look (**Pick one**) keeps it all year. Each of the five themes keeps its own glass: Light and
+Soft show the photo bright and airy, Blue, Grey and Black at dusk. Nothing
+moves at night or for reduced motion, and the art (public domain, CC0,
+CC-BY and MIT) ships inside the app.
+Adding a season or holiday follows [`docs/seasonal-looks.md`](docs/seasonal-looks.md).
+
+</details>
+
+<details>
+<summary><b>Dimming</b>: dims at night, and when nobody is home</summary>
+
+every screen dims from 10pm to 6am, and **All settings →
+Display → Dim hours** changes the hours (a window can cross midnight or sit
+inside one day) or turns the time-of-day dim off. It is one setting for the
+house, so every wall and phone follows it. With Home Assistant connected, the
+**Dim when nobody is home** switch (off until you turn it on) also dims the
+wall while the house is empty: the hub asks Home Assistant once a minute
+(`zone.home`, or the people you list) and dims after two nobody-home
+answers in a row. A Home Assistant that is still starting (people read
+unknown), no answer, or a wall that can't reach the hub all leave it bright,
+and Settings says why. Phones never dim for an empty house.
+Whatever night stills or hides, an empty house does too.
+
+</details>
+
+<details>
+<summary><b>Phone / tablet (≤1000px)</b>: the same page, with tabs along the bottom</summary>
+
+the same page reflows to bottom tabs:
+Chores / To-Dos / Calendar / Cameras / Weather / Laundry. On iPhone, open the
+hub in **Safari** and use Share → **Add to Home Screen** for a full-screen
+app with no browser toolbar (and no browser quirks); a normal browser tab
+also self-heals the occasional stuck-height reload on its own.
+
+</details>
+
+<details>
+<summary><b>Calendar</b>: everyone's calendars, by day, week and month</summary>
+
+next-5-days home feed, full-screen month grid + week agenda +
+day drill-in, tap-any-event detail cards, your own Google sidebar colors,
+multi-day events drawn as one bar across their span (Google-style), ended
+events struck through. The wall's **↻** button pulls the calendars right
+away (it waits up to 10 seconds) and then reloads the page, so a change made
+a minute ago shows without waiting for the 5-minute sync.
+
+</details>
+
+<details>
+<summary><b>Chores</b>: a card per person, turns that rotate, streaks</summary>
+
+per-person cards in each person's color, streaks (🔥), a 7-day
+week strip, deterministic rotations (a new person each time, or one person
+for the whole week and the next person next week), every-other-week and
+every-few-days schedules, one-time chores due on a single date, a
+browsable day history, an away/pause mode so a trip never breaks a streak,
+and a one-shot confetti celebration when someone clears their day.
+
+</details>
+
+<details>
+<summary><b>Chore wallet (optional)</b>: pay for chores, bonuses for long streaks, badges to collect</summary>
+
+each house chore adds money to a wallet on
+that person's card, and a long streak earns more: a bonus at set days
+(default $100 at 100 days), higher pay per chore, or both. Every bonus
+reached leaves a gold badge on the card for good. Streaks count
+calendar days, so a light schedule moves as fast as a full one, and shields
+let one missed day pass without starting over. Everyone gets one free
+shield to start (once; a reset doesn't bring it back), then earns more.
+A missed day uses a shield by itself, and the next day the card asks:
+**Keep it**, or **Give it back** to start over at 0 and save the shield
+for a longer streak (with an Undo until midnight). A shield is never
+used on a streak of 0.
+Personal goals (reading, vitamins) stay on the card without earning. Settings shows the projected
+cost per week, month and year before you save, and keeps each child's
+payouts. Under each wallet it sums up what came in since the last payout
+("Since Nov 26: 12 chores, $3.60. Streak 47 days."); tapping Paid zeroes
+the wallet and starts that summary over, so there is nothing else to
+reset. Paid is also one tap from the wall: tap the wallet on a card to see
+what it's for and mark it paid (the parent PIN still applies).
+Each person has an **Earns money** switch (on by default): off is
+streak only, for someone who keeps a streak but isn't paid. Their card
+shows the streak and shields with no wallet, their chores add nothing, no
+streak bonus pays, and they drop out of the projected cost. An optional
+parent PIN guards the money settings, payouts, the Earns money switch and
+fixes to old days. Off until a parent turns it on in Settings.
+**Hitting a milestone takes over the whole screen.** Bulbs spell the number
+and light one at a time in that person's color, then their name and the money
+land with fireworks. Every phone in the house plays it once too, a dark wall
+saves it for the next touch, and the card stays gold through the next day with
+a button to play it again. The week before, the card counts down the days and
+glows a little more each one.
+
+</details>
+
+<details>
+<summary><b>To-Dos</b>: one shared list, sorted into now, soon and later</summary>
+
+one shared household list for the stuff that isn't a scheduled
+chore. Anyone adds, anyone checks off. Grouped Now / Soon / Later, items
+carry over until done, a checked item stays struck-through for five minutes
+(tap it again to undo) and then moves to a 30-day "recently done" list that
+can restore it. In the full list, drag an item by its handle to another
+list or another place in its list (touch, mouse or arrow keys), or tap it
+to rename it, move it or delete it.
+
+</details>
+
+<details>
+<summary><b>Weather & climate</b>: the forecast, plus every room's temperature</summary>
+
+a glanceable weather card (temperature, a 24h
+temperature curve, UV index, air quality, humidity, dew point, and a 5-day
+high/low strip) and a per-room indoor climate card (temp + humidity, with a
+warn state when a room runs hot or a sensor goes stale). Tap **⛶ Full** on
+either to open your full weather or climate dashboard. Both fail soft: a dead
+feed quietly hides its card, never the wall. The weather feed's shape is
+documented in [`docs/weather-feed.md`](docs/weather-feed.md) (the 5-day strip
+needs a `dailyForecast` array on the feed and stays hidden without one).
+
+</details>
+
+<details>
+<summary><b>Laundry</b>: how long is left, and whether the wash is still waiting</summary>
+
+washer + dryer as porthole cards fed by Home Assistant. The
+ring around each door shows how much of the cycle is left (against the
+machine's own cycle length when HA reports one, else a 60-minute dial),
+the drum tumbles while a cycle runs (wash water and suds in the washer, a
+heat glow in the dryer), and the words say what the machine is doing
+("Sensing load", "Rinsing", "Cooling, almost done"). A finished load shows
+a check with *when* it finished, held for half an hour even after the
+machine shuts itself down. After that a finished **wash** turns amber and
+reads **Waiting** until the load is moved: the dryer starting, or the
+washer being turned on, ends it (a wet load can sit for hours; this
+household's median was about 100 minutes). It gives up after 12 hours,
+and then the card keeps a quiet "last load" line. Errors name the fault
+when the machine does ("won't drain", "load is unbalanced"), and a delayed
+start says when it will start. LG's placeholder "1 min left" at the start
+of a dryer cycle is caught and replaced with the real length. The card is
+real-time: a
+server-side watcher re-reads Home Assistant every 5 seconds for the whole
+cycle and pushes each change to open walls over a live stream
+(`GET /api/laundry/stream`, server-sent events), so a status change shows
+in seconds. Machines that power themselves off right after the
+end-of-cycle chime can't slip through, and a finish that still lands
+between reads is reconstructed and shown as Done. Every observed phase
+transition is also logged in the database (`GET /api/laundry/log`, a year
+of cycle history, covered by the standard backups) so the finish
+heuristics can be tuned from real cycles, and because the server does
+the observing, the log fills even with no wall open. Built for LG
+ThinQ's sensors, but any HA integration exposing a status enum + a
+remaining-time timestamp works. Fails soft like weather/climate.
+
+</details>
+
+<details>
+<summary><b>Fleet Console</b>: a health line for your home servers</summary>
+
+an optional card proxying a separate home-lab dashboard's
+compact status rollup: a system-health line ("N of M hosts up", the worst
+problem in words when something's down), the vitals grid and the internet
+line. Rides the panels column under Laundry (and the 3D printer card, when
+shown) on the wall and the Weather tab on the phone (no tab of its own). Tap **⛶ Console** to open the full
+dashboard full-screen, when configured. Fails soft like weather/climate;
+off entirely with no `fleet` config block.
+
+</details>
+
+<details>
+<summary><b>3D printer</b>: progress, temperatures and filament</summary>
+
+its own card above Fleet, from the same rollup (a Bambu Lab
+printer's live MQTT report, via the fleet console): a progress ring, when
+the print will be done, the layer count, nozzle / bed / chamber temps (with
+"heating to" while warming up), what the printer is busy with (changing
+filament, leveling the bed ...), any error code, the speed mode, and every
+AMS spool drawn in its real filament color, with what's left on tagged
+spools and the spool feeding the nozzle lit. Has its own switch in
+Settings, so either card can be turned off alone.
+
+</details>
+
+<details>
+<summary><b>Manage</b>: edit people, chores and trips on the wall or a phone</summary>
+
+tap **Edit chores** on the wall's Chores page to add/edit chores
+and people (rename, recolor, deactivate, or delete) right on the touchscreen,
+no phone needed. Going out of town? Tap **✈ Trip** on the Chores card, pick
+who's going, the day you leave and the day chores resume, and chores pause and
+come back on their own. A banner on the card shows the trip with **Back
+early** and **Edit**, and a trip can be planned ahead. The same page works
+from any browser on the LAN, so a phone or laptop manages everything too. No
+app to install. The chore form asks plain questions ("How often?", "Who
+does it?"), shows who does the chore on the next few days before you save,
+and can add the same chore for several people at once; the page lists
+every chore, including the ones not on today.
+
+</details>
+
+<details>
+<summary><b>Settings</b>: every switch in one place, each one explained</summary>
+
+the gear opens one page with a menu along the top that jumps
+to each part: **Display** (theme, accent and column separation), **Looks**
+(the seasonal looks above), **This screen** (what only the device you are
+holding decides: Auto or Desktop layout, and whether it drifts back to the
+home wall when idle), **Features**
+(a switch for every card and calendar source, so a wall can be slimmed down),
+**Chore wallet**, **Backups** and **How it works**. Every setting has a
+small ⓘ beside its name. Tap it for a short plain explanation right under
+the label, with an example, and tap it again to close it.
+
+</details>
+
+<details>
+<summary><b>How it works</b>: a plain guide built into the hub</summary>
+
+a plain-words guide in Settings (gear → **How it works**),
+one tap-to-open topic per feature that is turned on, so anyone in the house
+can find out what a card does without asking.
+
+</details>
+
+<details>
+<summary><b>Backups</b>: a copy every hour, to wherever you choose</summary>
+
+the hub copies its database every hour into a backup folder,
+and with a backup password it also saves its settings files, locked with
+that password. Settings → **Backups** shows where they go, the last good
+copy and a **Back up now** button. Point the folder at a NAS and the copies
+leave the box (see [Backup](#backup)).
+
+</details>
 
 ## Architecture & trust model
 
@@ -252,26 +443,7 @@ Wall / phones ─► http://<your-server>:8138/       family-hub (FastAPI + SQLi
   (`#media=video` on every go2rtc stream, `ENABLE_AUDIO=False` on the Wyze
   bridge). A family wall should never be a listening device.
 
-## Quick start
-
-```bash
-git clone https://github.com/drench44/family-hub.git && cd family-hub
-cp config.example.json config.json     # edit: your calendars/cameras/panels
-cp .env.example .env                   # edit: your server's LAN IP + timezone
-mkdir -p data && chmod 700 data
-docker compose up -d --build web       # just the hub; cameras come later
-curl -s http://<your-server>:8138/health   # {"status":"ok"}
-```
-
-Open the wall at `http://<your-server>:8138/`, open **All chores**, tap **Edit chores**,
-and add your people and chores — the wall comes alive. Everything below is
-optional and independent — add the pieces you have.
-
-> The frontend is **baked into the image**: after changing anything under
-> `src/family_hub/web/static`, `docker compose build web` — a bare restart
-> keeps the old files.
-
-### Health: `/health` and `/health/full`
+## Health: `/health` and `/health/full`
 
 `/health` is liveness for the container healthcheck: the process answers and
 can read `hub.db`. It stays `{"status":"ok"}` when an upstream is down, so an
@@ -307,55 +479,6 @@ curl -s http://<your-server>:8138/health/full | jq '{status, problems}'
 A deploy script can write `build_info.json` into the tree it builds from
 (never commit it; it is git-ignored) to make `matches_deploy` and
 `deploy.engine_commit` meaningful.
-
-## Try the demo
-
-Want to see the whole wall before wiring up anything? Run it with `DEMO=1` and
-it comes up as a fully populated sample: a fake family (Ava, Milo, Ruby) with
-chores, streaks, a week strip and the chore wallet (demo parent PIN
-`1234`), a shared to-do list, a few calendar events,
-canned weather and per-room climate cards, and placeholder camera tiles. No
-config, no calendars, no cameras, no feeds needed. Nothing reaches the network.
-
-Needs Python 3.12 and the runtime dependencies (a virtualenv is tidiest):
-
-```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-
-DEMO=1 DB_PATH="$(mktemp -d)/demo.db" CONFIG_PATH=config.demo.json \
-  PYTHONPATH=src DISABLE_SYNC=1 \
-  python3 -m uvicorn family_hub.app:app --port 8139
-```
-
-Then open `http://localhost:8139/`. Everything is fake sample data seeded on
-first launch, so it's safe to poke at. (`docker compose` users can pass the
-same `DEMO=1` in the `web` service's environment.)
-
-## Put it on a wall
-
-Any always-on browser works. Two setups are written up:
-
-- **A used all-in-one touchscreen PC (what we run).** One box, with the
-  screen, touch, speakers and power built in, and nothing to wire up. Ours is
-  a used HP All-in-One 24 (23.8", 1920×1080, 10-point touch, Intel i3,
-  16 GB), bought for $150. A used all-in-one is often cheaper than a
-  Raspberry Pi plus a touchscreen, and faster. See
-  **[docs/all-in-one-wall.md](docs/all-in-one-wall.md)** for what to look for
-  and the setup tips we learned the hard way (sleep, overnight dimming,
-  full screen at login, power-on after an outage).
-- **A Raspberry Pi kiosk.** It boots straight into the dashboard, full screen,
-  with no browser chrome or cursor, and never sleeps. See
-  **[docs/raspberry-pi-kiosk.md](docs/raspberry-pi-kiosk.md)**, with
-  copy-paste files in [`docs/kiosk/`](docs/kiosk/).
-
-**Typing on the wall.** A wall has no keyboard, so tapping a text field pops up
-a built-in on-screen keyboard (letters, symbols, and emoji). It's for the wall
-only — phones and laptops keep their own keyboard — so open the hub on the wall
-once with **`?kiosk=1`** to turn it on (the setting is then remembered;
-`?kiosk=0` clears it). The same setting hides the mouse pointer after a finger tap
-and brings it back when someone uses a mouse. See
-**[docs/on-screen-keyboard.md](docs/on-screen-keyboard.md)**.
 
 ## config.json reference
 
