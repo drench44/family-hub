@@ -7468,6 +7468,181 @@ def test_hub_gives_a_streak_only_child_the_moment_without_money(client, app_mod)
     assert [x for x in fdb.ledger_for(c, pid) if x["kind"] == "bonus"] == []
 
 
+def _badge_setup(app_mod, launch="2026-09-01"):
+    c = app_mod._db()
+    fdb.kv_set(c, "rewards.launch", {"day": launch})
+    return c, {"bonus_on": True, "milestones": [[100, 10000]]}
+
+
+def test_a_badge_outlives_its_streak_and_a_second_100_counts_twice(app_mod):
+    from family_hub import rewards as rw, wallet
+    c, cfg = _badge_setup(app_mod)
+    today = dt.date(2027, 6, 1)
+    for run_key, at, day in (("2026-09-01", 100, "2026-12-09"),
+                             ("2026-09-01", 200, "2027-03-19"),
+                             ("2027-02-01", 100, "2027-05-12")):
+        fdb.add_ledger(c, person_id=7, kind="bonus", cents=10000, day=day,
+                       run_key=run_key, at_streak=at, note="")
+    fdb.add_ledger(c, person_id=7, kind="payout", cents=100, day="2027-05-13")
+    broken = rw.Run(0, 0, None, {})
+    want = [{"at": 100, "times": 2}, {"at": 200, "times": 1}]
+    assert wallet.badges(c, 7, broken, cfg, True, today) == want
+    # turning the bonus off, or streak only, takes nothing away
+    assert wallet.badges(c, 7, broken, {**cfg, "bonus_on": False}, True, today) == want
+    assert wallet.badges(c, 7, broken, cfg, False, today) == want
+    assert wallet.badges(c, 8, broken, cfg, True, today) == []
+    # one run's 100 held by both records (switched to streak only and back) is one
+    fdb.kv_set(c, wallet.BADGES_KEY, {"7": [["2026-09-01", 100, "2026-12-09"]]})
+    assert wallet.badges(c, 7, broken, cfg, True, today) == want
+
+
+def test_streak_only_badges_are_written_down_and_kept(app_mod):
+    from family_hub import rewards as rw, wallet
+    c, cfg = _badge_setup(app_mod)
+    today = dt.date(2026, 12, 20)
+    def badges(streak, key="2026-09-01", settings=cfg, earning=False, on=today):
+        return wallet.badges(c, 7, rw.Run(streak, 0, key if streak else None, {}),
+                             settings, earning, on)
+    assert badges(99) == [] and fdb.kv_get(c, wallet.BADGES_KEY) is None
+    assert badges(100, settings={**cfg, "bonus_on": False}) == []
+    assert badges(100, earning=True) == []           # an earner's come from what was paid
+    one = [{"at": 100, "times": 1}]
+    assert badges(100) == one and badges(101) == one and badges(0) == one
+    # two reached before any build looked: both
+    both = wallet.badges(c, 9, rw.Run(200, 0, "2026-09-01", {}),
+                         {**cfg, "milestones": [[100, 1], [200, 1]]}, False, today)
+    assert both == [{"at": 100, "times": 1}, {"at": 200, "times": 1}]
+    # a late fix re-keys the same run: still one
+    assert badges(101, key="2026-09-02") == one
+    # a new run, begun after it was earned, earns it again
+    assert badges(100, key="2027-01-05", on=dt.date(2027, 4, 14)) == [{"at": 100, "times": 2}]
+    assert len(fdb.kv_get(c, wallet.BADGES_KEY)["7"]) == 2
+    # another person's never touch theirs
+    assert wallet.badges(c, 8, rw.Run(100, 0, "2026-09-01", {}), cfg, False, today) == one
+    assert badges(0) == [{"at": 100, "times": 2}]
+
+
+def test_a_milestone_added_behind_a_streak_only_run_gives_no_badge(app_mod):
+    from family_hub import rewards as rw, wallet
+    c, cfg = _badge_setup(app_mod)
+    run = rw.Run(60, 0, "2026-09-01", {})
+    wallet.record_milestone_floor(c, 7, run)
+    cfg = {"bonus_on": True, "milestones": [[25, 500], [100, 10000]]}
+    assert wallet.badges(c, 7, run, cfg, False, dt.date(2026, 11, 1)) == []
+    later = rw.Run(100, 0, "2026-09-01", {})
+    assert wallet.badges(c, 7, later, cfg, False, dt.date(2026, 12, 9)) == [{"at": 100, "times": 1}]
+
+
+@pytest.mark.parametrize("earning", [True, False])
+def test_hub_puts_the_badge_on_the_card_the_day_it_is_reached(client, app_mod, earning):
+    pid, cid, _ = _kid_with_history(client, app_mod)
+    c = app_mod._db()
+    _enable(client)
+    rec = fdb.kv_get(c, "rewards.launch")
+    rec["seeds"] = {str(pid): 99}
+    fdb.kv_set(c, "rewards.launch", rec)
+    if not earning:
+        assert _earns(client, pid, False).status_code == 200
+    card = lambda: client.get("/api/hub").json()["people"][0]["reward"]["badges"]
+    assert card() == []
+    client.post(f"/api/chores/{cid}/complete")
+    assert card() == card() == [{"at": 100, "times": 1}]
+    # the switch either way keeps it, and never doubles it
+    assert _earns(client, pid, not earning).status_code == 200
+    assert card() == [{"at": 100, "times": 1}]
+
+
+def _badges_on_card(client):
+    return client.get("/api/hub").json()["people"][0]["reward"]["badges"]
+
+
+def _streak_only_at_99(client, app_mod):
+    pid, cid, _ = _kid_with_history(client, app_mod)
+    c = app_mod._db()
+    _enable(client)
+    rec = fdb.kv_get(c, "rewards.launch")
+    rec["seeds"] = {str(pid): 99}
+    fdb.kv_set(c, "rewards.launch", rec)
+    assert _earns(client, pid, False).status_code == 200
+    return c, pid, cid
+
+
+def test_a_wrong_tick_leaves_no_streak_only_badge(client, app_mod):
+    """It shows at once, but is only written once the day is over."""
+    c, pid, cid = _streak_only_at_99(client, app_mod)
+    client.post(f"/api/chores/{cid}/complete")
+    assert _badges_on_card(client) == [{"at": 100, "times": 1}]
+    assert not fdb.kv_get(c, "rewards.badges")
+    client.delete(f"/api/chores/{cid}/complete")
+    assert _badges_on_card(client) == []
+
+
+@pytest.mark.parametrize("change", ["earns", "milestones"])
+def test_a_badge_is_kept_when_a_parent_changes_things_before_a_refresh(
+        client, app_mod, change):
+    c, pid, cid = _streak_only_at_99(client, app_mod)
+    client.post(f"/api/chores/{cid}/complete")          # no /api/hub since
+    if change == "earns":
+        assert _earns(client, pid, True).status_code == 200
+    else:
+        assert client.put("/api/rewards/settings", json={
+            "milestones": [[100, 10000], [200, 20000]]}, headers=PIN).status_code == 200
+    assert _badges_on_card(client) == [{"at": 100, "times": 1}]
+
+
+def test_one_run_seen_by_both_records_under_two_keys_is_one_badge(app_mod):
+    """A late fix re-keys the run after its badge was written, and the
+    ledger then holds the same 100 under the new key: still one. A real
+    second run, on either record, still counts."""
+    from family_hub import rewards as rw, wallet
+    c, cfg = _badge_setup(app_mod)
+    today = dt.date(2027, 6, 1)
+    def paid(run_key, day):
+        fdb.add_ledger(c, person_id=7, kind="bonus", cents=10000, day=day,
+                       run_key=run_key, at_streak=100, note="")
+    def got():
+        return wallet.badges(c, 7, rw.Run(0, 0, None, {}), cfg, True, today)
+    fdb.kv_set(c, wallet.BADGES_KEY, {"7": [["2026-09-02", 100, "2026-12-11"]]})
+    paid("2026-09-01", "2026-12-12")
+    assert got() == [{"at": 100, "times": 1}]
+    paid("2027-01-01", "2027-04-10")
+    assert got() == [{"at": 100, "times": 2}]
+
+
+@pytest.mark.parametrize("bad", ["map", "entry"])
+def test_an_unreadable_badge_record_hides_only_itself(client, app_mod, caplog, bad):
+    """Paid badges still show, the wallet is intact, and the record is left
+    for repair instead of written over."""
+    c, pid, cid = _streak_only_at_99(client, app_mod)
+    fdb.add_ledger(c, person_id=pid, kind="bonus", cents=1, day="2020-01-01",
+                   run_key="2019-06-01", at_streak=50, note="")
+    junk = ["nonsense"] if bad == "map" else {str(pid): ["nonsense"]}
+    fdb.kv_set(c, "rewards.badges", junk)
+    client.post(f"/api/chores/{cid}/complete")
+    r = client.get("/api/hub").json()["people"][0]["reward"]
+    assert "error" not in r and "wallet_cents" in r
+    assert r["badges"] == [{"at": 50, "times": 1}, {"at": 100, "times": 1}]
+    assert "are unreadable" in caplog.text
+    # even when it is time to write today's down
+    from family_hub import rewards as rw, wallet
+    got = wallet.badges(c, pid, rw.Run(100, 0, "2026-09-01", {}),
+                        {"bonus_on": True, "milestones": [[100, 10000]]}, False,
+                        app_mod._today(), settle=True)
+    assert got == r["badges"]
+    assert fdb.kv_get(c, "rewards.badges") == junk
+
+
+def test_a_badge_failure_never_takes_the_wallet_down(client, app_mod, monkeypatch, caplog):
+    _kid_with_history(client, app_mod)
+    _enable(client)
+    def boom(*a, **k):
+        raise RuntimeError("no")
+    monkeypatch.setattr(app_mod.wallet, "badges", boom)
+    r = client.get("/api/hub").json()["people"][0]["reward"]
+    assert r["badges"] == [] and "error" not in r and "wallet_cents" in r
+    assert "streak badges lookup failed" in caplog.text
+
+
 def test_two_milestones_paid_on_one_day_are_one_moment(app_mod):
     from family_hub import rewards as rw, wallet
     c = app_mod._db()

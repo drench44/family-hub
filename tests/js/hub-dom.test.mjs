@@ -12022,6 +12022,26 @@ test('watchSeasonLights: follows the look, theme, layout, night and the window s
   assert.equal(runs(), 2);
 });
 
+test('streak badges: a row under the name, also on read-only cards, gone while editing', () => {
+  const { sandbox } = newHub();
+  const card = (badges, opts, error) => sandbox.personCardHtml({
+    person: { id: 1, name: 'Ava', color: '#5BC9F0' }, chores: [], week: [], streak: 0,
+    reward: error ? { error: true, badges } : { streak: 3, goal: 100, shields: 0, shield_max: 0, wallet_cents: 0, earns: true, outcomes7: [], badges },
+  }, opts);
+  const html = card([{ at: 100, times: 2 }, { at: 1200, times: 1 }]);
+  assert.equal((html.match(/class="badge/g) || []).length, 3, 'the row and two badges');
+  assert.match(html, /aria-label="100-day streak badge, earned 2 times"/);
+  assert.match(html, /×2/);
+  assert.equal((html.match(/×/g) || []).length, 1, 'one earned once carries no count');
+  assert.match(html, /class="badge long"[^>]*aria-label="1200-day streak badge"/);
+  assert.ok(html.indexOf('class="badges"') > html.indexOf('person-head'), 'under the name');
+  assert.match(card([{ at: 100, times: 1 }], { readonly: true }), /class="badges"/);
+  assert.doesNotMatch(card([{ at: 100, times: 1 }], { editing: true }), /class="badges"/);
+  for (const none of [[], undefined, null]) assert.doesNotMatch(card(none), /class="badges"/);
+  assert.doesNotMatch(card([{ at: 100, times: 1 }], {}, true), /class="badges"/);
+  assert.doesNotMatch(card([{ at: '<img src=x>', times: '<b>' }]), /<img|<b>/);
+});
+
 test('New Year\'s foil: seeded, near pieces in three shapes, and only its own tiles carry it', () => {
   const { sandbox } = newHub();
   const front = sandbox.seasonFoilHtml('front');

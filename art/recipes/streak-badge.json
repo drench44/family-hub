@@ -1,0 +1,17 @@
+{
+ "what": "streak-badges",
+ "generator": {
+  "model": "FLUX.2 klein 4B (gen.py klein)",
+  "width": 1024,
+  "height": 1024,
+  "upscale": "SeedVR2 7B (gen.py upscale), seed 1"
+ },
+ "finish": "python art/finish_trim.py seal.png ../badges/seal --solid --width 144",
+ "pictures": [
+  {
+   "output": "seal",
+   "seed": 4442,
+   "prompt": "A small round gold seal with a short scalloped edge like a prize rosette without ribbons, polished gold, plain smooth center, perfectly centered, seen straight from the front, one single object, smooth blank center with nothing on it, simple bold shape that still reads when very small, isolated on a pure solid black background, no shadow, no surface, product photograph, crisp, no text, no numbers, no letters, no people"
+  }
+ ]
+}

@@ -1894,6 +1894,23 @@ def test_generated_christmas_looks_are_credited_honestly_and_santa_moon_is_the_d
     assert re.findall(r'id: "([^"]+)"[^\n]*default: true', xmas) == ["christmas-santa-moon"]
 
 
+def test_the_badge_seal_ships_credited_cut_out_and_never_squeezes():
+    """The seal is a picture with live text on it: it must exist, be credited,
+    really be cut out (the first cut kept its black square and looked fine to
+    every test), and wrap to a second line instead of squeezing."""
+    from PIL import Image
+    seal = STATIC / "badges" / "seal.webp"
+    credits = (STATIC / "badges" / "CREDITS.md").read_text()
+    for f in (STATIC / "badges").iterdir():
+        assert f.name == "CREDITS.md" or f"`{f.name}`" in credits, f"{f.name} has no credit"
+    assert "FLUX.2 klein 4B" in credits and "Apache 2.0" in credits
+    im = Image.open(seal).convert("RGBA")
+    assert im.size == (144, 144)
+    assert im.getpixel((0, 0))[3] == 0 and im.getpixel((72, 72))[3] == 255
+    assert re.search(r"(?m)^\.badges \{[^}]*flex-wrap: wrap", CSS)
+    assert re.search(r"(?m)^\.badge \{[^}]*flex: none;[^}]*url\(\"badges/seal\.webp\"\)", CSS)
+
+
 def test_newyear_looks_are_credited_as_ai_and_can_be_remade():
     """Every New Year's look says it is AI made on its tile, has a CREDITS.md
     row naming the models and the date, and keeps its prompt and seed in

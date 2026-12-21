@@ -5,18 +5,52 @@
     python art/finish_trim.py glitter.png glitter-corner-br --width 420 --fade corner --turn
     python art/finish_trim.py confetti.png confetti-edge --crop 0 .62 1 .98 --width 900 --tile
 
+    python art/finish_trim.py seal.png ../badges/seal --solid --width 144
+
 ComfyUI makes these on pure black (recipes/newyear-trim.json). Light is what
 we keep: a pixel's alpha is its brightest channel, and its color is divided by
 that alpha, so on any theme the piece looks lit rather than edged in gray.
+A solid object (a badge) would turn see-through in its shadows that way, so
+--solid keeps everything inside its outline and trims to a square.
 Writes src/family_hub/web/static/seasons/<name>.webp. Credit it in CREDITS.md.
 """
 import argparse
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
 
 OUT = Path(__file__).resolve().parents[1] / "src/family_hub/web/static/seasons"
+
+
+def solid(im, width):
+    """The object with its outline cut clean: what black reaches from the corner is background."""
+    edge = [im.getpixel((x, y)) for x in (0, im.width - 1) for y in (0, im.height - 1)]
+    if max(max(p) for p in edge) > 62:
+        raise SystemExit("the background is not black, so the outline can't be found")
+    side = max(im.size) + 40
+    big = Image.new("RGB", (side, side))
+    big.paste(im, ((side - im.width) // 2, (side - im.height) // 2))
+    lit = Image.fromarray(np.where(np.asarray(big).max(axis=2) > 62, 255, 0).astype(np.uint8)).copy()   # a view of the array is read-only
+    ImageDraw.floodfill(lit, (0, 0), 128)
+    alpha = lit.point(lambda v: 0 if v == 128 else 255).filter(ImageFilter.MinFilter(5)).filter(ImageFilter.GaussianBlur(2))
+    box = alpha.getbbox()
+    if box is None:
+        raise SystemExit("no object found on the black background")
+    big.putalpha(alpha)
+    big = big.crop(box)
+    s = max(big.size)
+    out = Image.new("RGBA", (s, s))
+    out.paste(big, ((s - big.width) // 2, (s - big.height) // 2))
+    return out.resize((width, width), Image.LANCZOS)
+
+
+def save(res, a):
+    dst = OUT / f"{a.name}.webp"
+    if res.getchannel("A").getextrema()[1] < 40:
+        raise SystemExit(f"nothing bright enough to keep in that part of {a.source.name}; {dst.name} left as it was")
+    res.save(dst, "WEBP", quality=86, method=6)
+    print(f"{dst.name}  {res.width}x{res.height}  {dst.stat().st_size // 1024} KB")
 
 
 def main():
@@ -30,6 +64,7 @@ def main():
     ap.add_argument("--fade", choices=["corner", "none"], default="none", help="fade out away from the top left corner")
     ap.add_argument("--turn", action="store_true", help="turn it 180 degrees (the bottom right corner)")
     ap.add_argument("--tile", action="store_true", help="blend the two ends so it repeats sideways without a seam")
+    ap.add_argument("--solid", action="store_true", help="one solid object: cut around its outline instead")
     a = ap.parse_args()
     if not 0 <= a.floor < 0.75:
         ap.error("--floor must be 0 or more and under 0.75, or the background turns solid")
@@ -38,6 +73,9 @@ def main():
     if not (0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1):
         ap.error("--crop takes fractions of the picture, 0 to 1, left before right and top before bottom")
     im = im.crop((round(x0 * im.width), round(y0 * im.height), round(x1 * im.width), round(y1 * im.height)))
+    if a.solid:
+        save(solid(im, a.width), a)
+        return
     px = np.asarray(im).astype(np.float32) / 255
     alpha = np.clip((px.max(axis=2) - a.floor) / (0.75 - a.floor), 0, 1)
     rgb = np.clip(px / np.maximum(px.max(axis=2, keepdims=True), 1e-3), 0, 1)
@@ -63,12 +101,7 @@ def main():
     res = Image.fromarray((small * 255).round().astype(np.uint8))
     if a.turn:
         res = res.rotate(180)
-    dst = OUT / f"{a.name}.webp"
-    if res.getchannel("A").getextrema()[1] < 40:
-        raise SystemExit(f"nothing bright enough to keep in that part of {a.source.name}; {dst.name} left as it was")
-    res.save(dst, "WEBP", quality=86, method=6)
-    print(f"{dst.name}  {res.width}x{res.height}  {dst.stat().st_size // 1024} KB")
-
+    save(res, a)
 
 if __name__ == "__main__":
     main()

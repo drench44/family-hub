@@ -1702,6 +1702,7 @@ def _reward_block(c, pid: int, today: dt.date, settings: dict, launch: dict,
         "next_level": {"at": nl[0], "cents": nl[1]} if nl else None,
         "bonus_today_cents": bonus_today,
         "moment": _streak_moment(c, pid, run, settings, today, earns),
+        "badges": _streak_badges(c, pid, run, settings, today, earns),
         "outcomes7": [run.outcomes.get(ds, "before") for ds in days],
         "shield_offer": _shield_offer(c, pid, run, today, kept_today),
     }
@@ -1717,6 +1718,18 @@ def _streak_moment(c, pid: int, run, settings: dict, today: dt.date,
         log.error("streak celebration lookup failed for person %s", pid,
                   exc_info=True)
         return None
+
+
+def _streak_badges(c, pid: int, run, settings: dict, today: dt.date,
+                   earns: bool, settle: bool = False) -> list:
+    """wallet.badges, on its own like the celebration: a failure is logged
+    and the card carries on without its badges, wallet intact."""
+    try:
+        return wallet.badges(c, pid, run, settings, earns, today, settle=settle)
+    except Exception:
+        log.error("streak badges lookup failed for person %s", pid,
+                  exc_info=True)
+        return []
 
 
 def _shield_offer(c, pid: int, run, today: dt.date, kept_today: bool) -> dict | None:
@@ -2546,6 +2559,10 @@ def rewards_put_settings(patch: dict, request: Request):
             for p in fdb.list_people(c):
                 run = wallet.person_run(c, p["id"], today, old, launch,
                                         away_by.get(p["id"], set()))
+                # a streak-only badge reached today is kept before the run's
+                # milestones go behind the floor
+                _streak_badges(c, p["id"], run, old, today,
+                               wallet.earns(c, p["id"]), settle=True)
                 wallet.record_milestone_floor(c, p["id"], run)
     fdb.kv_set(c, "rewards.settings", new)
     return _rewards_state(c)
@@ -2603,6 +2620,8 @@ def rewards_set_earns(pid: int, body: EarnsBody, request: Request):
         run = wallet.person_run(c, pid, today, settings, launch,
                                 away_by.get(pid, set()))
         if body.earns:
+            # as below: the badge first, even if no wall refreshed
+            _streak_badges(c, pid, run, settings, today, False, settle=True)
             wallet.record_earning_on(c, pid, run)
         else:
             # a milestone reached while still earning is theirs, even if
