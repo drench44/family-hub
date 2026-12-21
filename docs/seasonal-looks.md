@@ -15,8 +15,9 @@ first three attempts at fall missed, for reasons worth not repeating. Read it
 before adding Halloween, Christmas, winter, spring, or anything else.
 
 **Shipped so far:** fall (Sep 1 to Nov 30, nine looks), Halloween (Oct 1
-to Oct 31, five looks), Thanksgiving (Nov 1 to Nov 30, seven looks) and
-Christmas (Dec 1 to Dec 31, twenty looks: eight real photos and paintings, and twelve AI-made pictures, see section 5).
+to Oct 31, five looks), Thanksgiving (Nov 1 to Nov 30, seven looks),
+Christmas (Dec 1 to Dec 26, twenty looks: eight real photos and paintings, and twelve AI-made pictures, see section 5)
+and New Year's (Dec 27 to Jan 2, eight AI-made looks).
 **What's next:** nothing is scheduled; a winter or spring season would
 follow the checklist at the end of section 2. A holiday that sits inside
 a broad season (Halloween and Thanksgiving inside fall) is listed in
@@ -341,15 +342,19 @@ Read everything above first. Then, in order:
 
 1. **Window:** month/day, inclusive. List a short holiday before the broad
    season it sits in. A winter season after Christmas ends on [2, 29].
-2. **Photos:** 10 to 15 vetted candidates on one contact sheet (section 5
-   rules), then side-by-side wall screenshots at 1880px in Firefox. Ship
+2. **Photos and made pictures:** 10 to 15 vetted candidates on one contact
+   sheet (section 5 rules). Making some in ComfyUI is a standard step for
+   every season (the owner: "make sure comfy is part of our process"), next
+   to real photos where good free ones exist. Then side-by-side wall screenshots at 1880px in Firefox. Ship
    most of the good ones; the owner picks fast from pictures and "your top
    8, run with them" is a fine answer.
 3. **Motion:** real motion that suits the season (section 4). Nothing with
    drawn frames slides a strip under frosted glass. Every photo needs its
    `seasons/glass/` copy (prep-season-photo.py writes it).
 4. **Decorations on the wall:** the season's own touch on the top bar and
-   the cards (see the Christmas lessons), in the season's colours.
+   the cards (see the Christmas lessons), in the season's colours. ComfyUI
+   makes these too ("can also use it for smaller elements"): ask for the
+   piece on pure black and cut it out with `art/finish_trim.py`.
 5. **Accent and mark:** from the photo; a Phosphor (MIT) or CC0 mark,
    credited.
 6. **Tests:** its prefix in `_SEASON_SHAPE_TOKENS` (`test_static.py`), its
@@ -386,7 +391,7 @@ the cards, kept few, small and slow (see Motion below).
 ## 4. Visual standards
 
 **Image**
-- A real photograph or public-domain artwork. The one exception is the twelve AI-made Christmas looks (section 5), picked by the owner.
+- A real photograph or public-domain artwork. The one exception is AI-made looks (section 5), picked by the owner.
 - Calm and happy: the season shown through subject and light. Sunlit gold,
   soft fog, backlit leaves. No red washes, no gloom, no clip-art props.
 - Immersive: it fills the screen (`cover`), not a strip at the bottom.
@@ -498,7 +503,7 @@ This repo is public and MIT licensed, so every file must be redistributable.
   (CC-BY 3.0) is fine too. OpenGameArt has CC0 sprite sheets, but most are
   pixel art and read as cheap on a 1920px wall.
 
-**AI-made pictures from a permissively licensed model (Christmas only so far)**
+**AI-made pictures from a permissively licensed model (Christmas and New Year's so far)**
 - Allowed since 2026-11-26, made on the owner's request, because the
   public-domain Christmas photos were not festive enough. The twelve looks
   that begin `christmas-santa-moon` were made with FLUX.2 klein 4B (Black

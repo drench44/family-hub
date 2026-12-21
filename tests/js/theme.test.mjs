@@ -337,15 +337,19 @@ test('outside every season window the look is none even with seasons on', () => 
   assert.equal(root.getAttribute('data-look'), 'none');
 });
 
-test('windows are inclusive at both ends: Sep 1 to Dec 31 in, Aug 31 and Jan 1 out', () => {
+test('windows are inclusive at both ends: Sep 1 to Jan 2 in, Aug 31 and Jan 3 out', () => {
   const { win } = loadTheme({ storage: { 'fh.season': 'on' } });
   assert.equal(win.refreshLook(day(8, 31)), 'none');
   assert.equal(win.refreshLook(day(9, 1)), 'fall-aspen-grove');
   assert.equal(win.refreshLook(day(11, 1)), 'thanksgiving-pumpkin-patch');
   assert.equal(win.refreshLook(day(11, 30)), 'thanksgiving-pumpkin-patch');
   assert.equal(win.refreshLook(day(12, 1)), 'christmas-santa-moon', 'Thanksgiving hands over to Christmas');
-  assert.equal(win.refreshLook(day(12, 31)), 'christmas-santa-moon');
-  assert.equal(win.refreshLook(new Date(2027, 0, 1, 12, 0, 0)), 'none');
+  assert.equal(win.refreshLook(day(12, 26)), 'christmas-santa-moon');
+  assert.equal(win.refreshLook(day(12, 27)), 'newyear-mountain-village', 'Christmas hands over to New Year\'s');
+  assert.equal(win.refreshLook(day(12, 31)), 'newyear-mountain-village');
+  assert.equal(win.refreshLook(new Date(2027, 0, 1, 0, 0, 1)), 'newyear-mountain-village', 'it carries across midnight');
+  assert.equal(win.refreshLook(new Date(2027, 0, 2, 23, 59, 0)), 'newyear-mountain-village');
+  assert.equal(win.refreshLook(new Date(2027, 0, 3, 0, 0, 0)), 'none');
 });
 
 test('setSeason(off) takes the look down immediately', () => {
@@ -515,7 +519,8 @@ test('seasonChoiceMade: false until someone on this device picks, then true', ()
 test('nextSeason names the season that opens soonest, wrapping the year', () => {
   const { win } = loadTheme();
   assert.equal(win.nextSeason(day(1, 15)).id, 'fall');
-  assert.equal(win.nextSeason(day(12, 20)).id, 'fall', 'after fall ends, next fall');
+  assert.equal(win.nextSeason(day(12, 20)).id, 'newyear');
+  assert.equal(win.nextSeason(day(12, 28)).id, 'fall', 'after the last season opens, next fall');
   win.FH_SEASONS.push({ id: 'winter', name: 'Winter', from: [12, 1], to: [2, 28], looks: [{ id: 'winter-snow', name: 'Snow' }] });
   assert.equal(win.nextSeason(day(11, 30)).id, 'christmas', 'on a tie the season listed first opens');
   assert.equal(win.nextSeason(day(3, 1)).id, 'fall');
@@ -697,14 +702,17 @@ test('a house default never clears a pin', () => {
   assert.equal(win.refreshLook(day(7, 4)), 'halloween-moonrise');
 });
 
-test('Christmas light points are fractions of the photo, and window panes are real boxes', () => {
+test('Christmas and New Year\'s light points are fractions of the photo, and window panes are real boxes', () => {
   const { win } = loadTheme();
   const xmas = win.FH_SEASONS.find((s) => s.id === 'christmas');
   assert.ok(xmas, 'Christmas is registered');
-  assert.equal(JSON.stringify([xmas.from, xmas.to]), "[[12,1],[12,31]]");
+  assert.equal(JSON.stringify([xmas.from, xmas.to]), "[[12,1],[12,26]]");
   assert.equal(xmas.looks.filter((l) => l.default).length, 1, 'one default look');
   const frac = (v) => typeof v === 'number' && v >= 0 && v <= 1;
-  for (const look of xmas.looks) {
+  const newyear = win.FH_SEASONS.find((s) => s.id === 'newyear');
+  assert.equal(newyear.looks.filter((l) => l.default).length, 1);
+  assert.ok(newyear.looks.every((l) => l.light), 'every New Year\'s look has lights to glow');
+  for (const look of [...xmas.looks, ...newyear.looks]) {
     const light = look.light;
     if (!light) continue;
     for (const key of ['lamps', 'fire']) {

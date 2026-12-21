@@ -5974,6 +5974,40 @@ function seasonSnowHtml(depth = 'front') {
   return out + '</span>';
 }
 
+// New Year's foil: near, a few squares, strips and rounds of confetti tumbling
+// down over the cards; far, tiny gold glints behind the glass. Seeded like the
+// snow, so every load and every test gets the same scatter.
+function seasonFoilHtml(depth = 'front') {
+  const P = {
+    back: { seed: 11, n: 48, cls: 'back', size: [3, 6], speed: [10, 20], sway: [4, 9], o: [0.6, 1] },
+    front: { seed: 5, n: 16, cls: 'front', size: [7, 12], speed: [34, 56], sway: [4, 8], o: [0.7, 0.95] },
+    tile: { seed: 11, n: 18, cls: 'still', size: [2, 4], speed: [10, 20], sway: [4, 9], o: [0.6, 1] },
+  }[depth] || null;
+  if (!P) return '';
+  let seed = P.seed;
+  const rnd = ([a, b]) => {
+    seed = (seed * 16807) % 2147483647;
+    return a + (seed / 2147483647) * (b - a);
+  };
+  const colors = ['var(--sn-foil-1)', 'var(--sn-foil-2)', 'var(--sn-foil-3)'];
+  let out = `<span class="sn-foil ${P.cls}">`;
+  for (let i = 0; i < P.n; i++) {
+    const dur = 1166 / rnd(P.speed);
+    const vars = [
+      `--x:${rnd([0, 100]).toFixed(1)}%`, `--s:${rnd(P.size).toFixed(1)}px`,
+      `--d:${dur.toFixed(1)}s`, `--dl:-${rnd([0, dur]).toFixed(1)}s`,
+      `--sw:${rnd(P.sway).toFixed(1)}s`, `--drift:${rnd([-60, 60]).toFixed(0)}px`,
+      `--o:${rnd(P.o).toFixed(2)}`, `--c:${colors[(i >> 1) % 3]}`,
+    ];
+    // squares, thin strips and rounds, in turn (the far glints are all round)
+    // a Settings tile's glints are placed, not falling, so they need no animation
+    if (P.cls === 'still') vars.push(`--y:${rnd([4, 92]).toFixed(1)}%`);
+    if (P.cls === 'front') vars.push(['--r:1', '--r:.38', '--round:50%'][i % 3]);
+    out += `<span class="sn-bit" style="${vars.join(';')}"><b></b></span>`;
+  }
+  return out + '</span>';
+}
+
 // Christmas light that belongs to the photo: an empty box in the layer over
 // the cards, filled by placeSeasonLights() for the look being painted.
 function seasonLightsHtml(depth = 'front') {
@@ -5984,7 +6018,7 @@ function seasonLightsHtml(depth = 'front') {
 // the set that belongs to the look being painted.
 function seasonFxHtml(depth = 'front') {
   return seasonLeavesHtml(depth) + seasonHauntHtml(depth) + seasonFlockHtml(depth)
-    + seasonSnowHtml(depth) + (depth === 'back' ? seasonSnowHtml('pane') : '') + seasonLightsHtml(depth);
+    + seasonSnowHtml(depth) + (depth === 'back' ? seasonSnowHtml('pane') : '') + seasonFoilHtml(depth) + seasonLightsHtml(depth);
 }
 
 /* ---- Christmas: the photo's own lights glow ----
@@ -6157,7 +6191,8 @@ function watchSeasonLights() {
 // A Settings preview: the look's photo (the .season background, the look's
 // --sn-scene) with its leaves (or webs and bats) resting on it.
 function seasonSceneHtml(lookId = '') {
-  const snow = String(lookId).startsWith('christmas-') ? seasonSnowHtml('tile') : '';
+  const snow = String(lookId).startsWith('christmas-') ? seasonSnowHtml('tile')
+    : String(lookId).startsWith('newyear-') ? seasonFoilHtml('tile') : '';
   return `<span class="season" aria-hidden="true">${seasonLeavesHtml()}${seasonHauntHtml('back')}${seasonFlockHtml('back')}${snow}</span>`;
 }
 

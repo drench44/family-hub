@@ -1,6 +1,6 @@
 # Art: how every made picture in this repo is remade
 
-Three kinds of picture in family-hub were made with a local image model, and
+Several kinds of picture in family-hub were made with a local image model, and
 the README pictures are built from the demo. This folder holds everything
 needed to remake any of them after the app or its look changes: the exact
 recipes, the scenes the owner picked, the scripts, and the requirements and
@@ -10,6 +10,8 @@ ones; each was learned the hard way.
 | What | Where it ends up | Recipe | Finish step |
 |---|---|---|---|
 | Christmas looks (12) | `static/seasons/christmas-*.webp` | `recipes/christmas-looks.json` | `scripts/prep-season-photo.py` |
+| New Year's looks (8) | `static/seasons/newyear-*.webp` | `recipes/newyear-looks.json` | `scripts/prep-season-photo.py` |
+| New Year's trim (glitter, confetti) | `static/seasons/glitter-corner*.webp`, `confetti-edge.webp` | `recipes/newyear-trim.json` | `art/finish_trim.py` |
 | Demo camera stills (5) | `static/demo-cams/*.webp` | `recipes/demo-cameras.json` | `art/finish_cameras.py` |
 | Kitchen scenes (3) | `art/kitchen/*.jpg` | `recipes/kitchen-scenes.json` | `art/find_screen.py` |
 | README gallery | `docs/gallery/`, `docs/hub.png`, `docs/phone.png` | `art/gallery.json` | `art/make_gallery.py` |
@@ -84,6 +86,15 @@ festive, really feel like the holiday spirit and magic"):
   no text, no logos, no people's faces.
 - Each look needs `light` points in `theme.js` (lamps, fire, twinkle, panes)
   so its lights glow; `docs/seasonal-looks.md` section 6 covers the rest.
+
+**Small shiny pieces** (glitter, foil, sparks for card corners and edges):
+
+- Ask for the piece alone on a pure solid black background, with no surface
+  and no reflection. Bright on black cuts out cleanly, because its own
+  brightness becomes its transparency.
+- `finish_trim.py` cuts it out, fades it away from its corner and makes an
+  edge strip repeat without a seam. Look at it on the Light theme too, where
+  pale gold is the first thing to vanish.
 
 **Demo camera stills:**
 

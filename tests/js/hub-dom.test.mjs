@@ -12022,6 +12022,21 @@ test('watchSeasonLights: follows the look, theme, layout, night and the window s
   assert.equal(runs(), 2);
 });
 
+test('New Year\'s foil: seeded, near pieces in three shapes, and only its own tiles carry it', () => {
+  const { sandbox } = newHub();
+  const front = sandbox.seasonFoilHtml('front');
+  assert.equal(front, sandbox.seasonFoilHtml('front'), 'the same scatter every load');
+  assert.equal((front.match(/class="sn-bit"/g) || []).length, 16);
+  for (const shape of ['--r:1', '--r:.38', '--round:50%']) assert.ok(front.includes(shape), shape);
+  assert.doesNotMatch(front, /NaN|undefined/);
+  assert.equal(sandbox.seasonFoilHtml('nope'), '');
+  for (const depth of ['front', 'back']) assert.ok(sandbox.seasonFxHtml(depth).includes(`sn-foil ${depth}`));
+  assert.match(sandbox.seasonSceneHtml('newyear-harbor'), /sn-foil still/);
+  assert.equal((sandbox.seasonFoilHtml('tile').match(/--y:/g) || []).length, 18, 'every tile glint has its own height');
+  assert.doesNotMatch(sandbox.seasonSceneHtml('newyear-harbor'), /sn-snow/);
+  assert.doesNotMatch(sandbox.seasonSceneHtml('christmas-tree'), /sn-foil/);
+});
+
 test('Settings tiles carry a still dusting of snow only on Christmas looks', () => {
   const { sandbox } = newHub();
   const xmas = sandbox.seasonSceneHtml('christmas-glowing-cabin');
