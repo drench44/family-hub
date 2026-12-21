@@ -117,6 +117,14 @@ at one URL.
   streak bonus pays, and they drop out of the projected cost. An optional
   parent PIN guards the money settings, payouts, the Earns money switch and
   fixes to old days. Off until a parent turns it on in Settings.
+  **Hitting a milestone takes over the whole screen.** Bulbs spell the number
+  and light one at a time in that person's color, then their name and the money
+  land with fireworks. Every phone in the house plays it once too, a dark wall
+  saves it for the next touch, and the card stays gold through the next day with
+  a button to play it again. The week before, the card counts down the days and
+  glows a little more each one.
+
+  ![The 100-day streak celebration on the wall and on a phone](docs/streak.jpg)
 - **To-Dos:** one shared household list for the stuff that isn't a scheduled
   chore — anyone adds, anyone checks off. Grouped Now / Soon / Later, items
   carry over until done, a checked item stays struck-through for five minutes

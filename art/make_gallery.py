@@ -10,6 +10,7 @@ It writes, all from the same demo:
   docs/hub.png                     the full page at 1920 px wide
   docs/phone.png                   the phone home screen in a phone frame
   docs/seasons.jpg                 the seasonal-looks sheet (Christmas and Halloween)
+  docs/streak.jpg                  the 100-day streak celebration, wall and phone
   docs/gallery/<name>.jpg          each shot of art/gallery.json on its kitchen screen
   docs/gallery/<name>-thumb.jpg    the small copy the README strip shows
 
@@ -161,6 +162,20 @@ def daytime_zone(now_utc, hour):
     return f"Etc/GMT{'-' if off > 0 else '+'}{abs(off)}"   # the Etc/GMT signs are inverted by design
 
 
+def capture_streak(browser, url, width, height, zone, scale=1):
+    """The demo's 100-day celebration, caught with its fireworks up. A fresh
+    device has not seen it, so it opens by itself."""
+    ctx = browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=scale,
+                              timezone_id=zone)
+    page = ctx.new_page()
+    page.goto(url)
+    page.wait_for_selector("#streak-moment.landed", timeout=20000)
+    page.wait_for_timeout(2600)
+    png = page.screenshot()
+    ctx.close()
+    return Image.open(io.BytesIO(png)).convert("RGB")
+
+
 def capture(browser, url, width, height, theme, look, zone, full_page=False, scale=1):
     ctx = browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=scale,
                               timezone_id=zone)
@@ -228,7 +243,7 @@ def save_shot(pic, gal, name, cfg):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=8141, help="port for the demo this script starts")
-    ap.add_argument("--only", nargs="*", help="shot names to redo: hub, phone or a gallery.json name")
+    ap.add_argument("--only", nargs="*", help="shot names to redo: hub, phone, streak or a gallery.json name")
     a = ap.parse_args()
     cfg = json.loads((ART / "gallery.json").read_text())
     screens = json.loads((ART / "kitchen" / "screens.json").read_text())
@@ -254,6 +269,17 @@ def main():
                 pic.resize((se["out_width"], round(se["out_width"] * pic.height / pic.width)),
                            Image.LANCZOS).save(DOCS / "seasons.jpg", quality=84)
                 print("docs/seasons.jpg")
+            if want("streak"):
+                st = cfg["streak"]
+                shots = [capture_streak(browser, url, *st["wall"], zone),
+                         capture_streak(browser, url, *st["phone"], zone, scale=2)]
+                shots = [s.resize((round(s.width * st["height"] / s.height), st["height"]), Image.LANCZOS)
+                         for s in shots]
+                pic = Image.new("RGB", (sum(s.width for s in shots) + st["gap"], st["height"]), (255, 255, 255))
+                pic.paste(shots[0], (0, 0))
+                pic.paste(shots[1], (shots[0].width + st["gap"], 0))
+                pic.save(DOCS / "streak.jpg", quality=86)
+                print("docs/streak.jpg")
             ph = cfg["phone"]
             if want(ph["name"]):
                 shot = capture(browser, url, ph["width"], ph["height"], ph["theme"], ph["look"], zone,

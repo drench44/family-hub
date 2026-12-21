@@ -19,8 +19,8 @@ The celebration should feel as big as the effort, and nobody should miss theirs.
 - **Every device plays it once**, a phone included, up to a week later. The
   phone layout is its own: number in the upper part, words under it.
 - **A dimmed wall waits.** A wall that is dim (night hours, or nobody home)
-  holds it. If the day has turned by then, it plays on the first touch, so it
-  never plays to an empty kitchen at 6am.
+  holds it, then plays it on the first touch, so it never plays to an empty
+  kitchen at 6am.
 - **The card stays gold** that day and the next, with a button to play it again.
 - **It never interrupts.** An open editor, prompt, camera or a text field holds
   it until that closes. The All chores page doesn't, since that is where the
