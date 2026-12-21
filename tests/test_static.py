@@ -2365,7 +2365,8 @@ def test_overlays_and_modals_are_announced_as_modal_dialogs():
     it has no button of its own to land focus on."""
     index = (STATIC / "index.html").read_text()
     for el_id, role in (("overlay", "dialog"), ("ev-modal", "dialog"),
-                        ("chore-modal", "dialog"), ("confirm-modal", "alertdialog")):
+                        ("chore-modal", "dialog"), ("confirm-modal", "alertdialog"),
+                        ("streak-moment", "dialog")):
         m = re.search(r'<div [^>]*id="%s"[^>]*>' % el_id, index)
         assert m, f"#{el_id} missing from index.html"
         tag = m.group(0)
@@ -3013,3 +3014,19 @@ def test_wallet_pay_button_keeps_the_wallet_line_where_it_was():
     assert pad and mar, rule
     assert pad.groups() == mar.groups()
     assert 2 * int(pad.group(1)) + 20 >= 44      # the ~26px line + padding (50px measured)
+
+
+def test_streak_celebration_static_guards():
+    """The full-screen celebration loads before hub.js uses it, closes with
+    every other modal (or it would block the idle return and the deploy
+    reload), and holds still for reduced motion."""
+    index = (STATIC / "index.html").read_text()
+    assert index.index("streak.js?v=") < index.index("hub.js?v=")
+    closers = re.search(r"const MODAL_CLOSERS = \{(.*?)\n\};", HUB, re.S).group(1)
+    assert "'streak-moment'" in closers
+    assert re.search(r"\.streak-moment, \.landed \.sm-words \{ animation: none; \}", CSS)
+    # a transform or backdrop-filter on the fixed layer breaks taps on iOS
+    rule = re.search(r"(?m)^\.streak-moment \{([^}]*)\}", CSS).group(1)
+    assert "transform" not in rule and "backdrop-filter" not in rule
+    btn = re.search(r"(?m)^\.moment-replay \{([^}]*)\}", CSS).group(1)
+    assert "min-height: 44px" in btn

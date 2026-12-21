@@ -1701,6 +1701,7 @@ def _reward_block(c, pid: int, today: dt.date, settings: dict, launch: dict,
         "next_bonus": {"at": nb[0], "cents": nb[1]} if nb else None,
         "next_level": {"at": nl[0], "cents": nl[1]} if nl else None,
         "bonus_today_cents": bonus_today,
+        "moment": wallet.moment(c, pid, run, settings, today, earns),
         "outcomes7": [run.outcomes.get(ds, "before") for ds in days],
         "shield_offer": _shield_offer(c, pid, run, today, kept_today),
     }

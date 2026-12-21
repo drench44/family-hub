@@ -138,7 +138,9 @@ def sheet(images, cols, gap, bg=(16, 18, 22)):
 
 def prefs_script(theme, look):
     """Page script that sets this device's look before the hub paints (theme.js reads these keys)."""
-    items = {"fh.theme": theme, "fh.season": "on" if look else "off"}
+    # the demo's 100-day streak would cover the page with its celebration: say it was seen
+    items = {"fh.theme": theme, "fh.season": "on" if look else "off",
+             "fh.moments": json.dumps([f"b{i}" for i in range(1, 10)])}
     if look:
         items["fh.lookPin"] = look
     return "".join(f"localStorage.setItem({json.dumps(k)}, {json.dumps(v)});" for k, v in items.items())
