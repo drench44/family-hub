@@ -12,6 +12,7 @@ ones; each was learned the hard way.
 | Christmas looks (12) | `static/seasons/christmas-*.webp` | `recipes/christmas-looks.json` | `scripts/prep-season-photo.py` |
 | New Year's looks (8) | `static/seasons/newyear-*.webp` | `recipes/newyear-looks.json` | `scripts/prep-season-photo.py` |
 | New Year's trim (glitter, confetti) | `static/seasons/glitter-corner*.webp`, `confetti-edge.webp` | `recipes/newyear-trim.json` | `art/finish_trim.py` |
+| Streak badge (1) | `static/badges/seal.webp` | `recipes/streak-badge.json` | `art/finish_trim.py --solid` |
 | Demo camera stills (5) | `static/demo-cams/*.webp` | `recipes/demo-cameras.json` | `art/finish_cameras.py` |
 | Kitchen scenes (3) | `art/kitchen/*.jpg` | `recipes/kitchen-scenes.json` | `art/find_screen.py` |
 | README gallery | `docs/gallery/`, `docs/hub.png`, `docs/phone.png` | `art/gallery.json` | `art/make_gallery.py` |

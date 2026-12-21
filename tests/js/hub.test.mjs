@@ -2160,6 +2160,13 @@ test('rewardsCardHtml: streak only with money left from before keeps it and Paid
   assert.match(n, /The wallet still shows -\$0\.30 from before\./);
 });
 
+test('walletHelpParas: says badges stay, only when a bonus is on', () => {
+  const w = { cents_per_chore: 30, bonus_on: true, milestones: [[100, 10000]], levels_on: false,
+    levels: [], shields_on: true, shield_every: 20, shield_max: 2, fix_cutoff: '09:00' };
+  assert.match(sandbox.walletHelpParas(w).join(' '), /gold badge under your name for good/);
+  assert.doesNotMatch(sandbox.walletHelpParas({ ...w, bonus_on: false }).join(' '), /gold badge/);
+});
+
 test('walletHelpParas: says how streak only works', () => {
   const w = { cents_per_chore: 30, bonus_on: true, milestones: [[100, 10000]], levels_on: false,
     levels: [], shields_on: true, shield_every: 20, shield_max: 2, fix_cutoff: '09:00' };

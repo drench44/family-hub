@@ -535,6 +535,9 @@ def test_demo_payload_has_rewards(demo_client):
     assert ruby["streak"] == 100 and ruby["bonus_today_cents"] == 10000
     assert ruby["moment"]["at"] == 100 and ruby["moment"]["gold"] is True
     assert ava["moment"] is None
+    # an old streak's badge stays on a card whose streak is 46 today
+    assert ava["badges"] == ruby["badges"] == [{"at": 100, "times": 1}]
+    assert milo["badges"] == []
     assert milo["streak"] == 12
     # every PIN action works in the demo with the documented demo PIN
     assert demo_client.post("/api/rewards/pin/check",
@@ -554,6 +557,7 @@ def test_clear_demo_also_clears_the_wallet(demo_app, demo_client):
     assert db.kv_get(c, "rewards.launch") is None
     assert db.kv_get(c, "rewards.free_shield") is None
     assert db.kv_get(c, "rewards.shield_choice") is None
+    assert db.kv_get(c, "rewards.badges") is None
     assert db.kv_get(c, "rewards.pin") is None
     assert db.ledger_for(c) == []
     assert demo.is_unseeded(c)
