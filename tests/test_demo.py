@@ -533,6 +533,8 @@ def test_demo_payload_has_rewards(demo_client):
     workout = next(c for c in by["Ava"]["chores"] if c["title"] == "Workout")
     assert workout["kind"] == "personal" and workout["cents"] == 0
     assert ruby["streak"] == 100 and ruby["bonus_today_cents"] == 10000
+    assert ruby["moment"]["at"] == 100 and ruby["moment"]["gold"] is True
+    assert ava["moment"] is None
     assert milo["streak"] == 12
     # every PIN action works in the demo with the documented demo PIN
     assert demo_client.post("/api/rewards/pin/check",

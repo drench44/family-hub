@@ -13036,6 +13036,105 @@ test('personCardHtml: without the wallet the card is exactly as before', () => {
   assert.match(card, /🔥 3<\/span>/);
 });
 
+test('personCardHtml: the last week counts down and glows, the milestone card is gold', () => {
+  const { sandbox } = newHub();
+  const card = (reward, opts) => sandbox.personCardHtml({ ...WALLET_P,
+    reward: { ...WALLET_P.reward, ...reward } }, opts);
+  const near = card({ streak: 96 });
+  assert.match(near, /class="card person-card card-near"/);
+  assert.match(near, /--near:4"/);
+  assert.match(near, /4 days to go for \$100/);
+  assert.doesNotMatch(card({ streak: 47 }), /card-near|card-gold|--near/);
+  const moment = { id: 'b1', day: '2026-12-28', at: 100, cents: 10000, gold: true };
+  const gold = card({ streak: 100, bonus_today_cents: 10000, moment });
+  assert.match(gold, /person-card card-gold"/);
+  assert.match(gold, /<button type="button" class="moment-replay" data-moment="1">/);
+  assert.match(gold, /\+\$100 bonus today/);
+  assert.doesNotMatch(gold, /to go for/);
+  for (const c of [card({ moment: { ...moment, gold: false } }),
+    card({ moment }, { readonly: true }), card({ moment }, { editing: true })]) {
+    assert.doesNotMatch(c, /card-gold|data-moment/);
+  }
+});
+
+// The celebration through the real poll, timers, clicks and keys.
+function momentHub(people) {
+  const h = newHub();
+  for (const id of ['streak-moment', 'sm-canvas', 'sm-day', 'sm-words']) {
+    const el = h.document.createElement('div');
+    el.id = id;
+    h.document.body.appendChild(el);
+  }
+  h.root = h.document.getElementById('streak-moment');
+  // index.html ships every modal hidden; the clock may run this at night
+  for (const id of ['streak-moment', 'ev-modal', 'chore-modal', 'confirm-modal']) {
+    h.document.getElementById(id).classList.add('hidden');
+  }
+  h.document.body.classList.remove('is-night');
+  h.scenes = [];
+  h.sandbox.streakScene = (_c, o) => {
+    const s = { o, stopped: false };
+    h.scenes.push(s);
+    return () => { s.stopped = true; };
+  };
+  h.sandbox.fetch = async () => ({ ok: true, status: 200, json: async () => ({
+    date: '2026-12-28', people, calendar: { events: [] }, integrations: [], todos: null, links: {} }) });
+  h.isOpen = () => !h.root.classList.contains('hidden');
+  h.tap = (sel, dataset = {}) => h.fire('click', { target: {
+    closest: (s) => (s === sel ? { dataset } : null), dataset } });
+  h.soon = () => h.runTimers((t) => t.ms <= 1100);
+  h.later = () => vm.runInContext('momentOpenedAt = 0', h.sandbox);   // well past the opening
+  return h;
+}
+const goldKid = (id) => ({ ...WALLET_P, person: { id, name: `Kid ${id}`, color: '#5BC9F0' },
+  reward: { ...WALLET_P.reward, streak: 100,
+    moment: { id: `b${id}`, day: '2026-12-28', at: 100, cents: 10000, gold: true } } });
+
+test('streak celebration: a plain poll opens it, a tap closes it and stops the scene, the next person follows', async () => {
+  const h = momentHub([goldKid(1), goldKid(2)]);
+  await h.sandbox.poll();
+  h.soon();
+  assert.equal(h.isOpen(), true, 'nobody touched the wall');
+  h.scenes[0].o.onLand();
+  assert.ok(h.root.classList.contains('landed'), 'the name and money show');
+  h.later();
+  h.tap('#streak-moment');
+  assert.equal(h.isOpen(), false);
+  assert.equal(h.scenes[0].stopped, true);
+  h.soon();   // nothing but the close asks for the next one
+  assert.equal(h.scenes.length, 2);
+  assert.match(h.document.getElementById('sm-words').innerHTML, /Kid 2/);
+  assert.equal(h.root.classList.contains('landed'), false, 'the second starts from the dark');
+});
+
+test('streak celebration: Escape closes it first, and the card button plays it again', async () => {
+  const h = momentHub([goldKid(1)]);
+  await h.sandbox.poll();
+  h.soon();
+  h.document.getElementById('chore-modal').classList.remove('hidden');
+  h.scenes[0].o.onLand();
+  h.later();
+  h.fire('keydown', { key: 'Escape', target: h.document.body });
+  assert.equal(h.isOpen(), false);
+  assert.equal(h.document.getElementById('chore-modal').classList.contains('hidden'), false, 'one layer per press');
+  h.document.getElementById('chore-modal').classList.add('hidden');
+  h.tap('[data-moment]', { moment: '1' });
+  assert.equal(h.isOpen(), true);
+});
+
+test('streak celebration: held behind a full-screen view, it plays when that closes; going idle never cuts it off', async () => {
+  const h = momentHub([goldKid(1)]);
+  vm.runInContext("openView = 'cameras'", h.sandbox);
+  await h.sandbox.poll();
+  h.soon();
+  assert.equal(h.isOpen(), false);
+  h.sandbox.closeOverlay();
+  h.soon();
+  assert.equal(h.isOpen(), true);
+  h.sandbox.idleReturnHome();
+  assert.equal(h.isOpen(), true);
+});
+
 test('toggleChore asks for the parent PIN when an old day needs it, then retries with it', async () => {
   const { sandbox } = newHub();
   const calls = [];

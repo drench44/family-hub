@@ -1269,7 +1269,62 @@ body {
   20% { opacity: 1; }
   100% { opacity: 0; transform: translateY(-22px); }
 }
-.card-bonus { box-shadow: 0 0 0 2px var(--warn), 0 0 28px color-mix(in srgb, var(--warn) 45%, transparent); }
+.wallet-near { margin-left: auto; text-align: right; color: var(--warn); font-weight: 700; }
+/* the last week before a streak bonus: --near runs 1 to 7, a stronger edge
+   and glow each day. A still glow: nothing here repaints. */
+.person-card.card-near {
+  border-color: color-mix(in srgb, var(--warn) calc(var(--near) * 12%), var(--edge));
+  box-shadow: 0 0 calc(var(--near) * 5px) color-mix(in srgb, var(--warn) calc(var(--near) * 7%), transparent);
+}
+/* the milestone day and the day after */
+.person-card.card-gold {
+  border-color: var(--warn);
+  box-shadow: 0 0 0 1px var(--warn), 0 0 34px color-mix(in srgb, var(--warn) 45%, transparent);
+}
+.moment-replay {
+  display: flex; align-items: baseline; gap: 5px; width: 100%;
+  min-height: 44px; margin: 2px 0 4px; padding: 11px 12px;
+  border: 0; border-radius: 10px; cursor: pointer; text-align: left;
+  background: color-mix(in srgb, var(--warn) 18%, transparent);
+  font: inherit; font-size: 15px; font-weight: 600; color: var(--ink);
+}
+.moment-replay b { color: var(--warn); }
+.moment-replay span { margin-left: auto; font-weight: 500; font-size: 14px; color: var(--dim); }
+.moment-replay:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* The streak celebration (streak.js draws the bulbs and fireworks). Its own
+   night sky in every theme: bulbs need the dark. */
+.streak-moment {
+  position: fixed; inset: 0; z-index: 110; overflow: hidden; cursor: pointer;
+  background: radial-gradient(120% 90% at 50% 30%,
+    color-mix(in srgb, var(--pc) 9%, #0c1430), #05070f 78%);
+  color: #fff; text-align: center; outline: none;
+  animation: sm-in 500ms ease-out;
+}
+.streak-moment.hidden { display: none; }
+@keyframes sm-in { from { opacity: 0; } }
+.streak-moment canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sm-day, .sm-words { position: absolute; left: 24px; right: 24px; top: 62%; }
+.sm-day { font-size: clamp(30px, 5vh, 56px); font-weight: 600; color: rgb(255 255 255 / .8); }
+.landed .sm-day { opacity: 0; }
+.sm-words { opacity: 0; }
+.landed .sm-words { opacity: 1; animation: sm-land 700ms cubic-bezier(.16, 1, .3, 1); }
+@keyframes sm-land { from { opacity: 0; transform: translateY(36px) scale(.9); } }
+.sm-name {
+  font-size: clamp(48px, min(11vh, 21vw), 132px); font-weight: 800; line-height: 1.05;
+  color: color-mix(in srgb, var(--pc) 72%, #fff); overflow-wrap: anywhere;
+}
+.sm-streak { margin-top: 8px; font-size: clamp(20px, min(4vh, 6.4vw), 46px); font-weight: 600; }
+.sm-prize { margin-top: 10px; font-size: clamp(28px, min(6vh, 9.6vw), 72px); font-weight: 800; color: #ffd98a; }
+@media (max-width: 1000px) {
+  .sm-day, .sm-words { top: 55%; }
+}
+@media (max-height: 520px) {
+  .sm-day, .sm-words { top: 58%; }
+  .sm-name { font-size: 40px; }
+  .sm-streak { font-size: 18px; margin-top: 0; }
+  .sm-prize { font-size: 26px; margin-top: 0; }
+}
 /* The day after a shield saved a run: keep the save, or give the shield
    back and start over. A quiet box in the shield's warm hue under the card
    head: the sentence on one row, the answers right-aligned under it (on
@@ -2910,6 +2965,7 @@ body.integ-off-todos .todo-slot { display: none; }
   .card-celebrate { border-color: var(--good); }
   .confetti-particle { display: none; }
   .money-float { display: none; }
+  .streak-moment, .landed .sm-words { animation: none; }
 }
 
 /* ============= chore / person editor form (shared) =============
