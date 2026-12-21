@@ -16,13 +16,14 @@ light or dark theme with an accent color you pick.
 <p align="center"><a href="docs/gallery/dark.jpg"><img src="docs/gallery/dark.jpg" alt="family-hub on a kitchen all-in-one: chores, calendar, cameras, weather and laundry" width="100%"></a></p>
 
 <p align="center">
-<a href="docs/gallery/dark.jpg"><img src="docs/gallery/dark-thumb.jpg" alt="Blue theme" width="15.5%"></a>
-<a href="docs/gallery/light.jpg"><img src="docs/gallery/light-thumb.jpg" alt="Light theme" width="15.5%"></a>
-<a href="docs/gallery/christmas.jpg"><img src="docs/gallery/christmas-thumb.jpg" alt="Christmas look" width="15.5%"></a>
-<a href="docs/gallery/halloween.jpg"><img src="docs/gallery/halloween-thumb.jpg" alt="Halloween look" width="15.5%"></a>
-<a href="docs/gallery/thanksgiving.jpg"><img src="docs/gallery/thanksgiving-thumb.jpg" alt="Thanksgiving look" width="15.5%"></a>
-<a href="docs/phone.png"><img src="docs/gallery/phone-thumb.jpg" alt="On a phone" width="15.5%"></a>
-<br><sub><b>Blue</b> · <b>Light</b> · <b>Christmas</b> · <b>Halloween</b> · <b>Thanksgiving</b> · <b>Phone</b>. Tap one to see it full size.</sub>
+<a href="docs/gallery/dark.jpg"><img src="docs/gallery/dark-thumb.jpg" alt="Blue theme" width="13%"></a>
+<a href="docs/gallery/light.jpg"><img src="docs/gallery/light-thumb.jpg" alt="Light theme" width="13%"></a>
+<a href="docs/gallery/christmas.jpg"><img src="docs/gallery/christmas-thumb.jpg" alt="Christmas look" width="13%"></a>
+<a href="docs/gallery/newyear.jpg"><img src="docs/gallery/newyear-thumb.jpg" alt="New Year's look" width="13%"></a>
+<a href="docs/gallery/halloween.jpg"><img src="docs/gallery/halloween-thumb.jpg" alt="Halloween look" width="13%"></a>
+<a href="docs/gallery/thanksgiving.jpg"><img src="docs/gallery/thanksgiving-thumb.jpg" alt="Thanksgiving look" width="13%"></a>
+<a href="docs/phone.png"><img src="docs/gallery/phone-thumb.jpg" alt="On a phone" width="13%"></a>
+<br><sub><b>Blue</b> · <b>Light</b> · <b>Christmas</b> · <b>New Year's</b> · <b>Halloween</b> · <b>Thanksgiving</b> · <b>Phone</b>. Tap one to see it full size.</sub>
 </p>
 
 *The kitchen wall: one card system across chores, the shared calendar with to-dos, cameras, at-a-glance weather + per-room climate, the laundry portholes and the 3D printer, shown with the demo's sample data. On a phone the same page reflows to six tabs. The full page is in [`docs/hub.png`](docs/hub.png). Every picture here is rebuilt by one script, [`art/make_gallery.py`](art/README.md).*
@@ -53,10 +54,13 @@ at one URL.
   takes November with **Pumpkin Patch** (the default), **Golden Hour**,
   **Cranberry Bog**, **Cranberry Harvest**, **Corn Shocks**, **Vine Rows** and **Hudson Autumn**: leaves fall in
   each photo's colours and a skein of birds crosses the sky now and then.
-  **Christmas** takes December with twenty looks, from festive scenes like
+  **Christmas** runs to December 26 with twenty looks, from festive scenes like
   **Santa and the Moon** (the default), North Pole, Christmas Morning, a
   gingerbread house and a snow globe to quiet cabins and firesides: windows
-  and string lights twinkle and snow drifts past.
+  and string lights twinkle and snow drifts past. **New Year's** (Dec 27 to
+  Jan 2) lights fireworks over a **Mountain Village** (the default), a harbor,
+  a castle, a city and more, eight looks in all, with gold lights under the
+  top bar, glitter on the cards and foil confetti drifting down.
   Each look is picked per device under **All settings → Seasonal looks**
   from live preview tiles, and none is locked to its dates: **Calendar**
   follows them, while tapping any look (**Pick one**) keeps it all year. Each of the five themes keeps its own glass: Light and

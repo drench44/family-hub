@@ -1698,6 +1698,7 @@ _SEASON_SHAPE_TOKENS = {
     "halloween-": ([], ["--sn-bat", "--sn-bat-glow", "--sn-spider", "--sn-spider-glow",
                         "--sn-web", "--sn-haze"]),
     "christmas-": ([], ["--sn-snow", "--sn-snow-shade", "--sn-haze"]),
+    "newyear-": ([], ["--sn-foil-shade", "--sn-haze"]),
 }
 _THEME_OWNED = ["--ground", "--surface", "--surface-2", "--edge", "--edge-soft",
                 "--ink", "--dim", "--faint", "--shadow", "--glass", "--glass-edge", "--sn-wash"]
@@ -1891,6 +1892,79 @@ def test_generated_christmas_looks_are_credited_honestly_and_santa_moon_is_the_d
             assert needle in row, f"{look}.webp's credit row must name {needle}"
     xmas = theme[theme.index('{ id: "christmas"'):theme.index('{ id: "thanksgiving"')]
     assert re.findall(r'id: "([^"]+)"[^\n]*default: true', xmas) == ["christmas-santa-moon"]
+
+
+def test_newyear_looks_are_credited_as_ai_and_can_be_remade():
+    """Every New Year's look says it is AI made on its tile, has a CREDITS.md
+    row naming the models and the date, and keeps its prompt and seed in
+    art/recipes, so any of them can be made again."""
+    theme = (STATIC / "theme.js").read_text()
+    credits = (STATIC / "seasons" / "CREDITS.md").read_text()
+    looks = [l for l in _look_ids() if l.startswith("newyear-")]
+    assert len(looks) == 8
+    for look in looks:
+        assert "FLUX.2 (AI)" in re.search(r'id: "%s"[^\n]*' % look, theme).group(0)
+        row = next((ln for ln in credits.splitlines() if ln.startswith(f"| `{look}.webp`")), "")
+        for needle in ("FLUX.2 klein 4B", "Apache 2.0", "SeedVR2", "2026-12-21"):
+            assert needle in row, f"{look}.webp's credit row must name {needle}"
+    recipe = STATIC.parents[3] / "art" / "recipes" / "newyear-looks.json"
+    if not (STATIC.parents[3] / "art").is_dir():
+        pytest.skip("no art/ here (a staged deploy tree)")
+    import json
+    pics = json.loads(recipe.read_text())["pictures"]
+    assert sorted(p["output"] for p in pics) == sorted(looks)
+    assert all(p["seed"] and p["prompt"] for p in pics)
+
+
+def test_newyear_foil_stands_down_at_night_and_with_reduced_motion_and_thins_on_a_phone():
+    start, stopped, hidden = _last_reduced_motion_selectors()
+    for sel in (".sn-bit", ".sn-bit b"):
+        assert sel in stopped, f"reduced motion does not stop {sel}"
+    assert ':root[data-look]:not([data-look="none"]) body > .season .sn-foil' in hidden, \
+        "reduced motion must hide the far foil: stopped, it hangs in a row along the top of the wall"
+    assert ':root[data-look]:not([data-look="none"]) body.is-night > .season .sn-foil { display: none; }' in CSS
+    hub = (STATIC / "hub.js").read_text()
+    body = hub[hub.index("function seasonFoilHtml"):]
+    for cls in ("back", "front"):
+        n = int(re.search(cls + r": \{ seed: \d+, n: (\d+),", body).group(1))
+        keep = int(re.search(r"\.sn-foil\.%s \.sn-bit:nth-child\(n\+(\d+)\)" % cls, CSS).group(1)) - 1
+        assert 0.25 <= keep / n <= 0.45, (cls, keep, n)
+
+
+def test_newyear_foil_and_lights_are_switched_on_and_painted():
+    """The markup alone paints nothing: the foil and the photo's glows are
+    display: none until a rule names the season, and each piece takes one of
+    three colors the season block sets."""
+    show = re.search(r"((?:[^{}]*\.sn-foil,?\s*)+)\{ display: block; \}", CSS).group(1)
+    for sel in (':root[data-look^="newyear-"] body > .season-fx .sn-foil',
+                ':root[data-look^="newyear-"] body > .season .sn-foil',
+                '.look-swatch[data-look^="newyear-"] .sn-foil'):
+        assert sel in show, f"nothing switches on {sel}"
+    glows = re.search(r"([^{}]*)body > \.season-fx \.sn-lights \{ display: block; \}", CSS).group(1)
+    assert '[data-look^="newyear-"]' in glows and '[data-look^="christmas-"]' in glows
+    block = _block_after(':root[data-look^="newyear-"]')
+    for tok in ("--sn-foil-1", "--sn-foil-2", "--sn-foil-3"):
+        assert re.search(rf"{tok}\s*:", block), f"the newyear- block never sets {tok}"
+        assert f"var({tok})" in (STATIC / "hub.js").read_text()
+
+
+@pytest.mark.parametrize("prefix", ["christmas-", "newyear-", "halloween-"])
+def test_each_season_with_a_strand_of_lights_hangs_it(prefix):
+    """The strand needs its art AND its prefix in every shared rule: the bulbs,
+    their glow, the room below the bar, and the rules that hold it still."""
+    own = re.search(r':root\[data-look\^="%s"\] \{ --sn-strand: url\("seasons/([^"]+)"\); --sn-strand-glow: url\("seasons/([^"]+)"\); \}' % prefix, CSS)
+    assert own, f"{prefix} sets no strand art"
+    shared = [m.group(1) for m in re.finditer(r":where\(:root:is\(((?:\[data-look\^=\"[a-z]+-\"\](?:, )?)+)\)\)(?: \.is-night)? \.topbar", CSS)
+              if "halloween-" in m.group(1)]
+    assert len(shared) >= 6
+    assert all(f'[data-look^="{prefix}"]' in s for s in shared), f"a strand rule leaves out {prefix}"
+
+
+def test_the_tile_foil_holds_still():
+    """The Settings tiles have a small live-blurred card: foil running under
+    eight of them would redraw the blur on every frame."""
+    assert ".look-swatch .sn-foil.still .sn-bit { animation: none; top: var(--y); }" in CSS
+    assert ".look-swatch .sn-foil.still .sn-bit b { animation: none; }" in CSS
 
 
 def test_season_scene_sits_behind_and_never_takes_a_tap():
