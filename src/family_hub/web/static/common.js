@@ -3012,7 +3012,7 @@ function walletHelpParas(w) {
     ? s.milestones.map(([d, c]) => `${formatBonus(c)} at ${d} days`).join(', ') : '';
   const paras = [
     `Each house chore adds ${formatCents(s.cents_per_chore)} to the wallet on that person’s card${s.levels_on && s.levels.length ? ', and more on a long streak' : ''}. The row shows what it pays. A personal goal stays on the card but doesn’t earn money or count for the streak.`,
-    `The 🔥 line counts days in a row where every house chore got done. A day with nothing due counts too, and away days are skipped.${bonuses ? ` The streak bonus pays ${bonuses}, and starts again after.` : ''}`,
+    `The 🔥 line counts days in a row where every house chore got done. A day with nothing due counts too, and away days are skipped.${bonuses ? ` The streak bonus pays ${bonuses}, and starts again after. Each one you reach puts a gold badge under your name for good, even if the streak breaks later.` : ''}`,
   ];
   if (s.shields_on && s.shield_max > 0) {
     paras.push(`Shields keep one bad day from wiping out a streak. Everyone gets one free shield to start. After that you earn one for every ${s.shield_every} good days, up to ${s.shield_max}. A missed day uses a shield instead of starting over. The next day your card asks if you want to keep that save. Tap Give it back to start over at 0 and keep the shield for a longer streak. You can undo that until midnight.`);

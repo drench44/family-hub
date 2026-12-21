@@ -31,6 +31,7 @@ MS_FLOOR_KEY = "rewards.ms_floor"
 SETTINGS_KEY = "rewards.settings"
 FREE_SHIELD_KEY = "rewards.free_shield"
 SHIELD_CHOICE_KEY = "rewards.shield_choice"
+BADGES_KEY = "rewards.badges"
 KEEP, GIVE_BACK = "kept", "given_back"
 FIX_CUTOFF_DEFAULT = "09:00"
 
@@ -361,6 +362,87 @@ def moment(conn, pid: int, run: rw.Run, settings: dict, today: dt.date,
                     "cents": 0, "gold": ds >= yesterday}
         n -= 1
     return None
+
+
+def _stored_badges(conn, pid: int) -> tuple[dict, list]:
+    """(the whole stored map, this person's [(run key, at, day)]). Raises on
+    anything unreadable, so nobody writes over it."""
+    store = fdb.kv_get(conn, BADGES_KEY) or {}
+    if not isinstance(store, dict):
+        raise ValueError(f"{BADGES_KEY} is not a map: {store!r:.80}")
+    mine = [(str(k), int(at), str(day)) for k, at, day in store.get(str(pid), [])]
+    return store, mine
+
+
+def _keep_badges(conn, pid: int, new: list) -> None:
+    """Add to this person's stored badges. One IMMEDIATE transaction, so two
+    hub builds at once cannot drop each other's."""
+    if conn.in_transaction:
+        raise RuntimeError("badge write inside an open transaction")
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        store, mine = _stored_badges(conn, pid)
+        have = {(k, at) for k, at, _ in mine}
+        store[str(pid)] = mine + [b for b in new if (b[0], b[1]) not in have]
+        conn.execute("INSERT OR REPLACE INTO kv(key, value) VALUES(?, ?)",
+                     (BADGES_KEY, json.dumps(store)))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+
+
+def badges(conn, pid: int, run: rw.Run, settings: dict, earning: bool,
+           today: dt.date, *, settle: bool = False) -> list:
+    """Every streak milestone this person has ever reached, for good: a run
+    that breaks takes nothing away (owner, 2026-12-21). [{"at", "times"}],
+    lowest first; reaching 100 on two runs is one badge, times 2.
+
+    A paid milestone is a ledger row already. Someone on streak only has
+    none, so theirs is written down here, in kv as {person id: [[run key,
+    at, day], ...]}. It shows the moment the run reaches it, but is written
+    only once that day is over: until midnight a wrong tick can be undone and
+    a saved day given back. ``settle`` writes today's too, for a caller about
+    to put the run's milestones behind it (record_milestone_floor,
+    record_earning_on). Milestones behind that floor don't count, as in
+    ``award``."""
+    launch = fdb.kv_get(conn, LAUNCH_KEY)
+    first = launch["day"] if launch else ""
+    got = [(r["run_key"], int(r["at_streak"]), r["day"])
+           for r in fdb.ledger_for(conn, pid) if r["kind"] == "bonus"]
+    try:
+        kept, readable = _stored_badges(conn, pid)[1], True
+    except (ValueError, TypeError) as ex:
+        # what was paid is still known: show that, and leave the record alone
+        log.error("stored streak badges for person %s are unreadable: %s", pid, ex)
+        kept, readable = [], False
+    if (not earning and launch and settings.get("bonus_on") and run.run_key
+            and run.streak > 0):
+        changed = (fdb.kv_get(conn, MS_FLOOR_KEY) or {}).get(str(pid))
+        floor = int(changed[1]) if changed and changed[0] == run.run_key else 0
+        start = _run_start(run.run_key, first)
+        have = {at for k, at, day in got + kept
+                if k == run.run_key or day >= start}
+        new = [(run.run_key, at, today.isoformat())
+               for at, _ in rw.milestones_crossed(floor, run.streak,
+                                                  settings.get("milestones") or [])
+               if at not in have]
+        over = run.streak - (run.outcomes.get(today.isoformat()) == rw.KEPT)
+        done = [b for b in new if settle or b[1] <= over]
+        if done and readable:
+            _keep_badges(conn, pid, done)
+        kept = kept + new
+    # Two runs never share a day, so records of one milestone whose runs
+    # overlap are one run seen twice: held by both records, or re-keyed by a
+    # late fix.
+    count: dict[int, int] = {}
+    until: dict[int, str] = {}
+    for start, day, at in sorted((min(_run_start(k, first), day), day, at)
+                                 for k, at, day in got + kept):
+        if at not in until or start > until[at]:
+            count[at] = count.get(at, 0) + 1
+        until[at] = max(until.get(at, day), day)
+    return [{"at": at, "times": n} for at, n in sorted(count.items())]
 
 
 _EARNED = ("FROM occurrence_log o "
