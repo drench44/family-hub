@@ -29,6 +29,7 @@ const staticDir = join(dirname(fileURLToPath(import.meta.url)),
 const commonSrc = readFileSync(join(staticDir, 'common.js'), 'utf8');
 const hubSrc = readFileSync(join(staticDir, 'hub.js'), 'utf8');
 const settingsSrc = readFileSync(join(staticDir, 'settings.js'), 'utf8');
+const farSrc = readFileSync(join(staticDir, 'far.js'), 'utf8');
 
 // The elements that genuinely exist in index.html. getElementById returns null
 // for anything else (e.g. 'toast'), so hub.js's create-if-missing branches run
@@ -521,6 +522,7 @@ function newHub(opts = {}) {
   vm.createContext(sandbox);
   vm.runInContext(commonSrc, sandbox);
   vm.runInContext(settingsSrc, sandbox);
+  vm.runInContext(farSrc, sandbox);
   vm.runInContext(hubSrc, sandbox);
   // Dispatch a captured lifecycle event to both window- and document-level
   // listeners (real code registers pageshow/resize/orientationchange on window,
@@ -2009,6 +2011,7 @@ function mountChoresFull(people, adminState = SAMPLE_ADMIN) {
   vm.createContext(sandbox);
   vm.runInContext(commonSrc, sandbox);
   vm.runInContext(settingsSrc, sandbox);
+  vm.runInContext(farSrc, sandbox);
   vm.runInContext(hubSrc, sandbox);
 
   // Seed the module's lexical state to "chores overlay open on today", then
@@ -3610,6 +3613,7 @@ function mountReminders({ surface = 'full', writable = true, lists = [],
   vm.createContext(sandbox);
   vm.runInContext(commonSrc, sandbox);
   vm.runInContext(settingsSrc, sandbox);
+  vm.runInContext(farSrc, sandbox);
   vm.runInContext(hubSrc, sandbox);
 
   const hub = {
@@ -14835,4 +14839,17 @@ test('Unlock while locked out shows the wait and stays locked', async () => {
   await s.press('[data-st-unlock]');
   assert.match(s.html(), /Too many wrong tries\. Try again in 2 minutes\./);
   assert.ok(s.need('[data-rw-pay="1"]').disabled);
+});
+
+test('Screen: the far view starts off, flips here only, and Show me brings it up', async () => {
+  const s = await mountSettings({ page: 'screen' });
+  const picks = [];
+  s.sandbox.setFarView = (v) => { picks.push(v); s.document.documentElement.setAttribute('data-far-view', v); };
+  assert.equal(s.el('[data-st-far-now]'), null);
+  await s.press('[data-st-far]');
+  assert.deepEqual(picks, ['on']);
+  let up = 0;
+  s.sandbox.farEnter = () => { up += 1; };
+  await s.press('[data-st-far-now]');
+  assert.equal(up, 1);
 });

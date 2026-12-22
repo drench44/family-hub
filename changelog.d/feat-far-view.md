@@ -4,3 +4,5 @@
   laundry and the first two cameras get big enough to read across the room.
   Chores stay where they are and one tap still checks one off. Off to start,
   with a switch for each screen under Settings, Screen.
+- The far view names tomorrow's first event once today is over, and shows the
+  day's high and low.
