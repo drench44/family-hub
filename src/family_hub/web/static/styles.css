@@ -1196,6 +1196,9 @@ body {
   display: flex; align-items: center; gap: 10px;
   margin-bottom: 6px;
 }
+/* on a narrow card the week squares give way first, then a very long name */
+.person-head .person-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-head .chip-streak, .person-head .shields { flex: none; }
 .person-name { font-size: 20px; font-weight: 600; }
 .chip-streak {
   font-family: var(--mono); font-size: 11px; font-weight: 600;
@@ -1205,8 +1208,8 @@ body {
   border-radius: 999px;
   padding: 2px 8px;
 }
-.week-strip { display: flex; gap: 4px; margin-left: auto; }
-.ws-cell { width: 10px; height: 10px; border-radius: 2px; background: var(--edge); }
+.week-strip { display: flex; gap: 4px; margin-left: auto; flex: 0 1000 94px; min-width: 59px; }
+.ws-cell { flex: 0 1 10px; min-width: 5px; height: 10px; border-radius: 2px; background: var(--edge); }
 .ws-done { background: var(--good); }
 .ws-partial { background: color-mix(in srgb, var(--warn) 60%, transparent); }
 .ws-none { background: color-mix(in srgb, var(--crit) 45%, transparent); }
@@ -1281,22 +1284,26 @@ body {
   border-color: var(--warn);
   box-shadow: 0 0 0 1px var(--warn), 0 0 34px color-mix(in srgb, var(--warn) 45%, transparent);
 }
-/* streak badges: a row of gold seals under the name, eight to a line on the
-   wall and seven on a small phone, then a second line */
-.badges { display: flex; flex-wrap: wrap; gap: 5px; margin: 2px 0 6px; }
+/* the streak badge: one gold seal where the flame was, hanging over the
+   chip's edge, so neither the chip nor the card grows. ::after makes the tap
+   area 44px, mostly upward so it stays off the first chore. */
+.chip-wallet { white-space: nowrap; }
 .badge {
-  position: relative; display: grid; place-items: center; flex: none;
-  width: 36px; height: 36px;
+  position: relative; display: inline-grid; place-items: center; flex: none;
+  width: 26px; height: 26px; margin: -6px 5px -6px -12px; padding: 0; border: 0;
   background: url("badges/seal.webp") center / contain no-repeat;
-  font-size: 11.5px; font-weight: 800; line-height: 1; letter-spacing: -.3px;
+  vertical-align: middle; cursor: pointer;
+  font: 800 9.5px/1 var(--sans, inherit); letter-spacing: -.4px;
   color: #4A2F00; text-shadow: 0 1px 0 rgba(255,250,225,.75);
 }
-.badge.long { font-size: 9.5px; }
+.badge::after { content: ""; position: absolute; inset: -12px -9px -6px; }
+.badge.long { font-size: 7.5px; }
 .badge i {
-  position: absolute; right: -4px; bottom: -2px; padding: 1px 3px;
-  border-radius: 6px; background: #4A2F00; color: #FFF0C4;
-  font-size: 9.5px; font-style: normal; letter-spacing: 0; text-shadow: none;
+  position: absolute; right: -5px; bottom: -4px; padding: 1px 2px;
+  border-radius: 5px; background: #4A2F00; color: #FFF0C4;
+  font-size: 8.5px; font-style: normal; text-shadow: none;
 }
+.badge:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 50%; }
 .moment-replay {
   display: flex; align-items: baseline; gap: 5px; width: 100%;
   min-height: 44px; margin: 2px 0 4px; padding: 11px 12px;

@@ -7567,6 +7567,148 @@ def _streak_only_at_99(client, app_mod):
     return c, pid, cid
 
 
+@pytest.mark.parametrize("earning", [True, False])
+def test_the_card_starts_over_the_day_after_the_last_bonus(client, app_mod, earning):
+    """A run that stood at 100, 199 or 200 yesterday, and today's chore done:
+    the card shows 1 / 100, then 100 / 100 with a second badge and a second
+    $100, then 1 again. The run itself never starts over."""
+    pid, cid, _ = _kid_with_history(client, app_mod)
+    c = app_mod._db()
+    _enable(client)
+    put = lambda **s: client.put("/api/rewards/settings", json=s, headers=PIN).status_code
+    assert put(restart_on=True) == 200
+    if not earning:
+        assert _earns(client, pid, False).status_code == 200
+    rec = fdb.kv_get(c, "rewards.launch")
+    card = lambda: client.get("/api/hub").json()["people"][0]["reward"]
+    paid = lambda: [(r["at_streak"], r["cents"], r["note"]) for r in fdb.ledger_for(c, pid)
+                    if r["kind"] == "bonus"]
+    def yesterday_at(n):
+        client.delete(f"/api/chores/{cid}/complete")
+        fdb.kv_set(c, "rewards.launch", {**rec, "seeds": {str(pid): n}})
+
+    yesterday_at(100)
+    r = card()
+    assert (r["streak"], r["goal"], r["run"]) == (100, 100, 100)      # until today is done
+    assert r["next_bonus_in"] == (100 if earning else None)
+    client.post(f"/api/chores/{cid}/complete")
+    r = card()
+    assert (r["streak"], r["goal"], r["run"]) == (1, 100, 101)
+    assert paid() == []
+    if earning:
+        assert r["next_bonus"] == {"at": 100, "cents": 10000}
+        k = next(k for k in client.get("/api/rewards").json()["people"] if k["id"] == pid)
+        assert k["summary"]["streak"] == 1
+
+    yesterday_at(199)
+    assert card()["streak"] == 99
+    client.post(f"/api/chores/{cid}/complete")
+    r = card()
+    assert (r["streak"], r["goal"], r["run"]) == (100, 100, 200)
+    assert r["moment"]["at"] == 100 and r["moment"]["gold"] is True
+    assert {b["at"] for b in r["badges"]} == {100}
+    assert paid() == ([(200, 10000, "100-day streak")] if earning else [])
+
+    # the switch and the steps change what comes next, never a badge earned
+    assert client.put("/api/rewards/settings", json={"restart_on": False},
+                      headers=PIN).status_code == 200
+    r = card()
+    assert (r["streak"], r["goal"]) == (200, 300)
+    assert {b["at"] for b in r["badges"]} == {100}
+    if earning:
+        assert r["moment"]["at"] == 100
+    assert client.put("/api/rewards/settings", headers=PIN, json={
+        "restart_on": True, "milestones": [[30, 1000]]}).status_code == 200
+    r = card()
+    assert r["streak"] == 20 and {b["at"] for b in r["badges"]} == {100}
+    assert client.put("/api/rewards/settings", json={"restart_on": "yes"},
+                      headers=PIN).status_code == 422
+
+
+def test_flipping_start_over_on_the_bonus_day_still_pays(client, app_mod):
+    """The tick that reaches 100, then the switch, before any screen redraws:
+    the bonus is still owed. (Changing the steps puts it behind; this must not.)"""
+    pid, cid, _ = _kid_with_history(client, app_mod)
+    c = app_mod._db()
+    _enable(client)
+    rec = fdb.kv_get(c, "rewards.launch")
+    fdb.kv_set(c, "rewards.launch", {**rec, "seeds": {str(pid): 99}})
+    client.post(f"/api/chores/{cid}/complete")
+    assert [x for x in fdb.ledger_for(c, pid) if x["kind"] == "bonus"] == []
+    assert client.put("/api/rewards/settings", json={"restart_on": True},
+                      headers=PIN).status_code == 200
+    assert client.get("/api/hub").json()["people"][0]["reward"]["bonus_today_cents"] == 10000
+
+
+def test_flipping_start_over_does_not_make_a_wrong_tick_stick(client, app_mod):
+    c, pid, cid = _streak_only_at_99(client, app_mod)
+    client.post(f"/api/chores/{cid}/complete")
+    assert client.put("/api/rewards/settings", json={"restart_on": True},
+                      headers=PIN).status_code == 200
+    client.delete(f"/api/chores/{cid}/complete")
+    assert _badges_on_card(client) == []
+
+
+def test_by_default_the_count_keeps_going_and_every_100_pays(client, app_mod):
+    pid, cid, _ = _kid_with_history(client, app_mod)
+    c = app_mod._db()
+    _enable(client)
+    rec = fdb.kv_get(c, "rewards.launch")
+    fdb.kv_set(c, "rewards.launch", {**rec, "seeds": {str(pid): 100}})
+    client.post(f"/api/chores/{cid}/complete")
+    r = client.get("/api/hub").json()["people"][0]["reward"]
+    assert (r["streak"], r["goal"]) == (101, 200)
+    for n in (199, 299):
+        client.delete(f"/api/chores/{cid}/complete")
+        fdb.kv_set(c, "rewards.launch", {**rec, "seeds": {str(pid): n}})
+        client.post(f"/api/chores/{cid}/complete")
+        client.get("/api/hub")
+    assert [(x["at_streak"], x["cents"]) for x in fdb.ledger_for(c, pid)
+            if x["kind"] == "bonus"] in ([(200, 10000), (300, 10000)], [(300, 10000), (200, 10000)])
+
+
+def test_day_200_is_a_second_100_on_the_badge(client, app_mod):
+    pid, _, _ = _kid_with_history(client, app_mod)
+    c = app_mod._db()
+    _enable(client)
+    for at, day in ((100, "2026-05-01"), (200, "2026-08-09")):
+        fdb.add_ledger(c, person_id=pid, kind="bonus", cents=10000, day=day,
+                       run_key="2026-01-21", at_streak=at, note="100-day streak")
+    assert _badges_on_card(client) == [{"at": 100, "times": 2}]
+
+
+def test_a_streak_only_second_100_is_kept_as_100(app_mod):
+    """Written down once its day is over, with the number the card showed,
+    so new steps don't rename it."""
+    from family_hub import rewards as rw, wallet
+    c, cfg = _badge_setup(app_mod)
+    cfg = {**cfg, "restart_on": True}
+    today = dt.date(2027, 6, 1)
+    run = lambda n: rw.Run(n, 0, "2026-09-01", {})
+    want = [{"at": 100, "times": 2}]
+    assert wallet.badges(c, 7, run(201), cfg, False, today) == want
+    assert [len(b) for b in fdb.kv_get(c, wallet.BADGES_KEY)["7"]] == [3, 4]
+    new = {**cfg, "milestones": [[30, 1000]]}
+    assert wallet.badges(c, 7, rw.Run(0, 0, None, {}), new, False, today) == want
+
+
+def test_pay_levels_and_the_projection_go_by_the_whole_run(client, app_mod):
+    """Day 120 shows 20, but still earns the 100-day rate."""
+    pid, cid, _ = _kid_with_history(client, app_mod)
+    c = app_mod._db()
+    _enable(client)
+    rec = fdb.kv_get(c, "rewards.launch")
+    fdb.kv_set(c, "rewards.launch", {**rec, "seeds": {str(pid): 120}})
+    lv = {"levels_on": True, "levels": [[100, 60]], "restart_on": True}
+    assert client.put("/api/rewards/settings", json=lv, headers=PIN).status_code == 200
+    r = client.get("/api/hub").json()["people"][0]["reward"]
+    assert (r["streak"], r["rate_cents"]) == (20, 60)
+    cost = client.post("/api/rewards/projection", json={}).json()
+    # the same whole run under the plain count costs the same
+    assert cost == client.post("/api/rewards/projection", json={"restart_on": False}).json()
+    assert cost != client.post("/api/rewards/projection", json={"levels_on": False}).json()
+
+
 def test_a_wrong_tick_leaves_no_streak_only_badge(client, app_mod):
     """It shows at once, but is only written once the day is over."""
     c, pid, cid = _streak_only_at_99(client, app_mod)
@@ -7978,6 +8120,23 @@ def test_the_card_asks_the_day_after_a_save(client, app_mod):
         "state": "saved", "streak": 4}
 
 
+@pytest.mark.parametrize("levels,shown", [(False, 24), (True, 124)])
+def test_the_shield_question_after_the_count_started_over(client, app_mod, levels, shown):
+    """It asks about the number on the card, unless pay grows with the streak:
+    then the whole run is at stake and it says so."""
+    pid, cid = _saved_yesterday(client, app_mod)
+    c = app_mod._db()
+    rec = fdb.kv_get(c, "rewards.launch")
+    fdb.kv_set(c, "rewards.launch", {**rec, "seeds": {str(pid): 120}})
+    assert client.put("/api/rewards/settings", headers=PIN, json={
+        "restart_on": True, "levels_on": levels, "levels": [[100, 60]]}).status_code == 200
+    r = _card(client)
+    assert r["streak"] == 24 and r["shield_offer"]["streak"] == shown
+    client.post(f"/api/chores/{cid}/complete")
+    r = _card(client)
+    assert r["streak"] == 25 and r["shield_offer"]["streak"] == shown
+
+
 def test_giving_the_shield_back_zeroes_the_streak_and_keeps_the_shield(client, app_mod):
     pid, _ = _saved_yesterday(client, app_mod)
     r = _shield(client, pid, "give_back")
@@ -8272,7 +8431,7 @@ def test_hub_carries_the_wallet_rules_for_the_help(client, app_mod):
     w = client.get("/api/hub").json()["wallet"]
     assert w["fix_cutoff"] == "08:30" and w["shield_every"] == 10
     assert w["shield_max"] == 1 and w["cents_per_chore"] == 30
-    assert w["milestones"] == [[100, 10000]]
+    assert w["milestones"] == [[100, 10000]] and w["restart_on"] is False
 
 
 def test_card_reads_today_after_it_is_saved(client, app_mod):

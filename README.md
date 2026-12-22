@@ -238,7 +238,8 @@ and a one-shot confetti celebration when someone clears their day.
 each house chore adds money to a wallet on
 that person's card, and a long streak earns more: a bonus at set days
 (default $100 at 100 days), higher pay per chore, or both. Every bonus
-reached leaves a gold badge on the card for good. Streaks count
+reached leaves a gold badge on the streak for good. After the last
+bonus the count keeps going, or starts over at 1 if you prefer. Streaks count
 calendar days, so a light schedule moves as fast as a full one, and shields
 let one missed day pass without starting over. Everyone gets one free
 shield to start (once; a reset doesn't bring it back), then earns more.

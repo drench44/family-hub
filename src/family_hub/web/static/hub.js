@@ -594,17 +594,28 @@ function choreRowHtml(ch, firstName, opts = {}) {
   return `<button class="${cls}" type="button" data-chore="${ch.id}"${dayAttr}>${body}</button>`;
 }
 
-// Every streak milestone this person has ever reached, as gold seals in a row
-// under the name. They stay when a streak breaks; one reached twice says ×2.
-function badgesHtml(r) {
+// What a tap on the badge says: "Ava's streak badges: 100 days (2 times).
+// 230 days in a row so far." The last part only when the card shows less,
+// because its count started over at 100.
+function badgesText(name, r) {
+  const n = (v, or) => Math.floor(Number(v)) || or;
+  return `${name}’s streak badges: ` + r.badges.map((b) =>
+    `${n(b.at, 0)} days${n(b.times, 1) > 1 ? ` (${n(b.times, 1)} times)` : ''}`).join(', ') + '.'
+    + (n(r.run, 0) > n(r.streak, 0) ? ` ${n(r.run, 0)} days in a row so far.` : '');
+}
+
+// One gold seal where the 🔥 was, with the longest streak bonus ever reached,
+// "×2" when it was reached twice, "+2" when there are others too. It takes no line of its own (space on the card
+// is tight) and stays when a streak breaks. A tap lists them all.
+function badgesHtml(r, name) {
   const list = r && !r.error && Array.isArray(r.badges) ? r.badges : [];
   if (!list.length) return '';
-  return `<div class="badges" role="list" aria-label="Streak badges">` + list.map((b) => {
-    const at = Math.floor(Number(b.at)) || 0, times = Math.floor(Number(b.times)) || 1;
-    const say = `${at}-day streak badge${times > 1 ? `, earned ${times} times` : ''}`;
-    return `<span class="badge${at > 999 ? ' long' : ''}" role="listitem" title="${say}" aria-label="${say}">`
-      + `<span aria-hidden="true">${at}</span>${times > 1 ? `<i aria-hidden="true">×${times}</i>` : ''}</span>`;
-  }).join('') + `</div>`;
+  const top = Math.max(...list.map((b) => Math.floor(Number(b.at)) || 0));
+  const all = list.reduce((n, b) => n + (Math.floor(Number(b.times)) || 1), 0);
+  const more = all < 2 ? '' : list.length > 1 ? `+${all - 1}` : `×${all}`;
+  const say = escapeHtml(badgesText(name, r));
+  return `<button type="button" class="badge${top > 999 ? ' long' : ''}" data-badges="${say}" title="${say}" aria-label="${say}">`
+    + `<span aria-hidden="true">${top}</span>${more ? `<i aria-hidden="true">${more}</i>` : ''}</button>`;
 }
 
 function personCardHtml(p, opts = {}) {
@@ -618,7 +629,7 @@ function personCardHtml(p, opts = {}) {
   // With the chore wallet on, the head shows the wallet streak (calendar
   // days toward the next goal, plus shields) instead, from p.reward.
   const wallet = p.reward && !p.reward.error;
-  const streak = wallet ? rewardHeadHtml(p.reward)
+  const streak = wallet ? rewardHeadHtml(p.reward, editing ? '' : badgesHtml(p.reward, first))
     : p.streak >= 2
       ? `<span class="chip-streak" title="${p.streak} chore days finished in a row (a day with no chores neither counts nor breaks it)">`
         + `🔥 ${p.streak}</span>` : '';
@@ -661,7 +672,6 @@ function personCardHtml(p, opts = {}) {
     + streak
     + weekStripHtml(p.week, wallet ? p.reward.outcomes7 : null)
     + `</div>`
-    + (editing ? '' : badgesHtml(p.reward))
     + replay
     + shieldOfferHtml(p.reward, p.person.id, { readonly, editing })
     + rows
@@ -5530,6 +5540,8 @@ document.addEventListener('click', (e) => {
   const tabBtn = e.target.closest('.tab-btn');
   if (tabBtn) { setTab(tabBtn.dataset.tab); return; }
   if (e.target.closest('#streak-moment')) { closeMoment(true); return; }
+  const badge = e.target.closest('[data-badges]');
+  if (badge) { showToast(badge.dataset.badges); return; }
   const again = e.target.closest('[data-moment]');
   if (again) { replayMoment(again.dataset.moment); return; }
   // parent PIN prompt (above everything): Cancel or a backdrop tap answers null
@@ -6669,7 +6681,7 @@ function readRewardsForm() {
     });
   return rewardsDraft({
     cents_per_chore: val('[name="cents_per_chore"]'),
-    bonus_on: on('bonus_on'), levels_on: on('levels_on'), shields_on: on('shields_on'),
+    bonus_on: on('bonus_on'), restart_on: on('restart_on'), levels_on: on('levels_on'), shields_on: on('shields_on'),
     fix_cutoff: val('[name="fix_cutoff"]'),
     milestones: rows('data-rw-ms-days', 'data-rw-ms-dollars', 'dollars'),
     levels: rows('data-rw-lv-days', 'data-rw-lv-cents', 'cents'),

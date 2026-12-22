@@ -20,6 +20,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
+import re
 
 from . import db as fdb
 from . import parent_pin
@@ -319,10 +320,19 @@ def award(conn, pid: int, run: rw.Run, settings: dict, today: dt.date) -> list:
             continue
         rid = fdb.add_ledger(conn, person_id=pid, kind="bonus", cents=cents,
                              day=today.isoformat(), run_key=run.run_key,
-                             at_streak=at, note=f"{at}-day streak")
+                             at_streak=at,
+                             note=f"{rw.lap(at, settings)}-day streak")
         if rid:
             paid.append({"id": rid, "at_streak": at, "cents": cents})
     return paid
+
+
+def _shown_at(row: dict) -> int:
+    """The number a paid milestone was shown as the day it was paid (its
+    note), so changing the steps later never renames it: with the count
+    starting over, day 200 was paid as "100-day streak"."""
+    m = re.match(r"(\d+)-day streak", row.get("note") or "")
+    return int(m[1]) if m else int(row["at_streak"])
 
 
 MOMENT_DAYS = 7   # how long a screen that hasn't shown a milestone still will
@@ -346,7 +356,7 @@ def moment(conn, pid: int, run: rw.Run, settings: dict, today: dt.date,
         day = max(r["day"] for r in paid)
         rows = [r for r in paid if r["day"] == day]
         return {"id": f"b{max(r['id'] for r in rows)}", "day": day,
-                "at": max(int(r["at_streak"]) for r in rows),
+                "at": _shown_at(max(rows, key=lambda r: int(r["at_streak"]))),
                 "cents": sum(int(r["cents"]) for r in rows) if earning else 0,
                 "gold": day >= yesterday}
     if earning or not settings.get("bonus_on"):
@@ -358,19 +368,22 @@ def moment(conn, pid: int, run: rw.Run, settings: dict, today: dt.date,
         if run.outcomes[ds] != rw.KEPT:
             continue
         if rw.milestones_crossed(n - 1, n, settings.get("milestones") or []):
-            return {"id": f"s{pid}:{run.run_key}:{n}", "day": ds, "at": n,
+            return {"id": f"s{pid}:{run.run_key}:{n}", "day": ds,
+                    "at": rw.lap(n, settings),
                     "cents": 0, "gold": ds >= yesterday}
         n -= 1
     return None
 
 
 def _stored_badges(conn, pid: int) -> tuple[dict, list]:
-    """(the whole stored map, this person's [(run key, at, day)]). Raises on
-    anything unreadable, so nobody writes over it."""
+    """(the whole stored map, this person's [(run key, at, day, shown)]).
+    ``shown`` is only stored when the count had started over (day 200, shown
+    as 100). Raises on anything unreadable, so nobody writes over it."""
     store = fdb.kv_get(conn, BADGES_KEY) or {}
     if not isinstance(store, dict):
         raise ValueError(f"{BADGES_KEY} is not a map: {store!r:.80}")
-    mine = [(str(k), int(at), str(day)) for k, at, day in store.get(str(pid), [])]
+    mine = [(str(k), int(at), str(day), int(shown[0]) if shown else int(at))
+            for k, at, day, *shown in store.get(str(pid), [])]
     return store, mine
 
 
@@ -382,8 +395,9 @@ def _keep_badges(conn, pid: int, new: list) -> None:
     conn.execute("BEGIN IMMEDIATE")
     try:
         store, mine = _stored_badges(conn, pid)
-        have = {(k, at) for k, at, _ in mine}
-        store[str(pid)] = mine + [b for b in new if (b[0], b[1]) not in have]
+        have = {(b[0], b[1]) for b in mine}
+        store[str(pid)] = [b if b[3] != b[1] else b[:3]
+                           for b in mine + [b for b in new if (b[0], b[1]) not in have]]
         conn.execute("INSERT OR REPLACE INTO kv(key, value) VALUES(?, ?)",
                      (BADGES_KEY, json.dumps(store)))
         conn.commit()
@@ -396,11 +410,13 @@ def badges(conn, pid: int, run: rw.Run, settings: dict, earning: bool,
            today: dt.date, *, settle: bool = False) -> list:
     """Every streak milestone this person has ever reached, for good: a run
     that breaks takes nothing away (owner, 2026-12-21). [{"at", "times"}],
-    lowest first; reaching 100 on two runs is one badge, times 2.
+    lowest first; reaching 100 on two runs is one badge, times 2. ``at`` is
+    the number the card showed that day, kept with the record, so changing
+    the steps later never renames a badge.
 
     A paid milestone is a ledger row already. Someone on streak only has
     none, so theirs is written down here, in kv as {person id: [[run key,
-    at, day], ...]}. It shows the moment the run reaches it, but is written
+    at, day], ...]} (see _stored_badges). It shows the moment the run reaches it, but is written
     only once that day is over: until midnight a wrong tick can be undone and
     a saved day given back. ``settle`` writes today's too, for a caller about
     to put the run's milestones behind it (record_milestone_floor,
@@ -408,7 +424,7 @@ def badges(conn, pid: int, run: rw.Run, settings: dict, earning: bool,
     ``award``."""
     launch = fdb.kv_get(conn, LAUNCH_KEY)
     first = launch["day"] if launch else ""
-    got = [(r["run_key"], int(r["at_streak"]), r["day"])
+    got = [(r["run_key"], int(r["at_streak"]), r["day"], _shown_at(r))
            for r in fdb.ledger_for(conn, pid) if r["kind"] == "bonus"]
     try:
         kept, readable = _stored_badges(conn, pid)[1], True
@@ -421,9 +437,9 @@ def badges(conn, pid: int, run: rw.Run, settings: dict, earning: bool,
         changed = (fdb.kv_get(conn, MS_FLOOR_KEY) or {}).get(str(pid))
         floor = int(changed[1]) if changed and changed[0] == run.run_key else 0
         start = _run_start(run.run_key, first)
-        have = {at for k, at, day in got + kept
+        have = {at for k, at, day, _ in got + kept
                 if k == run.run_key or day >= start}
-        new = [(run.run_key, at, today.isoformat())
+        new = [(run.run_key, at, today.isoformat(), rw.lap(at, settings))
                for at, _ in rw.milestones_crossed(floor, run.streak,
                                                   settings.get("milestones") or [])
                if at not in have]
@@ -437,10 +453,10 @@ def badges(conn, pid: int, run: rw.Run, settings: dict, earning: bool,
     # late fix.
     count: dict[int, int] = {}
     until: dict[int, str] = {}
-    for start, day, at in sorted((min(_run_start(k, first), day), day, at)
-                                 for k, at, day in got + kept):
+    for start, day, at, shown in sorted((min(_run_start(k, first), day), day, at, s)
+                                        for k, at, day, s in got + kept):
         if at not in until or start > until[at]:
-            count[at] = count.get(at, 0) + 1
+            count[shown] = count.get(shown, 0) + 1
         until[at] = max(until.get(at, day), day)
     return [{"at": at, "times": n} for at, n in sorted(count.items())]
 
@@ -624,7 +640,7 @@ def launch(conn, today: dt.date, settings: dict, seeds: dict) -> dict:
                 fdb.add_ledger(conn, person_id=int(pid), kind="bonus",
                                cents=cents, day=rec["day"],
                                run_key="seed:" + rec["day"], at_streak=at,
-                               note=f"{at}-day streak (before the wallet)")
+                               note=f"{rw.lap(at, settings)}-day streak (before the wallet)")
     return rec
 
 

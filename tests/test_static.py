@@ -1897,7 +1897,7 @@ def test_generated_christmas_looks_are_credited_honestly_and_santa_moon_is_the_d
 def test_the_badge_seal_ships_credited_cut_out_and_never_squeezes():
     """The seal is a picture with live text on it: it must exist, be credited,
     really be cut out (the first cut kept its black square and looked fine to
-    every test), and wrap to a second line instead of squeezing."""
+    every test), and sit in the card head without squeezing, with a 44px tap area."""
     from PIL import Image
     seal = STATIC / "badges" / "seal.webp"
     credits = (STATIC / "badges" / "CREDITS.md").read_text()
@@ -1907,8 +1907,19 @@ def test_the_badge_seal_ships_credited_cut_out_and_never_squeezes():
     im = Image.open(seal).convert("RGBA")
     assert im.size == (144, 144)
     assert im.getpixel((0, 0))[3] == 0 and im.getpixel((72, 72))[3] == 255
-    assert re.search(r"(?m)^\.badges \{[^}]*flex-wrap: wrap", CSS)
-    assert re.search(r"(?m)^\.badge \{[^}]*flex: none;[^}]*url\(\"badges/seal\.webp\"\)", CSS)
+    assert re.search(r"(?m)^\.badge \{[^}]*flex: none;", CSS)
+    assert re.search(r"(?m)^\.badge \{[^}]*height: 26px;[^}]*url\(\"badges/seal\.webp\"\)", CSS)
+    assert ".badge::after { content: \"\"; position: absolute; inset: -12px -9px -6px; }" in CSS   # 26 + 12 + 6 = 44
+
+
+def test_the_card_head_fits_a_long_name_and_a_full_streak():
+    """"100 / 100" with a seal ran the week squares off a phone card: the
+    squares shrink first, the name last, and the count never wraps."""
+    assert re.search(r"(?m)^\.week-strip \{[^}]*flex: 0 1000 94px; min-width: 59px;", CSS)
+    assert re.search(r"(?m)^\.ws-cell \{ flex: 0 1 10px; min-width: 5px;", CSS)
+    assert re.search(r"(?m)^\.person-head \.person-name \{[^}]*min-width: 0;[^}]*text-overflow: ellipsis", CSS)
+    assert ".person-head .chip-streak, .person-head .shields { flex: none; }" in CSS
+    assert ".chip-wallet { white-space: nowrap; }" in CSS
 
 
 def test_newyear_looks_are_credited_as_ai_and_can_be_remade():
