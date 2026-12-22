@@ -2882,8 +2882,11 @@ def test_help_is_built_from_the_shared_topics():
 def test_settings_repaints_with_the_hub_data():
     """A poll, a feature switch and a hub that can't be reached all reach the
     open Settings page. Both calls go through stPaint, which waits out typing."""
-    assert "renderStep('renderSettings', () => stPaint(false));" in HUB
-    assert "stRefresh();" in HUB, "an unreachable hub must reach the open page"
+    assert "renderStep('renderSettings', () => stPolled());" in HUB
+    polled = SETTINGS.split("function stPolled() {", 1)[1].split("\n}", 1)[0]
+    assert "stPaint(false);" in polled
+    poll = HUB.split("async function poll() {", 1)[1].split("\n}", 1)[0]
+    assert "stRefresh();" in poll.split("return false;", 1)[0], "an unreachable hub must reach the open page"
 
 
 def test_settings_frame_never_floats_over_what_scrolls():
