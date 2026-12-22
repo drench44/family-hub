@@ -484,6 +484,18 @@ def test_overlay_home_pill_stays_tappable_over_scaled_iframes():
         "overlay-home must sit above the overlay panel content"
 
 
+def test_camera_zoom_button_and_load_order():
+    """The way back from a zoomed camera sits over a scaled iframe video, so it
+    needs the home pill's own layer, and a full-size tap."""
+    rule = _css_rule(".cam-zoom-reset")
+    assert "translateZ(0)" in rule and "min-height: 44px" in rule
+    # the HD twin sits unseen in front while it loads: it must not take the touches
+    assert "pointer-events: none" in _css_rule(".cam-hd-upgrade")
+    assert "pointer-events: auto" in _css_rule(".cam-hd-upgrade.ready")
+    index = (STATIC / "index.html").read_text()
+    assert index.index("camzoom.js?v=") < index.index("hub.js?v=")
+
+
 def test_mobile_tabbar_stays_tappable():
     """The phone tab bar must be an IN-FLOW row at the bottom of the body flex
     column (the app shell), NOT a fixed bar floating over the scrolling page.

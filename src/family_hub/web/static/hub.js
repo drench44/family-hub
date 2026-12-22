@@ -3107,10 +3107,12 @@ function openCameraFull(content, cam, view) {
     content.appendChild(ph);
     return;
   }
-  const base = makeIframe(cam.tile || cam.full);
+  // armIdle: a touch inside the player never reaches this page's own idle timer
+  const zoom = camZoom(content, armIdle);
+  const base = zoom.add(makeIframe(cam.tile || cam.full));
   content.appendChild(base);
   if (!cam.has_hd) return;   // no distinct HD stream — the warm stream is all there is
-  const hd = makeIframe(cam.full);
+  const hd = zoom.add(makeIframe(cam.full));
   hd.classList.add('cam-hd-upgrade');   // absolute-fill in front, starts transparent
   content.appendChild(hd);
   revealHdWhenLive(cam, view, base, hd, 0);
