@@ -5192,6 +5192,7 @@ const RENDER_STEPS = {
   renderTodoSlot: { label: 'To-dos', panel: true },
   renderYear: { label: 'Year in review', panel: false },
   renderNow: { label: 'Right now line', panel: false },
+  farTick: { label: 'Far view', panel: false },
   renderIntegrations: { label: 'Cards on and off', panel: false },
   renderSettings: { label: 'Settings', panel: false },
   renderBackup: { label: 'Backup badge', panel: false },

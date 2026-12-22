@@ -63,9 +63,9 @@ function farHtml({ hub, weather, on, today, alerts }, now) {
   const wx = on('weather') && weather && weather.available ? weather : null;
   const deg = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? '' : `${Math.round(Number(v))}°`);
   const range = wx && deg(wx.high) && deg(wx.low) ? `${deg(wx.high)} / ${deg(wx.low)}` : '';
-  return `<div class="far-top">${farClockHtml(now)}</div>`
+  return `<div>${farClockHtml(now)}</div>`
     + (alerts || []).map((a) => `<div class="far-alert">${a.icon} <b>${escapeHtml(a.title)}</b> ${escapeHtml(a.text)}</div>`).join('')
-    + (next ? `<div class="far-next"><div class="far-k">${next.label}</div><div class="far-title">${escapeHtml(next.title)}</div>`
+    + (next ? `<div><div class="far-k">${next.label}</div><div class="far-title">${escapeHtml(next.title)}</div>`
       + `<div class="far-when">${escapeHtml(next.when)}</div></div>` : '')
     + (wx && deg(wx.temp) ? `<div class="far-wx"><span class="far-temp num">${deg(wx.temp)}</span><span class="far-cond">${escapeHtml(String(wx.conditions == null ? '' : wx.conditions))}`
       + `${range ? `<small>${range}</small>` : ''}${wx.stale ? '<small class="far-old">an older reading</small>' : ''}</span></div>` : '');

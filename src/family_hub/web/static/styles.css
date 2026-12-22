@@ -5082,7 +5082,7 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 .far-clock small { margin-left: 12px; font-size: 52px; font-weight: 600; letter-spacing: 0; color: var(--dim); }
 .far-date { margin-top: 10px; font-size: 42px; color: var(--dim); }
 .far-alert { font-size: 30px; line-height: 1.25; color: var(--crit); }
-.far-k { font-size: 34px; font-weight: 650; color: var(--accent); }
+.far-k { font-size: 34px; font-weight: 650; color: var(--accent-text); }
 .far-title { font-size: 54px; font-weight: 700; line-height: 1.1; color: var(--ink); overflow: hidden; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .far-when { margin-top: 6px; font-size: 38px; color: var(--dim); }
