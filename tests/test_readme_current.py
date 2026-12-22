@@ -43,6 +43,7 @@ README_NAMES = {
     "todos": ("to-dos",),
     "year_review": ("year in review",),
     "right_now": ("right now",),
+    "evening": ("evening view",),
     "backups": ("backups",),
     "google_calendar": ("google calendar",),
     "ics_calendar": ("ics feed", "ics/webcal"),

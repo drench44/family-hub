@@ -2984,6 +2984,32 @@ def test_calendar_status_agg_surfaces_a_sustained_degraded_source(tmp_path, monk
         assert not status.get("needs_auth")
 
 
+@pytest.mark.parametrize("google, degraded", [
+    ({"last_sync": "2026-01-01T08:00:00+00:00", "error_since": "2026-01-01T09:00:00+00:00"}, True),
+    ({"last_sync": "NOW", "error_since": "NOW"}, False),      # inside the grace hour
+    ({}, False),                                              # never worked: unused, not stuck
+])
+def test_calendar_status_agg_flags_a_stuck_google_beside_a_healthy_icloud(
+        tmp_path, monkeypatch, google, degraded):
+    # Only iCloud ever set `sustained`, so a Google calendar failing for days
+    # hid behind a healthy iCloud: no banner, and the evening view called today
+    # over from old events.
+    monkeypatch.setenv("ICLOUD_CALDAV_USER", "bot@icloud.com")
+    monkeypatch.setenv("ICLOUD_CALDAV_APP_PASSWORD", "x")
+    appmod = _reload_with(tmp_path, monkeypatch, {"calendars": [
+        {"id": "fam", "kind": "google", "label": "Family"}]})
+    with TestClient(appmod.app) as tc:
+        c = appmod._db()
+        now = appmod._now_local().isoformat()
+        google = {k: now if v == "NOW" else v for k, v in google.items()}
+        appmod.fdb.kv_set(c, "calendar_status",
+                          {"ok": False, "error": "connection reset", **google})
+        appmod.fdb.kv_set(c, "caldav_status", {"ok": True})
+        status = tc.get("/api/calendar").json()["status"]
+        assert status["ok"] is True
+        assert bool(status.get("degraded")) is degraded
+
+
 def test_calendar_status_agg_ignores_a_disabled_sustained_source(tmp_path, monkeypatch):
     # A stale sustained flag on a DISABLED iCloud must not nag the family about a
     # calendar they turned off — disabling drops it from the aggregated sources.
@@ -3229,6 +3255,10 @@ def test_caldav_test_connection_never_overlaps_the_background_sync(
     monkeypatch.setattr(appmod, "sync_once", lambda *a, **k: None)   # google
     monkeypatch.setattr(appmod, "_get_caldav_client", lambda: object())
     with TestClient(appmod.app) as tc:
+        # The first use of a fresh database seeds it, dozens of small disk
+        # commits that took over 3 s on a busy box. Do that here, so the wait
+        # below times the sync starting and nothing else.
+        appmod._db()
         bg = threading.Thread(
             target=lambda: appmod._sync_tick(None, appmod._db(), appmod.cfg))
         bg.start()
@@ -6684,6 +6714,10 @@ def test_google_syncs_never_overlap(tmp_path, monkeypatch):
     monkeypatch.setattr(appmod, "sync_once", fake_sync_once)
     monkeypatch.setattr(appmod, "_get_caldav_client", lambda: None)
     with TestClient(appmod.app) as tc:
+        # The first use of a fresh database seeds it, dozens of small disk
+        # commits that took over 3 s on a busy box. Do that here, so the wait
+        # below times the sync starting and nothing else.
+        appmod._db()
         bg = threading.Thread(
             target=lambda: appmod._sync_tick(None, appmod._db(), appmod.cfg))
         bg.start()

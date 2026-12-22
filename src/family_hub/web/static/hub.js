@@ -165,6 +165,123 @@ function eventRow(ev, day) {
     + `</div>`;
 }
 
+/* ------------------------------------------------- the wall follows the day
+   From 5pm to midnight the home feed turns to what is left and what is next:
+   today's finished events and each person's finished chores fold into one line,
+   chores still open come first, and tomorrow takes the highlight once today has
+   nothing left. Every card keeps its place. The full calendar and the All
+   chores page never fold. Off in Settings: the wall is the same all day. */
+const EVENING_HOUR = 17;
+const FOLD_OPEN_MS = 2 * 60000;     // a line someone opened folds itself again
+const TICK_SETTLE_MS = 20000;       // a chore just ticked keeps its place at least this long
+const foldOpen = new Map();         // fold key -> when it was opened
+const choreSettle = new Map();      // `day:person:chore` -> { folded, was, at }
+
+/* `day` is the payload's own date: an answer left over from yesterday is not
+   this evening's. */
+function isEvening(day, now) {
+  return featureEnabled('evening') && day === todayISO(now)
+    && new Date(now).getHours() >= EVENING_HOUR;
+}
+
+function foldIsOpen(key, now) {
+  const at = foldOpen.get(key);
+  if (at === undefined) return false;
+  if (now - at < FOLD_OPEN_MS || !screenQuiet(now)) return true;
+  foldOpen.delete(key);
+  return false;
+}
+
+function foldRowHtml(key, label, icons, open) {
+  return `<button class="fold-row" type="button" data-fold="${escapeHtml(key)}" aria-expanded="${open}">`
+    + `<span class="fold-check" aria-hidden="true">✓</span><span class="fold-label">${escapeHtml(label)}</span>`
+    + (icons ? `<span class="fold-icons" aria-hidden="true">${escapeHtml(icons)}</span>` : '')
+    + `<span class="fold-more" aria-hidden="true">${open ? '▴' : '▾'}</span></button>`;
+}
+
+/* Nobody has touched this screen for a moment, so rows may move. A row that
+   jumps under a finger gets the wrong chore ticked next. */
+function screenQuiet(now) { return now - lastInteraction >= TICK_SETTLE_MS; }
+
+/* Where one chore sits: folded away or not. It follows the tick only once the
+   tick has stood for TICK_SETTLE_MS and the screen is quiet. The exception is a
+   folded chore undone from another device: it comes back in sight at once. Kept
+   up all day, so a chore ticked just before 5pm holds its place too. */
+function choreFolded(day, pid, ch, now, open) {
+  const key = `${day}:${pid}:${ch.id}`;
+  const done = !!ch.done;
+  let s = choreSettle.get(key);
+  if (!s) { s = { folded: done, was: done, at: now }; choreSettle.set(key, s); }
+  if (s.was !== done) { s.was = done; s.at = now; }
+  if (s.folded && !done && !open) s.folded = false;
+  else if (s.folded !== done && now - s.at >= TICK_SETTLE_MS && screenQuiet(now)) s.folded = done;
+  return s.folded;
+}
+
+/* Runs on every repaint of the chore cards, evening or not. True when they
+   should be drawn the evening way; the first switch waits for a quiet screen. */
+let choresEveningDay = '';
+function settleChores(data, now) {
+  for (const k of choreSettle.keys()) if (!k.startsWith(`${data.date}:`)) choreSettle.delete(k);
+  data.people.forEach((p) => p.chores.forEach((ch) =>
+    choreFolded(data.date, p.person.id, ch, now, foldIsOpen(`chores:${p.person.id}`, now))));
+  if (!isEvening(data.date, now)) return false;
+  if (screenQuiet(now)) choresEveningDay = data.date;
+  return choresEveningDay === data.date;
+}
+
+function eveningChores(p, day, now, rowHtml) {
+  const key = `chores:${p.person.id}`;
+  const open = foldIsOpen(key, now);
+  const isFolded = (ch) => (choreSettle.get(`${day}:${p.person.id}:${ch.id}`) || {}).folded;
+  const rows = (list) => list.map(rowHtml).join('');
+  const folded = p.chores.filter(isFolded);
+  if (!folded.length) return rows(p.chores);
+  // one unticked inside the open line stays where the finger is, but the line
+  // never counts it as done
+  const n = folded.filter((ch) => ch.done).length;
+  return rows(p.chores.filter((ch) => !isFolded(ch)))
+    + foldRowHtml(key, n === p.chores.length ? `All ${n} done` : `${n} done`,
+      open ? '' : folded.map((ch) => ch.icon || '').join(' ').trim(), open)
+    + (open ? rows(folded) : '');
+}
+
+/* An event saved with no end ends the moment it starts: give it an hour. */
+const NO_END_GRACE_MS = 3600000;
+function eveningOver(ev, now) {
+  const noEnd = !ev.end_ts || ev.end_ts === ev.start_ts;
+  return eventEnded(ev, noEnd ? now - NO_END_GRACE_MS : now);
+}
+
+/* Today's card on the home feed in the evening: what is still to come, then one
+   line for what is over. */
+function eveningTodayRows(evs, day, now) {
+  const over = evs.filter((ev) => eveningOver(ev, now));
+  const left = evs.filter((ev) => !eveningOver(ev, now));
+  // an all-day event, or a stay that began before today and runs past tonight,
+  // still shows but does not keep the highlight here: a week of "PTO" would
+  // never let tomorrow have it. Tonight's party ending at 1am does keep it.
+  const holds = left.filter((ev) => !ev.all_day
+    && !(String(ev.start_ts).slice(0, 10) < day && String(ev.end_ts || '').slice(0, 10) > day)).length;
+  const row = (ev) => eventRow(ev, day);
+  if (!over.length) return { html: left.map(row).join(''), left: holds };
+  const open = foldIsOpen('events', now);
+  return { left: holds, html: left.map(row).join('')
+    + foldRowHtml('events', `${over.length} earlier today`, '', open)
+    + (open ? over.map(row).join('') : '') };
+}
+
+function toggleFold(key) {
+  if (foldIsOpen(key, Date.now())) foldOpen.delete(key);
+  else foldOpen.set(key, Date.now());
+  if (!hubData) return;
+  if (key === 'events') renderCalendar(hubData);
+  else renderPeople(hubData);
+  // the repaint replaced the button: keyboard focus stays on it
+  const btn = [...document.querySelectorAll('.fold-row')].find((b) => b.dataset.fold === key);
+  if (btn) btn.focus({ preventScroll: true });
+}
+
 /* Agenda list over [startStr, startStr+maxDays). `skipEmptyAfter` keeps the
    home feed compact (empty days beyond tomorrow vanish); the full calendar
    shows every day. `win` (optional, the calendar payload's sync window) marks
@@ -179,18 +296,24 @@ function eventRow(ev, day) {
    — a fresh install, a failing source, a fetch that failed with nothing cached —
    it is empty and even tomorrow hatches. That is deliberate: a day nobody
    fetched must never read as free, on the home feed least of all. */
-function agendaHtml(events, startStr, todayStr, maxDays, skipEmptyAfter, win) {
+function agendaHtml(events, startStr, todayStr, maxDays, skipEmptyAfter, win, evening) {
   const byDay = bucketByDay(events);
-  let html = '';
+  // `evening` ({ now, sure }) comes from the home feed after 5pm, else unset.
+  // Today is only called over when the calendar can vouch for it (`sure`).
+  let html = '', todayOver = false;
   for (let i = 0; i < maxDays; i++) {
     const d = addDays(startStr, i);
     const evs = byDay[d] || [];
     if (skipEmptyAfter != null && i >= skipEmptyAfter && evs.length === 0) continue;
     const isToday = d === todayStr;
     const unsynced = evs.length === 0 && isDayOutsideWindow(d, win);
-    html += `<div class="card cal-day${isToday ? ' is-today' : ''}${unsynced ? ' cal-day-unsynced' : ''}">`
+    const tonight = evening && isToday && evs.length ? eveningTodayRows(evs, d, evening.now) : null;
+    if (evening && isToday) todayOver = evening.sure && !isDayOutsideWindow(d, win) && !(tonight && tonight.left);
+    const mark = isToday ? (todayOver ? ' is-over' : ' is-today')
+      : todayOver && d === addDays(todayStr, 1) ? ' is-next' : '';
+    html += `<div class="card cal-day${mark}${unsynced ? ' cal-day-unsynced' : ''}">`
       + dayHeadHtml(d, todayStr)
-      + (evs.length ? evs.map((ev) => eventRow(ev, d)).join('')
+      + (tonight ? tonight.html : evs.length ? evs.map((ev) => eventRow(ev, d)).join('')
         : unsynced
           ? `<div class="cal-empty">not synced yet — this day is past the synced window</div>`
           : `<div class="cal-empty">nothing scheduled</div>`)
@@ -222,12 +345,15 @@ function sectionHead(label, { overlay, expandLabel, chip, extra } = {}) {
   return `<div class="shead"><span class="tick"></span><h2>${escapeHtml(label)}</h2>${chipHtml}${act}</div>`;
 }
 
-function renderCalendar(data) {
+function renderCalendar(data, now = Date.now()) {
+  const st = data.calendar.status || {};
+  const sure = st.ok !== false && !st.degraded && !st.needs_auth;
   indexEvents(data.calendar.events);
   document.getElementById('cal').innerHTML =
     sectionHead('Calendar', { overlay: 'calendar', expandLabel: 'Month view' })
     + calStatusNote(data.calendar)
-    + agendaHtml(data.calendar.events, data.date, data.date, 5, 2, data.calendar.window);
+    + agendaHtml(data.calendar.events, data.date, data.date, 5, 2, data.calendar.window,
+      isEvening(data.date, now) ? { now, sure } : undefined);
 }
 
 /* ---------------------------------------------------- full calendar view */
@@ -619,7 +745,7 @@ function badgesHtml(r, name) {
 }
 
 function personCardHtml(p, opts = {}) {
-  const { readonly = false, editing = false, nameById = null, day = '' } = opts;
+  const { readonly = false, editing = false, nameById = null, day = '', eveningNow } = opts;
   const first = (p.person.name || '').split(' ')[0];
   // The 🔥 count is chore-days finished in a row (a day with no chores neither
   // counts nor breaks it; see chores.streak), NOT today's completed count. The
@@ -646,7 +772,9 @@ function personCardHtml(p, opts = {}) {
       + p.chores.map((ch) => choreRowHtml(ch, first, { readonly, editing, nameById, day })).join('');
   } else {
     rows = p.chores.length
-      ? p.chores.map((ch) => choreRowHtml(ch, first, { readonly, editing, nameById, day })).join('')
+      ? (eveningNow
+        ? eveningChores(p, day, eveningNow, (ch) => choreRowHtml(ch, first, { nameById, day }))
+        : p.chores.map((ch) => choreRowHtml(ch, first, { readonly, editing, nameById, day })).join(''))
       : (editing ? '' : `<div class="cal-empty">nothing this day</div>`);
   }
   // edit mode grows a per-person "+ Add chore" row (wired in Task 5); it's the
@@ -944,7 +1072,8 @@ function tripBlockHtml(data) {
   return tripBannerHtml(data.trips, tripPeople());
 }
 
-function renderPeople(data) {
+function renderPeople(data, now = Date.now()) {
+  const evening = settleChores(data, now);
   const host = document.getElementById('people');
   if (!data.people.length) {
     host.innerHTML = `<div class="empty-hub">No people yet`
@@ -966,7 +1095,8 @@ function renderPeople(data) {
     + yearRowHtml(data.year)
     + tripBlockHtml(data)
     + awayNote
-    + data.people.map((p) => personCardHtml(p, { readonly: false, editing: false, nameById, day: data.date })).join('');
+    + data.people.map((p) => personCardHtml(p, { readonly: false, editing: false, nameById, day: data.date,
+      eveningNow: evening ? now : undefined })).join('');
   fireCelebrations(data.people);
   lastPeople = data.people;
 }
@@ -5711,6 +5841,8 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('#streak-moment')) { closeMoment(true); return; }
   if (e.target.closest('#year-review')) { tapYear(e); return; }
   if (e.target.closest('[data-year-open]')) { openYear(); return; }
+  const foldBtn = e.target.closest('[data-fold]');
+  if (foldBtn) { toggleFold(foldBtn.dataset.fold); return; }
   const nowBtn = e.target.closest('[data-now]');
   if (nowBtn) { nowGo(nowBtn); return; }
   const badge = e.target.closest('[data-badges]');
