@@ -2615,7 +2615,7 @@ function helpTopics(ctx) {
   if (on('cameras')) {
     topics.push({
       id: 'cameras', title: 'Cameras',
-      paras: ['Tap a camera to see it full size. Camera page shows them all.'],
+      paras: ['Tap a camera to see it full size, then pinch or double tap to zoom in and drag to look around. Camera page shows them all.'],
     });
   }
   if (on('weather') || on('climate')) {
