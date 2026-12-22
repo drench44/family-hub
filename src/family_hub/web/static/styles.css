@@ -1423,6 +1423,12 @@ body.integ-off-right_now .now-line + .spacer { display: block; }
   :root:not([data-layout="desktop"]) .now-line + .spacer { display: block; }
   :root:not([data-layout="desktop"]) .now-item { font-size: 16px; border-radius: 14px; }
   :root:not([data-layout="desktop"]) .now-text { margin-left: auto; }
+  /* a long title takes a second line here instead of losing its end */
+  :root:not([data-layout="desktop"]) .now-item b {
+    white-space: normal; text-align: left; line-height: 1.25;
+    margin: 4px 0; /* not padding: a third line would show in it */
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  }
   :root:not([data-layout="desktop"]) .now-item:nth-child(n+3),
   :root:not([data-layout="desktop"]) body:not([data-tab="chores"]) .now-line { display: none; }
 }
