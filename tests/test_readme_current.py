@@ -189,7 +189,10 @@ def test_every_integration_is_in_the_readme():
 def test_every_settings_section_is_in_the_features_page():
     labels = settings_sections((STATIC / "settings.js").read_text())
     assert len(labels) >= 11, labels
-    missing = sections_missing(FEATURES.read_text(), labels)
+    # only its own section: "Dimming" and "Backups" are bold elsewhere too
+    section = re.search(r"^## Settings\n(.*?)(?=^## |\Z)", FEATURES.read_text(), re.M | re.S)
+    assert section, "docs/features.md has no Settings section"
+    missing = sections_missing(section.group(1), labels)
     assert not missing, "docs/features.md never names these Settings sections: " + ", ".join(missing)
 
 
@@ -197,6 +200,23 @@ def test_every_settings_section_is_in_the_features_page():
 def test_every_integration_is_in_the_features_page():
     missing = integrations_missing(FEATURES.read_text(), registry_ids())
     assert not missing, "docs/features.md does not name: " + "; ".join(missing)
+
+
+def heading_anchors(text: str) -> set[str]:
+    """The #anchors GitHub gives a page's headings; a repeat gets -1, -2."""
+    out, seen = set(), {}
+    text = re.sub(r"^```.*?^```", "", text, flags=re.M | re.S)
+    for h in re.findall(r"^#+ (.+)$", text, re.M):
+        slug = re.sub(r"[^\w\- ]", "", h.strip().lower()).replace(" ", "-")
+        n = seen.get(slug, 0)
+        seen[slug] = n + 1
+        out.add(f"{slug}-{n}" if n else slug)
+    return out
+
+
+def test_heading_anchors_match_github():
+    text = "# \u2708 Trip\n## A & b\n## A & b\n```\n# not a heading\n```\n"
+    assert heading_anchors(text) == {"-trip", "a--b", "a--b-1"}
 
 
 def broken_links(page: pathlib.Path) -> list[str]:
@@ -210,9 +230,7 @@ def broken_links(page: pathlib.Path) -> list[str]:
         if not dest.exists():
             out.append(f"{page.name}: {target}")
         elif anchor and dest.suffix == ".md":
-            slugs = {re.sub(r"[^\w\- ]", "", h.lower()).strip().replace(" ", "-")
-                     for h in re.findall(r"^#+ (.+)$", dest.read_text(), re.M)}
-            if anchor not in slugs:
+            if anchor not in heading_anchors(dest.read_text()):
                 out.append(f"{page.name}: {target}")
     return out
 
@@ -229,7 +247,8 @@ def test_a_broken_link_is_caught(tmp_path):
 @pytest.mark.engine_checkout
 def test_the_readme_and_the_pages_it_was_split_into_have_no_dead_links():
     pages = [README, ROOT / "CONTRIBUTING.md", FEATURES,
-             ROOT / "docs" / "configuration.md", ROOT / "docs" / "how-it-works.md"]
+             ROOT / "docs" / "configuration.md", ROOT / "docs" / "how-it-works.md",
+             ROOT / "docs" / "adding-a-feature.md"]
     assert [b for p in pages for b in broken_links(p)] == []
 
 

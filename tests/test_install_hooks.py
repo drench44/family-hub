@@ -124,9 +124,11 @@ def test_a_hooks_path_that_survives_the_unset_is_refused_not_reported_as_install
     assert "installed:" not in p.stdout
 
 
-def test_every_hook_it_installs_is_one_the_repo_ships():
-    hooks = sorted(p.name for p in (SCRIPT.parent.parent / ".githooks").iterdir())
-    assert hooks == ["pre-commit"]
+@pytest.mark.engine_checkout
+def test_the_hook_it_installs_is_there_and_git_can_run_it():
+    hooks = sorted((SCRIPT.parent.parent / ".githooks").iterdir())
+    assert [h.name for h in hooks] == ["pre-commit"]
+    assert os.access(hooks[0], os.X_OK), "git skips a hook that is not executable"
 
 
 def test_a_tilde_global_hooks_path_is_found(repo):

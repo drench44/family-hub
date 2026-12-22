@@ -53,6 +53,23 @@ sports team feeds, national holidays, or anything that publishes ICS.
 Recurring events are fully expanded. A feed that goes dark keeps its
 last-synced events on the wall instead of vanishing.
 
+## iCloud with your own account
+
+This shows private iCloud calendars and Reminders without publishing them.
+Nothing goes in `config.json`; it is all on the wall or a phone.
+
+1. Make an app-specific password at [account.apple.com](https://account.apple.com),
+   under Sign-In and Security. Your normal Apple password will not work.
+2. Open Settings, **Calendars and lists**, and connect with your Apple ID and that
+   password.
+3. Turn on the calendars and lists you want to see.
+4. To use Reminders as the family to-do list, pick **iCloud Reminders** under
+   **To-do list**.
+
+The hub starts read-only. Turn on **Reminders can be checked off here** to send
+changes back to iCloud. With that on, a person's chores can also be copied to a
+Reminders list. Pick the list by editing the person under **People and chores**.
+
 ## Panels: embed any dashboard you already run
 
 Each panel renders a live page at a fixed virtual viewport and scales it to

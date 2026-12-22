@@ -173,9 +173,10 @@ and brings it back when someone uses a mouse. See
 
 ## Under the hood
 
-One small container (FastAPI and SQLite) does everything, and the page is plain
-JavaScript with no build step. A camera, feed or calendar that goes down grays out
-or shows its last good data, and never takes the wall with it.
+The hub is one small container (FastAPI and SQLite), and cameras add their own. The
+page is plain JavaScript with no build step. When something goes down the wall stays
+up. A camera grays out, a calendar keeps its last events, and a dead weather feed
+just hides its card.
 
 - [How it works](docs/how-it-works.md): what talks to what, health checks, and the
   rules behind chores, streaks and the wallet

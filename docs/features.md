@@ -1,7 +1,7 @@
 # Everything family-hub does
 
-Every card and page, in detail. Each one can be turned off in Settings, and
-the ones that need a camera, a sensor or another service stay hidden until you
+Every card and page, in detail. The cards and extras can be turned off in Settings,
+and the ones that need a camera, a sensor or another service stay hidden until you
 connect it. For the short version see the [README](../README.md).
 
 ## Wall (1920×1080)
@@ -94,6 +94,11 @@ checked item stays struck-through for five minutes (tap it again to undo) and
 then moves to a 30-day "recently done" list that can restore it. In the full
 list, drag an item by its handle to another list or another place in its list
 (touch, mouse or arrow keys), or tap it to rename it, move it or delete it.
+
+The list can live in **iCloud Reminders** instead, so the wall and the family's
+iPhones share it. The hub only reads it until you turn on **Reminders can be checked
+off here**. A person's chores can also be copied to a Reminders list of their own.
+See [iCloud with your own account](configuration.md#icloud-with-your-own-account).
 
 ## Laundry
 
