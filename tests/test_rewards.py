@@ -422,3 +422,15 @@ def test_a_zero_day_miss_after_a_give_back_keeps_the_shield():
     r = _run("kkm" + "m" + "kk", gift_day=D0.isoformat(), given_back={_ds(2)})
     assert r.outcomes[_ds(3)] == "missed"
     assert r.streak == 2 and r.shields == 1
+
+
+def test_the_shown_streak_starts_over_after_the_last_step():
+    s = {"bonus_on": True, "restart_on": True, "milestones": [[50, 1000], [100, 10000]]}
+    assert [rw.lap(n, s) for n in (0, 1, 50, 99, 100, 101, 150, 200, 201)] \
+        == [0, 1, 50, 99, 100, 1, 50, 100, 1]
+    for off in ({"restart_on": False}, {"bonus_on": False}, {"milestones": []}):
+        assert rw.lap(101, {**s, **off}) == 101
+        assert rw.lap_goal(101, 150, {**s, **off}) == 150
+    goal = lambda n: rw.lap_goal(n, rw.goal_for(n, s), s)
+    assert [goal(n) for n in (0, 49, 50, 99, 100, 101, 150, 199, 200, 201)] \
+        == [50, 50, 100, 100, 100, 50, 100, 100, 100, 50]

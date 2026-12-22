@@ -1689,22 +1689,30 @@ def _reward_block(c, pid: int, today: dt.date, settings: dict, launch: dict,
           if settings.get("bonus_on") and earns else None)
     nl = rewards.next_level(run.streak, settings) if earns else None
     days = [(today - dt.timedelta(days=i)).isoformat() for i in range(6, -1, -1)]
+    goal = rewards.goal_for(run.streak, goal_settings)
     return {
         "earns": earns,
-        "streak": run.streak,
-        "goal": rewards.goal_for(run.streak, goal_settings),
+        # what the card shows: it may start over after the last bonus step.
+        # "run" is every day in a row, for the badge's tap.
+        "streak": rewards.lap(run.streak, settings),
+        "run": run.streak,
+        "goal": rewards.lap_goal(run.streak, goal, settings),
         "shields": run.shields,
         "shield_max": int(settings["shield_max"]) if settings.get("shields_on") else 0,
         "wallet_cents": wallet.balance_cents(c, pid, launch["day"]),
         "rate_cents": rewards.rate_for(run.streak - (1 if kept_today else 0),
                                        settings) if earns else 0,
-        "next_bonus": {"at": nb[0], "cents": nb[1]} if nb else None,
+        "next_bonus": ({"at": rewards.lap(nb[0], settings), "cents": nb[1]}
+                       if nb else None),
+        # days to it on the run: the shown numbers can't be subtracted once
+        # the count has started over (100 now, the next one at 100 again)
+        "next_bonus_in": nb[0] - run.streak if nb else None,
         "next_level": {"at": nl[0], "cents": nl[1]} if nl else None,
         "bonus_today_cents": bonus_today,
         "moment": _streak_moment(c, pid, run, settings, today, earns),
         "badges": _streak_badges(c, pid, run, settings, today, earns),
         "outcomes7": [run.outcomes.get(ds, "before") for ds in days],
-        "shield_offer": _shield_offer(c, pid, run, today, kept_today),
+        "shield_offer": _shield_offer(c, pid, run, settings, today, kept_today),
     }
 
 
@@ -1732,7 +1740,8 @@ def _streak_badges(c, pid: int, run, settings: dict, today: dt.date,
         return []
 
 
-def _shield_offer(c, pid: int, run, today: dt.date, kept_today: bool) -> dict | None:
+def _shield_offer(c, pid: int, run, settings: dict, today: dt.date,
+                  kept_today: bool) -> dict | None:
     """The day after a shield saved a run, the card asks whether to keep
     the save or give the shield back and start over (owner, 2026-12-07).
     None when there is nothing to ask: yesterday was not saved, or the
@@ -1746,8 +1755,11 @@ def _shield_offer(c, pid: int, run, today: dt.date, kept_today: bool) -> dict | 
         return {"day": day, "state": "given_back"}
     if (out == rewards.SAVED and wallet.shield_choices(c, pid).get(day) != wallet.KEEP
             and not wallet.bonus_paid_today(c, pid, run.run_key, today)):
+        n = run.streak - (1 if kept_today else 0)
+        # with pay that grows on a long streak the whole run is at stake, so
+        # the question names all of it, not the count since it started over
         return {"day": day, "state": "saved",
-                "streak": run.streak - (1 if kept_today else 0)}
+                "streak": n if settings.get("levels_on") else rewards.lap(n, settings)}
     return None
 
 
@@ -2071,7 +2083,8 @@ def _hub_payload() -> dict:
         if rewards_active(c):
             s = reward_settings(c)
             wallet_rules = {k: s[k] for k in (
-                "cents_per_chore", "bonus_on", "milestones", "levels_on", "levels",
+                "cents_per_chore", "bonus_on", "milestones", "restart_on",
+                "levels_on", "levels",
                 "shields_on", "shield_every", "shield_max", "fix_cutoff")}
     except Exception:
         log.error("chore wallet rules unreadable for the help text", exc_info=True)
@@ -2275,7 +2288,7 @@ def uncomplete(chore_id: int, request: Request, date: str | None = None):
 
 REWARD_DEFAULTS = {
     "cents_per_chore": 30,
-    "bonus_on": True, "milestones": [[100, 10000]],
+    "bonus_on": True, "milestones": [[100, 10000]], "restart_on": False,
     "levels_on": False, "levels": [[25, 35], [50, 40], [100, 45]],
     "shields_on": True, "shield_every": 20, "shield_max": 2,
     "fix_cutoff": wallet.FIX_CUTOFF_DEFAULT,
@@ -2432,7 +2445,7 @@ def rewards_check_pin(request: Request):
 
 _REWARD_INT_RANGES = {"cents_per_chore": (0, 500), "shield_every": (1, 365),
                       "shield_max": (0, 5)}
-_REWARD_BOOLS = {"bonus_on", "levels_on", "shields_on"}
+_REWARD_BOOLS = {"bonus_on", "restart_on", "levels_on", "shields_on"}
 
 
 def _check_steps(name: str, v, max_cents: int) -> list:
@@ -2479,8 +2492,9 @@ def _summary_streak(c, pid: int, today: dt.date, launch: dict, away_by) -> int |
     try:
         if away_by is None:
             raise RuntimeError("away days could not be read")
-        return wallet.person_run(c, pid, today, reward_settings(c), launch,
-                                 away_by.get(pid, set())).streak
+        settings = reward_settings(c)
+        return rewards.lap(wallet.person_run(c, pid, today, settings, launch,
+                                             away_by.get(pid, set())).streak, settings)
     except Exception:
         log.error("wallet summary: no streak for person %s", pid, exc_info=True)
         return None
@@ -2554,16 +2568,20 @@ def rewards_put_settings(patch: dict, request: Request):
     if launch:
         if any(old[k] != new[k] for k in ("shields_on", "shield_every", "shield_max")):
             wallet.record_shield_rule(c, new, launch, today)
-        if old["bonus_on"] != new["bonus_on"] or old["milestones"] != new["milestones"]:
+        steps = any(old[k] != new[k] for k in ("bonus_on", "milestones"))
+        if steps or old["restart_on"] != new["restart_on"]:
             away_by = _wallet_away(c, launch["day"], today)
             for p in fdb.list_people(c):
                 run = wallet.person_run(c, p["id"], today, old, launch,
                                         away_by.get(p["id"], set()))
-                # a streak-only badge reached today is kept before the run's
-                # milestones go behind the floor
-                _streak_badges(c, p["id"], run, old, today,
-                               wallet.earns(c, p["id"]), settle=True)
-                wallet.record_milestone_floor(c, p["id"], run)
+                # a streak-only badge reached today is written down now if this
+                # change would lose it (its step goes behind the floor) or
+                # rename it. Otherwise it waits for the day to end as usual.
+                if steps or rewards.lap(run.streak, old) != rewards.lap(run.streak, new):
+                    _streak_badges(c, p["id"], run, old, today,
+                                   wallet.earns(c, p["id"]), settle=True)
+                if steps:
+                    wallet.record_milestone_floor(c, p["id"], run)
     fdb.kv_set(c, "rewards.settings", new)
     return _rewards_state(c)
 
