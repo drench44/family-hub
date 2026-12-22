@@ -347,6 +347,9 @@ A second look at both seasons, after they shipped, found these:
   off camera tiles (`spiderNoGo` in hub.js). Anything new that wanders does too.
 - **Small dark birds over small print read as bugs.** The geese fly behind the
   cards, bigger, through the open band under the cameras.
+- **Check the far view too.** The room sees it most of the day. What hangs from
+  the top bar moves to the top of the screen there, the clock card is clearer
+  glass, and everything that falls passes behind it.
 - **Look at a photo's corners at full size.** Pumpkin Patch shipped with a
   signature in one.
 
