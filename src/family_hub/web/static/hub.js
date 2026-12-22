@@ -569,7 +569,7 @@ function openEventDetail(eid) {
     if (trimmed) desc = `<div class="ev-desc">${escapeHtml(trimmed)}</div>`;
   }
   const chip = ev.label
-    ? `<span class="ev-chip" style="border-color:${escapeHtml(color)};color:${escapeHtml(color)}">${escapeHtml(ev.label)}</span>`
+    ? `<span class="ev-chip pname" style="border-color:${escapeHtml(color)};--pn:${escapeHtml(color)}">${escapeHtml(ev.label)}</span>`
     : '';
   document.getElementById('ev-card').innerHTML =
     `<button class="ev-close" type="button" aria-label="Close">✕</button>`
@@ -796,7 +796,7 @@ function personCardHtml(p, opts = {}) {
   // --pc drives the done check + strike color: completion wears YOUR color
   return `<div class="card person-card${editing ? ' is-editing' : ''}${mood}" data-person="${p.person.id}" style="--pc:${safeColor(p.person.color)}${near ? `;--near:${8 - near.days}` : ''}">`
     + `<div class="person-head">`
-    + `<span class="person-name" style="color:${safeColor(p.person.color)}">${escapeHtml(p.person.name)}</span>`
+    + `<span class="person-name pname" style="--pn:${safeColor(p.person.color)}">${escapeHtml(p.person.name)}</span>`
     + streak
     + weekStripHtml(p.week, wallet ? p.reward.outcomes7 : null)
     + `</div>`
@@ -1013,7 +1013,7 @@ function peopleAdminHtml(people, awayPeriods) {
         + `</div>`
       : '';
     return `<div class="padmin-row${p.active ? '' : ' inactive'}" data-padmin="${p.id}">`
-      + `<span class="padmin-name" style="color:${safeColor(p.color)}">${escapeHtml(p.name)}</span>`
+      + `<span class="padmin-name pname" style="--pn:${safeColor(p.color)}">${escapeHtml(p.name)}</span>`
       + (p.reminder_list_id ? listBadge(p) : '')
       + `<button class="padmin-btn" type="button" data-pedit="${p.id}">Edit</button>`
       + `<button class="padmin-btn" type="button" data-ptoggle="${p.id}">${p.active ? 'Deactivate' : 'Activate'}</button>`
@@ -1076,7 +1076,8 @@ function renderPeople(data, now = Date.now()) {
   const evening = settleChores(data, now);
   const host = document.getElementById('people');
   if (!data.people.length) {
-    host.innerHTML = `<div class="empty-hub">No people yet`
+    host.innerHTML = sectionHead('Chores', { overlay: 'chores', expandLabel: 'All chores' })
+      + `<div class="empty-hub">No people yet`
       + `<div class="empty-sub">tap All chores, then Edit to add your family</div></div>`;
     lastPeople = [];
     return;
@@ -2091,7 +2092,8 @@ function renderNow(now = Date.now()) {
   try {
     const html = nowHtml(nowItems({ hub: hubData, laundry: laundryData, fleet: fleetData,
       on: featureEnabled, today: todayISO(), hubStale: now - hubDataAt > NOW_HUB_STALE_MS,
-      fleetStale: fleetFails > 0 }, now));
+      fleetStale: fleetFails > 0,
+      down: document.body.dataset.conn === 'down' ? hubDataAt : null }, now));
     if (html === nowShown) return;
     nowShown = html;
     el.innerHTML = html;
@@ -2110,8 +2112,15 @@ function nowBeat() {
   if (document.body.dataset.conn === 'up') paintConnWord();
 }
 
+let nowRetrying = false;
 function nowGo(btn) {
   const go = btn.dataset.now;
+  if (go === 'offline') {   // a tap asks again, one at a time
+    if (nowRetrying) return;
+    nowRetrying = true;
+    poll().finally(() => { nowRetrying = false; });
+    return;
+  }
   if (go === 'event') { openEventDetail(btn.dataset.nowId); return; }
   if (go === 'chores') { openOverlay('chores'); return; }
   if (phoneLayoutActive()) setTab(go === 'laundry' ? 'laundry' : 'weather');
@@ -5106,6 +5115,11 @@ async function poll() {
     document.body.dataset.conn = 'down';
     document.getElementById('conn-word').textContent = 'offline';
     document.getElementById('conn-word').title = '';
+    if (hubData) nowBeat();   // says since when, in words readable across the room
+    else {
+      const people = document.getElementById('people');
+      if (people) people.innerHTML = '<div class="empty-hub hub-down" role="status">Can’t reach the hub. Trying again.</div>';
+    }
     renderHelpList();   // a never-answered hub turns "Loading" into "couldn't reach"
     return;
   }

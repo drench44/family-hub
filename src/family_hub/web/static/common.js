@@ -1892,7 +1892,7 @@ function walletPayCardHtml(k, today) {
   const sum = k.summary ? walletSummaryText(k.summary, today) : '';
   return `<button class="ev-close" type="button" aria-label="Close">✕</button>`
     + `<div class="ev-title">Pay ${escapeHtml(k.name)}</div>`
-    + `<div class="wpay-amt num" style="color:${safeColor(k.color)}">${formatCents(bal)}</div>`
+    + `<div class="wpay-amt num pname" style="--pn:${safeColor(k.color)}">${formatCents(bal)}</div>`
     + (sum ? `<div class="confirm-sub">${escapeHtml(sum)}</div>` : '')
     + `<div class="confirm-sub">${bal > 0
       ? 'Pay them yourself, then tap Paid. Their wallet goes back to $0 and the payout is kept in their history.'
@@ -2004,7 +2004,7 @@ const SETTING_TIPS = {
   'integ:rewards': 'Lets each finished house chore add money to a wallet on that person’s card. Nothing happens until a parent taps Turn on the wallet in the Chore wallet card.',
   'integ:todos': 'Shows the shared To-Do list. Off hides the card, and the list is kept.',
   'integ:year_review': 'Story pages about what the family got done this year. A button for it shows on the wall and phones from December 15 to January 2. It never opens by itself.',
-  'integ:right_now': 'One line at the top with what matters this minute, such as an event about to start, a finished load, or the chores and personal goals left in the evening. It is empty when nothing needs you.',
+  'integ:right_now': 'One line at the top with what matters this minute, such as an event about to start, a finished load, or the chores and personal goals left in the evening. If the hub stops answering, it says since when. It is empty when nothing needs you.',
   'integ:evening': 'After 5pm, finished chores and events fold into one line, chores still open come first, and tomorrow is highlighted once today is over. Off keeps the main page the same all day.',
   'integ:backups': 'Lets the hub save a copy of its data every hour. It only runs once a backup folder is set up, and the Backups card says what is wrong if it can’t.',
   'integ:google_calendar': 'Shows events from this hub’s Google calendars on the Calendar card. They update every five minutes.',
@@ -2192,7 +2192,7 @@ function walletPeopleHtml(people, today) {
     if (!earns && owed > 0) note = `Streak only now. The ${formatCents(owed)} earned before stays in the wallet until you tap Paid.`;
     else if (!earns && owed < 0) note = `Streak only now. The wallet still shows ${formatCents(owed)} from before.`;
     return `<div class="padmin-row rw-kid${earns ? '' : ' rw-streak-only'}">`
-    + `<span class="padmin-name" style="color:${safeColor(k.color)}">${escapeHtml(k.name)}</span>`
+    + `<span class="padmin-name pname" style="--pn:${safeColor(k.color)}">${escapeHtml(k.name)}</span>`
     + (money
       ? `<span class="rw-bal num">${formatCents(k.balance_cents)}</span>`
         + `<button class="padmin-btn" type="button" data-rw-pay="${k.id}"${k.balance_cents > 0 ? '' : ' disabled'}>Paid</button>`
@@ -3154,7 +3154,7 @@ function helpTopics(ctx) {
   topics.push({
     id: 'screen', title: 'How the screen behaves',
     paras: [
-      ...(on('right_now') ? ['The line at the top says what matters this minute: an event about to start, a finished load, a printer that needs a look, or the chores and personal goals left after 4pm. Tap one to go to it. When nothing needs you, it is not there.'] : []),
+      ...(on('right_now') ? ['The line at the top says what matters this minute: an event about to start, a finished load, a printer that needs a look, or the chores and personal goals left after 4pm. If the hub stops answering, it says since when. Tap one to go to it. When nothing needs you, it is not there.'] : []),
       ...(on('evening') ? ['After 5pm the main page turns to what is left. Finished chores and events fold into one line, and tomorrow is highlighted once today is over. Tap a folded line to open it.'] : []),
       ...dimHelpParas(c.dim),
       `If nobody taps for a while, the screen goes back to the main page on its own. That takes ${helpIdleWords()}. Each screen can turn this off under This screen, Auto-return.`,

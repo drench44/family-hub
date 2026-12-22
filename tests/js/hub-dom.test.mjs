@@ -2394,6 +2394,7 @@ test('renderPeople: the empty-people state points at All chores → Edit, not th
   // /admin.html the retirement removed.
   assert.match(html, /empty-hub/, 'the empty-people tile rendered');
   assert.match(html, /All chores/, 'directs the user to the All chores overlay');
+  assert.match(html, /<button[^>]*data-overlay="chores"/, 'and the button it names is there');
   assert.match(html, /Edit/, 'and to its Edit mode, where people are added');
   assert.ok(!html.includes('admin.html'), 'no reference to the retired admin page');
 });
@@ -14428,7 +14429,7 @@ function nowHub() {
   h.say = (src = {}, now = T) => h.sandbox.nowItems({ hub: { date: 'D', people: [], ...src.hub },
     laundry: { available: true, machines: src.machines || [] },
     fleet: { available: true, printer: src.printer }, on: src.on || (() => true), today: src.today || 'D',
-    hubStale: src.hubStale, fleetStale: src.fleetStale }, now)
+    hubStale: src.hubStale, fleetStale: src.fleetStale, down: src.down }, now)
     .map((i) => `${i.title} ${i.text}${i.tone ? ` [${i.tone}]` : ''}`);
   return Object.assign(h, { T, at, who, chores });
 }
@@ -14506,6 +14507,40 @@ test('right now: chores and personal goals left after 4pm, nobody who is away', 
   assert.equal(c([who('Ava', 0, 1)], T, { date: 'yesterday' }), undefined, 'an answer from yesterday');
   assert.equal(c([who('Ava', 0, 1)], T, { away_ok: false }), undefined, 'who is away is not known');
   assert.deepEqual([...say({ hub: { people: [who('Ava', 0, 1)] }, hubStale: true })], [], 'an old answer');
+});
+
+test('right now: offline says since when, ahead of everything', () => {
+  const { say, T, who } = nowHub();
+  const src = { hub: { people: [who('Ava', 0, 1)] }, printer: { online: true, state: 'FAILED' } };
+  assert.deepEqual([...say({ ...src, down: T - 3 * 3600e3 - 2 * 60e3 })].slice(0, 2), ['Offline since 1:58pm [crit]', 'Printer needs a look [crit]']);
+  assert.equal(say({ down: T - 20 * 3600e3 })[0], 'Offline since Mon 9:00pm [crit]', 'yesterday names the day');
+  assert.equal(say({ down: T - 8 * 86400e3 })[0], 'Offline since Dec 14 5:00pm [crit]', 'last week is not this Monday');
+  assert.doesNotMatch([...say({ ...src, down: null })].join(), /Offline/);
+  assert.doesNotMatch([...say({ hub: { people: [who('Ava', 2, 0)] }, down: T - 60e3 })].join(), /Chores/, 'chores may have changed since');
+});
+
+test('offline: a lost hub puts the time in the top line, and a first load says so in words', async () => {
+  const h = nowHub(), run = (code) => vm.runInContext(code, h.sandbox);
+  const el = h.document.createElement('div'); el.id = 'now'; el.hidden = true; h.document.body.appendChild(el);
+  h.sandbox.fetch = async () => { throw new Error('offline'); };
+  run('hubData = null');
+  await run('poll()');
+  assert.match(h.document.getElementById('people').innerHTML, /Can’t reach the hub\. Trying again\./);
+  run('hubDataAt = new Date(2026, 0, 5, 13, 58).getTime(); hubData = { date: "x", people: [] }');
+  h.document.getElementById('people').innerHTML = 'chores';
+  await run('poll()');
+  assert.equal(el.hidden, false);
+  assert.match(el.innerHTML, /data-now="offline".*since Jan 5 1:58pm/, 'the last answer, not the failure');
+  assert.equal(h.document.getElementById('people').innerHTML, 'chores', 'the last known chores stay up');
+  let asked = 0, fail;
+  h.sandbox.fetch = () => { asked++; return new Promise((_, no) => { fail = no; }); };
+  const tap = () => h.fire('click', { target: { closest: (s) => (s === '[data-now]' ? { dataset: { now: 'offline' } } : null) } });
+  tap(); tap();
+  assert.equal(asked, 1, 'a tap asks again, once at a time');
+  fail(new Error('offline'));
+  await new Promise((r) => setTimeout(r, 5));
+  tap();
+  assert.equal(asked, 2);
 });
 
 test('right now: trouble first, three at most, and a switched-off source is silent', () => {
