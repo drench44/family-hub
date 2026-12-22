@@ -242,6 +242,17 @@ and a one-shot confetti celebration when someone clears their day.
 </details>
 
 <details>
+<summary><b>Right now line</b>: what matters this minute, readable from the doorway</summary>
+
+one line at the top of the wall, and above the chores on a phone. It names an
+event about to start, a load that is done, a washer or printer that needs a
+look, and the chores still open after 4pm. Three things at most, the most
+pressing first, and a tap goes to it. When nothing needs you the line is not
+there. Its switch is in Settings.
+
+</details>
+
+<details>
 <summary><b>Year in review</b>: the family's year in a few pages, every December</summary>
 
 from December 15 to January 2 a button on the wall and on phones opens story

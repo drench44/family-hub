@@ -3251,3 +3251,24 @@ def test_the_printer_line_wraps_instead_of_losing_its_end():
     line = _css_rule(".pr-line")
     assert "nowrap" not in line and "ellipsis" not in line, "the time left was cut off"
     assert "font-size: 12px" in _css_rule(".g-num.wide"), "100% touches its ring at 14px"
+
+
+def test_right_now_line_static_guards():
+    index = (STATIC / "index.html").read_text()
+    assert index.index("common.js?v=") < index.index("now.js?v=") < index.index("hub.js?v=")
+    assert re.search(r'<div class="now" id="now" role="group" aria-label="Right now" hidden>', index)
+    # off or empty, it is gone and the clock keeps its place at the right
+    assert ".now[hidden], body.integ-off-right_now .now { display: none; }" in CSS
+    assert "body.integ-off-right_now .now + .spacer { display: block; }" in CSS
+    assert "min-height: 44px" in _css_rule(".now-item")
+    # a phone shows it on the Chores tab only, two entries at most
+    phone = CSS[CSS.index(".now-crit .now-text"):CSS.index(".year-review {")]
+    assert re.search(r'\.now-item:nth-child\(n\+3\),\s*:root:not\(\[data-layout="desktop"\]\) '
+                     r'body:not\(\[data-tab="chores"\]\) \.now \{ display: none; \}', phone)
+    assert ".topbar .wordmark { flex: 1000 1 0; max-width: max-content; }" in phone, "the gear drops a row"
+    # only a long event title may shrink, and Thanksgiving's wheat makes room
+    assert '.now-item:not([data-now="event"]) { flex-shrink: 0; }' in CSS
+    assert re.search(r'body:not\(\.integ-off-right_now\) \.topbar:has\(> \.now:not\(\[hidden\]\)\)::after '
+                     r'\{ display: none; \}', CSS)
+    # it counts down between polls
+    assert "setInterval(nowBeat, 30000)" in HUB and "renderStep('renderNow'" in HUB

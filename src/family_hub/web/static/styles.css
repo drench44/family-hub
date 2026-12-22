@@ -1366,6 +1366,41 @@ body.integ-off-year_review .yr-pill, body.integ-off-year_review .yr-row { displa
   :root:not([data-layout="desktop"]) .yr-pill { display: none; }
   :root:not([data-layout="desktop"]) body:not(.integ-off-year_review) .yr-row { display: flex; }
 }
+/* The "right now" line: sits in the header's empty middle on the wall, so it
+   costs no height. On a phone it is its own row above the chores, two at most. */
+.now { flex: 1; min-width: 0; display: flex; justify-content: center; gap: 10px; margin: -12px 0; }
+.now[hidden], body.integ-off-right_now .now { display: none; }
+.now:not([hidden]) + .spacer { display: none; }
+body.integ-off-right_now .now + .spacer { display: block; }
+.now-item {
+  display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 0 16px;
+  border: 1px solid var(--edge); border-radius: 999px; background: var(--surface); color: var(--ink);
+  font-size: 18px; white-space: nowrap; overflow: hidden; cursor: pointer;
+}
+/* a long event title gives way; "Washer is done" beside it never does */
+.now-item:not([data-now="event"]) { flex-shrink: 0; }
+.now-item b { font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.now-text { color: var(--dim); flex: none; }
+.now-warn { border-color: var(--warn); }
+.now-good { border-color: var(--good); }
+.now-crit { border-color: var(--crit); }
+.now-warn .now-text { color: var(--warn); }
+.now-good .now-text { color: var(--good); }
+.now-crit .now-text { color: var(--crit); }
+.now-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 1000px) {
+  /* the line is a second row. A wrapping row breaks before it shrinks, so the
+     wordmark starts from nothing and grows to its own width: the gear stays up
+     on the first row even at 360px with "offline" showing. */
+  :root:not([data-layout="desktop"]) .topbar { flex-wrap: wrap; }
+  :root:not([data-layout="desktop"]) .topbar .wordmark { flex: 1000 1 0; max-width: max-content; }
+  :root:not([data-layout="desktop"]) .now { order: 9; flex: 0 0 100%; margin: 0; flex-direction: column; gap: 6px; }
+  :root:not([data-layout="desktop"]) .now + .spacer { display: block; }
+  :root:not([data-layout="desktop"]) .now-item { font-size: 16px; border-radius: 14px; }
+  :root:not([data-layout="desktop"]) .now-text { margin-left: auto; }
+  :root:not([data-layout="desktop"]) .now-item:nth-child(n+3),
+  :root:not([data-layout="desktop"]) body:not([data-tab="chores"]) .now { display: none; }
+}
 /* its own night sky in every theme, like the streak celebration */
 .year-review {
   position: fixed; inset: 0; z-index: 105; overflow: hidden; cursor: pointer;
@@ -4539,6 +4574,9 @@ body.integ-off-todos .todo-slot { display: none; }
 }
 :where(:root[data-look^="thanksgiving-"]) .topbar::before { transform: translateX(-100%) scaleX(-1); }
 :where(:root[data-look^="thanksgiving-"]) .topbar::after { transform: translateX(-4px); }
+/* that middle is where the "right now" line goes: the wheat makes room */
+:root[data-look^="thanksgiving-"] body:not(.integ-off-right_now) .topbar:has(> .now:not([hidden]))::before,
+:root[data-look^="thanksgiving-"] body:not(.integ-off-right_now) .topbar:has(> .now:not([hidden]))::after { display: none; }
 @media (max-width: 1000px) {
   :root:not([data-layout="desktop"])[data-look^="thanksgiving-"] .topbar::before,
   :root:not([data-layout="desktop"])[data-look^="thanksgiving-"] .topbar::after { display: none; }
