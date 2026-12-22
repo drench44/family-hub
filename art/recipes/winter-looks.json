@@ -47,6 +47,25 @@
    "output": "winter-sunrise-peaks",
    "seed": 5032,
    "prompt": "Snowy mountain peaks catching the first golden pink light of sunrise, a valley of frosted trees below filled with low mist, long soft blue shadows on the snow. Peaceful midwinter after the holidays, no Christmas decorations, crisp clean air, natural photographic light, deep blues and soft whites with a little warm light, quietly magical, cinematic photograph, rich real detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no letters, no logos."
+  },
+  {
+   "output": "winter-bluebird-morning",
+   "candidate": "winter-bluebird-morning-b",
+   "seed": 12202,
+   "prompt": "A bright clear winter morning after fresh snowfall, sunlit snow covered fir trees along the left and right edges, a small red cardinal perched on a snowy fence rail in the lower center of the frame, sparkling untouched snow in the foreground, vivid deep blue sky across the top with a low golden sun flare in the upper left corner. Peaceful midwinter after the holidays, no Christmas decorations, crisp clean air, natural photographic light, bright whites and deep blue with a little warm light, quietly magical, cinematic photograph, rich real detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no letters, no logos."
+  },
+  {
+   "output": "winter-frosted-window",
+   "candidate": "winter-frosted-window-c",
+   "seed": 12303,
+   "prompt": "A cozy kitchen windowsill on a winter evening seen from inside, a steaming mug, a small potted evergreen and a lit candle along the lower center of the frame, delicate frost ferns growing across the glass, blue dusk and softly falling snow outside, warm lamp glow at the left edge and a knitted blanket at the right edge. Peaceful midwinter after the holidays, no Christmas decorations, deep blues and soft whites with warm amber light, quietly magical, cinematic photograph, shallow depth of field, rich real detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no letters, no logos.",
+   "touch_up": "a red speck at the top edge painted out with the glass below it"
+  },
+  {
+   "output": "winter-pond-sunset",
+   "candidate": "winter-pond-sunset-b",
+   "seed": 12402,
+   "prompt": "A frozen pond at sunset, clear ice with white cracks and a dusting of snow filling the lower center of the frame and reflecting pink and orange light, snow covered reeds and bare birch trees along the left and right edges, a band of glowing rose and gold sky across the top fading to deep blue. Peaceful midwinter after the holidays, no Christmas decorations, crisp clean air, natural photographic light, deep blues and soft whites with warm sunset light, quietly magical, cinematic photograph, rich real detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no letters, no logos."
   }
  ]
 }

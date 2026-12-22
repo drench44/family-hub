@@ -55,6 +55,12 @@
    "candidate": "newyear-city-b",
    "seed": 4062,
    "prompt": "A glittering city skyline across a wide river at midnight, enormous gold, blue and white fireworks filling the sky, thousands of lit windows, bridge strung with lights, colors shimmering on the water. Magical New Year's Eve atmosphere, joyful and elegant, midnight blue, warm gold and champagne colors with a little silver, sparkling light, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no numbers, no letters, no logos."
+  },
+  {
+   "output": "newyear-party-table",
+   "candidate": "newyear-party-table-b",
+   "seed": 12102,
+   "prompt": "A festive table at night seen from a low angle, gold and silver party hats, noisemakers, curled ribbon, scattered metallic confetti and two lit sparklers standing in a glass, arranged along the lower center of the frame. A large window behind showing blurred city lights and distant gold fireworks across the top of the frame, warm white string lights at the left and right edges. Elegant New Year's Eve celebration, midnight blue, champagne gold and silver, sparkling and joyful, cinematic photograph, shallow depth of field, rich detail, wide 16:9 landscape, soft dark background in the middle, no people, no text, no letters, no numbers, no logos."
   }
  ]
 }
