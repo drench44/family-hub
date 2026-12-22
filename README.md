@@ -253,6 +253,16 @@ there. Its switch is in Settings.
 </details>
 
 <details>
+<summary><b>Evening view</b>: after 5pm, the wall turns to what is left and what is next</summary>
+
+finished chores and events fold into one line, chores still open move to the
+top of each card, and tomorrow takes the highlight once today is over. A tap
+opens a folded line, and a chore just ticked stays put for a moment so the next
+tap lands right. Every card keeps its place. Its switch is in Settings.
+
+</details>
+
+<details>
 <summary><b>Year in review</b>: the family's year in a few pages, every December</summary>
 
 from December 15 to January 2 a button on the wall and on phones opens story
