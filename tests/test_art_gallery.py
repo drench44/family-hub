@@ -2,9 +2,13 @@
 
 The geometry is what made the first previews look wrong: a tall page squeezed
 into a wide screen. These pin the rules that fixed it."""
+import datetime
 import importlib.util
+import io
 import json
 import pathlib
+import re
+from types import SimpleNamespace
 
 import pytest
 from PIL import Image
@@ -70,13 +74,6 @@ def test_glow_brightens_the_screen_only():
     assert out.getpixel((900, 730)) == (200, 200, 200)
 
 
-def test_a_light_theme_never_sits_on_a_white_scene_where_it_does_not_read_as_a_screen():
-    cfg = json.loads((ART / "gallery.json").read_text())
-    for s in cfg["shots"]:
-        if s["theme"] in ("light", "soft"):
-            assert s["scene"] != "wall-mount-b", s
-
-
 def test_a_sheet_lays_shots_in_a_grid_with_even_gaps():
     a = Image.new("RGB", (100, 60), (255, 0, 0))
     b = Image.new("RGB", (100, 60), (0, 255, 0))
@@ -110,7 +107,6 @@ def test_the_phone_frame_keeps_the_screenshot_and_has_clear_corners():
 
 @pytest.mark.parametrize("utc_hour", range(24))
 def test_screenshots_run_in_a_zone_where_it_is_daytime_now_so_the_night_dimming_never_shows(utc_hour):
-    import datetime
     from zoneinfo import ZoneInfo
     hour = json.loads((ART / "gallery.json").read_text())["hour"]
     now = datetime.datetime(2026, 11, 27, utc_hour, 17, tzinfo=datetime.timezone.utc)
@@ -178,3 +174,241 @@ def test_the_readme_shows_every_gallery_picture_and_each_file_exists():
         assert f"docs/gallery/{s['name']}.jpg" in readme, s["name"]
         assert (ROOT / "docs/gallery" / f"{s['name']}.jpg").exists(), s["name"]
         assert (ROOT / "docs/gallery" / f"{s['name']}-thumb.jpg").exists(), s["name"]
+
+
+CFG = json.loads((ART / "gallery.json").read_text())
+TILE = {"available": True, "temp": 74.8, "low": 59, "high": 81, "spark": [59.0, 70.0, 74.8, 81.0], "spark_now": 2,
+        "conditions": "Clear & sunny", "feels": 78, "feels_desc": "Warm", "humidity": 57, "dew_point": 58.5,
+        "forecast": [{"day": "Mon", "hi": 81, "lo": 59, "cond": "Clear & sunny"}, {"day": "Tue", "hi": 84, "lo": 62, "cond": "Partly cloudy"}]}
+
+
+def test_every_picture_has_a_day_that_fits_its_look():
+    # "State fair" at 81 degrees sat on the Christmas picture
+    for s in CFG["shots"] + CFG["seasons"]["shots"] + [CFG["far"]]:
+        assert s.get("day", "everyday") in CFG["days"], s
+        if s["look"]:
+            assert s["day"] == s["look"].split("-")[0], s
+            assert f'id: "{s["look"]}"' in (ROOT / "src/family_hub/web/static/theme.js").read_text(), s
+    assert set(CFG["lead"]["shots"]) <= {s["name"] for s in CFG["shots"]}
+
+
+def test_a_day_moves_dates_by_whole_days_and_leaves_clock_times():
+    today = datetime.date(2026, 12, 22)
+    assert mg.day_offset({"date": "2026-10-29"}, today) == -54
+    text = '{"date": "2026-12-22", "at": "2026-12-22T14:30:00", "done": "2026-12-22T22:31:17.03+00:00", "end": "2027-01-05", "tel": "2026-12-2299"}'
+    assert mg.shift_days(text, -54) == ('{"date": "2026-10-29", "at": "2026-10-29T14:30:00", "done": "2026-10-29T22:31:17.03+00:00", '
+                                        '"end": "2026-11-12", "tel": "2026-12-2299"}')
+
+
+@pytest.mark.parametrize("name", sorted(CFG["days"]))
+def test_each_days_events_and_weather_have_the_shape_the_page_reads(name):
+    day = CFG["days"][name]
+    date = datetime.date.fromisoformat(day["date"])
+    evs = mg.day_events(day, date, {"id": "x", "color": "#fff", "title": "old", "start_ts": "", "end_ts": "", "all_day": 0})
+    assert len(evs) == len(day["events"]) and len({e["id"] for e in evs}) == len(evs)
+    assert evs == sorted(evs, key=lambda e: e["start_ts"])
+    for e in evs:
+        assert e["color"] == "#fff" and e["title"] != "old"
+        assert e["start_ts"] < e["end_ts"] and ("T" in e["start_ts"]) == (not e["all_day"]), e
+    w = mg.day_weather(day, date, TILE)
+    assert w["low"] <= w["temp"] <= w["high"] and w["spark"][2] == w["temp"]
+    assert w["low"] == min(w["spark"]) and w["high"] == max(w["spark"])
+    assert w["forecast"][0]["hi"] == w["high"] and w["forecast"][0]["day"] == date.strftime("%a")
+    assert w["dew_point"] < w["temp"]
+    assert w["forecast"][1]["day"] == (date + datetime.timedelta(days=1)).strftime("%a")
+    if day.get("weather"):
+        assert w["forecast"][0]["cond"] == w["conditions"] == day["weather"]["conditions"]
+        assert w["feels_desc"] in ("Cold", "Cool")
+    if name == "everyday":
+        assert w["dew_point"] == TILE["dew_point"]
+    else:
+        assert w["high"] < 60 and w["dew_point"] < 50
+
+
+def test_the_lead_picture_holds_each_kitchen_and_loops_back_to_the_first():
+    pics = [Image.new("RGB", (4, 4), c) for c in ((0, 0, 0), (120, 0, 0))]
+    frames, ms = mg.lead_frames(pics, 3000, 90, 2)
+    assert ms == [3000, 90, 90, 3000, 90, 90]
+    reds = [f.getpixel((0, 0))[0] for f in frames]
+    assert reds == pytest.approx([0, 40, 80, 120, 80, 40], abs=1)   # PIL rounds down
+
+
+def test_the_lead_picture_moves_and_the_readme_shows_a_still_one_to_those_who_ask():
+    with Image.open(ROOT / "docs/kitchen.webp") as im:
+        assert im.n_frames == len(CFG["lead"]["shots"]) * (1 + CFG["lead"]["fade_steps"])
+    assert (ROOT / "docs/kitchen.webp").stat().st_size < 5_000_000
+    readme = (ROOT / "README.md").read_text()
+    if not readme.startswith("# family-hub\n"):
+        pytest.skip("not the engine's README (a staged deploy tree)")
+    still = f'<source media="(prefers-reduced-motion: reduce)" srcset="docs/gallery/{CFG["lead"]["shots"][0]}.jpg">'
+    assert still in readme and '<img src="docs/kitchen.webp"' in readme
+
+
+def test_an_event_starts_and_ends_when_it_says():
+    day = {"events": [[2, "Trip", 3], [1, "Lesson", "11:30", "12:15"]]}
+    a, b = mg.day_events(day, datetime.date(2026, 12, 30), {"id": "x"})
+    assert (a["title"], a["start_ts"], a["end_ts"], a["all_day"]) == ("Lesson", "2026-12-31T11:30:00", "2026-12-31T12:15:00", 0)
+    assert (b["title"], b["start_ts"], b["end_ts"], b["all_day"]) == ("Trip", "2027-01-01", "2027-01-04", 1)
+
+
+class Page:
+    """Enough of a Playwright context to run set_day's replies."""
+    def __init__(self):
+        self.script, self.reply, self.on_event = "", None, {}
+
+    def add_init_script(self, s):
+        self.script += s
+
+    def route(self, _pattern, reply):
+        self.reply = reply
+
+    def on(self, event, f):
+        self.on_event[event] = f
+
+    def ask(self, path, body, status=200):
+        """What the page gets back for `path`: its JSON, or None when refused."""
+        got = {}
+
+        class Route:
+            request = type("Q", (), {"url": f"http://127.0.0.1:1{path}?x=1"})
+
+            def abort(self):
+                got["body"] = "null"
+
+            def fetch(self):
+                return type("R", (), {"ok": status < 400, "status": status, "text": lambda s: json.dumps(body)})()
+
+            def fulfill(self, response, body=None):
+                got["body"] = body or response.text()
+        self.reply(Route())
+        self.on_event["response"](SimpleNamespace(status=status, url=path))
+        return json.loads(got["body"])
+
+
+def test_the_page_is_fed_the_day_and_a_shot_with_anything_missing_is_refused():
+    demo = importlib.import_module("family_hub.demo")
+    app = (ROOT / "src/family_hub/app.py").read_text()
+    day, today = CFG["days"]["christmas"], datetime.datetime.now(datetime.timezone.utc).date()
+    page = Page()
+    check = mg.set_day(page, day, "Etc/GMT")
+    off = (datetime.date(2026, 12, 22) - today).days
+    assert f"o = {off * 86400000};" in page.script and "D.now() + o" in page.script
+    with pytest.raises(SystemExit, match="never asked for"):
+        check()
+    hub = page.ask("/api/hub", {"date": today.isoformat(), "calendar": {"events": [{"id": "a", "title": "State fair"}]}})
+    assert hub["date"] == "2026-12-22" and "Christmas Day" in [e["title"] for e in hub["calendar"]["events"]]
+    assert "State fair" not in [e["title"] for e in hub["calendar"]["events"]]
+    assert page.ask("/api/tiles/weather", demo.demo_weather())["temp"] == day["weather"]["temp"]
+    rooms = {r["name"]: r["temp_f"] for r in page.ask("/api/tiles/climate", demo.demo_climate())["rooms"]}
+    assert rooms["Garage"] == day["rooms"]["Garage"] and rooms["Upstairs"] == 75.0
+    assert page.ask("/api/laundry/stream", {}) is None
+    check()
+    for path in ("/api/hub", "/api/tiles/weather", "/api/tiles/climate", "/api/laundry/stream"):
+        assert f'"{path}"' in app, path
+    page.ask("/api/tiles/laundry", {}, status=500)
+    with pytest.raises(SystemExit, match="500"):
+        check()
+
+
+def test_every_room_a_day_names_is_a_demo_room():
+    rooms = {r["name"] for r in importlib.import_module("family_hub.demo").demo_climate()["rooms"]}
+    for name, day in CFG["days"].items():
+        assert set(day.get("rooms", {})) <= rooms, name
+
+
+def test_the_lead_picture_is_saved_moving(tmp_path):
+    for n, c in (("a", (0, 0, 0)), ("b", (200, 0, 0))):
+        Image.new("RGB", (64, 36), c).save(tmp_path / f"{n}.jpg")
+    out = tmp_path / "k.webp"
+    mg.save_lead({"shots": ["a", "b"], "width": 32, "hold_ms": 500, "fade_ms": 50, "fade_steps": 2, "quality": 70}, tmp_path, out)
+    with Image.open(out) as im:
+        assert im.size == (32, 18) and im.n_frames == 6 and im.info["loop"] == 0
+
+
+def test_a_misspelled_picture_name_is_refused(monkeypatch):
+    monkeypatch.setattr("sys.argv", ["make_gallery.py", "--only", "chrismas"])
+    with pytest.raises(SystemExit, match="chrismas"):
+        mg.main()
+
+
+def test_the_look_is_not_set_on_the_blank_tab_where_storage_throws():
+    # a new tab runs the script on about:blank first; the error there refused every picture
+    s = mg.prefs_script("dark", None)
+    assert s.startswith('if (location.protocol !== "about:") {') and s.endswith("}")
+    assert s.index("about:") < s.index("localStorage.clear()") < s.index("localStorage.setItem")
+
+
+@pytest.mark.parametrize("event, what", [
+    ("response", SimpleNamespace(status=404, url="http://h/static/seasons/fall.webp")),
+    ("requestfailed", SimpleNamespace(failure="net::ERR", url="http://h/static/demo-cams/driveway.webp")),
+    ("weberror", SimpleNamespace(error="boom")),
+    ("console", SimpleNamespace(type="error", text="card failed", location={"url": "http://h/static/hub.js"})),
+])
+def test_anything_that_fails_on_the_page_is_noted(event, what):
+    page = Page()
+    bad = mg.watch(page)
+    page.on_event[event](what)
+    assert len(bad) == 1
+
+
+def test_what_is_meant_to_happen_is_not_noted():
+    page = Page()
+    bad = mg.watch(page)
+    stream = "http://h/api/laundry/stream"
+    page.on_event["response"](SimpleNamespace(status=200, url="http://h/"))
+    page.on_event["requestfailed"](SimpleNamespace(failure="net::ERR_FAILED", url=stream))
+    page.on_event["console"](SimpleNamespace(type="error", text="Failed to load resource", location={"url": stream}))
+    page.on_event["console"](SimpleNamespace(type="warning", text="hm", location={}))
+    assert bad == []
+
+
+def test_a_shot_is_kept_only_when_the_check_passes_and_the_page_still_shows_it():
+    png = io.BytesIO()
+    Image.new("RGB", (4, 3)).save(png, "PNG")
+    order = []
+    ctx = SimpleNamespace(close=lambda: order.append("close"))
+
+    def page(up):
+        return SimpleNamespace(screenshot=lambda full_page: order.append("shot") or png.getvalue(), evaluate=lambda js: up)
+    assert mg.shoot(ctx, page(True), lambda: order.append("check")).size == (4, 3)
+    assert order == ["shot", "check", "close"]
+    with pytest.raises(SystemExit):
+        mg.shoot(ctx, page(False), lambda: None)
+
+    def fails():
+        raise SystemExit("bad")
+    with pytest.raises(SystemExit, match="bad"):
+        mg.shoot(ctx, page(True), fails)
+
+
+def test_every_capture_goes_through_the_check():
+    src = (ART / "make_gallery.py").read_text()
+    assert src.count(".screenshot(") == 1
+    bodies = re.findall(r"^def (capture\w*)\(.*?(?=^def )", src, re.M | re.S)
+    assert len(bodies) == 5
+    for name in bodies:
+        body = re.search(rf"^def {name}\(.*?(?=^def )", src, re.M | re.S).group(0)
+        assert "return shoot(ctx, page, check" in body, name
+        assert "check = set_day(" in body or "bad = watch(ctx)" in body, name
+
+
+def test_the_moving_picture_is_redone_with_a_kitchen_it_is_made_of():
+    assert mg.picked(["christmas"], CFG) == ["christmas", "lead"]
+    assert mg.picked(["far"], CFG) == ["far"]
+    assert mg.picked(None, CFG) == []
+
+
+@pytest.mark.parametrize("size", [(400, 100), (100, 400), (320, 180)])
+def test_a_camera_still_is_cut_not_squeezed(tmp_path, size):
+    spec = importlib.util.spec_from_file_location("finish_cameras", ART / "finish_cameras.py")
+    fc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fc)
+    im = Image.new("RGB", size, (0, 0, 0))
+    cx, cy = size[0] // 2, size[1] // 2
+    im.paste((255, 255, 255), (cx - 10, cy - 10, cx + 10, cy + 10))   # a square stays a square
+    im.save(tmp_path / "a.png")
+    fc.finish(tmp_path / "a.png", tmp_path / "a.webp")
+    with Image.open(tmp_path / "a.webp") as out:
+        assert out.size == (1280, 720)
+        l, t, r, b = out.convert("L").point(lambda v: 255 * (v > 128)).getbbox()
+    assert abs((r - l) - (b - t)) <= 12

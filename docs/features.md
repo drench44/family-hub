@@ -172,7 +172,7 @@ are, and one tap still checks one off. A tap anywhere else brings the full page
 back. Off until you turn it on, for each screen, under **Settings**, **Screen**.
 Phones never use it.
 
-![The far view: chores on the left, a big clock, next event, weather and laundry, and two large cameras](far.jpg)
+![The far view: chores on the left, a big clock, next event, weather and laundry, and two large cameras, in a Christmas look](far.jpg)
 
 ## Seasonal looks
 

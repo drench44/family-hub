@@ -3,7 +3,7 @@
     python art/find_screen.py art/kitchen/<scene>.jpg [x0,y0,x1,y1]
 
 The optional box (scene pixels) is a rough frame around the screen, for a
-scene whose wall is close to the screen's color; evening-b needs
+scene whose wall is close to the screen's color; an early one needed
 1120,390,2330,1170.
 
 The scenes are made with a flat, even charcoal screen (see art/README.md), so
@@ -26,7 +26,7 @@ KITCHEN = pathlib.Path(__file__).resolve().parent / "kitchen"
 
 def corners(path, near=None):
     """`near` (x0, y0, x1, y1): a rough box around the screen, for a scene whose
-    walls are close to the screen's color (evening-b needed one)."""
+    walls are close to the screen's color (an early one needed it)."""
     im = np.asarray(Image.open(path).convert("RGB")).astype(float)
     lum = im.mean(axis=2)
     if near:

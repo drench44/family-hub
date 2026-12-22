@@ -1,28 +1,81 @@
 {
- "about": "The README gallery: each shot is the demo in one look, pasted onto the screen of one kitchen scene. art/make_gallery.py reads this. Scenes and their screen corners live in art/kitchen/. A light theme goes on a scene with a dark frame (counter-a): on the white wall-mount it did not read as a screen. glow brightens the dark themes; a shot can set its own (light washes out, so 1.0).",
+ "about": "The README gallery: each shot is the demo in one look, pasted onto the screen of one kitchen scene. art/make_gallery.py reads this. Scenes and their screen corners live in art/kitchen/. glow brightens the dark themes; a shot can set its own (light washes out, so 1.0). day names an entry in days: the date the page believes it is, with a calendar and weather that fit it (everyday when a shot names none).",
  "zoom": 0.5,
- "hour": 13,
+ "hour": 16,
  "glow": 1.18,
  "out_width": 1600,
  "thumb_width": 480,
  "page_width": 1920,
  "shots": [
-  {"name": "dark", "label": "Blue", "scene": "wall-mount-b", "theme": "dark", "look": null},
-  {"name": "light", "label": "Light", "scene": "counter-a", "theme": "light", "look": null, "glow": 1.0},
-  {"name": "christmas", "label": "Christmas", "scene": "evening-b", "theme": "dark", "look": "christmas-santa-moon"},
-  {"name": "newyear", "label": "New Year's", "scene": "evening-b", "theme": "dark", "look": "newyear-mountain-village"},
-  {"name": "winter", "label": "Winter", "scene": "evening-b", "theme": "dark", "look": "winter-northern-lights"},
-  {"name": "halloween", "label": "Halloween", "scene": "evening-b", "theme": "dark", "look": "halloween-moonrise"},
-  {"name": "thanksgiving", "label": "Thanksgiving", "scene": "wall-mount-b", "theme": "grey", "look": "thanksgiving-golden-hour"}
+  {"name": "dark", "label": "Blue", "scene": "everyday-b", "theme": "dark", "look": null},
+  {"name": "light", "label": "Light", "scene": "everyday-a", "theme": "light", "look": null, "glow": 1.0},
+  {"name": "christmas", "label": "Christmas", "scene": "christmas", "theme": "dark", "look": "christmas-santa-moon", "day": "christmas"},
+  {"name": "newyear", "label": "New Year's", "scene": "newyear", "theme": "dark", "look": "newyear-mountain-village", "day": "newyear"},
+  {"name": "winter", "label": "Winter", "scene": "winter", "theme": "dark", "look": "winter-northern-lights", "day": "winter"},
+  {"name": "halloween", "label": "Halloween", "scene": "halloween", "theme": "dark", "look": "halloween-moonrise", "day": "halloween"},
+  {"name": "thanksgiving", "label": "Thanksgiving", "scene": "thanksgiving", "theme": "grey", "look": "thanksgiving-golden-hour", "day": "thanksgiving"}
  ],
+ "days_about": "weather and rooms change only what they name; the rest stays as the demo has it. An event is days from that date, a title, then a start and end time or how many days it lasts. The camera pictures have a green lawn, so no day snows. The year is pinned: Thanksgiving moves.",
+ "days": {
+  "everyday": {"date": "2026-06-16", "events": [
+   [0, "Eye appointment", "11:30", "12:15"],
+   [0, "Soccer practice", "16:30", "17:30"],
+   [1, "Aunt Jo's birthday", 1],
+   [2, "State fair", 6],
+   [3, "Grandma visiting", 3],
+   [3, "Guitar lesson", "11:30", "12:15"]]},
+  "halloween": {"date": "2026-10-29", "weather": {"temp": 54, "low": 43, "high": 58, "conditions": "Partly cloudy", "feels": 50, "uv": 2, "uv_desc": "Low", "humidity": 71, "sunrise": "07:44", "sunset": "18:05"}, "rooms": {"Garage": 66, "Crawl Space": 65}, "events": [
+   [0, "Pick up pumpkins", "11:00", "12:00"],
+   [0, "Soccer practice", "16:30", "17:30"],
+   [1, "School costume parade", "13:30", "14:30"],
+   [2, "Halloween", 1],
+   [2, "Trick or treating", "18:00", "20:00"],
+   [3, "Grandma visiting", 2]]},
+  "thanksgiving": {"date": "2026-11-24", "weather": {"temp": 49, "low": 38, "high": 52, "conditions": "Mostly sunny", "feels": 46, "uv": 1, "uv_desc": "Low", "humidity": 74, "sunrise": "07:20", "sunset": "16:32"}, "rooms": {"Garage": 66, "Crawl Space": 65}, "events": [
+   [0, "Grocery run", "10:30", "11:30"],
+   [0, "Pick up the turkey", "16:00", "16:30"],
+   [1, "Grandma visiting", 4],
+   [1, "Bake pies", "15:00", "17:00"],
+   [2, "Thanksgiving", 1],
+   [2, "Dinner at our house", "15:00", "19:00"],
+   [3, "Put up the lights", "11:00", "13:00"]]},
+  "christmas": {"date": "2026-12-22", "weather": {"temp": 44, "low": 36, "high": 47, "conditions": "Partly cloudy", "feels": 41, "uv": 1, "uv_desc": "Low", "humidity": 82, "sunrise": "07:47", "sunset": "16:30"}, "rooms": {"Garage": 66, "Crawl Space": 65}, "events": [
+   [0, "Mail the last cards", "10:30", "11:00"],
+   [0, "Bake cookies", "15:30", "17:00"],
+   [1, "Grandma visiting", 4],
+   [1, "School winter concert", "18:30", "19:30"],
+   [2, "Christmas Eve dinner", "17:00", "20:00"],
+   [3, "Christmas Day", 1],
+   [3, "Presents and pancakes", "08:00", "10:00"]]},
+  "newyear": {"date": "2026-12-31", "weather": {"temp": 41, "low": 34, "high": 44, "conditions": "Mostly sunny", "feels": 38, "uv": 1, "uv_desc": "Low", "humidity": 78, "sunrise": "07:50", "sunset": "16:36"}, "rooms": {"Garage": 66, "Crawl Space": 65}, "events": [
+   [0, "Return a sweater", "11:00", "11:30"],
+   [0, "New Year's Eve party", "19:00", "23:59"],
+   [1, "New Year's Day", 1],
+   [1, "Pancake brunch", "10:00", "11:30"],
+   [2, "Grandma visiting", 2],
+   [3, "Take down the tree", "13:00", "14:00"]]},
+  "winter": {"date": "2026-01-20", "weather": {"temp": 39, "low": 31, "high": 42, "conditions": "Partly cloudy", "feels": 34, "uv": 1, "uv_desc": "Low", "humidity": 80, "sunrise": "07:42", "sunset": "17:00"}, "rooms": {"Garage": 66, "Crawl Space": 65}, "events": [
+   [0, "Eye appointment", "11:30", "12:15"],
+   [0, "Swim lesson", "16:30", "17:15"],
+   [1, "Library books due", 1],
+   [2, "Ski trip", 3],
+   [3, "Guitar lesson", "11:30", "12:15"],
+   [5, "Grandma visiting", 3]]}
+ },
+ "lead": {
+  "about": "docs/kitchen.webp, the moving picture at the top of the README. Christmas first: it is the best one, and it is the still one for anyone who prefers no motion.",
+  "shots": ["christmas", "light", "halloween", "thanksgiving", "newyear", "dark"],
+  "width": 1280, "hold_ms": 3200, "fade_ms": 90, "fade_steps": 5, "quality": 70
+ },
+ "far": {"theme": "dark", "look": "christmas-santa-moon", "day": "christmas"},
  "seasons": {
   "about": "docs/seasons.jpg, the README's seasonal-looks picture: a 2x2 sheet of the wall in its best looks. The owner: 'Our seasonal one should really showcase the best, which is Christmas and Halloween.'",
   "cols": 2, "gap": 12, "out_width": 1940, "page": [1920, 1080],
   "shots": [
-   {"theme": "dark", "look": "christmas-santa-moon"},
-   {"theme": "light", "look": "christmas-snow-globe"},
-   {"theme": "dark", "look": "halloween-two-lanterns"},
-   {"theme": "grey", "look": "halloween-purple-pines"}
+   {"theme": "dark", "look": "christmas-santa-moon", "day": "christmas"},
+   {"theme": "light", "look": "christmas-snow-globe", "day": "christmas"},
+   {"theme": "dark", "look": "halloween-two-lanterns", "day": "halloween"},
+   {"theme": "grey", "look": "halloween-purple-pines", "day": "halloween"}
   ]
  },
  "streak": {
