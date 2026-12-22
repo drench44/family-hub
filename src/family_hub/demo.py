@@ -397,8 +397,8 @@ def demo_camera_page() -> list[dict]:
     return [
         {"src": "demo-drive", "label": "Driveway", "demo": True, "tone": "cool",
          "still": "driveway"},
-        {"src": "demo-mail", "label": "Mailbox", "demo": True, "tone": "cool",
-         "still": "mailbox"},
+        {"src": "demo-walk", "label": "Front Walk", "demo": True, "tone": "cool",
+         "still": "front-walk"},
         {"src": "demo-yard", "label": "Back Yard", "demo": True, "tone": "warm",
          "still": "back-yard"},
         {"src": "demo-side", "label": "Side Gate", "demo": True, "tone": "warm",
@@ -469,7 +469,7 @@ def demo_fleet() -> dict:
         "printer": {
             "health": "ok",
             "state": "RUNNING",
-            "job": "Holiday_ornaments_4_colors.3mf",
+            "job": "Desk_lamp_4_colors.3mf",
             "progressPercent": 45,
             "remainingMinutes": 96,
             "nozzleF": 428,
