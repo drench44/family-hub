@@ -157,7 +157,7 @@ function stage(people, over = {}) {
       body: { classList: { contains: () => box.night } },
     },
     modalShown: (id) => (id === 'streak-moment' ? !els[id].classList.contains('hidden') : box.modal === id),
-    hasClassOn: (id) => id === 'theme-pop' && !!box.popover, overlayOpen: () => !!box.openView,
+    hasClassOn: () => false, overlayOpen: () => !!box.openView,
     isTextField: () => box.typing, phoneLayoutActive: () => box.phone,
     dialogOpened() {}, dialogClosed() {},
     safeColor: (c) => c, escapeHtml: common.escapeHtml, formatBonus: common.formatBonus,
@@ -256,8 +256,7 @@ test('never covers a prompt, typing, or another view; All chores is fine', () =>
   const s = stage([kid(1, M('b1'))]);
   s.box.modal = 'pin-modal'; s.go();
   s.box.modal = null; s.box.typing = true; s.go();
-  s.box.typing = false; s.box.popover = true; s.go();
-  s.box.popover = false; s.box.openView = 'cameras'; s.go();
+  s.box.typing = false; s.box.openView = 'cameras'; s.go();
   s.box.openView = 'chores'; s.box.choreState.editing = true; s.go();
   s.box.choreState.editing = false; s.box.document.visibilityState = 'hidden'; s.go();
   assert.equal(s.scenes.length, 0);

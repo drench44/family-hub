@@ -7,3 +7,5 @@
   a health page shows what the hub is connected to.
 - With a parent PIN set, turning a card off, deleting a person and signing out
   of iCloud ask for it. Turning a card back on never does.
+- A payout that is refused says what the wallet holds now, and a time or a
+  button the hub refused goes back to how it was.
