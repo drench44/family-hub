@@ -2458,7 +2458,7 @@ def test_laundry_waiting_load_lies_still():
         r"\s*animation-play-state:\s*paused", CSS), \
         "the waiting heap must be stilled like the done heap"
     for rule in (r"\.ln-ph-waiting \.ln-arc\s*\{[^}]*var\(--warn\)",
-                 r"\.ln-ph-waiting \.ln-big\s*\{[^}]*var\(--warn\)"):
+                 r"\.ln-ph-waiting \.ln-big\s*\{[^}]*var\(--warn-text\)"):
         assert re.search(rule, CSS), rule
 
 
@@ -3280,6 +3280,42 @@ def test_year_row_is_readable_over_a_holiday_photo():
     assert ".yr-row { background: color-mix(in srgb, var(--warn) 14%, var(--surface)); }" in CSS
 
 
+def _mix(hex_, keep):
+    return "#" + "".join(f"{round(int(hex_[i:i + 2], 16) * keep):02x}" for i in (1, 3, 5))
+
+
+def test_light_themes_deepen_colored_words():
+    """Light and Soft: green, amber and accent words, and people's names, read
+    at 4.5 to 1 on the card. Bright colors as text were 2 to 3 to 1."""
+    rule = re.search(r':root:is\(\[data-theme="light"\], \[data-theme="soft"\]\) \{([^}]*)\}', CSS).group(1)
+    keep = {int(n) for n in re.findall(r"(\d+)%", rule)}
+    assert len(keep) == 1 and rule.count("color-mix") == 3 and "--name-mix" in rule
+    k = keep.pop() / 100
+    for card, colors in (("#FFFFFF", ("#17A672", "#D98A15", "#0E9BCF", "#7A5AF0")),
+                         ("#F7F3EB", ("#178A63", "#C07C15", "#0E9BCF", "#7A5AF0"))):
+        for c in colors:
+            assert _contrast_ratio(_mix(c, k), card) >= 4.5, (c, card)
+    assert ".pname.pname { color: color-mix(in srgb, var(--pn, var(--ink)) var(--name-mix), #000); }" in CSS
+    fill = int(re.search(r"--accent-fill: color-mix\(in srgb, var\(--accent\) (\d+)%", CSS).group(1)) / 100
+    for c in ("#0E9BCF", "#D98A15", "#7A5AF0", "#17A672"):
+        assert _contrast_ratio(_mix(c, fill), "#FFFFFF") >= 4.5, c
+    assert not re.search(r"(?<![-\w])color: ?var\(--(good|warn|accent)\)", CSS), "use the -text color for words"
+
+
+def test_six_week_month_fits_the_wall():
+    """132px down to the grid, 38 of day names, and six weeks of number row,
+    four lanes, "+N more" row, five gaps and a border, on a 1080px screen."""
+    lane = int(re.search(r"\.mgrid:has\(\.mg-week:nth-child\(7\)\) \{ --mg-lane: (\d+)px", CSS).group(1))
+    assert 132 + 38 + 6 * (30 + 4 * lane + 18 + 5 * 2 + 1) <= 1080
+
+
+def test_phone_buttons_are_44px():
+    rules = re.findall(r':root:not\(\[data-layout="desktop"\]\) :is\(([^)]*)\) \{ ([^}]*min-height: 44px;) \}', CSS)
+    names = ", ".join(r[0] for r in rules)
+    for sel in (".wall-gear", ".ev-close", ".chore-close", ".cal-nav-btn", ".swatch", ".cal-ev", ".seg-btn", ".overlay-home", ".todo-add input"):
+        assert sel in names, sel
+
+
 def test_a_long_header_title_wraps_on_a_phone():
     phone = CSS[CSS.index(".now-crit .now-text"):CSS.index(".year-review {")]
     rule = phone[phone.index(':root:not([data-layout="desktop"]) .now-item b {'):]
@@ -3308,5 +3344,5 @@ def test_evening_fold_row_is_a_full_tap_target_on_phones():
 
 def test_evening_moves_the_highlight_to_tomorrow():
     assert ".cal-day.is-over .cal-dayname, .cal-day.is-over .cal-daynum { color: var(--dim); }" in CSS
-    assert ".cal-day.is-next .cal-daynum { color: var(--accent-ink); background: var(--accent); }" in CSS
-    assert ".cal-day.is-next .cal-dayname { color: var(--accent); }" in CSS
+    assert ".cal-day.is-next .cal-daynum { color: var(--accent-ink); background: var(--accent-fill); }" in CSS
+    assert ".cal-day.is-next .cal-dayname { color: var(--accent-text); }" in CSS

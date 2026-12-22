@@ -40,6 +40,10 @@
   --shadow:    0 1px 2px rgba(20,28,45,.06), 0 8px 24px rgba(20,28,45,.06);
   /* laundry hues: washer blue, dryer amber (work on both grounds) */
   --p2: #3E9BE8; --p3: #E39A2A;
+  /* the same colors where they are words or sit behind white words. Bright is
+     fine on a dark theme; the two light themes deepen them (below). */
+  --good-text: var(--good); --warn-text: var(--warn); --accent-text: var(--accent);
+  --accent-fill: var(--accent); --name-mix: 100%;
   --accent: #0E9BCF; --accent-ink: #FFFFFF; --accent-soft: rgba(14,155,207,.12);
   /* seasonal scene tokens (only painted while a look is active; each look's
      blocks near the end of the file set them — these are neutral defaults) */
@@ -59,6 +63,21 @@
 :root[data-accent="violet"] { --accent:#7A5AF0; --accent-soft:rgba(122,90,240,.12); }
 :root[data-accent="amber"]  { --accent:#D98A15; --accent-soft:rgba(217,138,21,.14); }
 :root[data-accent="green"]  { --accent:#17A672; --accent-soft:rgba(23,166,114,.14); }
+
+/* Light and Soft: words in a bright color on a pale card were too faint to read
+   (2 to 3 to 1). Deeper here only, from whatever color the theme, the accent or
+   a season set. A season picks its own ink for filled buttons, so it is left out. */
+:root:is([data-theme="light"], [data-theme="soft"]) {
+  --good-text: color-mix(in srgb, var(--good) 62%, #000);
+  --warn-text: color-mix(in srgb, var(--warn) 62%, #000);
+  --accent-text: color-mix(in srgb, var(--accent) 62%, #000);
+  --name-mix: 62%;
+}
+:root:is([data-theme="light"], [data-theme="soft"]):is(:not([data-look]), [data-look="none"]) {
+  --accent-fill: color-mix(in srgb, var(--accent) 72%, #000);
+}
+/* a person's own color as text (their name, their balance) */
+.pname.pname { color: color-mix(in srgb, var(--pn, var(--ink)) var(--name-mix), #000); }
 
 /* NO-JS fallback only: theme.js always stamps an explicit data-theme before
    first paint, so this OS-preference block must match ONLY when no data-theme
@@ -247,11 +266,11 @@ button, input, select, textarea { font-family: inherit; }
 .conn {
   font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
   letter-spacing: 0.16em; text-transform: uppercase;
-  color: var(--good);
+  color: var(--good-text);
 }
 [data-conn="down"] .conn { color: var(--crit); }
 /* live, but a panel's latest draw failed (it shows its last paint) */
-[data-conn="up"][data-render="partial"] .conn { color: var(--warn); white-space: nowrap; }
+[data-conn="up"][data-render="partial"] .conn { color: var(--warn-text); white-space: nowrap; }
 /* Backup-health badge: absent (hidden attr) when healthy or still unknown;
    amber pill once a known backup goes stale. */
 .backup-badge {
@@ -260,7 +279,7 @@ button, input, select, textarea { font-family: inherit; }
 }
 .backup-badge[hidden] { display: none; }
 .backup-badge.warn {
-  color: var(--warn);
+  color: var(--warn-text);
   background: color-mix(in srgb, var(--warn) 14%, transparent);
   border: 1px solid color-mix(in srgb, var(--warn) 32%, transparent);
 }
@@ -517,8 +536,8 @@ button, input, select, textarea { font-family: inherit; }
 /* Status text tints, shared by the weather instruments and the climate room
    cells. 'ok' is intentionally undefined — an in-range reading keeps the
    neutral ink. */
-.st-good { color: var(--good); }
-.st-warn { color: var(--warn); }
+.st-good { color: var(--good-text); }
+.st-warn { color: var(--warn-text); }
 .st-crit { color: var(--crit); }
 
 /* ---------------- temp chart ---------------- */
@@ -560,8 +579,8 @@ button, input, select, textarea { font-family: inherit; }
 .g-num { position: absolute; inset: 0; display: flex; align-items: center;
   justify-content: center; font-size: 14px; font-weight: 650; color: var(--ink); }
 .g-num.wide { font-size: 12px; letter-spacing: -.03em; }   /* 100% inside the ring */
-.g-num.st-good { color: var(--good); }
-.g-num.st-warn { color: var(--warn); }
+.g-num.st-good { color: var(--good-text); }
+.g-num.st-warn { color: var(--warn-text); }
 .g-num.st-crit { color: var(--crit); }
 /* dew point: a plain reading where a ring would lie (it isn't a fraction of
    anything) + its comfort word */
@@ -572,8 +591,8 @@ button, input, select, textarea { font-family: inherit; }
 .wx .wx-band { font-size: 12.5px; font-weight: 700; color: var(--dim); }
 /* a tinted label (when the number is missing, or the dew comfort word) must
    out-rank the base grey above, so it's written at label specificity */
-.wx .wx-band.st-good { color: var(--good); }
-.wx .wx-band.st-warn { color: var(--warn); }
+.wx .wx-band.st-good { color: var(--good-text); }
+.wx .wx-band.st-warn { color: var(--warn-text); }
 .wx .wx-band.st-crit { color: var(--crit); }
 
 /* ---------------- 5-day forecast strip (foot of the weather card) ---------- */
@@ -590,7 +609,7 @@ button, input, select, textarea { font-family: inherit; }
   text-align: center; min-width: 0; }
 .wf-lbl { font-size: 12px; letter-spacing: .1em; text-transform: uppercase;
   color: var(--faint); }
-.wf-today .wf-lbl { color: var(--accent); font-weight: 700; }
+.wf-today .wf-lbl { color: var(--accent-text); font-weight: 700; }
 .wx-glyph { width: 22px; height: 22px; display: block; color: var(--dim); }
 .wg-cloud { fill: none; stroke: currentColor; stroke-width: 1.6;
   stroke-linejoin: round; stroke-linecap: round; }
@@ -657,12 +676,12 @@ button, input, select, textarea { font-family: inherit; }
 /* Out-of-range temp/humidity cells tint to their band. These need to out-rank
    `.room .rh`'s own color, so they're written at cell specificity (not the bare
    .st-* utility, which .room .rh would beat). */
-.room .rv.st-warn, .room .rh.st-warn { color: var(--warn); }
+.room .rv.st-warn, .room .rh.st-warn { color: var(--warn-text); }
 .room .rv.st-crit, .room .rh.st-crit { color: var(--crit); }
 /* a stale sensor announces itself on the tile — on the temp line, never
    inside the ellipsizing .rk where a long room name would clip it away */
 .rstale { margin-left: 6px; font-size: 12px; font-weight: 700; letter-spacing: .08em;
-  color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent);
+  color: var(--warn-text); border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent);
   border-radius: 4px; padding: 0 3px; vertical-align: 4px; }
 /* whole-house indoor aggregate (RH + dew) — a labeled footer under the rooms,
    with the RH marked on a comfort-zone track (the tinted zone = humidityBand's
@@ -941,8 +960,8 @@ button, input, select, textarea { font-family: inherit; }
   line-height: 1.15; }
 .ln-big .num { font-size: 32px; }
 .ln-unit { margin-left: 4px; font-size: 14px; font-weight: 500; color: var(--dim); }
-.ln-ph-done .ln-big { color: var(--good); }
-.ln-ph-waiting .ln-big { color: var(--warn); }
+.ln-ph-done .ln-big { color: var(--good-text); }
+.ln-ph-waiting .ln-big { color: var(--warn-text); }
 .ln-ph-error .ln-big { color: var(--crit); }
 .ln-ph-idle .ln-big, .ln-ph-offline .ln-big { color: var(--dim); font-weight: 550; }
 .ln-sub { margin-top: 1px; font-size: 13.5px; min-height: 17px;
@@ -967,14 +986,14 @@ button, input, select, textarea { font-family: inherit; }
 .fleet-hosts { font-size: 13.5px; font-weight: 600; color: var(--ink); }
 /* small open-alerts badge next to the hosts line */
 .fleet-alerts { font-size: 13px; font-weight: 700; letter-spacing: .03em;
-  color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  color: var(--warn-text); border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
   border-radius: 4px; padding: 1px 5px; flex: none; }
 /* the worst-problem line: prominent (this is what a fleet admin reads first),
    coloured by the fleet's own severity tier; crit reads red, not a flat warn.
    Never-fabricate: an unknown tier is muted, not green. */
 .fleet-problem { font-size: 14px; font-weight: 600; line-height: 1.3;
-  color: var(--warn); }
-.fleet-problem.st-warn { color: var(--warn); }
+  color: var(--warn-text); }
+.fleet-problem.st-warn { color: var(--warn-text); }
 .fleet-problem.st-crit { color: var(--crit); }
 .fleet-problem.st-unknown { color: var(--dim); }
 /* compact vitals grid: CPU / RAM / storage / hottest temp */
@@ -988,13 +1007,13 @@ button, input, select, textarea { font-family: inherit; }
 .fleet-net { display: flex; align-items: baseline; justify-content: space-between;
   gap: 8px; }
 .fleet-net-k { font-size: 14px; font-weight: 600; color: var(--dim); }
-.fleet-net.st-good .fleet-net-k { color: var(--good); }
+.fleet-net.st-good .fleet-net-k { color: var(--good-text); }
 .fleet-net.st-crit .fleet-net-k { color: var(--crit); font-weight: 700; }
 .fleet-net-v { font-size: 14px; color: var(--dim); white-space: nowrap; }
 /* the stale-card badge (fetchFleet/renderFleet): a quiet pill next to the
    hosts line, same visual family as .wx-stale/.rstale elsewhere on the wall */
 .fleet-stale { margin-left: auto; font-size: 12px; font-weight: 700;
-  letter-spacing: .08em; text-transform: uppercase; color: var(--warn);
+  letter-spacing: .08em; text-transform: uppercase; color: var(--warn-text);
   border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent);
   border-radius: 4px; padding: 1px 4px; flex: none; }
 /* a stale last-good card is visibly dimmed (this is a health monitor — a
@@ -1025,16 +1044,16 @@ button, input, select, textarea { font-family: inherit; }
 .pr-hero-txt { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .pr-state { font-size: 19px; font-weight: 650; color: var(--ink);
   display: flex; align-items: center; gap: 8px; }
-.printer.tone-warn .pr-state { color: var(--warn); }
+.printer.tone-warn .pr-state { color: var(--warn-text); }
 .printer.tone-crit .pr-state { color: var(--crit); }
-.printer.tone-good .pr-state { color: var(--good); }
+.printer.tone-good .pr-state { color: var(--good-text); }
 .printer.tone-idle .pr-state { color: var(--dim); }
 .pr-state .fleet-stale { margin-left: 0; }
 /* "done Tue 2:56am · 8h 18m left" takes two even lines, never loses its end */
 .pr-line { font-size: 14px; line-height: 1.35; color: var(--dim); overflow-wrap: anywhere; text-wrap: balance; }
 /* what the printer is busy with right now (changing filament, leveling...) */
 .pr-stage { align-self: flex-start; font-size: 14px; font-weight: 650;
-  color: var(--accent); background: var(--accent-soft);
+  color: var(--accent-text); background: var(--accent-soft);
   border-radius: 999px; padding: 3px 10px; }
 .pr-error { font-size: 14px; font-weight: 650; color: var(--crit); }
 /* slicer file names are long and often one unbroken word: two lines, wrap
@@ -1050,7 +1069,7 @@ button, input, select, textarea { font-family: inherit; }
   text-transform: uppercase; color: var(--faint); }
 .pr-temp-v { font-size: 17px; font-weight: 650; color: var(--ink); white-space: nowrap; }
 .pr-temp-v small { font-size: 13px; font-weight: 600; color: var(--dim); margin-left: 1px; }
-.pr-temp-sub { font-size: 13px; color: var(--warn); white-space: nowrap;
+.pr-temp-sub { font-size: 13px; color: var(--warn-text); white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; }
 /* AMS: one row per unit, spools seen from above in their filament colors */
 .pr-ams { display: flex; flex-direction: column; gap: 8px;
@@ -1081,7 +1100,7 @@ button, input, select, textarea { font-family: inherit; }
 /* the spool feeding the nozzle: a lit ring, static (no pulse loop) */
 .pr-spool.is-active svg { outline: 2px solid var(--accent); outline-offset: 2px;
   box-shadow: 0 0 14px 3px var(--accent-soft); }
-.pr-spool.is-active .pr-spool-k { color: var(--accent); }
+.pr-spool.is-active .pr-spool-k { color: var(--accent-text); }
 .pr-foot { font-size: 14px; color: var(--dim); }
 
 
@@ -1112,7 +1131,7 @@ button, input, select, textarea { font-family: inherit; }
   padding-bottom: 7px;
   border-bottom: 1px solid var(--edge);
 }
-.cal-daydate, .cal-dayrel { color: var(--faint); letter-spacing: 0.12em; }
+.cal-daydate, .cal-dayrel { color: var(--dim); letter-spacing: 0.12em; }
 .cal-dayrel { margin-left: auto; text-align: right; }
 /* The date number leads each day as a small badge; today's fills with the
    accent, and its header band tints the whole card top so "today" is a place
@@ -1129,8 +1148,8 @@ button, input, select, textarea { font-family: inherit; }
   border-radius: 14px 14px 0 0;
   background: var(--accent-soft); border-bottom-color: color-mix(in srgb, var(--accent) 35%, transparent);
 }
-.cal-day.is-today .cal-daynum { color: var(--accent-ink); background: var(--accent); }
-.cal-day.is-today .cal-dayname { color: var(--accent); }
+.cal-day.is-today .cal-daynum { color: var(--accent-ink); background: var(--accent-fill); }
+.cal-day.is-today .cal-dayname { color: var(--accent-text); }
 .cal-empty {
   font-size: 14px; font-style: italic; color: var(--faint);
   padding: 4px 0;
@@ -1195,8 +1214,8 @@ button, input, select, textarea { font-family: inherit; }
    accent marks one day at a time, so it always says where to look. */
 .cal-day.is-over .cal-dayname, .cal-day.is-over .cal-daynum { color: var(--dim); }
 .cal-day.is-next { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
-.cal-day.is-next .cal-daynum { color: var(--accent-ink); background: var(--accent); }
-.cal-day.is-next .cal-dayname { color: var(--accent); }
+.cal-day.is-next .cal-daynum { color: var(--accent-ink); background: var(--accent-fill); }
+.cal-day.is-next .cal-dayname { color: var(--accent-text); }
 .cal-day.is-next .cal-title { font-size: 17px; }
 /* one line for what is finished: a tap opens it, for a look or to undo a tick */
 .fold-row {
@@ -1226,7 +1245,7 @@ button, input, select, textarea { font-family: inherit; }
 .person-name { font-size: 20px; font-weight: 600; }
 .chip-streak {
   font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
-  color: var(--warn);
+  color: var(--warn-text);
   background: color-mix(in srgb, var(--warn) 15%, transparent);
   border: 1px solid color-mix(in srgb, var(--warn) 25%, transparent);
   border-radius: 999px;
@@ -1257,12 +1276,11 @@ button, input, select, textarea { font-family: inherit; }
 .shield-off path { fill: none; stroke: color-mix(in srgb, var(--warn) 55%, transparent); }
 .chore-money {
   margin-left: auto; padding-left: 10px;
-  font-size: 14px; font-weight: 600; color: var(--good);
+  font-size: 14px; font-weight: 600; color: var(--good-text);
   white-space: nowrap;
 }
 .allch-goal { margin-left: 8px; font-size: 14px; font-style: italic; color: var(--dim); }
 .chore-money.chore-goal { font-weight: 500; color: var(--dim); font-style: italic; }
-.chore-row.done .chore-money { opacity: 0.75; }
 .wallet-line {
   display: flex; align-items: baseline; gap: 12px;
   margin-top: 6px; padding-top: 8px;
@@ -1281,13 +1299,13 @@ button, input, select, textarea { font-family: inherit; }
 .wallet-pay:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .wpay-amt { margin-top: 10px; font-size: 40px; font-weight: 700; }
 .wallet-next, .wallet-bonus { margin-left: auto; text-align: right; }
-.wallet-bonus { color: var(--good); font-weight: 700; }
-.wallet-down { color: var(--warn); }
-.rw-partial { color: var(--warn); }
+.wallet-bonus { color: var(--good-text); font-weight: 700; }
+.wallet-down { color: var(--warn-text); }
+.rw-partial { color: var(--warn-text); }
 .chore-row { position: relative; }
 .money-float {
   position: absolute; right: 16px; top: 4px;
-  font-size: 15px; font-weight: 700; color: var(--good);
+  font-size: 15px; font-weight: 700; color: var(--good-text);
   pointer-events: none;
   animation: money-float 1000ms ease-out forwards;
 }
@@ -1296,7 +1314,7 @@ button, input, select, textarea { font-family: inherit; }
   20% { opacity: 1; }
   100% { opacity: 0; transform: translateY(-22px); }
 }
-.wallet-near { margin-left: auto; text-align: right; color: var(--warn); font-weight: 700; }
+.wallet-near { margin-left: auto; text-align: right; color: var(--warn-text); font-weight: 700; }
 /* the last week before a streak bonus: --near runs 1 to 7, a stronger edge
    and glow each day. A still glow: nothing here repaints. */
 .person-card.card-near {
@@ -1335,7 +1353,7 @@ button, input, select, textarea { font-family: inherit; }
   background: color-mix(in srgb, var(--warn) 18%, transparent);
   font: inherit; font-size: 15px; font-weight: 600; color: var(--ink);
 }
-.moment-replay b { color: var(--warn); }
+.moment-replay b { color: var(--warn-text); }
 .moment-replay span { margin-left: auto; font-weight: 500; font-size: 14px; color: var(--dim); }
 .moment-replay:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
@@ -1409,9 +1427,11 @@ body.integ-off-right_now .now-line + .spacer { display: block; }
 .now-warn { border-color: var(--warn); }
 .now-good { border-color: var(--good); }
 .now-crit { border-color: var(--crit); }
-.now-warn .now-text { color: var(--warn); }
-.now-good .now-text { color: var(--good); }
+.now-warn .now-text { color: var(--warn-text); }
+.now-good .now-text { color: var(--good-text); }
 .now-crit .now-text { color: var(--crit); }
+.empty-hub .btn { margin-top: 10px; min-height: 44px; }
+.hub-down { font-size: 28px; line-height: 1.4; }
 .now-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 1000px) {
   /* the line is a second row. A wrapping row breaks before it shrinks, so the
@@ -1542,7 +1562,7 @@ body.integ-off-right_now .now-line + .spacer { display: block; }
   font: inherit; font-weight: 600; color: var(--ink);
   cursor: pointer;
 }
-.shield-btn-keep { color: var(--warn); }
+.shield-btn-keep { color: var(--warn-text); }
 .shield-btn-quiet { color: var(--dim); }
 
 .chore-row {
@@ -1606,12 +1626,12 @@ body.integ-off-right_now .now-line + .spacer { display: block; }
   letter-spacing: 0.08em; text-transform: uppercase; padding: 0 18px;
 }
 .ch-new {
-  letter-spacing: 0.08em; text-transform: uppercase; padding: 0 16px; margin-right: 8px; color: var(--accent);
+  letter-spacing: 0.08em; text-transform: uppercase; padding: 0 16px; margin-right: 8px; color: var(--accent-text);
 }
 .ch-edit-toggle.active {
   background: var(--accent-soft);
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 /* a card being edited gets a clear cool outline, readable across the room */
 .person-card.is-editing {
@@ -1622,7 +1642,7 @@ body.integ-off-right_now .now-line + .spacer { display: block; }
 .chore-row.is-editing { cursor: pointer; }
 .chore-edit-hint {
   flex: none; margin-left: auto;
-  font-size: 20px; color: var(--accent);
+  font-size: 20px; color: var(--accent-text);
 }
 /* per-row delete control (edit mode only): a trash tap target at the far right,
    crit-red so it reads unmistakably as destructive across the room. */
@@ -1635,10 +1655,10 @@ body.integ-off-right_now .now-line + .spacer { display: block; }
   border: 1px solid var(--crit);
 }
 /* the "+ Add chore" row: cool, plus-in-a-circle, reads as an action not a task */
-.chore-add .chore-title { color: var(--accent); font-weight: 600; font-size: 17px; }
+.chore-add .chore-title { color: var(--accent-text); font-weight: 600; font-size: 17px; }
 .chore-add-plus {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 22px; font-weight: 600;
 }
 .cal-nav-date { font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; color: var(--faint); margin-left: 10px; }
@@ -1704,7 +1724,7 @@ body.integ-off-right_now .now-line + .spacer { display: block; }
 .todo .foot { display: flex; gap: 6px; padding-top: 10px; }
 .chip { font-size: 13px; font-weight: 600; letter-spacing: .04em; padding: 3px 9px; border-radius: 999px;
   background: var(--surface-2); color: var(--dim); }
-.chip.now { background: var(--accent-soft); color: var(--accent); }
+.chip.now { background: var(--accent-soft); color: var(--accent-text); }
 .todo-row, .todo-row-full {
   display: flex; align-items: center; gap: 12px;
   min-height: 52px; width: 100%;
@@ -1729,7 +1749,7 @@ body.integ-off-right_now .now-line + .spacer { display: block; }
 }
 .todo-row.done .todo-check,
 .todo-row-full.done .todo-check {
-  background: var(--accent);
+  background: var(--accent-fill);
   border-color: var(--accent);
   color: var(--accent-ink);
   animation: check-pop 180ms ease-out;
@@ -1828,13 +1848,13 @@ body.todo-dragging, body.todo-dragging * { cursor: grabbing !important; user-sel
 .todo-panel-row .todo-rename { flex: 1 1 220px; }
 .todo-panel-label { font-size: 14px; color: var(--dim); margin-right: 2px; }
 .todo-act { font-size: 14px; }
-.todo-act-save { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.todo-act-save { color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 .todo-act-here { color: var(--ink); background: var(--accent-soft); border-color: transparent; cursor: default; }
 .todo-howto { margin: 10px 0 0; font-size: 14px; color: var(--dim); }
 .grip-svg { fill: currentColor; display: block; }
 .todo-howto-grip { display: inline-block; vertical-align: -3px; color: var(--ink); margin: 0 2px; }
 .todo-empty { padding: 14px 0; }
-.todo-add-btn { color: var(--accent); }
+.todo-add-btn { color: var(--accent-text); }
 .todo-recent { margin-top: 24px; }
 .todo-recent summary {
   cursor: pointer;
@@ -1865,7 +1885,7 @@ body.todo-dragging, body.todo-dragging * { cursor: grabbing !important; user-sel
   font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; letter-spacing: 0.02em;
   color: var(--faint); margin-left: 8px;
 }
-.rem-pri { font-family: var(--sans); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 14px; color: var(--warn); margin-left: 8px; }
+.rem-pri { font-family: var(--sans); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 14px; color: var(--warn-text); margin-left: 8px; }
 /* The list picker in the reminders add row (only when more than one list is
    enabled). 16px font keeps iOS from zoom-on-focus; 44px min height stays a
    comfortable tap target. Matches .todo-add input's box. */
@@ -1967,7 +1987,7 @@ body.hub-empty .tabbar { display: none; }
   position: absolute; bottom: 22px; right: 22px;
   font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 600;
   letter-spacing: 0.1em;
-  color: var(--good);
+  color: #4FD8A0; /* on the picture, so bright in every theme */
   background: rgba(10, 13, 20, 0.7);
   border-radius: 999px; padding: 2px 7px;
 }
@@ -2128,7 +2148,7 @@ body.overlay-open { overflow: hidden; }
 .padmin-row.inactive { opacity: 0.5; }
 /* "No one to do these": chores with no active owner, listed above People so
    they can be reassigned (review, 2026-09-22) */
-.padmin-unassigned .padmin-head-label { color: var(--warn); }
+.padmin-unassigned .padmin-head-label { color: var(--warn-text); }
 .padmin-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; font-size: 17px; }
 /* At-a-glance "this person mirrors to an iCloud list" tag — informational, not
    a control (no tap target). Accent pill from tokens so it reads in every
@@ -2136,13 +2156,13 @@ body.overlay-open { overflow: hidden; }
 .padmin-badge {
   font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
   letter-spacing: 0.06em; white-space: nowrap;
-  color: var(--accent); background: var(--accent-soft);
+  color: var(--accent-text); background: var(--accent-soft);
   border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
   border-radius: 999px; padding: 3px 8px;
 }
 /* The mapped iCloud list is gone: chores stopped mirroring for this person. */
 .padmin-badge-warn {
-  color: var(--warn);
+  color: var(--warn-text);
   background: color-mix(in srgb, var(--warn) 14%, transparent);
   border-color: color-mix(in srgb, var(--warn) 32%, transparent);
 }
@@ -2192,7 +2212,7 @@ body.overlay-open { overflow: hidden; }
   margin: 2px 0 10px; padding: 10px 12px;
 }
 .trip-banner.now { border-color: color-mix(in srgb, var(--accent) 45%, var(--edge)); }
-.trip-banner-icon { font-size: 20px; line-height: 1; color: var(--accent); }
+.trip-banner-icon { font-size: 20px; line-height: 1; color: var(--accent-text); }
 /* the line keeps a full row when there's room for it; the buttons drop below
    rather than squeeze it into a narrow wrapped column (phone width) */
 .trip-banner-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 240px; min-width: 0; }
@@ -2252,6 +2272,7 @@ body.overlay-open { overflow: hidden; }
    above them (row 2..5), the "+N more" chip in the last row. Row heights are
    fixed so every week is the same height and an all-day bar lands on the same
    baseline from week to week. */
+.mgrid:has(.mg-week:nth-child(7)) { --mg-lane: 20px; }   /* six weeks on one screen */
 .mgrid {
   --mg-lane: 24px;
   border: 1px solid var(--edge); border-radius: 12px;
@@ -2289,7 +2310,7 @@ body.overlay-open { overflow: hidden; }
   min-width: 24px; height: 24px; padding: 0 5px; border-radius: 12px;
   font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; color: var(--dim);
 }
-.mg-today .mg-num { color: var(--accent-ink); background: var(--accent); font-weight: 700; }
+.mg-today .mg-num { color: var(--accent-ink); background: var(--accent-fill); font-weight: 700; }
 /* events float in the lane rows, over the day cells */
 .mg-bar, .mg-ev, .mg-more { position: relative; z-index: 1; min-width: 0; margin: 0 3px; }
 .mg-bar {
@@ -2433,12 +2454,12 @@ body.overlay-open { overflow: hidden; }
 }
 .confirm-del {
   color: #fff;
-  background: var(--crit);
-  border: 1px solid var(--crit);
+  background: #C93C3C;   /* white on --crit is only 2.9 to 1 on the dark themes */
+  border: 1px solid #C93C3C;
 }
 /* the PIN prompt sits above the delete confirm, and OK is not destructive */
 .pin-modal { z-index: 96; }
-.pin-ok { color: var(--accent-ink, #fff); background: var(--accent); border: 1px solid var(--accent); }
+.pin-ok { color: var(--accent-ink, #fff); background: var(--accent-fill); border: 1px solid var(--accent); }
 .pin-ok:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pin-input {
   display: block; width: 100%; margin-top: 16px;
@@ -2512,11 +2533,11 @@ body.overlay-open { overflow: hidden; }
 .osk-cancel { flex: 1.7 1 0; font-size: 20px; }
 .osk-done {
   flex: 2 1 0; font-weight: 600;
-  color: var(--accent-ink); background: var(--accent); border-color: var(--accent);
+  color: var(--accent-ink); background: var(--accent-fill); border-color: var(--accent);
 }
 /* Armed one-shot shift lights up like the Done key. */
 .osk-shift.active {
-  color: var(--accent-ink); background: var(--accent); border-color: var(--accent);
+  color: var(--accent-ink); background: var(--accent-fill); border-color: var(--accent);
 }
 /* Layer rows live in their own column so a layer switch can re-render just them
    (the .osk shell, its listeners, and show/hide state stay put). */
@@ -2573,7 +2594,7 @@ body.kiosk-cursor-hidden, body.kiosk-cursor-hidden * { cursor: none !important; 
   padding: 6px 4px; cursor: pointer;
 }
 .tab-btn .tab-ico { font-size: 20px; line-height: 1; }
-.tab-btn.active { color: var(--accent); }
+.tab-btn.active { color: var(--accent-text); }
 .tab-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* b.hidden (the HTML `hidden` attribute) relies on the UA rule
    [hidden]{display:none}, but that's beaten by the author rule .tab-btn{
@@ -2582,6 +2603,9 @@ body.kiosk-cursor-hidden, body.kiosk-cursor-hidden * { cursor: none !important; 
    This author-origin rule at (0,2,0) beats .tab-btn's (0,1,0) and actually
    hides it. */
 .tab-btn[hidden] { display: none; }
+
+/* on the narrowest phones the seven labels nearly touched */
+@media (max-width: 375px) { .tabbar { padding-left: 0; padding-right: 0; } .tab-btn { letter-spacing: -.2px; padding-left: 0; padding-right: 0; } }
 
 /* ==================== theme / accent / columns control ==================== */
 /* The persisted display picker (Task 5): Light/Dark segmented, four accent
@@ -2628,11 +2652,11 @@ body.kiosk-cursor-hidden, body.kiosk-cursor-hidden * { cursor: none !important; 
 .wall-gear:hover, .wall-refresh:hover { color: var(--ink); border-color: var(--accent); }
 .wall-gear:focus-visible, .wall-refresh:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* the refresh glyph nudges toward the accent on press, so a touch feels acknowledged */
-.wall-refresh:active { color: var(--accent); transform: rotate(-90deg); transition: transform 120ms ease-out; }
+.wall-refresh:active { color: var(--accent-text); transform: rotate(-90deg); transition: transform 120ms ease-out; }
 /* while the hub pulls fresh calendars, just before the page reloads (up to 10 s):
    the glyph turns so the wall visibly says it's working, and taps are ignored */
 .wall-refresh-glyph { display: inline-block; }
-.wall-refresh.is-syncing { color: var(--accent); border-color: var(--accent); }
+.wall-refresh.is-syncing { color: var(--accent-text); border-color: var(--accent); }
 .wall-refresh.is-syncing .wall-refresh-glyph { animation: wall-refresh-spin 1s linear infinite; }
 @keyframes wall-refresh-spin { to { transform: rotate(360deg); } }
 .theme-pop {
@@ -2701,7 +2725,7 @@ body.kiosk-cursor-hidden, body.kiosk-cursor-hidden * { cursor: none !important; 
 .integ-name { font-size: 14px; color: var(--ink); }
 .integ-warn {
   margin-left: 8px; font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px;
-  letter-spacing: 0.08em; text-transform: uppercase; color: var(--warn);
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--warn-text);
 }
 .integ-switch {
   flex: none; position: relative;
@@ -2750,7 +2774,7 @@ body.kiosk-cursor-hidden, body.kiosk-cursor-hidden * { cursor: none !important; 
   -webkit-tap-highlight-color: transparent;
 }
 .tip-btn::before { content: ""; position: absolute; inset: -18px -13px -8px; }
-.tip-btn[aria-expanded="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.tip-btn[aria-expanded="true"] { background: var(--accent-fill); border-color: var(--accent); color: var(--accent-ink); }
 .tip-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tip-body {
   max-width: 62ch; padding: 10px 12px; border-radius: 10px;
@@ -2801,12 +2825,12 @@ body.kiosk-cursor-hidden, body.kiosk-cursor-hidden * { cursor: none !important; 
 .caldav-account { font-size: 15px; color: var(--ink); }
 .caldav-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .caldav-test-result { font-size: 14px; color: var(--dim); }
-.caldav-test-result.ok { color: var(--good); }
+.caldav-test-result.ok { color: var(--good-text); }
 .caldav-test-result.err { color: var(--crit); }
 /* Outbox backlog note: wall edits still queued for the next push. Quiet (--dim,
    not an alarm colour) — a transient, self-clearing state, not an error. */
 .caldav-pending, .caldav-parked { font-size: 14px; color: var(--dim); }
-.caldav-gone { font-size: 14px; color: var(--warn); }
+.caldav-gone { font-size: 14px; color: var(--warn-text); }
 /* The Calendars picker: same heading/caption pair as the Display rows above
    (.settings-k / .hint), then a plain list of .integ-row toggles - gap:0 so
    only the shared .integ-row + .integ-row border-top separates them, same as
@@ -2997,6 +3021,10 @@ body.integ-off-todos .todo-slot { display: none; }
      reload natively, and keeping it would overflow the narrow topbar and clip
      the gear off-screen. Hide it on the phone reflow. */
   :root:not([data-layout="desktop"]) .wall-refresh { display: none; }
+  /* everything tapped on a phone is at least 44px. Guard: test_phone_buttons_are_44px */
+  :root:not([data-layout="desktop"]) :is(.wall-gear, .ev-close, .chore-close, .cal-nav-btn, .swatch) { min-width: 44px; min-height: 44px; }
+  :root:not([data-layout="desktop"]) :is(.cal-ev, .seg-btn, .overlay-home, .todo-add input, .theme-ctl .seg button) { min-height: 44px; }
+  :root:not([data-layout="desktop"]) .hub-down { font-size: 20px; }
   /* stretch overrides the wall grid's align-items:start — without it every
      section shrinks to content width (caught on the phone 2026-08-13) */
   :root:not([data-layout="desktop"]) .hub-grid { display: flex; flex-direction: column; gap: 16px; align-items: stretch; }
@@ -3116,7 +3144,7 @@ body.integ-off-todos .todo-slot { display: none; }
 .backups-ctl { display: flex; flex-direction: column; gap: 10px; }
 .backups-ctl .btn-primary { align-self: flex-start; }
 .bk-dir { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
-.bk-error { color: var(--warn); }
+.bk-error { color: var(--warn-text); }
 .backups-ctl > .padmin-btn { align-self: flex-start; }
 /* a failed restore test names backup files, which have no spaces to wrap at */
 .bk-test-error { overflow-wrap: anywhere; }
@@ -3145,7 +3173,7 @@ body.integ-off-todos .todo-slot { display: none; }
 .rw-total th, .rw-total td { font-weight: 700; color: var(--ink); }
 .rw-unsaved {
   margin-left: 8px; padding: 1px 8px; border-radius: 999px;
-  font-size: 14px; font-weight: 600; color: var(--warn);
+  font-size: 14px; font-weight: 600; color: var(--warn-text);
   background: color-mix(in srgb, var(--warn) 15%, transparent);
 }
 .rw-people { margin-top: 8px; }
@@ -3245,7 +3273,7 @@ body.integ-off-todos .todo-slot { display: none; }
 .time-add-btn {
   height: 44px; padding: 0 16px;
   font-size: 15px; font-weight: 600; white-space: nowrap;
-  color: var(--accent); background: var(--accent-soft);
+  color: var(--accent-text); background: var(--accent-soft);
   border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
   border-radius: 10px; cursor: pointer;
 }
@@ -3280,7 +3308,7 @@ body.integ-off-todos .todo-slot { display: none; }
 .btn-primary {
   width: 100%; height: 46px;
   font-size: 15px; font-weight: 600;
-  color: var(--accent); background: var(--accent-soft);
+  color: var(--accent-text); background: var(--accent-soft);
   border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
   border-radius: 10px; cursor: pointer;
 }
@@ -3386,7 +3414,7 @@ body.integ-off-todos .todo-slot { display: none; }
 .allch-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .allch-title { font-size: 15px; color: var(--ink); }
 .allch-when { font-size: 14px; color: var(--dim); }
-.padmin-add { color: var(--accent); }
+.padmin-add { color: var(--accent-text); }
 
 /* Transient failure toast (e.g. a chore check-off that couldn't be saved).
    Bottom-centered, auto-hides; visibility toggled by .hub-toast-visible. */
@@ -4916,7 +4944,7 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 .look-season[open] > .look-tiles { padding: 4px 0 18px; }
 .look-season-name { font-size: 15px; font-weight: 650; color: var(--ink); }
 .look-season-when { font-size: 14px; color: var(--faint); }
-.look-season-now { font-size: 13px; font-weight: 600; color: var(--accent);
+.look-season-now { font-size: 13px; font-weight: 600; color: var(--accent-text);
   background: var(--accent-soft); padding: 2px 8px; border-radius: 999px; }
 /* Phones: the heading stacks its two halves, so a long look name never
    crowds the season's name, and the tiles go two across at a shorter height

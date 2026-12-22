@@ -1844,7 +1844,7 @@ test('walletPayCardHtml: the amount, what it is for, and Paid', () => {
     summary: { since: '2026-12-01', chores: 12, chore_cents: 1850, bonus_cents: 0, total_cents: 1850 } };
   const h = sandbox.walletPayCardHtml(k, '2026-12-11');
   assert.match(h, /Pay Ava &lt;b&gt;/);
-  assert.match(h, /class="wpay-amt num"[^>]*>\$18\.50</);
+  assert.match(h, /class="wpay-amt num pname"[^>]*>\$18\.50</);
   assert.match(h, /12 chores, \$18\.50/);
   assert.match(h, /data-wallet-paid="7" data-wallet-cents="1850">Paid</);
   assert.match(h, /data-wallet-cancel>Not now</);
