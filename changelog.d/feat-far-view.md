@@ -8,3 +8,4 @@
   day's high and low.
 - The far view says when the calendar may be old or part of the screen is
   stuck, and gives the full page back if it cannot be drawn.
+- When the far view cannot be drawn, the line at the top of the page says so.

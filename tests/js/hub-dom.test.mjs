@@ -10448,7 +10448,7 @@ test('poll: a failed step with no plain name is still counted, under its own nam
 
 test('poll: every render step has a plain name, and every name is a step', () => {
   const { sandbox } = newHub();
-  const steps = [...hubSrc.matchAll(/renderStep\('(\w+)'/g)].map((m) => m[1]);
+  const steps = [...(hubSrc + farSrc).matchAll(/renderStep\('(\w+)'/g)].map((m) => m[1]);
   assert.ok(steps.length >= 10, 'found the render steps');
   const named = vm.runInContext('Object.keys(RENDER_STEPS)', sandbox);
   assert.deepEqual([...steps].sort(), [...named].sort(),

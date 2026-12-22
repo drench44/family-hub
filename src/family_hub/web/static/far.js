@@ -100,16 +100,19 @@ let farShown = '', farLaundryShown = '';
 let farBroke = 0;              // when it last could not be drawn
 
 /* A clock that stopped is worse than no clock: if this cannot be drawn the full
-   page comes back, and the caller still hears about it. */
+   page comes back. It is a step of its own, so the header names it until a
+   later try works. */
 function farPaint(now = Date.now()) {
-  try {
-    farDraw(now);
-  } catch (e) {
-    farBroke = now;
-    farShown = farLaundryShown = '';
-    farLeave();
-    throw e;
-  }
+  renderStep('farView', () => {
+    try {
+      farDraw(now);
+    } catch (e) {
+      farBroke = now;
+      farShown = farLaundryShown = '';
+      farLeave();
+      throw e;
+    }
+  });
 }
 
 function farDraw(now) {
@@ -123,7 +126,7 @@ function farDraw(now) {
   // only what is wrong: the rest of the "right now" line has its own place here
   const alerts = nowItems({ hub: hubData, laundry: null, fleet: fleetData, on: featureEnabled, today: todayISO(),
     hubStale: now - hubDataAt > NOW_HUB_STALE_MS, fleetStale: fleetFails > 0, down }, now).filter((i) => i.tone === 'crit')
-    .concat(farTrouble(hubData && hubData.calendar, [...renderFailed].some((k) => k !== 'farTick')));
+    .concat(farTrouble(hubData && hubData.calendar, [...renderFailed].some((k) => k !== 'farTick' && k !== 'farView')));
   const html = farHtml({ hub: hubData, weather: weatherData, on: featureEnabled, today: todayISO(), alerts }, now);
   if (html !== farShown) { farShown = html; text.innerHTML = html; }
   // rebuilt only when the machines change, so the drum never jumps; the minutes
