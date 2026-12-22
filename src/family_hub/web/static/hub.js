@@ -565,7 +565,7 @@ function choreRowHtml(ch, firstName, opts = {}) {
   // a weekly turn says whose week it is ("↻ Ruby's week"); a per-time turn
   // keeps the plain "↻ Ruby"
   const rot = ch.rot
-    ? `<span class="chore-rot">↻ ${escapeHtml(firstName)}${ch.rot_week ? '’s week' : ''}</span>` : '';
+    ? `<span class="chore-rot">↻&nbsp;${escapeHtml(firstName)}${ch.rot_week ? '’s week' : ''}</span>` : '';
   // Backup's card: this row is standing in for an away person's fixed chore
   // (chores.py tags it covering_for=<away person id>). Resolve the name from
   // the people list the caller built (nameById) rather than trusting a raw id
@@ -575,7 +575,7 @@ function choreRowHtml(ch, firstName, opts = {}) {
     ? `<span class="chore-covering">covering for ${escapeHtml(coveringName)}</span>` : '';
   const cls = `chore-row${ch.done ? ' done' : ''}${readonly ? ' readonly' : ''}${editing ? ' is-editing' : ''}`;
   const body = `<span class="chore-check">✓</span>`
-    + `<span class="chore-body">${icon}<span class="chore-title">${escapeHtml(ch.title)}</span>${rot}${covering}${choreMoneyHtml(ch)}</span>`;
+    + `<span class="chore-body">${icon}<span class="chore-title"><span>${escapeHtml(ch.title)}</span></span>${rot}${covering}${choreMoneyHtml(ch)}</span>`;
   if (readonly) return `<div class="${cls}">${body}</div>`;   // past/future: look, don't touch
   // finished earlier, then paused or edited off today: stays done, not tappable
   if (ch.locked && !editing) return `<div class="${cls} locked" title="Finished before it came off today's plan">${body}</div>`;
@@ -3439,7 +3439,7 @@ function wxGauge(k, value, suffix, band, label, frac) {
     + `<div class="g-wrap"><svg class="gauge" viewBox="0 0 46 46" aria-hidden="true">`
     + `<circle class="g-track" cx="23" cy="23" r="19"/>`
     + `<circle class="g-fill${st}" cx="23" cy="23" r="19" stroke-dasharray="${dash} ${Math.ceil(C)}"/>`
-    + `</svg><div class="g-num num${st}">${wxVal(value, suffix)}</div></div>`
+    + `</svg><div class="g-num num${st}${!missing && `${value}${suffix || ''}`.length > 3 ? ' wide' : ''}">${wxVal(value, suffix)}</div></div>`
     + `<div class="k">${k}</div>${lbl}`
     + `</div>`;
 }
@@ -4779,7 +4779,7 @@ function printerCardHtml(fl, stale = false, now = Date.now()) {
   return `<article class="card printer tone-${st.tone}${stale ? ' is-stale' : ''}${rest ? ' pr-rest' : ''}">`
     + `<div class="pr-hero">${printerRingHtml(pct, st.tone)}`
     + `<div class="pr-hero-txt"><div class="pr-state">${escapeHtml(st.word)}${staleTag}</div>`
-    + lines.map((l) => `<div class="pr-line num">${escapeHtml(l)}</div>`).join('')
+    + lines.map((l) => `<div class="pr-line num">${escapeHtml(l).replace(/ · /g, '\u00A0· ')}</div>`).join('')
     + `</div></div>`
     + stage + err + jobHtml
     + (temps ? `<div class="pr-temps">${temps}</div>` : '')
