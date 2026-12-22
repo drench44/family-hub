@@ -266,6 +266,19 @@ tap lands right. Every card keeps its place. Its switch is in Settings.
 </details>
 
 <details>
+<summary><b>Far view</b>: read the wall from across the room</summary>
+
+leave the wall alone for two minutes and the clock, the next event, the
+weather, laundry and the first two cameras get big. The chores stay exactly
+where they are, and one tap still checks one off. A tap anywhere else brings
+the full page back. Off until you turn it on, for each screen, under
+**Settings**, **Screen**. Phones never use it.
+
+![The far view: chores on the left, a big clock, next event, weather and laundry, and two large cameras](docs/far.jpg)
+
+</details>
+
+<details>
 <summary><b>Year in review</b>: the family's year in a few pages, every December</summary>
 
 from December 15 to January 2 a button on the wall and on phones opens story
@@ -427,7 +440,7 @@ every chore, including the ones not on today.
 tap the gear. Groups sit on the left and open on the right (on a phone, a
 list first, then the group), and each one says who it changes. **Look** and
 **Screen** are only for the device you are holding: theme, accent color, column
-style, seasonal look, going home when idle, and the big-wall layout. The rest
+style, seasonal look, going home when idle, the far view, and the big-wall layout. The rest
 are for the whole family: **What's on the wall** (a switch for every card),
 **People and chores**, the **Chore wallet**, **Calendars and lists**,
 **Dimming** and an optional **Parent PIN**. **Backups**, **How it works** and
