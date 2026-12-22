@@ -1658,8 +1658,8 @@ function oneSaveAtATime(btn, run) {
 
 /* Today as 'YYYY-MM-DD' in the viewer's local zone — the default due date for a
    new one-time chore (the household and display share one timezone). */
-function todayISO() {
-  const d = new Date();
+function todayISO(now) {
+  const d = now === undefined ? new Date() : new Date(now);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
@@ -2005,6 +2005,7 @@ const SETTING_TIPS = {
   'integ:todos': 'Shows the shared To-Do list. Off hides the card, and the list is kept.',
   'integ:year_review': 'Story pages about what the family got done this year. A button for it shows on the wall and phones from December 15 to January 2. It never opens by itself.',
   'integ:right_now': 'One line at the top with what matters this minute, such as an event about to start, a finished load or chores left in the evening. It is empty when nothing needs you.',
+  'integ:evening': 'After 5pm, finished chores and events fold into one line, chores still open come first, and tomorrow is highlighted once today is over. Off keeps the main page the same all day.',
   'integ:backups': 'Lets the hub save a copy of its data every hour. It only runs once a backup folder is set up, and the Backups card says what is wrong if it can’t.',
   'integ:google_calendar': 'Shows events from this hub’s Google calendars on the Calendar card. They update every five minutes.',
   'integ:ics_calendar': 'Shows events from shared calendar links, such as a school or team schedule, on the Calendar card. They update every five minutes.',
@@ -3154,6 +3155,7 @@ function helpTopics(ctx) {
     id: 'screen', title: 'How the screen behaves',
     paras: [
       ...(on('right_now') ? ['The line at the top says what matters this minute: an event about to start, a finished load, a printer that needs a look, or chores left after 4pm. Tap one to go to it. When nothing needs you, it is not there.'] : []),
+      ...(on('evening') ? ['After 5pm the main page turns to what is left. Finished chores and events fold into one line, and tomorrow is highlighted once today is over. Tap a folded line to open it.'] : []),
       ...dimHelpParas(c.dim),
       `If nobody taps for a while, the screen goes back to the main page on its own. That takes ${helpIdleWords()}. Each screen can turn this off under This screen, Auto-return.`,
       'The ⚙ button sets the theme and accent color and turns the seasonal look on or off. All settings, at the bottom of it, has the rest. Each screen remembers its own choices.',

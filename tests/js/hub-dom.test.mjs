@@ -14575,3 +14575,232 @@ test('right now: a laundry update repaints it at once, and a broken line hides a
   assert.equal(el.hidden, true, 'no old words left standing');
   assert.match(h.document.getElementById('conn-word').textContent, /1 part failed/);
 });
+
+// ------------------------------------------------------------ the evening view
+
+function eveningHub() {
+  const h = newHub();
+  const at = (hour, min = 0, day = 22) => new Date(2026, 11, day, hour, min).getTime();
+  // the house's own clock, as the hub sends it
+  const iso = (hour, min = 0, day = 22) => `2026-12-${day}T${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}:00`;
+  h.sandbox.celebrate = () => {};
+  const body = h.document.body;
+  const add = (id) => h.document.getElementById(id)
+    || (() => { const e = h.document.createElement('div'); e.id = id; body.appendChild(e); return e; })();
+  const people = add('people'), cal = add('cal');
+  const ev = (title, start, end) => ({ id: title, title, start_ts: start, end_ts: end });
+  const data = (chores, events = [], over = {}) => ({ date: '2026-12-22',
+    people: [{ person: { id: 1, name: 'Ava', color: '#ff66aa' }, chores, week: [], streak: 0,
+      total: chores.length, done_count: chores.filter((c) => c.done).length }],
+    calendar: { status: { ok: true }, events, window: { from: '2026-12-01', to: '2027-01-30' } }, ...over });
+  const ch = (id, title, done, more = {}) => ({ id, title, icon: '🧺', done, ...more });
+  const order = () => [...people.innerHTML.matchAll(/data-chore="(\d+)"|data-fold="chores:1"[^>]*>.*?fold-label">([^<]*)/g)]
+    .map((m) => m[1] || m[2]);
+  return Object.assign(h, { at, iso, people, cal, ev, data, ch, order });
+}
+
+test('evening: from 5pm open chores lead and finished ones fold; before 5pm nothing moves', () => {
+  const { sandbox, at, people, data, ch, order } = eveningHub();
+  const d = data([ch(1, 'Laundry', true), ch(2, 'Dog', false), ch(3, 'Dishes', true)]);
+  sandbox.renderPeople(d, at(16, 59));
+  assert.deepEqual(order(), ['1', '2', '3']);
+  sandbox.renderPeople(d, at(17));
+  assert.deepEqual(order(), ['2', '2 done']);
+  assert.match(people.innerHTML, /aria-expanded="false"/);
+  sandbox.renderPeople(data([ch(1, 'a', true), ch(2, 'b', true)]), at(18));
+  sandbox.renderPeople(data([ch(1, 'a', true), ch(2, 'b', true)]), at(18, 1));
+  assert.deepEqual(order(), ['All 2 done']);
+  sandbox.renderPeople(data([ch(7, 'a', false)]), at(18));
+  assert.deepEqual(order(), ['7'], 'nothing done, nothing folded');
+});
+
+test('evening: a chore just ticked keeps its place until it has stood and the screen is quiet', () => {
+  const { sandbox, at, data, ch, order } = eveningHub();
+  const t = at(18);
+  const show = (a, b, ms) => { sandbox.renderPeople(data([ch(1, 'a', a), ch(2, 'b', b)]), t + ms); return order(); };
+  assert.deepEqual(show(false, false, 0), ['1', '2']);
+  assert.deepEqual(show(true, false, 1000), ['1', '2'], 'ticked: still first');
+  assert.deepEqual(show(true, false, 20999), ['1', '2']);
+  sandbox.noteInteraction(t + 15000);
+  assert.deepEqual(show(true, false, 34999), ['1', '2'], 'someone is still tapping');
+  assert.deepEqual(show(true, false, 35000), ['2', '1 done']);
+  assert.deepEqual(show(false, false, 36000), ['1', '2'], 'undone on a phone: back in sight at once');
+  assert.deepEqual(show(true, false, 37000), ['1', '2'], 'ticked again: it waits again');
+  // a quick tick and untick starts the wait again
+  show(false, false, 100000); show(false, true, 105000); show(false, false, 110000);
+  assert.deepEqual(show(false, true, 115000), ['1', '2']);
+  assert.deepEqual(show(false, true, 134999), ['1', '2']);
+  assert.deepEqual(show(false, true, 135000), ['1', '1 done']);
+  sandbox.renderPeople({ ...data([ch(3, 'c', false)]), date: '2026-12-23' }, at(9, 0, 23));
+  assert.equal(vm.runInContext('choreSettle.size', sandbox), 1, 'yesterday is forgotten');
+});
+
+test('evening: a chore unticked inside the open line stays under the finger, uncounted', () => {
+  const { sandbox, at, data, ch, order, people } = eveningHub();
+  const t = at(18);
+  const show = (a, ms) => { sandbox.renderPeople(data([ch(1, 'a', a), ch(2, 'b', true), ch(3, 'c', false)]), t + ms); return order(); };
+  assert.deepEqual(show(true, 0), ['3', '2 done']);
+  sandbox.at0 = t + 1000;
+  vm.runInContext("foldOpen.set('chores:1', at0); noteInteraction(at0)", sandbox);
+  assert.deepEqual(show(true, 1000), ['3', '2 done', '1', '2']);
+  assert.deepEqual(show(false, 2000), ['3', '1 done', '1', '2']);
+  assert.deepEqual(show(true, 3000), ['3', '2 done', '1', '2'], 'and back');
+  show(false, 4000);
+  assert.deepEqual(show(false, 24000), ['1', '3', '1 done', '2'], 'left alone, it moves up');
+  assert.match(people.innerHTML, /fold-row/);
+});
+
+test('evening: 5pm does not move rows under a finger, nor a chore ticked just before it', () => {
+  const { sandbox, at, data, ch, order } = eveningHub();
+  const show = (b, t) => { sandbox.renderPeople(data([ch(1, 'a', true), ch(2, 'b', b), ch(3, 'c', false)]), t); return order(); };
+  show(false, at(16, 50));
+  sandbox.noteInteraction(at(16, 59) + 50000);
+  assert.deepEqual(show(true, at(16, 59) + 50000), ['1', '2', '3']);
+  assert.deepEqual(show(true, at(17)), ['1', '2', '3']);
+  assert.deepEqual(show(true, at(17) + 10000), ['3', '2 done']);
+});
+
+test('evening: today is over only when the calendar can vouch for it, and a no-end event gets an hour', () => {
+  const { sandbox, at, iso, cal, ev, data } = eveningHub();
+  const paint = (events, over, t) => { const d = data([], events); Object.assign(d.calendar, over); sandbox.renderCalendar(d, t); };
+  const old = [ev('Dentist', iso(9), iso(10))];
+  paint(old, {}, at(18)); assert.match(cal.innerHTML, /is-over[\s\S]*is-next/);
+  for (const over of [{ status: { ok: false } }, { status: { ok: true, degraded: true } }, { status: { ok: true, needs_auth: true } },
+    { window: { from: '2026-12-22', to: '2026-12-21' } }]) {
+    paint(old, over, at(18));
+    assert.match(cal.innerHTML, /is-today[\s\S]*1 earlier today/, JSON.stringify(over));
+    assert.doesNotMatch(cal.innerHTML, /is-over|is-next/, JSON.stringify(over));
+  }
+  paint([ev('Pick up', iso(18), iso(18))], {}, at(18, 59)); assert.match(cal.innerHTML, /is-today[\s\S]*Pick up/);
+  paint([ev('Pick up', iso(18), null)], {}, at(18, 59)); assert.match(cal.innerHTML, /is-today[\s\S]*Pick up/);
+  paint([ev('Pick up', iso(18), iso(18))], {}, at(19, 1)); assert.doesNotMatch(cal.innerHTML, /Pick up/);
+});
+
+test('evening: today folds what is over, and tomorrow is lit only when today has nothing left', () => {
+  const { sandbox, at, iso, cal, ev, data } = eveningHub();
+  const events = [ev('Dentist', iso(9), iso(10)), ev('Practice', iso(18), iso(19)), ev('Guitar', iso(8, 0, 23), iso(9, 0, 23)),
+    ev('Swim', iso(8, 0, 24), iso(9, 0, 24))];
+  sandbox.renderCalendar(data([], events), at(16, 59));
+  assert.match(cal.innerHTML, /is-today/);
+  assert.doesNotMatch(cal.innerHTML, /fold-row|is-next/);
+  sandbox.renderCalendar(data([], events), at(17));
+  assert.match(cal.innerHTML, /cal-day is-today[\s\S]*Practice[\s\S]*1 earlier today[\s\S]*Guitar/);
+  assert.doesNotMatch(cal.innerHTML, /Dentist|is-next/);
+  sandbox.renderCalendar(data([], events), at(19, 1));
+  assert.match(cal.innerHTML, /cal-day is-over[\s\S]*2 earlier today[\s\S]*cal-day is-next[\s\S]*Guitar/);
+  assert.equal(cal.innerHTML.match(/is-next/g).length, 1, 'only tomorrow');
+  assert.doesNotMatch(cal.innerHTML, /is-today/);
+  sandbox.renderCalendar(data([], []), at(19));
+  assert.match(cal.innerHTML, /is-over[\s\S]*nothing scheduled[\s\S]*is-next[\s\S]*nothing scheduled/);
+  // a day nobody synced is not "over"
+  sandbox.renderCalendar(data([], [], { calendar: { status: {}, events: [], window: { from: '2026-12-22', to: '2026-12-21' } } }), at(19));
+  assert.doesNotMatch(cal.innerHTML, /is-over|is-next/);
+  // an all-day event or a stay still shows, but lets tomorrow take the highlight
+  sandbox.renderCalendar(data([], [{ id: 'x', title: 'Fair', all_day: true, start_ts: '2026-12-22', end_ts: '2026-12-23' }]), at(20));
+  assert.match(cal.innerHTML, /is-over[\s\S]*Fair[\s\S]*is-next/);
+  sandbox.renderCalendar(data([], [{ id: 'x', title: 'Fair', all_day: true, start_ts: '2026-12-22', end_ts: null }]), at(20));
+  assert.match(cal.innerHTML, /is-over[\s\S]*Fair[\s\S]*is-next/, 'one day, no end saved');
+  sandbox.renderCalendar(data([], [ev('Stay', iso(12, 0, 21), iso(12, 0, 24))]), at(20));
+  assert.match(cal.innerHTML, /is-over[\s\S]*Stay[\s\S]*is-next/);
+  // tonight's own late event leads before it starts and while it is on
+  for (const [end, t] of [[iso(6, 0, 23), at(20)], [iso(1, 0, 23), at(23)], [iso(0, 0, 23), at(23)]]) {
+    sandbox.renderCalendar(data([], [ev('Party', iso(22), end)]), t);
+    assert.match(cal.innerHTML, /is-today[\s\S]*Party/);
+    assert.doesNotMatch(cal.innerHTML, /is-next/);
+  }
+});
+
+test('evening: off in Settings, on an old answer, and in the full views, nothing folds', () => {
+  const { sandbox, at, people, cal, ev, iso, data, ch } = eveningHub();
+  const d = data([ch(1, 'a', true), ch(2, 'b', false)], [ev('Dentist', iso(9), iso(10))]);
+  const folds = () => /fold-row/.test(people.innerHTML + cal.innerHTML);
+  const paint = (x, t) => { sandbox.renderPeople(x, t); sandbox.renderCalendar(x, t); };
+  paint(d, at(18)); assert.ok(folds());
+  paint({ ...d, date: '2026-12-21' }, at(18)); assert.ok(!folds(), 'yesterday’s answer');
+  sandbox.testInts = [{ id: 'evening', enabled: false }];
+  vm.runInContext('hubData = { integrations: testInts }', sandbox);
+  paint(d, at(18)); assert.ok(!folds(), 'switched off');
+  vm.runInContext('hubData = null', sandbox);
+  assert.doesNotMatch(sandbox.personCardHtml(d.people[0], { readonly: false, editing: true, day: d.date }), /fold-row/);
+  assert.doesNotMatch(sandbox.agendaHtml(d.calendar.events, d.date, d.date, 7, null, null), /fold-row/);
+});
+
+test('evening: a tap opens the line, a second shuts it, and it shuts itself after two minutes', () => {
+  const h = eveningHub();
+  const { sandbox, at, people, cal, ev, iso, data, ch, order } = h;
+  const t = at(18);
+  let now = t;
+  vm.runInContext('Date.now = () => testNow()', Object.assign(sandbox, { testNow: () => now }));
+  sandbox.testHub = data([ch(1, '<b>a', true), ch(2, 'b', false)], [ev('Dentist', iso(9), iso(10))]);
+  vm.runInContext('hubData = testHub', sandbox);
+  sandbox.renderPeople(sandbox.testHub); sandbox.renderCalendar(sandbox.testHub);
+  const tap = (fold) => h.fire('click', { target: { closest: (s) => (s === '[data-fold]' ? { dataset: { fold } }
+    : /cal-day/.test(s) ? { dataset: {} } : null) } });
+  const opened = [], focused = [];
+  sandbox.openOverlay = (v) => opened.push(v);
+  const all = h.document.querySelectorAll.bind(h.document);
+  h.document.querySelectorAll = (sel) => (sel === '.fold-row'
+    ? ['chores:1', 'events'].map((fold) => ({ dataset: { fold }, focus: () => { focused.push(fold); } })) : all(sel));
+  tap('chores:1');
+  assert.deepEqual(order(), ['2', '1 done', '1']);
+  assert.match(people.innerHTML, /aria-expanded="true"/);
+  assert.doesNotMatch(people.innerHTML, /<b>a/);
+  tap('chores:1');
+  assert.deepEqual(order(), ['2', '1 done']);
+  focused.length = 0;
+  tap('events');
+  assert.match(cal.innerHTML, /1 earlier today[\s\S]*Dentist/);
+  assert.deepEqual(focused, ['events'], 'the keyboard stays on the line');
+  assert.deepEqual(opened, [], 'the day card under it does not open the month');
+  tap('chores:1');
+  now = t + 119999; sandbox.renderPeople(sandbox.testHub);
+  assert.equal(order().length, 3);
+  sandbox.noteInteraction(t + 110000);
+  now = t + 120000; sandbox.renderPeople(sandbox.testHub);
+  assert.equal(order().length, 3, 'not while someone is using it');
+  sandbox.noteInteraction(0);
+  sandbox.renderPeople(sandbox.testHub); sandbox.renderCalendar(sandbox.testHub);
+  assert.deepEqual(order(), ['2', '1 done']);
+  assert.doesNotMatch(cal.innerHTML, /Dentist/);
+});
+
+test('evening: a chore row keeps its day and its tags, and the folded icons are escaped', () => {
+  const { sandbox, at, people, data, ch } = eveningHub();
+  const d = data([ch(1, 'Laundry', true, { icon: '<i>' }), ch(2, 'Fish', false, { covering_for: 9 })]);
+  d.people.push({ ...d.people[0], person: { id: 9, name: 'Sam', color: '#123456' }, away: true, chores: [] });
+  sandbox.renderPeople(d, at(18));
+  assert.match(people.innerHTML, /data-chore="2" data-date="2026-12-22"[\s\S]*covering for Sam/);
+  assert.match(people.innerHTML, /fold-icons" aria-hidden="true">&lt;i&gt;</);
+  sandbox.at0 = at(18);
+  vm.runInContext("foldOpen.set('chores:1', at0)", sandbox);
+  sandbox.renderPeople(d, at(18));
+  assert.doesNotMatch(people.innerHTML, /fold-icons/, 'open: the rows say it');
+});
+
+test('evening: the full calendar and the All chores page never fold', async () => {
+  const { sandbox, document, at, people, ev, iso, data, ch } = eveningHub();
+  Object.assign(sandbox, { testNow: () => at(18) });
+  vm.runInContext('Date.now = () => testNow()', sandbox);
+  sandbox.testHub = data([ch(1, 'a', true), ch(2, 'b', false)], [ev('Dentist', iso(9), iso(10))]);
+  vm.runInContext(`hubData = testHub; data_date = testHub.date;
+    calWin = { status: { ok: true }, events: testHub.calendar.events, window: testHub.calendar.window };
+    choreState.day = testHub.date; choreState.editing = false;
+    calState.mode = 'day'; calState.day = testHub.date; calState.weekStart = testHub.date`, sandbox);
+  sandbox.renderPeople(sandbox.testHub);
+  assert.match(people.innerHTML, /fold-row/, 'the home feed does, right now');
+  const spot = (id) => document.getElementById(id)
+    || (() => { const e = document.createElement('div'); e.id = id; document.body.appendChild(e); return e; })();
+  const seen = [];
+  const paint = async (id, fn, has) => {
+    const host = spot(id);
+    await fn();
+    assert.match(host.innerHTML, has, `${id} was drawn`);
+    assert.doesNotMatch(host.innerHTML, /fold-row|is-over|is-next/, id);
+    seen.push(id);
+  };
+  await paint('cal-full', () => sandbox.renderCalFull(), /Dentist/);
+  vm.runInContext("calState.mode = 'agenda'", sandbox);
+  await paint('cal-full', () => sandbox.renderCalFull(), /Dentist/);
+  await paint('chores-full', () => sandbox.renderChoresFull(sandbox.testHub.people), /data-chore="1"/);
+  assert.equal(seen.length, 3);
+});
