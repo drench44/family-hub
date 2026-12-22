@@ -31,7 +31,7 @@ function far({ pref = 'on', phone = false, open = false } = {}) {
   };
   sandbox.renderStep = (name, fn) => { try { fn(); sandbox.renderFailed.delete(name); } catch (e) { sandbox.renderFailed.add(name); } };
   vm.createContext(sandbox);
-  for (const f of ['common.js', 'now.js', 'far.js']) vm.runInContext(readFileSync(join(dir, f), 'utf8'), sandbox);
+  for (const f of ['common.js', 'now.js', 'newyear.js', 'far.js']) vm.runInContext(readFileSync(join(dir, f), 'utf8'), sandbox);
   const tap = (...sels) => {
     const e = { stopped: 0, target: { closest: (s) => (s.split(', ').some((x) => sels.includes(x)) ? {} : null) }, preventDefault() {}, stopPropagation() { this.stopped += 1; } };
     listeners.click.f(e);
@@ -279,4 +279,13 @@ test('chores off, no camera tile, laundry off, and a switch to the phone layout'
   f.sandbox.phoneLayoutActive = () => true;
   f.sandbox.farTick();
   assert.equal(f.on(), false);
+});
+
+test('the far view says Happy New Year after midnight, under a New Year look only', () => {
+  const f = far();
+  const one = new Date(2027, 0, 1, 1, 0).getTime();
+  const html = () => f.sandbox.farHtml({ hub: { calendar: { events: [] } }, on: () => true, today: '2027-01-01', weather: null, alerts: [] }, one);
+  assert.doesNotMatch(html(), /Happy New Year/);
+  f.sandbox.document.documentElement.getAttribute = (k) => (k === 'data-look' ? 'newyear-castle' : 'on');
+  assert.match(html(), /far-ny[^]*Happy New Year/);
 });

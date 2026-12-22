@@ -66,6 +66,10 @@ commission art, we use real photographs and public-domain fine art. Never
 draw scenes in code, never use clip-art props (cartoon pumpkins, ghosts,
 Santa hats), never use emoji as decoration.
 
+**The one exception is a firework** (the 100-day celebration, New Year's
+midnight and the soft burst in the New Year sky). It is light, not a picture
+of a thing, and `drawBurst` in `streak.js` draws every one. Reuse it.
+
 ### Lessons from the fall build
 
 Each of these cost at least one round with the owner, or would have shipped

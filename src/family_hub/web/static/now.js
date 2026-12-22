@@ -104,14 +104,15 @@ function nowOffline(since, now) {
 
 /* Everything worth saying, most pressing first: something broken, then what
    starts soon, then what is waiting for hands, then the day's chores. */
-function nowItems({ hub, laundry, fleet, on, today, hubStale, fleetStale, down }, now) {
+function nowItems({ hub, laundry, fleet, on, today, hubStale, fleetStale, down, newYear }, now) {
   const h = hub || {};
   const ln = on('laundry') && laundry && laundry.available ? nowLaundry(laundry.machines, now) : [];
   const pr = on('printer') && fleet && fleet.available ? nowPrinter(fleet.printer, fleetStale) : [];
   // chores ticked on a phone since the hub last answered are not in here, so an
   // old answer, or one from yesterday, says nothing about them
   const ch = on('chores') && down == null && !hubStale && h.date === today && h.away_ok !== false ? nowChores(h.people, now) : [];
-  const all = [...nowOffline(down, now), ...ln, ...pr, ...nowEvents((h.calendar || {}).events, now), ...ch];
+  const ny = newYear ? [{ icon: '🎆', title: 'Happy New Year', text: String(newYear), tone: 'good', go: 'newyear' }] : [];
+  const all = [...nowOffline(down, now), ...ny, ...ln, ...pr, ...nowEvents((h.calendar || {}).events, now), ...ch];
   const rank = (i) => (i.tone === 'crit' ? 0 : i.go === 'event' ? 1 : i.go === 'chores' ? 3 : 2);
   return all.map((item, i) => ({ item, i })).sort((a, b) => rank(a.item) - rank(b.item) || a.i - b.i)
     .slice(0, 3).map((x) => x.item);

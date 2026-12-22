@@ -71,7 +71,8 @@ function farMachines(ln) {
 function farClockHtml(now) {
   const d = new Date(now), h = d.getHours();
   return `<div class="far-clock num">${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}<small>${h < 12 ? 'am' : 'pm'}</small></div>`
-    + `<div class="far-date">${escapeHtml(d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }))}</div>`;
+    + `<div class="far-date">${escapeHtml(d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }))}</div>`
+    + (nyGreeting(now) ? '<div class="far-ny">Happy New Year</div>' : '');
 }
 
 function farHtml({ hub, weather, on, today, alerts }, now) {

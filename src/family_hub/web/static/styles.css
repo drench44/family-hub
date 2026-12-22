@@ -1436,6 +1436,19 @@ button, input, select, textarea { font-family: inherit; }
   .sm-streak { font-size: 18px; margin-top: 0; }
   .sm-prize { font-size: 26px; margin-top: 0; }
 }
+/* ---- midnight on New Year's Eve (newyear.js) ----
+   Its own midnight sky in every theme, a little clear so the photo still glows
+   through. The dim leaves it alone: the family is up for this one. */
+.ny-moment { position: fixed; inset: 0; z-index: 111; overflow: hidden; cursor: pointer;
+  background: radial-gradient(120% 90% at 50% 30%, rgb(20 27 66 / .93), rgb(4 6 18 / .97) 78%);
+  color: #fff; text-align: center; outline: none; animation: sm-in 900ms ease-out; }
+.ny-moment.hidden { display: none; }
+.is-night > .ny-moment { filter: none; }
+.ny-moment canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ny-words { position: absolute; left: 24px; right: 24px; top: 66%; }
+.ny-until { font-size: clamp(30px, 5.4vh, 60px); font-weight: 600; color: rgb(255 255 255 / .8); }
+.ny-happy { font-size: clamp(44px, min(12vh, 11.5vw), 136px); font-weight: 800; line-height: 1.05; color: #FFE3A6;
+  text-shadow: 0 0 38px rgb(255 178 64 / .55); animation: sm-land 700ms cubic-bezier(.16, 1, .3, 1); }
 /* ---- the year in review ---- */
 .yr-pill, .yr-row {
   font: inherit; font-weight: 700; cursor: pointer; color: var(--ink);
@@ -3313,6 +3326,7 @@ body.integ-off-todos .todo-slot { display: none; }
   .confetti-particle { display: none; }
   .money-float { display: none; }
   .streak-moment, .landed .sm-words { animation: none; }
+  .ny-moment, .ny-happy { animation: none; }
   .yr-page.in > * { animation: none; }
 }
 
@@ -4587,6 +4601,15 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
   :root:not([data-layout="desktop"]) .sn-foil.front .sn-bit:nth-child(n+7) { display: none; }
 }
 
+/* one soft firework at a time in the open sky, behind the cards (nySky in
+   newyear.js sizes, places and draws it) */
+.sn-burst { display: none; position: absolute; }
+:root[data-look^="newyear-"] body:not(.is-night) > .season .sn-burst { display: block; }
+/* the same firework's light through the frosted cards (this layer is already
+   gone when the wall is dim and for reduced motion) */
+.sn-burst-glow { display: none; position: absolute; border-radius: 50%; opacity: 0; }
+:root[data-look^="newyear-"] body > .season-fx .sn-burst-glow { display: block; }
+
 /* ---- New Year's on the interface: gold glitter and confetti ----
    A light dusting of separate glitter specks in two corners of each card,
    and foil confetti lying in loose drifts along its top edge. Both were made
@@ -5110,6 +5133,7 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 .far-clock { font-size: 150px; font-weight: 700; line-height: 1; letter-spacing: -.03em; color: var(--ink); white-space: nowrap; }
 .far-clock small { margin-left: 12px; font-size: 52px; font-weight: 600; letter-spacing: 0; color: var(--dim); }
 .far-date { margin-top: 10px; font-size: 42px; color: var(--dim); }
+.far-ny { margin-top: 8px; font-size: 42px; font-weight: 700; color: var(--accent-text); }
 .far-alert { font-size: 30px; line-height: 1.25; color: var(--crit); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* a warning is up: everything still fits */
 .far-tight .far-clock { font-size: 116px; }
@@ -5193,6 +5217,7 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
   :where(:root:is([data-look^="fall-"], [data-look^="thanksgiving-"]) .wrap) .card.todo::before { animation: none; }
   .sn-bit, .sn-bit b, .sn-foil.back .sn-bit b, .sn-foil.still .sn-bit b, .sn-flake, .sn-flake b, .sn-glow.lamp, .sn-glow.fire, .sn-glow.fire.spill, .sn-glow.twinkle { animation: none; }
   :root[data-look]:not([data-look="none"]) body > .season .sn-snow,
-  :root[data-look]:not([data-look="none"]) body > .season .sn-foil { display: none; }
+  :root[data-look]:not([data-look="none"]) body > .season .sn-foil,
+  :root[data-look^="newyear-"] body:not(.is-night) > .season .sn-burst { display: none; }
   :root[data-look]:not([data-look="none"]) body > .season-fx { display: none; }
 }

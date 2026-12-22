@@ -90,6 +90,7 @@ function tickClock() {
     if (typeof refreshLook === 'function') refreshLook(d);
   }
   if (typeof farTick === 'function') renderStep('farTick', () => farTick());
+  if (typeof nyTick === 'function') renderStep('nyTick', () => nyTick());
 }
 let lookCheckedDay = null;
 
@@ -2210,7 +2211,7 @@ function renderNow(now = Date.now()) {
   try {
     const html = nowHtml(nowItems({ hub: hubData, laundry: laundryData, fleet: fleetData,
       on: featureEnabled, today: todayISO(), hubStale: now - hubDataAt > NOW_HUB_STALE_MS,
-      fleetStale: fleetFails > 0,
+      fleetStale: fleetFails > 0, newYear: typeof nyGreeting === 'function' ? nyGreeting(now) : 0,
       down: document.body.dataset.conn === 'down' ? hubDataAt : null }, now));
     if (html === nowShown) return;
     nowShown = html;
@@ -2240,6 +2241,7 @@ function nowGo(btn) {
     return;
   }
   if (go === 'event') { openEventDetail(btn.dataset.nowId); return; }
+  if (go === 'newyear') { nyReplay(); return; }
   if (go === 'chores') { openOverlay('chores'); return; }
   if (phoneLayoutActive()) setTab(go === 'laundry' ? 'laundry' : 'weather');
   const slot = document.getElementById(`${go}-slot`);
@@ -3270,6 +3272,7 @@ function closeOverlay() {
    #34: only closeOverlay() knew to close the overlay, nothing closed these). */
 const MODAL_CLOSERS = {
   'streak-moment': () => closeMoment(),
+  'ny-moment': () => nyClose(),
   'year-review': () => closeYear(),
   'pin-modal': () => closePinPrompt(null),
   'ev-modal': () => closeEventDetail(),
@@ -3316,7 +3319,7 @@ function surfaceOpen() {
 function idleReturnHome() {
   idleTimer = null;
   // a celebration ends by itself; go home after it
-  if (modalShown('streak-moment')) { armIdle(); return; }
+  if (modalShown('streak-moment') || modalShown('ny-moment')) { armIdle(); return; }
   if (overlayOpen()) { closeAllOverlays(); return; }
   Object.values(MODAL_CLOSERS).forEach((close) => close());
 }
@@ -5195,6 +5198,7 @@ const RENDER_STEPS = {
   renderYear: { label: 'Year in review', panel: false },
   renderNow: { label: 'Right now line', panel: false },
   farTick: { label: 'Far view clock', panel: false },
+  nyTick: { label: 'New Year countdown', panel: false },
   farView: { label: 'Far view', panel: false },
   renderIntegrations: { label: 'Cards on and off', panel: false },
   renderSettings: { label: 'Settings', panel: false },
@@ -5990,6 +5994,7 @@ document.addEventListener('click', (e) => {
   const tabBtn = e.target.closest('.tab-btn');
   if (tabBtn) { setTab(tabBtn.dataset.tab); return; }
   if (e.target.closest('#streak-moment')) { closeMoment(true); return; }
+  if (e.target.closest('#ny-moment')) { nyClose(true); return; }
   if (e.target.closest('#year-review')) { tapYear(e); return; }
   if (e.target.closest('[data-year-open]')) { openYear(); return; }
   const foldBtn = e.target.closest('[data-fold]');
@@ -6471,7 +6476,9 @@ function seasonLightsHtml(depth = 'front') {
 // the set that belongs to the look being painted.
 function seasonFxHtml(depth = 'front') {
   return seasonLeavesHtml(depth) + seasonHauntHtml(depth) + seasonFlockHtml(depth)
-    + seasonSnowHtml(depth) + (depth === 'back' ? seasonSnowHtml('pane') : '') + seasonFoilHtml(depth) + seasonLightsHtml(depth);
+    + seasonSnowHtml(depth) + (depth === 'back' ? seasonSnowHtml('pane') : '') + seasonFoilHtml(depth) + seasonLightsHtml(depth)
+    + (depth === 'back' ? '<canvas class="sn-burst"></canvas>'   // newyear.js draws in these two
+      : depth === 'front' ? '<span class="sn-burst-glow"></span>' : '');
 }
 
 /* ---- The photo's own lights glow (Christmas, New Year's, winter) ----
@@ -7133,6 +7140,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key !== 'Escape') return;
   if (modalShown('streak-moment')) { closeMoment(true); return; }
+  if (modalShown('ny-moment')) { nyClose(true); return; }
   if (modalShown('year-review')) { closeYear(); return; }
   if (modalShown('pin-modal')) { closePinPrompt(null); return; }
   if (modalShown('confirm-modal')) { closeDeleteConfirm(); return; }
@@ -7502,6 +7510,7 @@ if (!window.__fhSpiders) {
   window.__fhSpiders = true;
   spiderWalk();
   spiderDrop();
+  if (typeof nySky === 'function') nySky();
 }
 tickClock();
 setInterval(tickClock, 1000);
