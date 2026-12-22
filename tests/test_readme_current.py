@@ -292,3 +292,11 @@ def test_readme_pictures_are_not_stale():
     assert n.returncode == 0, n.stderr
     msg = staleness_message(int(n.stdout))
     assert msg is None, msg
+
+
+@pytest.mark.engine_checkout
+def test_the_docs_count_the_looks():
+    looks = re.findall(r'\{ id: "[a-z]+-[a-z0-9-]+", name:', (STATIC / "theme.js").read_text())
+    assert len(looks) > 50
+    assert f"{len(looks)} seasonal looks" in README.read_text()
+    assert f"*{len(looks)} looks" in FEATURES.read_text()

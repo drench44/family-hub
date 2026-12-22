@@ -1902,20 +1902,21 @@ def test_the_card_head_fits_a_long_name_and_a_full_streak():
     assert ".chip-wallet { white-space: nowrap; }" in CSS
 
 
-@pytest.mark.parametrize("season", ["newyear", "winter"])
-def test_made_looks_are_credited_as_ai_and_can_be_remade(season):
+@pytest.mark.parametrize("season, count", [("newyear", 9), ("winter", 11)])
+def test_made_looks_are_credited_as_ai_and_can_be_remade(season, count):
     """Every New Year's and winter look says it is AI made on its tile, has a CREDITS.md
     row naming the models and the date, and keeps its prompt and seed in
     art/recipes, so any of them can be made again."""
     theme = (STATIC / "theme.js").read_text()
     credits = (STATIC / "seasons" / "CREDITS.md").read_text()
     looks = [l for l in _look_ids() if l.startswith(f"{season}-")]
-    assert len(looks) == 8
+    assert len(looks) == count
     for look in looks:
         assert "FLUX.2 (AI)" in re.search(r'id: "%s"[^\n]*' % look, theme).group(0)
         row = next((ln for ln in credits.splitlines() if ln.startswith(f"| `{look}.webp`")), "")
-        for needle in ("FLUX.2 klein 4B", "Apache 2.0", "SeedVR2", "2026-12-21"):
+        for needle in ("FLUX.2 klein 4B", "Apache 2.0", "SeedVR2"):
             assert needle in row, f"{look}.webp's credit row must name {needle}"
+        assert re.search(r"generated 20\d\d-\d\d-\d\d ", row), f"{look}.webp's credit row must say when"
     recipe = STATIC.parents[3] / "art" / "recipes" / f"{season}-looks.json"
     if not (STATIC.parents[3] / "art").is_dir():
         pytest.skip("no art/ here (a staged deploy tree)")
@@ -2678,16 +2679,16 @@ def test_every_glass_copy_belongs_to_a_look():
         assert g.suffix == ".webp" and g.stem in looks, f"seasons/glass/{g.name} belongs to no look"
 
 
-def test_christmas_indoor_tiles_keep_the_snow_outside():
+def test_indoor_tiles_keep_the_snow_outside():
     """An indoor look (theme.js `indoor: true`) shows no snow in the room on the
     wall (placeSeasonLights). Its Settings tile must match, or the preview
     promises snow falling indoors."""
     js = (STATIC / "theme.js").read_text()
-    indoor = re.findall(r'id: "(christmas-[a-z0-9-]+)"[^\n]*\n\s*light: \{ indoor: true', js)
-    assert indoor, "found no indoor Christmas looks to check"
+    indoor = re.findall(r'id: "((?:christmas|winter)-[a-z0-9-]+)"[^\n]*\n\s*light: \{ indoor: true', js)
+    assert any(i.startswith("winter-") for i in indoor) and len(indoor) > 1, "found too few indoor looks to check"
     rule = re.search(r"\.look-swatch:is\(([^)]*)\) \.sn-snow \{ display: none; \}", CSS)
     assert rule, "no tile rule hides the snow on indoor looks"
-    in_rule = set(re.findall(r'\[data-look="(christmas-[a-z0-9-]+)"\]', rule.group(1)))
+    in_rule = set(re.findall(r'\[data-look="((?:christmas|winter)-[a-z0-9-]+)"\]', rule.group(1)))
     assert in_rule == set(indoor), f"the tile rule must name exactly the indoor looks: {sorted(in_rule ^ set(indoor))}"
 
 

@@ -3817,6 +3817,39 @@ body.integ-off-todos .todo-slot { display: none; }
   --accent:#96503C; --accent-ink:#FFFFFF; --accent-soft:rgba(150,80,60,.13);
 }
 
+/* ---- Bluebird Morning: deep blue sky, fresh snow and a red cardinal on the fence (made with FLUX.2, AI) ---- */
+:root[data-look="winter-bluebird-morning"][data-theme][data-accent],
+.look-swatch[data-look="winter-bluebird-morning"] {
+  --accent:#9CCBFF; --accent-ink:#04213F; --accent-soft:rgba(156,203,255,.18);
+  --sn-scene:url("seasons/winter-bluebird-morning.webp"); --sn-glass:url("seasons/glass/winter-bluebird-morning.webp"); --sn-pos:50% 60%;
+}
+:root[data-look="winter-bluebird-morning"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="winter-bluebird-morning"] {
+  --accent:#1F5FA8; --accent-ink:#FFFFFF; --accent-soft:rgba(31,95,168,.13);
+}
+
+/* ---- Frosted Window: cocoa and a candle beside a frosty kitchen window (made with FLUX.2, AI) ---- */
+:root[data-look="winter-frosted-window"][data-theme][data-accent],
+.look-swatch[data-look="winter-frosted-window"] {
+  --accent:#FFC98A; --accent-ink:#3A1E00; --accent-soft:rgba(255,201,138,.18);
+  --sn-scene:url("seasons/winter-frosted-window.webp"); --sn-glass:url("seasons/glass/winter-frosted-window.webp"); --sn-pos:55% 60%;
+}
+:root[data-look="winter-frosted-window"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="winter-frosted-window"] {
+  --accent:#8F5310; --accent-ink:#FFFFFF; --accent-soft:rgba(143,83,16,.13);
+}
+
+/* ---- Pond Sunset: rose and gold light on a frozen pond (made with FLUX.2, AI) ---- */
+:root[data-look="winter-pond-sunset"][data-theme][data-accent],
+.look-swatch[data-look="winter-pond-sunset"] {
+  --accent:#FFB8A6; --accent-ink:#3D1206; --accent-soft:rgba(255,184,166,.18);
+  --sn-scene:url("seasons/winter-pond-sunset.webp"); --sn-glass:url("seasons/glass/winter-pond-sunset.webp"); --sn-pos:50% 50%;
+}
+:root[data-look="winter-pond-sunset"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="winter-pond-sunset"] {
+  --accent:#A2452E; --accent-ink:#FFFFFF; --accent-soft:rgba(162,69,46,.13);
+}
+
 /* ---- New Year's: shared by every newyear-* look ----
    Midnight blue and warm gold: a low champagne glow over the photo, foil
    confetti tumbling slowly over the cards (seasonFoilHtml in hub.js), gold
@@ -3912,6 +3945,17 @@ body.integ-off-todos .todo-slot { display: none; }
 }
 :root[data-look="newyear-city"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
 :root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="newyear-city"] {
+  --accent:#80600F; --accent-ink:#FFFFFF; --accent-soft:rgba(128,96,15,.13);
+}
+
+/* ---- Party Table: sparklers and gold party hats by a midnight window (made with FLUX.2, AI) ---- */
+:root[data-look="newyear-party-table"][data-theme][data-accent],
+.look-swatch[data-look="newyear-party-table"] {
+  --accent:#F4CE7E; --accent-ink:#2A1C00; --accent-soft:rgba(244,206,126,.18);
+  --sn-scene:url("seasons/newyear-party-table.webp"); --sn-glass:url("seasons/glass/newyear-party-table.webp"); --sn-pos:50% 60%;
+}
+:root[data-look="newyear-party-table"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="newyear-party-table"] {
   --accent:#80600F; --accent-ink:#FFFFFF; --accent-soft:rgba(128,96,15,.13);
 }
 
@@ -5044,7 +5088,7 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 .look-swatch .sn-snow.still .sn-flake { animation-name: sn-snowfall-tile; animation-play-state: paused; }
 .look-swatch .sn-snow.still .sn-flake b { animation-play-state: paused; }
 /* an indoor look's tile keeps the snow outside too: none in the room */
-.look-swatch:is([data-look="christmas-cabin-window"], [data-look="christmas-tree"], [data-look="christmas-fireside"], [data-look="christmas-morning"], [data-look="christmas-stockings"], [data-look="christmas-gingerbread"], [data-look="christmas-ornament"], [data-look="christmas-snow-globe"], [data-look="christmas-toy-train"]) .sn-snow { display: none; }
+.look-swatch:is([data-look="christmas-cabin-window"], [data-look="christmas-tree"], [data-look="christmas-fireside"], [data-look="christmas-morning"], [data-look="christmas-stockings"], [data-look="christmas-gingerbread"], [data-look="christmas-ornament"], [data-look="christmas-snow-globe"], [data-look="christmas-toy-train"], [data-look="winter-frosted-window"]) .sn-snow { display: none; }
 @keyframes sn-snowfall-tile { from { transform: translate3d(0, -6px, 0); } to { transform: translate3d(0, 134px, 0); } }
 .look-swatch .sn-web:nth-child(1) { --s: 92px; left: -34px; top: -38px; }
 .look-swatch .sn-web:nth-child(2) { --s: 78px; right: -30px; bottom: -30px; }

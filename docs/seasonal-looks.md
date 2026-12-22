@@ -16,8 +16,8 @@ before adding Halloween, Christmas, winter, spring, or anything else.
 **Shipped so far:** fall (Sep 1 to Nov 30, nine looks), Halloween (Oct 1
 to Oct 31, five looks), Thanksgiving (Nov 1 to Nov 30, seven looks),
 Christmas (Dec 1 to Dec 26, twenty looks: eight real photos and paintings, and twelve AI-made pictures, see section 5),
-New Year's (Dec 27 to Jan 2, eight AI-made looks) and winter (Jan 3 to the end
-of February, eight AI-made looks, Christmas's snow and frost with no lights).
+New Year's (Dec 27 to Jan 2, nine AI-made looks) and winter (Jan 3 to the end
+of February, eleven AI-made looks, Christmas's snow and frost with no lights).
 **What's next:** nothing is scheduled; a spring season would
 follow the checklist at the end of section 2. A holiday that sits inside
 a broad season (Halloween and Thanksgiving inside fall) is listed in
