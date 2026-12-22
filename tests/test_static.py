@@ -3280,6 +3280,13 @@ def test_year_row_is_readable_over_a_holiday_photo():
     assert ".yr-row { background: color-mix(in srgb, var(--warn) 14%, var(--surface)); }" in CSS
 
 
+def test_a_long_header_title_wraps_on_a_phone():
+    phone = CSS[CSS.index(".now-crit .now-text"):CSS.index(".year-review {")]
+    rule = phone[phone.index(':root:not([data-layout="desktop"]) .now-item b {'):]
+    rule = rule[:rule.index("}")]
+    assert "white-space: normal" in rule and "-webkit-line-clamp: 2" in rule
+
+
 def test_header_line_styles_stay_off_the_trip_banner():
     """The line's class was a bare `now`, which the trip banner and the backup
     chips also wear for "on right now": on a phone the banner fell below every

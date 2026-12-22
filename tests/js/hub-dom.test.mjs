@@ -14479,7 +14479,7 @@ test('right now: the printer speaks up for trouble and the last ten minutes', ()
   assert.equal(p({ state: 'FAILED' }, true), 'Printer needs a look [crit]');
 });
 
-test('right now: chores left after 4pm, house chores only, nobody who is away', () => {
+test('right now: chores and personal goals left after 4pm, nobody who is away', () => {
   const { say, T, who, chores } = nowHub();
   const c = (people, now, over) => say({ hub: { people, ...over } }, now)[0];
   assert.equal(c([who('Ava', 1, 2), who('Milo', 3, 0)]), '2 chores left Ava');
@@ -14493,7 +14493,14 @@ test('right now: chores left after 4pm, house chores only, nobody who is away', 
   assert.equal(c([who('Ava', 2, 0), who('Milo', 4, 0, { away: true })]), 'Chores all done [good]');
   assert.equal(c([who('Ava', 2, 0), who('Milo', 0, 1, { away: true })]), undefined, 'one is open on an away card');
   assert.equal(c([who('Ava', 0, 1), who('Milo', 0, 4, { away: true })]), '1 chore left Ava');
-  assert.equal(c([who('Ava', 1, 0, { chores: [...chores(1, 0), { personal: true, done: false }] })]), 'Chores all done [good]');
+  const goal = (done) => ({ personal: true, done });
+  assert.equal(c([who('Ava', 1, 0, { chores: [...chores(1, 0), goal(false)] })]), '1 goal left Ava', 'chores done, a goal is not');
+  assert.equal(c([who('Ava', 0, 1), who('Milo', 0, 0, { chores: [...chores(1, 1), goal(false), goal(false)] })]), '2 chores, 2 goals left Ava and Milo');
+  assert.equal(c([who('Ava', 0, 0, { chores: [goal(false)] }), who('Milo', 0, 0, { chores: [goal(false), goal(false)] })]), '3 goals left Ava and Milo', 'goals add up across people');
+  assert.equal(c([who('Ava', 2, 0), who('Milo', 0, 1, { away: true }), who('Ruby', 1, 0, { away: true })]), undefined, 'a second away person does not hide the first');
+  assert.equal(c([who('Ava', 1, 0, { chores: [...chores(1, 0), goal(true)] })]), 'Chores all done [good]');
+  assert.equal(c([who('Ava', 0, 0, { chores: [goal(true)] })]), 'Chores all done [good]', 'a day of only goals');
+  assert.equal(c([who('Ava', 1, 0), who('Milo', 0, 0, { away: true, chores: [goal(false)] })]), 'Chores all done [good]', 'a goal waits while they are away');
   assert.equal(c([who('Ava', 1, 0, { chores: chores(1, 1, { locked: true }) })]), 'Chores all done [good]');
   assert.equal(c([who('Ava', 0, 0)]), undefined, 'a day without chores is not all done');
   assert.equal(c([who('Ava', 0, 1)], T, { date: 'yesterday' }), undefined, 'an answer from yesterday');
