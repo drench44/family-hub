@@ -31,7 +31,7 @@ function far({ pref = 'on', phone = false, open = false } = {}) {
   };
   sandbox.renderStep = (name, fn) => { try { fn(); sandbox.renderFailed.delete(name); } catch (e) { sandbox.renderFailed.add(name); } };
   vm.createContext(sandbox);
-  for (const f of ['common.js', 'now.js', 'newyear.js', 'far.js']) vm.runInContext(readFileSync(join(dir, f), 'utf8'), sandbox);
+  for (const f of ['common.js', 'now.js', 'newyear.js', 'xmas.js', 'far.js']) vm.runInContext(readFileSync(join(dir, f), 'utf8'), sandbox);
   const tap = (...sels) => {
     const e = { stopped: 0, target: { closest: (s) => (s.split(', ').some((x) => sels.includes(x)) ? {} : null) }, preventDefault() {}, stopPropagation() { this.stopped += 1; } };
     listeners.click.f(e);
@@ -288,4 +288,18 @@ test('the far view says Happy New Year after midnight, under a New Year look onl
   assert.doesNotMatch(html(), /Happy New Year/);
   f.sandbox.document.documentElement.getAttribute = (k) => (k === 'data-look' ? 'newyear-castle' : 'on');
   assert.match(html(), /far-ny[^]*Happy New Year/);
+});
+
+test('the far view counts the sleeps in full, under a Christmas look only', () => {
+  const f = far();
+  const html = () => f.sandbox.farClockHtml(NOON);
+  assert.doesNotMatch(html(), /far-xmas/);
+  f.sandbox.document.documentElement.getAttribute = (k) => (k === 'data-look' ? 'christmas-morning' : 'on');
+  assert.match(html(), /far-xmas">3 sleeps until Christmas</);
+});
+
+test('the far view keeps its clock when a holiday file did not load', () => {
+  const f = far();
+  f.sandbox.nyGreeting = f.sandbox.xmasGreeting = undefined;
+  assert.match(f.sandbox.farClockHtml(NOON), /12:00[^]*far-date/);
 });
