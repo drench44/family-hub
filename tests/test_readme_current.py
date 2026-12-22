@@ -22,6 +22,8 @@ from family_hub.integrations import available_integrations
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
+# The long version of every feature. The README names each one and links here.
+FEATURES = ROOT / "docs" / "features.md"
 STATIC = ROOT / "src" / "family_hub" / "web" / "static"
 
 # How many commits to the files that change how the wall looks may pass since
@@ -184,11 +186,51 @@ def test_every_integration_is_in_the_readme():
 
 
 @pytest.mark.engine_checkout
-def test_every_settings_section_is_in_the_readme():
+def test_every_settings_section_is_in_the_features_page():
     labels = settings_sections((STATIC / "settings.js").read_text())
     assert len(labels) >= 11, labels
-    missing = sections_missing(README.read_text(), labels)
-    assert not missing, "The README never names these Settings sections: " + ", ".join(missing)
+    missing = sections_missing(FEATURES.read_text(), labels)
+    assert not missing, "docs/features.md never names these Settings sections: " + ", ".join(missing)
+
+
+@pytest.mark.engine_checkout
+def test_every_integration_is_in_the_features_page():
+    missing = integrations_missing(FEATURES.read_text(), registry_ids())
+    assert not missing, "docs/features.md does not name: " + "; ".join(missing)
+
+
+def broken_links(page: Path) -> list[str]:
+    """Links to a file that is not there, or to a heading the page lacks."""
+    out = []
+    for target in re.findall(r"\]\(([^)\s]+)\)", page.read_text()):
+        if re.match(r"[a-z]+:", target):
+            continue
+        path, _, anchor = target.partition("#")
+        dest = (page.parent / path).resolve() if path else page
+        if not dest.exists():
+            out.append(f"{page.name}: {target}")
+        elif anchor and dest.suffix == ".md":
+            slugs = {re.sub(r"[^\w\- ]", "", h.lower()).strip().replace(" ", "-")
+                     for h in re.findall(r"^#+ (.+)$", dest.read_text(), re.M)}
+            if anchor not in slugs:
+                out.append(f"{page.name}: {target}")
+    return out
+
+
+def test_a_broken_link_is_caught(tmp_path):
+    (tmp_path / "b.md").write_text("## Two words\n")
+    page = tmp_path / "a.md"
+    page.write_text("[x](b.md) [x](b.md#two-words) [x](https://x.test/gone.md)")
+    assert broken_links(page) == []
+    page.write_text("[x](gone.md) [x](b.md#nope) [x](#nope)")
+    assert broken_links(page) == ["a.md: gone.md", "a.md: b.md#nope", "a.md: #nope"]
+
+
+@pytest.mark.engine_checkout
+def test_the_readme_and_the_pages_it_was_split_into_have_no_dead_links():
+    pages = [README, ROOT / "CONTRIBUTING.md", FEATURES,
+             ROOT / "docs" / "configuration.md", ROOT / "docs" / "how-it-works.md"]
+    assert [b for p in pages for b in broken_links(p)] == []
 
 
 @pytest.mark.engine_checkout

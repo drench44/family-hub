@@ -1,0 +1,175 @@
+# Setting up config.json
+
+Every key, then each source step by step. Start from
+[`config.example.json`](../config.example.json) and add only what you have.
+
+## Every key
+
+| Key | What it is |
+|---|---|
+| `port` | Hub port (default 8138) |
+| `calendars` | Calendar sources, in display order (see below) |
+| `calendar_window_days` / `calendar_past_days` | Sync window forward / back (400 / 45 in the example config). The month view can page anywhere, but only days inside this window are actually fetched. Outside it an empty day is marked "not synced" rather than shown as free. Raising it past 400 also needs `CAL_MAX_DAYS` in `app.py` raised, and the frontend's fixed fetch in `hub.js`. The reported window is additionally capped by what the last SUCCESSFUL sync actually covered, so an install that has never completed one, or whose source keeps failing, marks days as "not synced" even inside this configured window, rather than claiming days it never fetched. |
+| `cameras` | go2rtc streams shown as tiles: `{"src","label"}` + optional `"hd"` (higher-res twin used full-screen) |
+| `camera_page` | The phone/tablet **Cameras** tab as a 2×2 (row-major) live grid, same entry shape as `cameras`, but its own set and order, so the tab can show cameras the wall column doesn't. Omit to reuse `cameras`. |
+| `panels` | Always-on dashboard embeds (see below) |
+| `go2rtc_base` | Where the hub reaches go2rtc (`http://go2rtc:1984` in the compose stack; the `GO2RTC_FETCH_BASE` env var overrides it). Browsers never use it: they get the player through the hub. Omit if no cameras |
+| `weather_base` | Base URL of a weather JSON feed for the native weather card (the card shows for a configured `weather` panel; empty base = "unavailable" note) |
+| `climate_base` | Base URL of a per-room climate JSON feed for the native climate card (shows for a configured `climate` panel; empty base = "unavailable" note) |
+| `laundry` | Washer/dryer status via Home Assistant: `{"ha_base", "machines": [{"id","label","kind","status_entity","remaining_entity"}]}`. `kind` is `washer` or `dryer` (sets the drum tint), the entities are HA sensor ids (LG ThinQ's *Current status* enum + *Remaining time* timestamp, or equivalents). Optional per machine: `total_entity` (cycle length in minutes; LG *Total time*), `start_entity` (LG *Delayed start* timestamp) and `error_entity` (LG *Error* event). Each only adds detail; leave any out. The HA long-lived token comes from the `HA_TOKEN` env var, never this file. Omit to skip the card. |
+| `presence` | Optional, for **Dim when nobody is home**: `{"ha_base", "people": ["person.x", ...]}`. Both keys are optional. With no `ha_base` it uses the laundry block's Home Assistant. With no `people` it reads `zone.home`, whose state is how many people are home; with a list, the wall dims only when every listed person reads as away. Uses the same `HA_TOKEN`. The switch shows wherever a Home Assistant is configured. |
+| `fleet` | Fleet Console card and the 3D printer card (each with its own Settings switch): `{"base": "http://192.168.1.50:3000"}`, the base URL of a separate home-lab dashboard app exposing a compact `/api/rollup` status endpoint (host + 3D-printer status). Optional `"label"`. Omit to skip the card. Pair with a `"fleet"` entry in `panels` (below) to get the **⛶ Console** full-screen button. |
+| `theme` | House default display theme, `{"mode","accent","columns","layout","idleReturn","season"}` (`mode`: light/soft/dark/grey/black, `accent`: cyan/violet/amber/green, `columns`: none/wells/lines, `layout`: auto/desktop, `idleReturn`: on/off, `season`: on/off for seasonal looks). Applied on a fresh device with no saved override |
+
+## Calendars: Google
+
+Each entry: `{"id": "you@gmail.com", "label": "You", "color": "#5BC9F0"}`.
+The `id` is the calendar's ID from Google Calendar settings (your address for
+your primary calendar). One-time auth, from any desktop:
+
+1. In the [Google Cloud console](https://console.cloud.google.com): create a
+   project → enable the **Google Calendar API** → configure the OAuth consent
+   screen (External) → **publish the app to Production** (otherwise tokens
+   expire every 7 days) → create an OAuth client of type **Desktop app** and
+   download its JSON as `scripts/client_secret.json`.
+2. `cd scripts && python3 google-auth.py` (needs
+   `pip install google-auth-oauthlib`). Approve read-only access; it writes
+   `token.json`.
+3. Copy `token.json` into the box's `data/` directory. Done. The next 5-min
+   sync picks it up. Your own sidebar colors and per-event colors carry over.
+
+## Calendars: Apple / iCloud / any ICS feed
+
+Add `"kind": "ics"` and a `"url"`. No auth needed:
+
+```json
+{ "id": "school", "label": "School", "color": "#C39BEA",
+  "kind": "ics", "url": "webcal://p123-caldav.icloud.com/published/2/…" }
+```
+
+For iCloud: Calendar app → right-click a calendar → Sharing → **Public
+Calendar**, copy the `webcal://` link. Works equally for school calendars,
+sports team feeds, national holidays, or anything that publishes ICS.
+Recurring events are fully expanded. A feed that goes dark keeps its
+last-synced events on the wall instead of vanishing.
+
+## Panels: embed any dashboard you already run
+
+Each panel renders a live page at a fixed virtual viewport and scales it to
+fit its slot, so a dashboard designed for a big screen reads perfectly in a
+column. Optionally crop to just the part you want:
+
+```json
+{ "id": "weather", "label": "Weather", "url": "http://192.168.1.50:8137/",
+  "vw": 1024, "vh": 600, "full": "fit" }
+```
+
+| Field | Meaning |
+|---|---|
+| `vw`, `vh` | The visible region's design size (px) |
+| `page_w` | Lay the page out wider than the visible region (for cropping) |
+| `crop_top`, `crop_left` | Pan the visible region to a specific card |
+| `full` | Full-screen mode: `"native"` (default; embeds the page raw) or `"fit"` (scales a fixed `vw`×`vh` sheet to fill the screen, for kiosk-style pages) |
+| `full_url` | Different URL for full-screen (defaults to `url`) |
+
+## Cameras
+
+Camera tiles are live sub-second WebRTC streams via
+[go2rtc](https://github.com/AlexxIT/go2rtc):
+
+1. `cp go2rtc.yaml.example data/go2rtc.yaml` and fill in your streams.
+   The example covers UniFi Protect (including the `rtspx://` fallback) and
+   Wyze. Set `webrtc.candidates` to your server's LAN IP.
+2. `docker compose up -d go2rtc`
+3. Add each stream to `cameras` in config.json.
+
+**go2rtc's API stays off your LAN.** It has no login, and it hands anyone who
+asks every camera URL it knows (often a password or a per-camera token) and
+lets them rewrite its config. So the compose file publishes only go2rtc's
+WebRTC port (8555, video only) on the LAN. The hub serves the player itself at
+`/go2rtc/` and passes the player's WebSocket through to go2rtc, for the
+streams in your `cameras` / `camera_page` and nothing else. `data/go2rtc.yaml`
+is mounted read-only: edit it on the server and `docker compose restart
+go2rtc`. To use go2rtc's own web page for debugging, it is on the server's
+loopback: `ssh -L 1984:127.0.0.1:1984 <server>`, then open
+`http://127.0.0.1:1984/` on your computer.
+
+On phones and tablets the **Cameras** tab shows a 2×2 live grid instead of the
+wall's stacked column. It defaults to your `cameras`; set `camera_page` to give
+that grid its own set and order (top-left, top-right, bottom-left, bottom-right),
+handy for surfacing a camera there that isn't on the wall.
+
+**How a tile decides it is live.** Two signals: a snapshot check of each
+camera on screen (every 30 seconds, with a few quick re-checks over the
+first minute while a tile is offline or starting), and the tile's own
+player, whose count of decoded video frames the wall reads through the
+same-origin `/go2rtc/` page. A moving picture is live even if a snapshot is
+slow, so a playing camera never blanks. A camera that answers but whose
+player gave up, never started, or froze shows "connecting" instead of LIVE
+and is reloaded after a short wait, with the wait doubling each time it
+doesn't take (up to four minutes; after three tries it says "no video").
+"Offline" means the camera itself isn't answering.
+
+> **Slow first picture? Check the camera's keyframe interval.** An H.264
+> viewer can only start decoding at a keyframe, and go2rtc passes streams
+> through without transcoding, so every viewer that joins an
+> already-running stream (the wall keeps tile streams running 24/7) waits
+> up to one full keyframe interval showing black. UniFi Protect defaults
+> every channel to a **5-second** interval (`idrInterval: 5`), which reads
+> as "the cameras take forever to load." Protect's UI doesn't expose the
+> setting, but its API does. Drop the interval to 1s on the channel your
+> tile embeds (the Medium channel here, which is not the recording stream,
+> so recorded footage and storage are untouched):
+>
+> ```bash
+> # cookie login; the x-csrf-token RESPONSE header authorizes the PATCH
+> curl -sk -c /tmp/uos -D /tmp/hdrs -H 'Content-Type: application/json' \
+>   -d '{"username":"USER","password":"PASS"}' https://CONSOLE/api/auth/login
+> CSRF=$(grep -i '^x-csrf-token:' /tmp/hdrs | tr -d '\r' | cut -d' ' -f2)
+> # camera ids: GET https://CONSOLE/proxy/protect/api/cameras
+> curl -sk -b /tmp/uos -X PATCH -H 'Content-Type: application/json' \
+>   -H "X-CSRF-Token: $CSRF" \
+>   -d '{"channels":[{"id":1,"idrInterval":1}]}' \
+>   https://CONSOLE/proxy/protect/api/cameras/CAMERA_ID
+> ```
+>
+> The camera applies it live (no reboot). Wyze firmware keyframes every 2s
+> with no exposed setting to change it. That's the floor for Wyze tiles.
+
+**Wyze** cams have no native RTSP. The bundled `wyze-bridge` service bridges
+them: put your Wyze email/password/API-key in `data/wyze.env`
+(`WYZE_EMAIL=…`, `WYZE_PASSWORD=…`, `API_ID=…`, `API_KEY=…`; get an API key at
+developer-api-console.wyze.com), `docker compose up -d wyze-bridge`, find each
+camera's slug in the bridge WebUI, and reference it from `go2rtc.yaml`. The
+WebUI has no login, so it is published on the server's loopback only: from
+your computer, `ssh -L 5050:127.0.0.1:5050 <server>` and open
+`http://127.0.0.1:5050/`. Remove the service from the compose file if you don't need it.
+
+> **Wyze Cam v3/v4 on recent firmware (the IOTC_ER_TIMEOUT problem):** Wyze's
+> 2025 firmware (v4 4.52.9+) disabled the local TUTK P2P protocol, so the
+> once-standard `mrlt8/wyze-bridge` can no longer connect to these cameras.
+> Streams fail with `IOTC_ER_TIMEOUT` even though the Wyze app still plays
+> them. The compose here uses the actively-maintained **IDisposable fork**,
+> which auto-falls-back to Wyze's WebRTC backend (the path that still works),
+> so these cameras stream again with no downgrade. Two gotchas: this fork
+> slugs stream names with **underscores** (not the original's dashes), so copy
+> the exact slug from the bridge WebUI; and WebRTC streams are **on-demand**
+> (they connect when a viewer opens the tile). If one specific camera fails
+> its WebRTC handshake while its neighbors work, it's usually that camera's
+> cloud session. A full power-cycle (unplug 30s) or remove/re-add in the
+> Wyze app clears it.
+
+A camera that's offline shows an honest gray "offline" tile. The hub probes
+each stream every 30s and never fakes a LIVE badge.
+
+> **Blurry full-screen?** A camera full-screens the *same* stream its tile
+> uses (there's no magic upscaler), so a tile-resolution stream stretched to
+> fill the wall looks soft. Give the camera a distinct higher-res twin: add a
+> second go2rtc stream (`porch_hd`, `wyze_hd`) pointing at the camera's main /
+> 4K channel and reference it as `"hd"` in that camera's `config.json` entry.
+> The tile stays on the light stream; full-screen cross-fades up to the twin
+> once it's live. One ceiling to know: a **Wyze v4 on recent firmware** runs
+> the bridge's WebRTC fallback, and Wyze's cloud WebRTC path is capped at SD.
+> For those cameras the main stream is already the sharpest source, so a twin
+> won't help. Older Wyze models and UniFi Protect cams expose a real full-res
+> channel that does.
