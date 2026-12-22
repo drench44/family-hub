@@ -8554,7 +8554,7 @@ test('printerCardHtml: printing: ring at the percent, finish time, layers, temps
   const dash = (2 * Math.PI * 34 * 0.45).toFixed(2);
   assert.match(html, new RegExp(`stroke-dasharray="${dash} `), 'arc length is 45% of the ring');
   assert.match(html, />45<small>%<\/small>/);
-  assert.match(html, /done 3:36pm · 1h 36m left/);
+  assert.match(html, /done 3:36pm\u00A0· 1h 36m left/);
   assert.match(html, /Layer 187 of 412/);
   assert.match(html, /holiday ornaments 4 colors</, 'file name reads as words');
   assert.match(html, /Nozzle<\/span><span class="pr-temp-v num">428°<small>F/);
@@ -8663,7 +8663,7 @@ test('printerCardHtml: a finish after midnight names the day; a stale card drops
   const { sandbox } = newHub();
   const now = new Date(2026, 10, 15, 23, 30).getTime();   // Sun 11:30pm local
   const html = sandbox.printerCardHtml(prWith({ remainingMinutes: 120 }), false, now);
-  assert.match(html, /done Mon 1:30am · 2h 0m left/);
+  assert.match(html, /done Mon 1:30am\u00A0· 2h 0m left/);
   const stale = sandbox.printerCardHtml(prWith({ remainingMinutes: 120 }), true, now);
   assert.doesNotMatch(stale, /done |m left/,
     'a stale card shows no time: it would not count down, and now + left would slide');
@@ -12352,9 +12352,9 @@ test('buildChoreForm: a new chore never sends keep_turn and shows no turn note',
 test('choreRowHtml: a weekly turn says whose week it is', () => {
   const { sandbox } = newHub();
   assert.match(sandbox.choreRowHtml({ id: 1, title: 'Dishes', rot: true, rot_week: true }, 'Ruby'),
-    /<span class="chore-rot">↻ Ruby’s week<\/span>/);
+    /<span class="chore-rot">↻&nbsp;Ruby’s week<\/span>/);
   assert.match(sandbox.choreRowHtml({ id: 1, title: 'Dishes', rot: true, rot_week: false }, 'Ruby'),
-    /<span class="chore-rot">↻ Ruby<\/span>/);
+    /<span class="chore-rot">↻&nbsp;Ruby<\/span>/);
 });
 
 // ---- the to-do board: grip taps, keyboard moves, failed writes (review) -----
@@ -14406,4 +14406,11 @@ test('laundry and printer shrink only when nothing is running', () => {
     assert.doesNotMatch(pr(over), /pr-rest/, JSON.stringify(over));
   }
   assert.doesNotMatch(pr({ state: 'printing' }), /Last print/);
+});
+
+test('a ring reading of 100% takes the narrower type, shorter ones do not', () => {
+  const { sandbox } = newHub();
+  assert.match(sandbox.wxGauge('Humidity', 100, '%', '', null, 1), /g-num num wide/);
+  assert.doesNotMatch(sandbox.wxGauge('Humidity', 57, '%', '', null, 0.57), /wide/);
+  assert.doesNotMatch(sandbox.wxGauge('Air Quality', 151, '', '', null, 0.5), /wide/);
 });
