@@ -6772,6 +6772,36 @@ function snMotion(el) {
   return motion;
 }
 
+// Where a spider may not go: over a camera, where it reads as something in the
+// yard. Boxes in the spider layer's own pixels, grown by the spider's size.
+function spiderNoGo(el, size, pad) {
+  const layer = el.closest ? el.closest('.season-fx') : null;
+  const base = layer && typeof layer.getBoundingClientRect === 'function' ? layer.getBoundingClientRect() : null;
+  if (!base || !base.width || !base.height) return [];
+  const kx = size.w / base.width, ky = size.h / base.height;
+  return Array.from(document.querySelectorAll('.tile-camera'))
+    .map((cam) => cam.getBoundingClientRect())
+    .filter((r) => r.width > 0 && r.height > 0)
+    .map((r) => ({
+      l: (r.left - base.left) * kx - pad.x, r: (r.right - base.left) * kx + pad.x,
+      t: (r.top - base.top) * ky - pad.y, b: (r.bottom - base.top) * ky + pad.y,
+    }));
+}
+const spiderInside = (p, box) => p.x > box.l && p.x < box.r && p.y > box.t && p.y < box.b;
+// May it walk from here to there? Checked every 20px along the way. One that
+// a layout change left on a camera may always walk off it.
+function spiderPathClear(from, to, boxes) {
+  const walls = boxes.filter((b) => !spiderInside(from, b));
+  if (boxes.some((b) => spiderInside(to, b))) return false;
+  const n = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 20));
+  for (let i = 1; i <= n; i++) {
+    const p = { x: from.x + (to.x - from.x) * i / n, y: from.y + (to.y - from.y) * i / n };
+    if (walls.some((b) => spiderInside(p, b))) return false;
+  }
+  return true;
+}
+const SPIDER_TRIES = 24;
+
 // The resident crawler: while Halloween paints, it never really leaves.
 async function spiderWalk() {
   const el = document.querySelector('.season-fx .sn-crawl');
@@ -6806,19 +6836,39 @@ async function spiderWalk() {
     // keep the whole drawing on screen, whatever size the look paints it at
     // (the phone halves it): the layer clips, and a sliced spider looks broken
     const pad = { x: (el.offsetWidth || 58) * 0.8, y: (el.offsetHeight || 76) * 0.8 };
+    const noGo = spiderNoGo(el, size, pad);
     if (!placed) {
-      m.place({ x: snRnd(pad.x, size.w - pad.x), y: snRnd(pad.y, size.h - pad.y), deg: snRnd(0, 360) });
+      let spot = null;
+      for (let i = 0; i < SPIDER_TRIES && !spot; i++) {
+        const p = { x: snRnd(pad.x, size.w - pad.x), y: snRnd(pad.y, size.h - pad.y), deg: snRnd(0, 360) };
+        if (!noGo.some((b) => spiderInside(p, b))) spot = p;
+      }
+      // cameras fill the screen (the phone's Cameras tab): stay away for now
+      if (!spot) { await snSleep(SPIDER_IDLE_MS); continue; }
+      m.place(spot);
       placed = true;
     }
     const here = m.at();
     // mostly a short hop, so it reads as a spider going about its business
     // on the glass rather than something crossing the screen
-    const reach = Math.random() < 0.8 ? snRnd(60, 260) : snRnd(260, 700);
-    const dir = snRnd(0, Math.PI * 2);
-    await dartTo({
-      x: Math.min(size.w - pad.x, Math.max(pad.x, here.x + Math.cos(dir) * reach)),
-      y: Math.min(size.h - pad.y, Math.max(pad.y, here.y + Math.sin(dir) * reach)),
-    });
+    let to = null;
+    for (let i = 0; i < SPIDER_TRIES && !to; i++) {
+      const reach = Math.random() < 0.8 ? snRnd(60, 260) : snRnd(260, 700);
+      const dir = snRnd(0, Math.PI * 2);
+      const p = {
+        x: Math.min(size.w - pad.x, Math.max(pad.x, here.x + Math.cos(dir) * reach)),
+        y: Math.min(size.h - pad.y, Math.max(pad.y, here.y + Math.sin(dir) * reach)),
+      };
+      if (spiderPathClear(here, p, noGo)) to = p;
+    }
+    if (to) await dartTo(to);
+    else if (noGo.some((b) => spiderInside(here, b))) {
+      // a view opened a camera right under it, with no way off in reach: go,
+      // and come back somewhere clear
+      m.park(); placed = false;
+      await snSleep(snRnd(300, 1600));
+      continue;
+    }
     // a pause: mostly a short freeze, now and then a longer sit. Never long
     // enough to read as gone: this spider is meant to be a resident.
     await snSleep(Math.random() < 0.2 ? snRnd(2500, 5000) : snRnd(300, 1600));
@@ -6865,8 +6915,16 @@ async function spiderDrop() {
     if (!w || !h) { await snSleep(SPIDER_IDLE_MS); continue; }
     await snSleep(snRnd(40000, 110000));
     if (!m.showing()) { leave(); continue; }
-    // a fresh spot along the top each visit
-    el.style.left = `${Math.round(snRnd(w * 0.2, w * 0.8))}px`;
+    // a fresh spot along the top each visit, never down the front of a camera
+    const pad = { x: (el.offsetWidth || 34) * 0.8, y: (el.offsetHeight || 44) * 0.8 };
+    const noGo = spiderNoGo(el, { w, h }, pad);
+    let left = null;
+    for (let i = 0; i < SPIDER_TRIES && left === null; i++) {
+      const x = snRnd(w * 0.2, w * 0.8);
+      if (!noGo.some((b) => x > b.l && x < b.r && b.t < h * 0.55)) left = x;
+    }
+    if (left === null) continue;
+    el.style.left = `${Math.round(left)}px`;
     el.classList.add('visiting'); // the thread only sways while one is out
     m.place({ x: 0, y: -160 });
     const end = snRnd(h * 0.22, h * 0.55);

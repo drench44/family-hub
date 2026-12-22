@@ -2505,7 +2505,10 @@ def test_thanksgiving_geese_beat_real_wings_and_go_when_they_should():
     for sel in (r"(?m)^\.sn-flock \{", r"(?m)^\.sn-goose \{"):
         m = re.search(sel + r"([^}]*)\}", CSS)
         assert m and "var(--sn-k, 1)" in m.group(1), f"{sel} must size itself through --sn-k"
-    assert ':root[data-look^="thanksgiving-"] body > .season-fx .sn-flock' in CSS
+    # on the screen only the skein behind the cards flies: the near one crossed
+    # the calendar and read as bugs on the words
+    assert ':root[data-look^="thanksgiving-"] body > .season-fx .sn-flock { display: none; }' in CSS
+    assert ':root[data-look^="thanksgiving-"] body > .season .sn-flock { --y: 86%; --flock-k: 1; }' in CSS
     assert re.search(r'(?m)^\.sn-flock \{ display: none;', CSS), "hidden unless a Thanksgiving look shows it"
     assert re.search(r'(?m)^:root\[data-look\]:not\(\[data-look="none"\]\) body\.is-night > \.season \.sn-flock \{ display: none; \}', CSS)
     _, _, hidden = _last_reduced_motion_selectors()
@@ -2717,6 +2720,37 @@ def test_wall_decorations_only_paint_while_their_season_does():
         found += 1
         assert 'data-look^="' in sel, f"a decoration paints outside any season: {sel.strip()[:120]}"
     assert found >= 6, "expected the season decorations on cards and the top bar"
+
+
+def test_settled_trim_stays_off_the_words():
+    """Owner-visible bugs from the 2026-12-22 season audit: a settled leaf sat on
+    "in 3 days" and on the W of "Wallet" all day, frost was strongest behind the
+    card's name, and a web lay under the chores card's bonus line."""
+    top = re.search(r"\.card:nth-child\(3n\+1\)::before \{\s*top: -(\d+)px; right: (\d+)%; --lf: (\d+)px;", CSS)
+    assert top, "the settled leaf's place"
+    up, right, size = map(int, top.groups())
+    assert up * 2 >= size, "at least half the leaf rests above the card's edge"
+    assert 30 <= right <= 36, "right of the title's chips, left of the day squares and the day count"
+    gold = re.search(r"\.card:nth-child\(6n\+4\)::before \{\s*--leaf: url\(\"seasons/leaf-gold[^}]*\}", CSS).group(0)
+    assert "right:" not in gold, "the gold leaf keeps the clear spot"
+    low = re.search(r"\.card:nth-child\(4n\+2\)::after \{\s*left: -(\d+)px; bottom: -(\d+)px;[^}]*--lf: (\d+)px", CSS)
+    assert low, "the lower leaf's place"
+    left, bottom, size = map(int, low.groups())
+    assert size - left <= 18 and size - bottom <= 18, "it stays inside the card's padding, clear of the last line"
+    assert "linear-gradient(to bottom right, var(--sn-frost-title) 45%, var(--sn-frost) 60%)" in CSS
+    for nth, place in (("1", "right -20px bottom -20px"), ("2", "right -20px top -20px")):
+        web = re.search(r"\.card\.person-card:nth-child\(3n\+" + nth + r"\)::after \{([^}]*)\}", CSS)
+        assert web and web.group(1).count(place + " / 40px 40px") == 2, "a chores card's webs stay in its padding"
+
+
+def test_the_weather_card_carries_no_leaf_it_would_cut_in_half():
+    """It clips its corners, so a leaf hung outside one showed as a red sliver."""
+    off = ':where(:root:is([data-look^="fall-"], [data-look^="thanksgiving-"]) .wrap) .card.wx:nth-child(n)::after { display: none; }'
+    assert off in CSS
+
+
+def test_no_near_leaf_falls_down_the_chores_column():
+    assert "body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5) { display: none; }" in CSS
 
 
 def test_wall_decorations_never_take_a_tap():
