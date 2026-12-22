@@ -584,6 +584,15 @@
     stampSeason("on");
     refreshLook();
   }
+  // Following the calendar, a tapped look becomes the one its season uses. It
+  // shows now only when that season is on. Turns looks on, and drops any pin.
+  function chooseSeasonLook(lookId) {
+    var season = seasonOfLook(lookId);
+    if (!season) return;
+    lookPicks[season.id] = lookId;
+    writeStored("fh.look." + season.id, lookId);
+    followCalendar();
+  }
   // Back to the calendar: drop the pin and turn seasonal looks on.
   function followCalendar() {
     lookPinMem = "";
@@ -608,6 +617,7 @@
   window.setSeason = setSeason;
   window.stampSeason = stampSeasonIf;
   window.setSeasonLook = setSeasonLook;
+  window.chooseSeasonLook = chooseSeasonLook;
   window.followCalendar = followCalendar;
   window.pinnedLook = pinnedLook;
   window.seasonChoiceMade = seasonChoiceMade;
@@ -629,12 +639,26 @@
   window.seasonLook = seasonLook;
   window.activeSeason = activeSeason;
 
+  function stampAll() {
+    stampTheme(resolve(THEMES, "fh.theme", "mode", DEFAULT_THEME));
+    stampAccent(resolve(ACCENTS, "fh.accent", "accent", DEFAULT_ACCENT));
+    stampColumns(resolve(COLUMNS, "fh.cols", "columns", DEFAULT_COLUMNS));
+    stampLayout(resolve(LAYOUTS, "fh.layout", "layout", DEFAULT_LAYOUT));
+    stampIdleReturn(resolve(IDLE_RETURNS, "fh.idleReturn", "idleReturn", DEFAULT_IDLE_RETURN));
+    stampSeason(resolve(SEASON_PREFS, "fh.season", "season", DEFAULT_SEASON));
+    refreshLook();
+  }
+  // Settings' "Start this screen over": forget every choice made on this
+  // device, so the house default applies again (and later house changes too).
+  window.startScreenOver = function () {
+    ["fh.theme", "fh.accent", "fh.cols", "fh.layout", "fh.idleReturn", "fh.season", PIN_KEY].forEach(removeStored);
+    SEASONS.forEach(function (s) { removeStored("fh.look." + s.id); });
+    lookPicks = {};
+    lookPinMem = "";
+    seasonChosen = false;
+    stampAll();
+  };
+
   // ---- initial stamp (synchronous, before paint) ----
-  stampTheme(resolve(THEMES, "fh.theme", "mode", DEFAULT_THEME));
-  stampAccent(resolve(ACCENTS, "fh.accent", "accent", DEFAULT_ACCENT));
-  stampColumns(resolve(COLUMNS, "fh.cols", "columns", DEFAULT_COLUMNS));
-  stampLayout(resolve(LAYOUTS, "fh.layout", "layout", DEFAULT_LAYOUT));
-  stampIdleReturn(resolve(IDLE_RETURNS, "fh.idleReturn", "idleReturn", DEFAULT_IDLE_RETURN));
-  stampSeason(resolve(SEASON_PREFS, "fh.season", "season", DEFAULT_SEASON));
-  refreshLook();
+  stampAll();
 })();

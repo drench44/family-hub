@@ -28,13 +28,14 @@ const staticDir = join(dirname(fileURLToPath(import.meta.url)),
   '..', '..', 'src', 'family_hub', 'web', 'static');
 const commonSrc = readFileSync(join(staticDir, 'common.js'), 'utf8');
 const hubSrc = readFileSync(join(staticDir, 'hub.js'), 'utf8');
+const settingsSrc = readFileSync(join(staticDir, 'settings.js'), 'utf8');
 
 // The elements that genuinely exist in index.html. getElementById returns null
 // for anything else (e.g. 'toast'), so hub.js's create-if-missing branches run
 // for real — that's the whole point of the showToast assertions below.
 const SEEDED_IDS = [
   'conn-word', 'clock-date', 'clock-time', 'cal', 'people', 'todo-slot', 'tiles',
-  'camgrid', 'integrations-ctl',
+  'camgrid',
   'panels', 'tabbar', 'overlay', 'overlay-home', 'overlay-content', 'ev-modal',
   'ev-card',
   'chore-modal', 'chore-card', 'chore-editor',
@@ -128,17 +129,17 @@ function datasetFromAttrs(attrs) {
 // A selector OUTSIDE this grammar throws instead of silently matching
 // nothing: a silent miss would send tests down the "element not found" branch
 // while the real browser takes the found branch. TWO KNOWN GAPS, both
-// deliberate: (1) descendant combinators ('#theme-pop [data-theme-set]',
-// used by the theme-picker's closest() calls) match NOTHING here — the parsed
-// tree has no parent links, so ancestor context can't be evaluated; tests
-// that exercise those paths only ever assert the not-inside-the-popover
-// branch. (2) attributes reflect only what was in the PARSED MARKUP —
+// deliberate: (1) descendant combinators ('#settings-full .st') match NOTHING
+// here; closest() walks the parent links with one compound selector at a time. (2) attributes reflect only what was in the PARSED MARKUP;
 // property writes like hub.js's `recent.open = true` are not mirrored into
 // attrs, so `[open]`-style selectors can only match markup-authored
 // attributes.
 function selectorMatches(node, sel) {
   sel = sel.trim();
   if (sel === '*') return true;        // any node (the fake contains() walks with it)
+  // a comma list, but not a comma inside [attr="6,7"]
+  const list = sel.split(/,(?![^\[]*\])/);
+  if (list.length > 1) return list.some((one) => selectorMatches(node, one));
   if (/\s/.test(sel)) return false;   // gap (1): combinator selectors never match
   const m = /^([a-zA-Z][a-zA-Z0-9]*)?((?:[.#][a-zA-Z0-9_-]+|\[[a-zA-Z0-9_-]+(?:="[^"]*")?\])*)$/.exec(sel);
   if (!m || (!m[1] && !m[2])) throw new Error(`unsupported selector in fake DOM: ${sel}`);
@@ -175,6 +176,26 @@ function queryAll(nodes, sel, out = []) {
   return out;
 }
 
+// Element.closest over the parsed tree. A FakeEl carries no attribute bag, so
+// its id and classes stand in for one.
+function closestFrom(node, sel) {
+  for (let n = node; n; n = n.parentNode) {
+    const view = n.attrs ? n : { _tag: n._tag, attrs: { id: n._id }, classList: n.classList };
+    if (selectorMatches(view, sel)) return n;
+  }
+  return null;
+}
+
+// Remove a node from whichever child list its parent holds it in.
+function detach(node) {
+  const p = node.parentNode;
+  if (!p) return;
+  [p.children, p._queryChildren].forEach((list) => {
+    const i = list ? list.indexOf(node) : -1;
+    if (i >= 0) list.splice(i, 1);
+  });
+}
+
 // A single parser drives both the outer FakeEl.innerHTML and every inner
 // QueryNode.innerHTML: it walks open/close tags with a stack, treating the
 // handful of void tags (input, etc.) as self-closing.
@@ -194,8 +215,9 @@ function parseFragment(html) {
     }
     const node = new QueryNode(tag, parseTagAttrs(m[2] || ''));
     stack[stack.length - 1].children.push(node);
+    node.parentNode = stack[stack.length - 1].node || null;
     if (!VOID_TAGS.has(tag) && !full.endsWith('/>')) {
-      stack.push({ tag, children: node.children });
+      stack.push({ tag, children: node.children, node });
     }
   }
   return root;
@@ -227,6 +249,25 @@ class QueryNode {
     // hidden-by-default. Tests that need a hidden tile/panel set
     // `offsetParent = null` explicitly (that's how display:none reads).
     this.offsetParent = {};
+    this.parentNode = null;
+    if ('disabled' in attrs) this.disabled = true;
+    if (attrs.type) this.type = attrs.type;
+  }
+
+  closest(sel) { return closestFrom(this, sel); }
+
+  remove() { detach(this); }
+
+  // a created element (FakeEl) becomes findable by its class once appended
+  appendChild(child) {
+    if (!child.attrs) {
+      child.attrs = {};
+      String(child.className || '').split(/\s+/).filter(Boolean).forEach((c) => child.classList.add(c));
+      child.children = child._queryChildren;
+    }
+    child.parentNode = this;
+    this.children.push(child);
+    return child;
   }
 
   get innerHTML() { return this._innerHTML; }
@@ -234,6 +275,7 @@ class QueryNode {
   set innerHTML(html) {
     this._innerHTML = String(html);
     try { this.children = parseFragment(this._innerHTML); } catch (e) { this.children = []; }
+    this.children.forEach((c) => { c.parentNode = this; });
   }
 
   addEventListener() {}
@@ -290,6 +332,7 @@ class FakeEl {
   set innerHTML(html) {
     this._innerHTML = String(html);
     try { this._queryChildren = parseFragment(this._innerHTML); } catch (e) { this._queryChildren = []; }
+    this._queryChildren.forEach((c) => { c.parentNode = this; });
   }
 
   appendChild(child) {
@@ -306,6 +349,8 @@ class FakeEl {
     }
     if (this._id && this._registry[this._id] === this) delete this._registry[this._id];
   }
+
+  closest(sel) { return closestFrom(this, sel); }
 
   querySelector(sel) { return queryFirst(this._queryChildren, sel); }
 
@@ -338,7 +383,9 @@ function newHub(opts = {}) {
   // innerHTML — enough for hub.js's document-wide lookups (probeCamera's
   // '.tile-camera[data-cam="..."]', renderPeople's '.person-card[...]').
   const document = {
-    getElementById: (id) => registry[id] || null,
+    // parsed markup is findable by id too, as in a real page
+    getElementById: (id) => registry[id]
+      || Object.values(registry).map((el) => queryFirst(el._queryChildren || [], `#${id}`)).find(Boolean) || null,
     createElement: (tag) => new FakeEl(registry, tag),
     addEventListener: (type, fn) => { (docListeners[type] || (docListeners[type] = [])).push(fn); },
     visibilityState: 'visible',
@@ -445,6 +492,7 @@ function newHub(opts = {}) {
       innerWidth,
       innerHeight,
       screen: { width: innerWidth, height: opts.screenHeight ?? 800 },
+      navigator: { standalone: false },   // every browser has one
       ...browserWin,
     },
     innerWidth,
@@ -472,6 +520,7 @@ function newHub(opts = {}) {
   };
   vm.createContext(sandbox);
   vm.runInContext(commonSrc, sandbox);
+  vm.runInContext(settingsSrc, sandbox);
   vm.runInContext(hubSrc, sandbox);
   // Dispatch a captured lifecycle event to both window- and document-level
   // listeners (real code registers pageshow/resize/orientationchange on window,
@@ -539,7 +588,7 @@ test('setTab scrolls the page back to the top on every tab tap', () => {
 // Injects the real tab bar markup into the already-registered #tabbar element
 // (document.querySelectorAll('.tab-btn') below finds these through the
 // registry-wide search over each element's parsed _queryChildren — the same
-// pattern seedThemePopWithLayout uses for '[data-layout-set]').
+// pattern seedLayoutButtons uses for '[data-layout-set]').
 function seedTabbar(document) {
   const bar = document.getElementById('tabbar');
   bar.innerHTML =
@@ -855,26 +904,18 @@ test('applyWallLayout + updateTabVisibility: empty list is a no-op (fail-open)',
 // Buttons are wrapped in .theme-ctl, matching the real markup shape both
 // surfaces use — reflectThemeControls scopes its query to that container.
 
-function seedThemePopWithLayout(document) {
-  const pop = document.getElementById('theme-pop') || (() => {
-    // theme-pop isn't in SEEDED_IDS; register a bare host to attach markup to
-    const el = document.createElement('div');
-    el._id = 'theme-pop';
-    return el;
-  })();
-  pop.innerHTML =
-    '<div class="theme-ctl">'
-    + '<button type="button" data-layout-set="auto">Auto</button>'
-    + '<button type="button" data-layout-set="desktop">Desktop</button>'
-    + '</div>';
-  return pop;
+function seedLayoutButtons(document) {
+  const host = document.createElement('div');
+  host._id = 'settings-full';
+  host.innerHTML = '<button type="button" data-layout-set="auto">Auto</button>'
+    + '<button type="button" data-layout-set="desktop">Desktop</button>';
+  document.body.appendChild(host);
+  return host;
 }
 
 test('reflectThemeControls marks the active layout button .on (desktop)', () => {
   const { document, sandbox } = newHub();
-  const pop = seedThemePopWithLayout(document);
-  // register so getElementById('theme-pop') finds it inside reflectThemeControls
-  document.body.appendChild(pop);
+  const pop = seedLayoutButtons(document);
   document.documentElement.setAttribute('data-layout', 'desktop');
 
   sandbox.reflectThemeControls();
@@ -888,8 +929,7 @@ test('reflectThemeControls clears the old .on when the layout choice changes', (
   // Genuinely exercise the toggle-OFF branch: pre-mark Desktop as active, then
   // reflect with data-layout=auto and assert Desktop lost .on and Auto gained it.
   const { document, sandbox } = newHub();
-  const pop = seedThemePopWithLayout(document);
-  document.body.appendChild(pop);
+  const pop = seedLayoutButtons(document);
   pop.querySelectorAll('[data-layout-set]')
     .find((b) => b.dataset.layoutSet === 'desktop').classList.add('on');
   document.documentElement.setAttribute('data-layout', 'auto');
@@ -1108,12 +1148,12 @@ test('safeColor is applied at the color sinks: a hostile color can NOT inject ex
     { readonly: true });
   assert.doesNotMatch(card, /background:url/, 'no injected declaration at the person color sink');
   assert.match(card, /--pc:transparent/);
-  // CalDAV Calendars-picker swatch sink: `color` comes straight from the
+  // CalDAV calendar-list dot sink: `color` comes straight from the
   // iCloud server's response, an untrusted-input sink like the two above.
   const picker = sandbox.caldavCollectionsHtml(
     [{ id: 'a', name: 'Hostile', color: hostile, comp_type: 'VEVENT', enabled: true }]);
-  assert.doesNotMatch(picker, /background:url/, 'no injected declaration at the caldav-cal-dot color sink');
-  assert.match(picker, /caldav-cal-dot" style="background:transparent"/);
+  assert.doesNotMatch(picker, /background:url/, 'no injected declaration at the calendar dot color sink');
+  assert.match(picker, /--pc:transparent/);
 });
 
 test('scheduledPoll: skips a second tick while a poll is still in flight (no stacked requests)', async () => {
@@ -1968,6 +2008,7 @@ function mountChoresFull(people, adminState = SAMPLE_ADMIN) {
   };
   vm.createContext(sandbox);
   vm.runInContext(commonSrc, sandbox);
+  vm.runInContext(settingsSrc, sandbox);
   vm.runInContext(hubSrc, sandbox);
 
   // Seed the module's lexical state to "chores overlay open on today", then
@@ -3496,7 +3537,7 @@ test('a failed reminder write surfaces the right toast: read-only vs already-cha
     throw new Error('offline in test');
   };
   await sandbox.toggleReminder('caldav:g/2', true);
-  assert.match(document.getElementById('toast').textContent, /read-only/);
+  assert.match(document.getElementById('toast').textContent, /can’t be checked off here yet/);
 
   sandbox.fetch = async (url) => {
     if (url === '/api/reminders/delete') return failResp(404, 'unknown reminder');
@@ -3524,30 +3565,6 @@ test('setTodoSource: PATCHes /api/todo-source and no-ops when the source is unch
   calls.length = 0;
   await sandbox.setTodoSource('local');
   assert.equal(calls.length, 0, 'no PATCH when the source is unchanged');
-});
-
-test('renderTodoSourcePicker: hidden without CalDAV; shown with a read-only hint once iCloud is chosen but still 1-way', () => {
-  const { document, sandbox } = newHub();
-  const host = document.createElement('div'); host._id = 'todo-source-ctl';
-  document.body.appendChild(host);
-
-  // No icloud_caldav integration => nothing to pick, so the picker stays empty.
-  vm.runInContext("hubData = { integrations: [], todo_source: 'local' };", sandbox);
-  sandbox.renderTodoSourcePicker();
-  assert.equal(host.innerHTML, '');
-
-  // CalDAV present, iCloud chosen, still read-only => the picker shows and warns.
-  vm.runInContext("hubData = { integrations: [{ id: 'icloud_caldav', enabled: true, readonly: true }], todo_source: 'icloud' };", sandbox);
-  sandbox.renderTodoSourcePicker();
-  assert.match(host.innerHTML, /data-todo-source="local"/);
-  assert.match(host.innerHTML, /data-todo-source="icloud"/);
-  assert.match(host.innerHTML, /seg-btn active" type="button" data-todo-source="icloud"/);
-  assert.match(host.innerHTML, /read-only until you set Sync direction to 2-way/);
-
-  // Two-way on => no hint.
-  vm.runInContext("hubData = { integrations: [{ id: 'icloud_caldav', enabled: true, readonly: false }], todo_source: 'icloud' };", sandbox);
-  sandbox.renderTodoSourcePicker();
-  assert.doesNotMatch(host.innerHTML, /read-only until/);
 });
 
 // ---- reminders driven through the REAL delegated click/submit handlers ----
@@ -3592,6 +3609,7 @@ function mountReminders({ surface = 'full', writable = true, lists = [],
   };
   vm.createContext(sandbox);
   vm.runInContext(commonSrc, sandbox);
+  vm.runInContext(settingsSrc, sandbox);
   vm.runInContext(hubSrc, sandbox);
 
   const hub = {
@@ -3709,35 +3727,6 @@ test('renderTodosFull: a failed refresh toasts only when data was already loaded
   vm.runInContext("todoState.reminders = { buckets: { overdue: [], today: [], upcoming: [], no_date: [] }, configured: true, writable: true };", sandbox);
   await sandbox.renderTodosFull();
   assert.match(document.getElementById('toast').textContent, /Couldn.t refresh/, 'a failed REFRESH surfaces');
-});
-
-test('setTodoSource: re-polls, repaints the picker to the new source, and refreshes the open view on the new endpoint', async () => {
-  const { document, sandbox } = newHub();
-  const host = document.createElement('div'); host._id = 'todo-source-ctl';
-  document.body.appendChild(host);
-  vm.runInContext(
-    "hubData = { integrations: [{ id: 'icloud_caldav', enabled: true, readonly: false }], todo_source: 'local' }; openView = 'todos';",
-    sandbox);
-  const urls = [];
-  sandbox.fetch = async (url) => {
-    urls.push(url);
-    if (url === '/api/todo-source') return okResp({ source: 'icloud' });
-    if (url === '/api/hub') {
-      return okResp({
-        date: '2026-08-17', people: [], todos: { now: [], soon: [], later: [] }, todos_ok: true,
-        reminders: { overdue: [], today: [], upcoming: [], no_date: [] },
-        reminders_writable: true, reminder_lists: [], todo_source: 'icloud',
-        calendar: { status: { ok: true }, events: [] }, links: {},
-        integrations: [{ id: 'icloud_caldav', enabled: true, readonly: false }],
-      });
-    }
-    if (url === '/api/reminders') return okResp({ buckets: { overdue: [], today: [], upcoming: [], no_date: [] }, configured: true, writable: true });
-    throw new Error('offline in test');
-  };
-  await sandbox.setTodoSource('icloud');
-  assert.ok(urls.includes('/api/todo-source'), 'the source was PATCHed');
-  assert.ok(urls.includes('/api/reminders'), 'the open view refreshed against the iCloud endpoint');
-  assert.match(host.innerHTML, /seg-btn active" type="button" data-todo-source="icloud"/, 'picker repainted to iCloud');
 });
 
 test('reminders (full): zero enabled lists hides the add form AND addReminder posts nothing', async () => {
@@ -5805,45 +5794,6 @@ function seedThemePopWithIdle(document) {
   return el;
 }
 
-test('reflectThemeControls marks the active idle-return button .on (off)', () => {
-  const { document, sandbox } = newHub();
-  const pop = seedThemePopWithIdle(document);
-  document.body.appendChild(pop);
-  document.documentElement.setAttribute('data-idle-return', 'off');
-
-  sandbox.reflectThemeControls();
-
-  const on = pop.querySelectorAll('[data-idle-set]')
-    .filter((b) => b.classList.contains('on')).map((b) => b.dataset.idleSet);
-  assert.deepEqual(on, ['off'], 'only the Off button is marked on');
-});
-
-test('reflectThemeControls defaults the idle-return control to On when unset', () => {
-  // No data-idle-return stamped (e.g. theme.js absent) -> the control shows the
-  // default ON, never a blank/ambiguous state.
-  const { document, sandbox } = newHub();
-  const pop = seedThemePopWithIdle(document);
-  document.body.appendChild(pop);
-
-  sandbox.reflectThemeControls();
-
-  const on = pop.querySelectorAll('[data-idle-set]')
-    .filter((b) => b.classList.contains('on')).map((b) => b.dataset.idleSet);
-  assert.deepEqual(on, ['on'], 'the default ON is reflected when nothing is stamped');
-});
-
-test('renderSettingsFull includes the Auto-return On/Off control', () => {
-  const { document, sandbox } = newHub();
-  const host = document.createElement('div');
-  host._id = 'settings-full';
-  document.body.appendChild(host);
-
-  sandbox.renderSettingsFull();
-
-  assert.match(host.innerHTML, /data-idle-set="on"/);
-  assert.match(host.innerHTML, /data-idle-set="off"/);
-});
-
 test('applyHouseTheme stamps the house layout + idle-return on an un-overridden device', () => {
   // The house config can set a default layout / idle auto-return for fresh
   // devices; applyHouseTheme must re-stamp them like it does mode/accent/columns
@@ -6819,16 +6769,11 @@ test('the wall auto-reloads on a build-token change, but not mid-interaction, an
   assert.equal(reloads, 1, 'a build change does not reload the wall mid-interaction');
 });
 
-test('auto-reload defers for EVERY wallBusy condition (each modal + theme-pop), not just the overlay', async () => {
+test('auto-reload defers for EVERY wallBusy condition (each modal), not just the overlay', async () => {
   const conditions = [
     { name: 'ev-modal shown', setup: (doc) => doc.getElementById('ev-modal').classList.remove('hidden') },
     { name: 'chore-modal shown', setup: (doc) => doc.getElementById('chore-modal').classList.remove('hidden') },
     { name: 'confirm-modal shown', setup: (doc) => doc.getElementById('confirm-modal').classList.remove('hidden') },
-    { name: 'theme-pop open', setup: (doc) => {
-        let p = doc.getElementById('theme-pop');
-        if (!p) { p = doc.createElement('div'); p._id = 'theme-pop'; doc.body.appendChild(p); }
-        p.classList.add('open');
-      } },
   ];
   for (const { name, setup } of conditions) {
     const { document, sandbox } = newHub();
@@ -6961,27 +6906,6 @@ test('camera HD reveal probe arms a short bounded timeout (CAM_HD_PROBE_TIMEOUT_
     'never the long J_TIMEOUT_MS default for this probe');
 });
 
-test('renderIntegrations: a switch per integration, and gates disabled tiles', () => {
-  const { sandbox } = newHub();
-  sandbox.renderIntegrations({ integrations: [
-    { id: 'weather', kind: 'weather', name: 'Weather', enabled: true },
-    { id: 'cameras', kind: 'cameras', name: 'Cameras', enabled: false },
-  ] });
-  const host = sandbox.document.getElementById('integrations-ctl');
-  assert.match(host.innerHTML, /Weather/);
-  assert.match(host.innerHTML, /data-integ-toggle="cameras"/);
-  assert.match(host.innerHTML, /integ-switch on/);                 // weather is on
-  assert.match(host.innerHTML, /aria-checked="false"/);            // cameras is off
-  // a disabled integration stamps a body gating class; an enabled one does not
-  assert.ok(sandbox.document.body.classList.contains('integ-off-cameras'));
-  assert.ok(!sandbox.document.body.classList.contains('integ-off-weather'));
-  // toggling flips: re-render with cameras enabled clears the gate
-  sandbox.renderIntegrations({ integrations: [
-    { id: 'cameras', kind: 'cameras', name: 'Cameras', enabled: true },
-  ] });
-  assert.ok(!sandbox.document.body.classList.contains('integ-off-cameras'));
-});
-
 test('toggleIntegration: PATCHes the opposite of the current state', async () => {
   const { sandbox } = newHub();
   const calls = [];
@@ -6996,75 +6920,6 @@ test('toggleIntegration: PATCHes the opposite of the current state', async () =>
   assert.equal(calls[0].url, '/api/integrations/weather');
   assert.equal(calls[0].method, 'PATCH');
   assert.deepEqual(calls[0].body, { enabled: false });   // was on -> turn off
-});
-
-test('renderIntegrations: shows a reconnect hint when status is needs_auth', () => {
-  const { sandbox } = newHub();
-  sandbox.renderIntegrations({ integrations: [
-    { id: 'icloud_caldav', kind: 'caldav', name: 'iCloud (CalDAV)',
-      enabled: true, status: 'needs_auth' },
-  ] });
-  const host = sandbox.document.getElementById('integrations-ctl');
-  assert.match(host.innerHTML, /integ-warn/);
-  assert.match(host.innerHTML, /reconnect/);
-});
-
-test('renderIntegrations: a broken laundry row carries its own badge', () => {
-  // The backend now keeps laundry listed and reports needs_auth (no/rejected
-  // token) or error (a config block that survived nothing, a machine stuck
-  // offline). Before that it dropped out of the registry entirely, so the wall
-  // showed neither a card nor a row: the whole 2026-09-17 incident.
-  const { sandbox } = newHub();
-  sandbox.renderIntegrations({ integrations: [
-    { id: 'laundry', kind: 'laundry', name: 'Laundry',
-      enabled: true, status: 'needs_auth' },
-  ] });
-  const host = sandbox.document.getElementById('integrations-ctl');
-  assert.match(host.innerHTML, /data-integ-toggle="laundry"/);
-  assert.match(host.innerHTML, /integ-warn">reconnect</);
-  sandbox.renderIntegrations({ integrations: [
-    { id: 'laundry', kind: 'laundry', name: 'Laundry',
-      enabled: true, status: 'error' },
-  ] });
-  assert.match(sandbox.document.getElementById('integrations-ctl').innerHTML,
-    /integ-warn">error</);
-});
-
-test('renderIntegrations: shows an error hint when status is error', () => {
-  const { sandbox } = newHub();
-  sandbox.renderIntegrations({ integrations: [
-    { id: 'google_calendar', kind: 'calendar', name: 'Google Calendar',
-      enabled: true, status: 'error' },
-  ] });
-  const host = sandbox.document.getElementById('integrations-ctl');
-  assert.match(host.innerHTML, /integ-warn/);
-  assert.match(host.innerHTML, /error/);
-});
-
-test('renderIntegrations: splits into a Features group and an Integrations group', () => {
-  const { sandbox } = newHub();
-  sandbox.renderIntegrations({ integrations: [
-    { id: 'chores', name: 'Chores', enabled: true, group: 'feature' },
-    { id: 'todos', name: 'To-Dos', enabled: true, group: 'feature' },
-    { id: 'weather', name: 'Weather', enabled: true, group: 'integration' },
-  ] });
-  const host = sandbox.document.getElementById('integrations-ctl');
-  // NOTE: the fake DOM's parseFragment (top of this file) never populates
-  // QueryNode.textContent from parsed markup — every existing textContent
-  // assertion in this suite reads a value hub.js set via direct property
-  // assignment, not text pulled out of an HTML string. So group titles are
-  // asserted via innerHTML (same idiom as the sibling renderIntegrations
-  // tests above, e.g. `assert.match(host.innerHTML, /Weather/)`), which
-  // verifies the identical thing — both titles present, in order — without
-  // depending on that unsupported path.
-  assert.equal(host.querySelectorAll('.integ-group-title').length, 2,
-    'a header for each non-empty group');
-  const featuresAt = host.innerHTML.indexOf('integ-group-title">Features<');
-  const integrationsAt = host.innerHTML.indexOf('integ-group-title">Integrations<');
-  assert.ok(featuresAt >= 0 && integrationsAt > featuresAt,
-    'Features group renders before the Integrations group');
-  // every integration still gets its switch row
-  assert.equal(host.querySelectorAll('.integ-row').length, 3);
 });
 
 test('toggleIntegration: a failed PATCH surfaces a toast (regression: the check used to be a no-op)', async () => {
@@ -7085,7 +6940,6 @@ test('toggleIntegration: a failed PATCH surfaces a toast (regression: the check 
     'the failure toast fired');
 });
 
-/* ------------------------------------------- Settings overlay + CalDAV panel */
 // hub.js keeps caldavUi/hubData as module-lexical `let` bindings (same trick
 // used throughout this file for choreState/data_date/etc.): a follow-up
 // vm.runInContext in the SAME sandbox context shares that lexical scope, so
@@ -7103,114 +6957,6 @@ test('openOverlay("settings") opens the overlay, builds the settings-full skelet
   assert.equal(vm.runInContext('caldavUi.formError', sandbox), '');
 });
 
-test('renderSettingsFull: paints Display + Integrations, with the live theme reflected onto its own controls', () => {
-  const { document, sandbox } = newHub();
-  // openOverlay('settings') writes #settings-full via innerHTML; the fake
-  // parser doesn't register parsed nodes by id (same limitation the cal-full/
-  // chores-full tests work around), so pre-register a real host FakeEl.
-  const host = document.createElement('div');
-  host._id = 'settings-full';
-  document.body.appendChild(host);
-  // reflectThemeControls reads document.documentElement.getAttribute; newHub's
-  // stub documentElement only carries scrollTop (for scrollPageToTop), so give
-  // it a working getAttribute for this test.
-  document.documentElement.getAttribute = (k) => ({
-    'data-theme': 'grey', 'data-accent': 'green', 'data-cols': 'none',
-  }[k]);
-  vm.runInContext(
-    "hubData = { integrations: [{ id: 'weather', kind: 'weather', name: 'Weather', enabled: true }] };",
-    sandbox);
-
-  sandbox.renderSettingsFull();
-
-  const html = document.getElementById('settings-full').innerHTML;
-  assert.match(html, /<h2>Display<\/h2>/);
-  assert.match(html, /<h2>Features &amp; integrations<\/h2>/);
-  assert.match(html, /id="integrations-ctl"/, 'the Integrations switch list mounts here');
-  assert.match(html, /id="caldav-panel"/, 'the iCloud CalDAV panel mounts here');
-  const greyBtn = host.querySelector('[data-theme-set="grey"]');
-  assert.ok(greyBtn && greyBtn.classList.contains('on'),
-    'reflectThemeControls marks the live theme on the overlay\'s own copy of the controls');
-});
-
-test('renderSettingsFull: How it works lists only the features this wall has on', () => {
-  const { document, sandbox } = newHub();
-  const host = document.createElement('div');
-  host._id = 'settings-full';
-  document.body.appendChild(host);
-  document.documentElement.getAttribute = () => null;
-  vm.runInContext(
-    "hubData = { integrations: ["
-    + "{ id: 'chores', enabled: true }, { id: 'todos', enabled: true },"
-    + "{ id: 'weather', enabled: true }, { id: 'laundry', enabled: false }],"
-    + " todo_source: 'local', backup: { known: true } };",
-    sandbox);
-  sandbox.renderSettingsFull();
-  const html = document.getElementById('settings-full').innerHTML;
-  assert.match(html, /id="help-card"/);
-  assert.match(html, /<h2>How it works<\/h2>/);
-  for (const id of ['chores', 'trips', 'editing', 'todos', 'weather', 'phone', 'screen', 'backup']) {
-    assert.match(html, new RegExp(`data-help="${id}"`), `${id} topic shows`);
-  }
-  for (const id of ['laundry', 'cameras', 'calendar', 'printer']) {
-    assert.ok(!html.includes(`data-help="${id}"`), `${id} topic hidden: off or not on this wall`);
-  }
-  assert.match(html, /<details class="help-item"/, 'native tap-to-open rows');
-});
-
-test('help: the To-Do topic follows the source the card really uses', () => {
-  const { sandbox } = newHub();
-  // iCloud chosen, but the iCloud integration is switched off: the card is
-  // local (todoSourceOf), so the help must not talk about Reminders.
-  vm.runInContext(
-    "hubData = { integrations: [{ id: 'todos', enabled: true },"
-    + " { id: 'icloud_caldav', enabled: false }], todo_source: 'icloud' };", sandbox);
-  const html = sandbox.helpListHtml(new Set());
-  assert.match(html, /Now, Soon or Later/);
-  assert.ok(!/iCloud Reminders/.test(html));
-  // switched on, still 1-way (readonly not false): view-only wording
-  vm.runInContext(
-    "hubData = { integrations: [{ id: 'todos', enabled: true },"
-    + " { id: 'icloud_caldav', enabled: true }], todo_source: 'icloud' };", sandbox);
-  assert.match(sandbox.helpListHtml(new Set()), /view-only/);
-});
-
-test('help: before the first poll, the always-on topics show with a loading line, then repaint', () => {
-  const { document, sandbox } = newHub();
-  vm.runInContext('hubData = null; lastIntegrations = [];', sandbox);
-  let html = sandbox.helpListHtml(new Set());
-  assert.match(html, /Loading what this wall has on/);
-  for (const id of ['chores', 'trips', 'editing', 'todos']) {
-    assert.match(html, new RegExp(`data-help="${id}"`), `${id} fails open`);
-  }
-  // the first payload lands: renderIntegrations repaints the open list
-  const host = document.createElement('div');
-  host._id = 'help-list';
-  document.body.appendChild(host);
-  vm.runInContext(
-    "hubData = { integrations: [{ id: 'chores', enabled: true }, { id: 'todos', enabled: false },"
-    + " { id: 'laundry', enabled: true, status: 'needs_auth' }] };", sandbox);
-  sandbox.renderIntegrations(vm.runInContext('hubData', sandbox));
-  html = host.innerHTML;
-  assert.ok(!/Loading what this wall has on/.test(html), 'the loading line goes once data lands');
-  assert.ok(!html.includes('data-help="todos"'), 'a switched-off to-do list drops its topic');
-  assert.match(html, /data-help="laundry"/);
-  assert.match(html, /not connecting right now/, 'a failing card says so');
-});
-
-test('help: a repaint keeps open topics open', () => {
-  const { document, sandbox } = newHub();
-  vm.runInContext("hubData = { integrations: [{ id: 'chores', enabled: true }] };", sandbox);
-  const host = document.createElement('div');
-  host._id = 'help-list';
-  document.body.appendChild(host);
-  host.querySelectorAll = (sel) => (sel === 'details[open]'
-    ? [{ dataset: { help: 'trips' } }] : []);
-  sandbox.renderHelpList();
-  assert.match(host.innerHTML, /data-help="trips" open>/);
-  assert.ok(!/data-help="chores" open/.test(host.innerHTML));
-});
-
 test('help: Settings (and the gear\'s How it works) give five minutes before auto-return', () => {
   for (const open of [(sb) => sb.openOverlay('settings'), (sb) => sb.openHelp()]) {
     const { sandbox, timers } = newHub();
@@ -7221,579 +6967,6 @@ test('help: Settings (and the gear\'s How it works) give five minutes before aut
   const { sandbox, timers } = newHub();
   sandbox.openOverlay('calendar');
   assert.ok(nextTimer(timers, 180000), 'calendar keeps its three minutes');
-});
-
-test('help: helpContext fails open for chores and to-dos, and follows their switch', () => {
-  const { sandbox } = newHub();
-  vm.runInContext("hubData = { integrations: [{ id: 'weather', enabled: true }] };", sandbox);
-  let html = sandbox.helpListHtml(new Set());
-  for (const id of ['chores', 'trips', 'editing', 'todos']) {
-    assert.match(html, new RegExp(`data-help="${id}"`), `${id} shows though absent from the list`);
-  }
-  assert.ok(!/Loading what this wall has on/.test(html), 'a known list shows no loading line');
-  vm.runInContext("hubData = { integrations: [{ id: 'weather', enabled: true },"
-    + " { id: 'chores', enabled: false }] };", sandbox);
-  html = sandbox.helpListHtml(new Set());
-  for (const id of ['chores', 'trips', 'editing']) {
-    assert.ok(!html.includes(`data-help="${id}"`), `${id} goes when chores are switched off`);
-  }
-});
-
-test('help: two-way and one-way iCloud to-dos, through helpContext', () => {
-  const { sandbox } = newHub();
-  const at = (readonly) => {
-    vm.runInContext(`hubData = { todo_source: 'icloud', integrations: [{ id: 'todos', enabled: true },`
-      + ` { id: 'icloud_caldav', enabled: true, readonly: ${readonly} }] };`, sandbox);
-    return sandbox.helpListHtml(new Set());
-  };
-  const rw = at(false);
-  assert.match(rw, /Tap an item to check it off/);
-  assert.ok(!/view-only/.test(rw));
-  const ro = at(true);
-  assert.match(ro, /view-only/);
-  assert.ok(!/Tap an item to check it off/.test(ro));
-});
-
-test('help: a switched-off laundry with a bad status shows nothing about laundry', () => {
-  const { sandbox } = newHub();
-  vm.runInContext("hubData = { integrations: [{ id: 'laundry', enabled: false, status: 'needs_auth' }] };", sandbox);
-  const html = sandbox.helpListHtml(new Set());
-  assert.ok(!html.includes('data-help="laundry"'));
-  assert.ok(!/not connecting/.test(html));
-});
-
-test('help: the gear link runs openHelp, not the plain open-settings path', () => {
-  const { sandbox, docListeners } = newHub();
-  vm.runInContext(`globalThis.__n = { help: 0, close: 0, open: 0 };
-    const __realHelp = openHelp;
-    openHelp = () => { __n.help++; __realHelp(); };
-    closeThemePop = () => { __n.close++; };
-    openOverlay = () => { __n.open++; };`, sandbox);
-  const node = { closest: (s) => (s === '[data-open-help]' ? node : null) };
-  (docListeners.click || []).forEach((fn) => fn({ target: node }));
-  const n = vm.runInContext('__n', sandbox);
-  assert.equal(n.help, 1, 'openHelp ran');
-  assert.equal(n.close, 1, 'the popover closed once');
-  assert.equal(n.open, 1, 'Settings opened once (the open-settings branch did not run too)');
-});
-
-test('help: renderHelpList survives a missing host, reads open rows by attribute, and skips unchanged writes', () => {
-  const { document, sandbox } = newHub();
-  vm.runInContext("hubData = { integrations: [{ id: 'chores', enabled: true }] };", sandbox);
-  assert.doesNotThrow(() => sandbox.renderHelpList(), 'no #help-list: a quiet no-op');
-  const host = document.createElement('div');
-  host._id = 'help-list';
-  document.body.appendChild(host);
-  host.querySelectorAll = (sel) => (sel === 'details[open]'
-    ? [{ getAttribute: (k) => (k === 'data-help' ? 'editing' : null) }] : []);
-  sandbox.renderHelpList();
-  assert.match(host.innerHTML, /data-help="editing" open>/, 'open read through getAttribute');
-  // an identical repaint writes nothing (the 60s poll must not steal a tap)
-  host.innerHTML = 'UNTOUCHED';
-  sandbox.renderHelpList();
-  assert.equal(host.innerHTML, 'UNTOUCHED');
-  // a real change does write
-  vm.runInContext("hubData = { integrations: [{ id: 'chores', enabled: true }, { id: 'laundry', enabled: true }] };", sandbox);
-  sandbox.renderHelpList();
-  assert.match(host.innerHTML, /data-help="laundry"/);
-});
-
-test('help: switching the To-Do source repaints the help', async () => {
-  const { document, sandbox } = newHub();
-  vm.runInContext(`hubData = { todo_source: 'local', integrations: [{ id: 'todos', enabled: true },
-    { id: 'icloud_caldav', enabled: true, readonly: false }] };
-    attemptTodo = async () => ({ ok: true });
-    poll = async () => { hubData = { ...hubData, todo_source: 'icloud' }; };
-    renderTodoSourcePicker = () => {};`, sandbox);
-  const host = document.createElement('div');
-  host._id = 'help-list';
-  document.body.appendChild(host);
-  sandbox.renderHelpList();
-  assert.match(host.innerHTML, /Now, Soon or Later/);
-  await sandbox.setTodoSource('icloud');
-  assert.match(host.innerHTML, /iCloud Reminders/, 'the To-Do topic follows the new source');
-});
-
-test('help: Settings opened before the first poll says Loading; a failed poll says unreachable', async () => {
-  const { document, sandbox } = newHub();
-  const host = document.createElement('div');
-  host._id = 'settings-full';
-  document.body.appendChild(host);
-  document.documentElement.getAttribute = () => null;
-  vm.runInContext('hubData = null; lastIntegrations = [];', sandbox);
-  sandbox.renderSettingsFull();
-  assert.match(host.innerHTML, /Loading what this wall has on\./);
-  // the hub never answers: the same list now says so plainly
-  const list = document.createElement('div');
-  list._id = 'help-list';
-  document.body.appendChild(list);
-  sandbox.fetch = async () => { throw new Error('offline'); };
-  await sandbox.poll();
-  assert.match(list.innerHTML, /The hub could not be reached/);
-  assert.ok(!/Loading what this wall has on/.test(list.innerHTML));
-});
-
-test('the gear popover "How it works" link opens Settings at the help card', () => {
-  const { document, sandbox } = newHub();
-  let scrolled = 0;
-  const realGet = document.getElementById.bind(document);
-  vm.runInContext('openOverlay = (v) => { globalThis.__opened = v; };', sandbox);
-  document.getElementById = (id) => (id === 'help-card'
-    ? { scrollIntoView: () => { scrolled++; } } : realGet(id));
-  sandbox.openHelp();
-  assert.equal(vm.runInContext('globalThis.__opened', sandbox), 'settings');
-  assert.equal(scrolled, 1, 'scrolled to the help card');
-});
-
-test('reflectThemeControls updates every matching control on the page, not just one surface', () => {
-  // Pins the generalization from a single #theme-pop-scoped query to a
-  // .theme-ctl-scoped one: both the gear popover's controls AND the Settings
-  // overlay's own copy (rendered separately, see renderSettingsFull) must
-  // stay in sync, since either can be the one currently visible. Each
-  // fixture wraps its buttons in .theme-ctl, matching the real markup shape
-  // (both surfaces do) that the scoped query now requires.
-  const { document, sandbox } = newHub();
-  const popHost = document.createElement('div');
-  popHost.innerHTML = '<div class="theme-ctl"><button data-theme-set="light">Light</button>'
-    + '<button data-theme-set="grey">Grey</button></div>';
-  popHost._id = 'theme-pop';
-  document.body.appendChild(popHost);
-  const overlayHost = document.createElement('div');
-  overlayHost.innerHTML = '<div class="theme-ctl"><button data-theme-set="light">Light</button>'
-    + '<button data-theme-set="grey">Grey</button></div>';
-  overlayHost._id = 'settings-full';
-  document.body.appendChild(overlayHost);
-  document.documentElement.getAttribute = (k) => (k === 'data-theme' ? 'grey' : null);
-
-  sandbox.reflectThemeControls();
-
-  for (const host of [popHost, overlayHost]) {
-    assert.ok(host.querySelector('[data-theme-set="grey"]').classList.contains('on'));
-    assert.ok(!host.querySelector('[data-theme-set="light"]').classList.contains('on'));
-  }
-});
-
-function seedCaldavPanel(document) {
-  const host = document.createElement('div');
-  host._id = 'caldav-panel';
-  document.body.appendChild(host);
-  return host;
-}
-
-test('renderCaldavPanel: not connected shows the connect form; connected shows the account', () => {
-  const { document, sandbox } = newHub();
-  const host = seedCaldavPanel(document);
-
-  vm.runInContext("hubData = { integrations: [] };", sandbox);
-  sandbox.renderCaldavPanel();
-  assert.match(host.innerHTML, /data-caldav-connect/);
-
-  vm.runInContext(
-    "hubData = { integrations: [{ id: 'icloud_caldav', kind: 'caldav', name: 'iCloud (CalDAV)', "
-    + "enabled: true, status: null, account: 'bot@example.com', readonly: true }] };",
-    sandbox);
-  sandbox.renderCaldavPanel();
-  assert.match(host.innerHTML, /Connected as <strong>bot@example\.com/);
-});
-
-test('renderCaldavPanel: falls back to lastIntegrations when hubData has not loaded yet', () => {
-  const { document, sandbox } = newHub();
-  const host = seedCaldavPanel(document);
-  // lastIntegrations is set by renderIntegrations, independent of hubData —
-  // e.g. the very first paint before poll()'s first /api/hub response lands.
-  sandbox.renderIntegrations({ integrations: [
-    { id: 'icloud_caldav', kind: 'caldav', name: 'iCloud (CalDAV)',
-      enabled: true, status: null, account: 'first@example.com', readonly: true },
-  ] });
-
-  sandbox.renderCaldavPanel();
-
-  assert.match(host.innerHTML, /Connected as <strong>first@example\.com/);
-});
-
-test('connectCaldav: empty fields show an inline form error and never call the API', async () => {
-  const { document, sandbox } = newHub();
-  seedCaldavPanel(document);
-  const u = document.createElement('input'); u._id = 'caldav-user-input'; u.value = '';
-  document.body.appendChild(u);
-  const p = document.createElement('input'); p._id = 'caldav-pw-input'; p.value = '';
-  document.body.appendChild(p);
-  let fetchCalled = false;
-  sandbox.fetch = async () => { fetchCalled = true; return { ok: true, status: 200, json: async () => ({}) }; };
-
-  await sandbox.connectCaldav();
-
-  assert.equal(fetchCalled, false, 'no network call when fields are empty');
-  assert.match(document.getElementById('caldav-panel').innerHTML,
-    /Enter both the Apple ID and the app-specific password/);
-});
-
-test('connectCaldav: success clears the password field, re-polls, and auto-runs a test', async () => {
-  const { document, sandbox } = newHub();
-  seedCaldavPanel(document);
-  const u = document.createElement('input'); u._id = 'caldav-user-input'; u.value = 'bot@example.com';
-  document.body.appendChild(u);
-  const p = document.createElement('input'); p._id = 'caldav-pw-input'; p.value = 'app-specific-pw';
-  document.body.appendChild(p);
-
-  const calls = [];
-  sandbox.fetch = async (url, opts) => {
-    calls.push({ url: String(url), method: opts && opts.method,
-      body: opts && opts.body ? JSON.parse(opts.body) : undefined });
-    if (String(url).includes('/credentials')) {
-      return { ok: true, status: 200, json: async () => ({ ok: true, user: 'bot@example.com' }) };
-    }
-    if (String(url) === '/api/hub') {
-      return { ok: true, status: 200, json: async () => ({ integrations: [
-        { id: 'icloud_caldav', kind: 'caldav', name: 'iCloud (CalDAV)',
-          enabled: true, status: null, account: 'bot@example.com', readonly: true },
-      ] }) };
-    }
-    if (String(url).includes('/test')) {
-      return { ok: true, status: 200, json: async () => ({ ok: true, events: 5, reminders: 1 }) };
-    }
-    return { ok: true, status: 200, json: async () => ({}) };
-  };
-
-  await sandbox.connectCaldav();
-
-  assert.equal(p.value, '', 'the password input is blanked the instant the POST succeeds');
-  const credCall = calls.find((c) => c.url.includes('/credentials'));
-  assert.equal(credCall.method, 'POST');
-  assert.deepEqual(credCall.body, { user: 'bot@example.com', app_password: 'app-specific-pw' });
-  // never leak the password anywhere else, e.g. into a later call's URL/body
-  assert.ok(!calls.some((c) => JSON.stringify(c).includes('app-specific-pw') && c !== credCall));
-  assert.ok(calls.some((c) => c.url === '/api/hub'), 'poll() re-fetched /api/hub');
-  assert.ok(calls.some((c) => c.url.includes('/test')), 'a Test ran automatically after connecting');
-  const html = document.getElementById('caldav-panel').innerHTML;
-  assert.match(html, /Connected as <strong>bot@example\.com/);
-  assert.match(html, /caldav-test-result ok">Connected - 5 events, 1 reminder\./);
-});
-
-test('connectCaldav: a rejected POST shows a toast, leaves the password field alone, and stays on the form', async () => {
-  const { document, sandbox } = newHub();
-  seedCaldavPanel(document);
-  const u = document.createElement('input'); u._id = 'caldav-user-input'; u.value = 'bot@example.com';
-  document.body.appendChild(u);
-  const p = document.createElement('input'); p._id = 'caldav-pw-input'; p.value = 'wrong-pw';
-  document.body.appendChild(p);
-  sandbox.fetch = async () => { throw new Error('422: user and app_password are required'); };
-
-  await sandbox.connectCaldav();
-
-  assert.equal(p.value, 'wrong-pw', 'a failed attempt does not blank what the operator typed');
-  const toast = document.getElementById('toast');
-  assert.ok(toast && toast.classList.contains('hub-toast-visible'));
-  assert.match(document.getElementById('caldav-panel').innerHTML, /data-caldav-connect/,
-    'still showing the connect form, not stuck on a permanent "Connecting…"');
-});
-
-test('testCaldavConnection: shows a testing state in flight, then the formatted result', async () => {
-  const { document, sandbox } = newHub();
-  seedCaldavPanel(document);
-  vm.runInContext(
-    "hubData = { integrations: [{ id: 'icloud_caldav', kind: 'caldav', name: 'iCloud (CalDAV)', "
-    + "enabled: true, status: null, account: 'bot@example.com', readonly: true }] };",
-    sandbox);
-  let sawTesting = false;
-  sandbox.fetch = async (url) => {
-    // Only the /test call itself proves the in-flight "Testing…" state; the
-    // Calendars-picker refresh testCaldavConnection fires afterward (see
-    // below) reuses this same mock and must not overwrite the capture.
-    if (String(url).includes('/test')) {
-      sawTesting = /Testing…/.test(document.getElementById('caldav-panel').innerHTML);
-      return { ok: true, status: 200, json: async () => ({ needs_auth: true }) };
-    }
-    return { ok: true, status: 200, json: async () => ({ collections: [] }) };
-  };
-
-  await sandbox.testCaldavConnection();
-
-  assert.ok(sawTesting, 'the panel showed the testing state before the request resolved');
-  assert.match(document.getElementById('caldav-panel').innerHTML, /Sign-in rejected/);
-});
-
-test('testCaldavConnection: a network failure folds into the same {ok:false,error} shape', async () => {
-  const { document, sandbox } = newHub();
-  seedCaldavPanel(document);
-  vm.runInContext(
-    "hubData = { integrations: [{ id: 'icloud_caldav', enabled: true, account: 'bot@example.com' }] };",
-    sandbox);
-  sandbox.fetch = async () => { throw new Error('network down'); };
-
-  await sandbox.testCaldavConnection();
-
-  assert.match(document.getElementById('caldav-panel').innerHTML, /caldav-test-result err">network down/);
-});
-
-test('disconnectCaldav: DELETEs credentials, clears the stale test result + Calendars picker, and re-polls back to the form',
-  async () => {
-    const { document, sandbox } = newHub();
-    seedCaldavPanel(document);
-    vm.runInContext("caldavUi.testResult = { ok: true, events: 1, reminders: 0 };", sandbox);
-    vm.runInContext(
-      "caldavUi.collections = [{ id: 'caldav:ab12', name: 'Family', color: null, "
-      + "comp_type: 'VEVENT', enabled: true }]; caldavUi.collectionsError = true;",
-      sandbox);
-    const calls = [];
-    sandbox.fetch = async (url, opts) => {
-      calls.push({ url: String(url), method: opts && opts.method });
-      if (String(url).includes('/credentials')) return { ok: true, status: 200, json: async () => ({ ok: true }) };
-      if (String(url) === '/api/hub') return { ok: true, status: 200, json: async () => ({ integrations: [] }) };
-      return { ok: true, status: 200, json: async () => ({}) };
-    };
-
-    await sandbox.disconnectCaldav();
-
-    const del = calls.find((c) => c.url.includes('/credentials'));
-    assert.equal(del.method, 'DELETE');
-    assert.equal(vm.runInContext('caldavUi.testResult', sandbox), null,
-      'a stale "connected" result would be misleading now');
-    // vm.runInContext values live in a different realm, so a plain deepEqual
-    // against a main-realm [] fails on prototype identity alone (same
-    // JSON-round-trip workaround hub.test.mjs's monthGrid/panelFit use) -
-    // .length is realm-agnostic and just as conclusive here.
-    assert.equal(vm.runInContext('caldavUi.collections.length', sandbox), 0,
-      'a stale calendar list would be misleading too');
-    assert.equal(vm.runInContext('caldavUi.collectionsError', sandbox), false);
-    assert.match(document.getElementById('caldav-panel').innerHTML, /data-caldav-connect/,
-      'back to the not-connected form');
-  });
-
-test('disconnectCaldav: a failed DELETE shows a toast and does not touch the state', async () => {
-  const { document, sandbox } = newHub();
-  seedCaldavPanel(document);
-  sandbox.fetch = async () => { throw new Error('offline'); };
-
-  await sandbox.disconnectCaldav();
-
-  const toast = document.getElementById('toast');
-  assert.ok(toast && toast.classList.contains('hub-toast-visible'));
-});
-
-test('setCaldavReadonly: PATCHes {readonly} and re-renders the sync-direction control', async () => {
-  const { document, sandbox } = newHub();
-  seedCaldavPanel(document);
-  const calls = [];
-  sandbox.fetch = async (url, opts) => {
-    calls.push({ url: String(url), method: opts && opts.method,
-      body: opts && opts.body ? JSON.parse(opts.body) : undefined });
-    if (String(url) === '/api/hub') {
-      return { ok: true, status: 200, json: async () => ({ integrations: [
-        { id: 'icloud_caldav', enabled: true, account: 'bot@example.com', readonly: false },
-      ] }) };
-    }
-    return { ok: true, status: 200, json: async () => ({}) };
-  };
-
-  await sandbox.setCaldavReadonly(false);
-
-  const patch = calls.find((c) => c.method === 'PATCH');
-  assert.deepEqual(patch.body, { readonly: false });
-  assert.match(document.getElementById('caldav-panel').innerHTML, /2-way \(write back\)/);
-});
-
-test('setCaldavReadonly: a failed PATCH shows a toast', async () => {
-  const { document, sandbox } = newHub();
-  seedCaldavPanel(document);
-  sandbox.fetch = async () => { throw new Error('offline'); };
-
-  await sandbox.setCaldavReadonly(true);
-
-  const toast = document.getElementById('toast');
-  assert.ok(toast && toast.classList.contains('hub-toast-visible'));
-});
-
-/* ------------------------------------- Calendars picker (caldav collections) */
-
-test('renderSettingsFull: refreshes the Calendars picker every time the Settings overlay opens', () => {
-  const { document, sandbox } = newHub();
-  const host = document.createElement('div');
-  host._id = 'settings-full';
-  document.body.appendChild(host);
-  document.documentElement.getAttribute = () => null;
-  let called = false;
-  // Same "swap the sandbox global for a spy" trick used throughout this file
-  // (e.g. sandbox.attemptToggle above) - hub.js's functions are plain global
-  // bindings in the vm context, so renderSettingsFull's internal call to
-  // fetchCaldavCollections resolves to this override.
-  sandbox.fetchCaldavCollections = () => { called = true; };
-
-  sandbox.renderSettingsFull();
-
-  assert.ok(called, 'new calendars/reminder lists can appear between visits - always refetch on open');
-});
-
-test('testCaldavConnection: refreshes the Calendars picker after a test runs (a sync can surface new calendars)', async () => {
-  const { document, sandbox } = newHub();
-  seedCaldavPanel(document);
-  vm.runInContext(
-    "hubData = { integrations: [{ id: 'icloud_caldav', enabled: true, account: 'bot@example.com' }] };",
-    sandbox);
-  sandbox.fetch = async () => (
-    { ok: true, status: 200, json: async () => ({ ok: true, events: 0, reminders: 0 }) });
-  let called = false;
-  sandbox.fetchCaldavCollections = () => { called = true; };
-
-  await sandbox.testCaldavConnection();
-
-  assert.ok(called);
-});
-
-test('fetchCaldavCollections: GETs the collections when connected and paints the picker', async () => {
-  const { document, sandbox } = newHub();
-  seedCaldavPanel(document);
-  vm.runInContext(
-    "hubData = { integrations: [{ id: 'icloud_caldav', enabled: true, account: 'bot@example.com' }] };",
-    sandbox);
-  const calls = [];
-  sandbox.fetch = async (url) => {
-    calls.push(String(url));
-    return { ok: true, status: 200, json: async () => ({ collections: [
-      { id: 'caldav:ab12', name: 'Family', color: null, comp_type: 'VEVENT', enabled: true },
-    ] }) };
-  };
-
-  await sandbox.fetchCaldavCollections();
-
-  assert.deepEqual(calls, ['/api/integrations/icloud_caldav/collections']);
-  assert.match(document.getElementById('caldav-panel').innerHTML,
-    /data-caldav-collection-toggle="caldav:ab12"/);
-});
-
-test('fetchCaldavCollections: not connected never calls the API and the picker stays empty', async () => {
-  const { document, sandbox } = newHub();
-  seedCaldavPanel(document);
-  vm.runInContext("hubData = { integrations: [] };", sandbox);
-  let fetchCalled = false;
-  sandbox.fetch = async () => { fetchCalled = true; return { ok: true, status: 200, json: async () => ({}) }; };
-
-  await sandbox.fetchCaldavCollections();
-
-  assert.equal(fetchCalled, false, 'no network call when icloud_caldav has no stored credentials');
-});
-
-test('fetchCaldavCollections: a failed GET never throws and shows a distinct "couldn\'t load" message, ' +
-  'NOT the same copy a genuinely empty account gets', async () => {
-  // Regression pin: a silent-failure-hunter review caught the original
-  // implementation folding "GET failed" into the exact same "No calendars
-  // found yet" text a truly empty account renders - an operator with a real
-  // connection problem would conclude they simply have zero calendars.
-  const { document, sandbox } = newHub();
-  seedCaldavPanel(document);
-  vm.runInContext(
-    "hubData = { integrations: [{ id: 'icloud_caldav', enabled: true, account: 'bot@example.com' }] };",
-    sandbox);
-  sandbox.fetch = async () => { throw new Error('offline'); };
-
-  await sandbox.fetchCaldavCollections();   // must not throw
-
-  const html = document.getElementById('caldav-panel').innerHTML;
-  assert.match(html, /Couldn.t load calendars - try Test connection/);
-  assert.doesNotMatch(html, /No calendars found yet/,
-    'a fetch failure must never be confused with a genuinely empty account');
-});
-
-test('fetchCaldavCollections: a failed GET keeps the last good list on screen instead of wiping it', async () => {
-  // Same "keep cached data, don't paint a real problem as an empty state"
-  // rule fetchCalWindow already follows for the main calendar feed.
-  const { document, sandbox } = newHub();
-  seedCaldavPanel(document);
-  vm.runInContext(
-    "hubData = { integrations: [{ id: 'icloud_caldav', enabled: true, account: 'bot@example.com' }] };",
-    sandbox);
-  vm.runInContext(
-    "caldavUi.collections = [{ id: 'caldav:ab12', name: 'Family', color: null, "
-    + "comp_type: 'VEVENT', enabled: true }];",
-    sandbox);
-  sandbox.fetch = async () => { throw new Error('offline'); };
-
-  await sandbox.fetchCaldavCollections();
-
-  assert.match(document.getElementById('caldav-panel').innerHTML,
-    /data-caldav-collection-toggle="caldav:ab12"/, 'the previously-fetched row is still shown');
-});
-
-test('fetchCaldavCollections: a successful fetch clears a prior error flag', async () => {
-  const { document, sandbox } = newHub();
-  seedCaldavPanel(document);
-  vm.runInContext(
-    "hubData = { integrations: [{ id: 'icloud_caldav', enabled: true, account: 'bot@example.com' }] };",
-    sandbox);
-  vm.runInContext('caldavUi.collectionsError = true;', sandbox);
-  sandbox.fetch = async () => ({ ok: true, status: 200, json: async () => ({ collections: [] }) });
-
-  await sandbox.fetchCaldavCollections();
-
-  assert.equal(vm.runInContext('caldavUi.collectionsError', sandbox), false);
-  assert.match(document.getElementById('caldav-panel').innerHTML, /No calendars found yet - try Test connection/);
-});
-
-test('toggleCaldavCollection: PATCHes the opposite of the current state (id is URI-encoded) and refetches', async () => {
-  const { document, sandbox } = newHub();
-  seedCaldavPanel(document);
-  vm.runInContext(
-    "hubData = { integrations: [{ id: 'icloud_caldav', enabled: true, account: 'bot@example.com' }] };",
-    sandbox);
-  vm.runInContext(
-    "caldavUi.collections = [{ id: 'caldav:ab12', name: 'Family', color: null, "
-    + "comp_type: 'VEVENT', enabled: true }];",
-    sandbox);
-  const calls = [];
-  sandbox.fetch = async (url, opts) => {
-    calls.push({ url: String(url), method: opts && opts.method,
-      body: opts && opts.body ? JSON.parse(opts.body) : undefined });
-    if (String(url).includes('/collections/')) {
-      return { ok: true, status: 200, json: async () => ({ id: 'caldav:ab12', enabled: false }) };
-    }
-    return { ok: true, status: 200, json: async () => ({ collections: [
-      { id: 'caldav:ab12', name: 'Family', color: null, comp_type: 'VEVENT', enabled: false },
-    ] }) };
-  };
-
-  await sandbox.toggleCaldavCollection('caldav:ab12');
-
-  const patch = calls.find((c) => c.method === 'PATCH');
-  assert.equal(patch.url, '/api/integrations/icloud_caldav/collections/caldav%3Aab12',
-    'the colon in the id is encodeURIComponent\'d into the URL');
-  assert.deepEqual(patch.body, { enabled: false });   // was on -> turn off
-  assert.ok(calls.some((c) => c.url === '/api/integrations/icloud_caldav/collections' && c.method === undefined),
-    'refetched the collections list afterward, same as toggleIntegration/setCaldavReadonly do');
-  assert.match(document.getElementById('caldav-panel').innerHTML, /integ-switch" aria-hidden/,
-    'the picker repainted with the refreshed (now off) state');
-});
-
-test('toggleCaldavCollection: a failed PATCH shows a toast and does not flip or refetch', async () => {
-  const { document, sandbox } = newHub();
-  seedCaldavPanel(document);
-  vm.runInContext(
-    "hubData = { integrations: [{ id: 'icloud_caldav', enabled: true, account: 'bot@example.com' }] };",
-    sandbox);
-  vm.runInContext(
-    "caldavUi.collections = [{ id: 'caldav:ab12', name: 'Family', color: null, "
-    + "comp_type: 'VEVENT', enabled: true }];",
-    sandbox);
-  sandbox.fetch = async () => { throw new Error('offline'); };
-
-  await sandbox.toggleCaldavCollection('caldav:ab12');
-
-  const toast = document.getElementById('toast');
-  assert.ok(toast && toast.classList.contains('hub-toast-visible'));
-  assert.equal(vm.runInContext('caldavUi.collections[0].enabled', sandbox), true,
-    'a failed write must not flip the cached state - the next repaint would show the wrong thing');
-});
-
-test('toggleCaldavCollection: an unknown id is a no-op (no PATCH, no toast)', async () => {
-  const { document, sandbox } = newHub();
-  seedCaldavPanel(document);
-  vm.runInContext('caldavUi.collections = [];', sandbox);
-  let fetchCalled = false;
-  sandbox.fetch = async () => { fetchCalled = true; return { ok: true, status: 200, json: async () => ({}) }; };
-
-  await sandbox.toggleCaldavCollection('missing');
-
-  assert.equal(fetchCalled, false);
-  assert.equal(document.getElementById('toast'), null);
 });
 
 /* ---------------------------------------------------------- laundry card */
@@ -7820,7 +6993,7 @@ const LN_DRYER_DONE = {
 function renderLaundryHtml(payload) {
   const { document, sandbox } = newHub();
   // a CONFIGURED install: the integration is listed in hubData. renderLaundry
-  // blanks the slot for UNLISTED installs (the unconfigured-wall case — its
+  // blanks the slot for UNLISTED installs (the unconfigured-wall case: its
   // own test below), so every configured-semantics test needs this seed.
   vm.runInContext(
     "hubData = { integrations: [{ id: 'laundry', kind: 'laundry', name: 'Laundry', enabled: true }] };",
@@ -7863,7 +7036,7 @@ test('lnLines: the countdown copy per phase', () => {
   assert.deepEqual(L({ id: 'w', phase: 'idle', last_done: null }),
     { big: 'Idle', sub: '' });
   assert.deepEqual(L({ id: 'w', phase: 'offline' }),
-    { big: '—', sub: 'not reporting' });
+    { big: '\u2014', sub: 'not reporting' });
   assert.deepEqual(L({ id: 'w', phase: 'error' }),
     { big: 'Error', sub: 'check the machine' });
   assert.equal(L({ id: 'w', phase: 'paused', finishes_at: lnIso(31) }).sub,
@@ -8063,7 +7236,6 @@ test('updateTabVisibility + applyWallLayout: laundry has its own tab; alone it k
   assert.equal(document.body.dataset.tab, 'chores',
     'hiding the active laundry tab falls back to the first visible tab');
 });
-
 
 test('fetchLaundry: keeps the last good card through transient failures, gives up after the limit', async () => {
   const { document, sandbox } = newHub();
@@ -8281,8 +7453,6 @@ test('fleetBytesStr/fleetPctStr: unit thresholds and n/a for non-finite', () => 
   assert.equal(sandbox.fleetPctStr('nope'), 'n/a');
 });
 
-
-
 test('fleetCardHtml: unhealthy fleet shows the worst problem, escaped', () => {
   const { sandbox } = newHub();
   const html = sandbox.fleetCardHtml({
@@ -8459,8 +7629,6 @@ test('fleetRemainStr: under 60 minutes omits the hour part ("~Xm left")', () => 
   assert.equal(sandbox.fleetRemainStr(59), '~59m left');
 });
 
-
-
 test('renderFleet: a custom fleet.label rides the card header, falling back to "Fleet"', () => {
   const { document, sandbox } = newHub();
   const slot = document.createElement('div');
@@ -8516,7 +7684,6 @@ test('fleetCardHtml/printerCardHtml: a wrong-typed/partial proxy payload renders
     assert.doesNotMatch(pr, /pr-temp"|pr-ams"|Layer|done /);
   });
 });
-
 
 // ---------------------------------------------------------------------------
 // Printer card (2026-11-15): its own card above Fleet, fed by the same
@@ -9029,8 +8196,8 @@ test('renderSettingsFull emits the version line and paints the fetched version i
   document.body.appendChild(host);
   sandbox.fetch = async () => ({ ok: true, json: async () => ({ version: '4.5.6', build: 'abcabcabcabc' }) });
   await sandbox.initVersion();
-  sandbox.renderSettingsFull();
-  assert.match(host.innerHTML, /id="settings-version"/, 'the overlay markup includes the version line');
+  sandbox.renderSettingsFull('about');
+  assert.match(host.querySelector('[data-st="pane"]').innerHTML, /id="settings-version"/, 'About includes the version line');
   assert.equal(document.getElementById('settings-version').textContent, 'family-hub v4.5.6',
     'renderSettingsFull calls paintVersion(), so the line shows the fetched version');
 });
@@ -9952,208 +9119,10 @@ test('each finished move is cancelled, so a wall running for months keeps none',
   assert.ok(kept.every((h) => h.cancelled), 'every animation is released when its move ends');
 });
 
-test('renderSettingsFull: a Seasonal looks card with an Off/Calendar/Pick one switch and a preview tile per look', () => {
-  const { document, sandbox } = seasonHub();
-  const host = document.createElement('div');
-  host._id = 'settings-full';
-  document.body.appendChild(host);
-  sandbox.renderSettingsFull();
-  const html = host.innerHTML;
-  assert.match(html, /<h2>Seasonal looks<\/h2>/);
-  assert.match(html, /<h2>This screen<\/h2>/, 'layout + auto-return live in their own card');
-  assert.match(html, /data-season-set="off"/);
-  assert.match(html, /data-season-mode="calendar"/);
-  assert.match(html, /data-season-mode="pick"/);
-  assert.doesNotMatch(html, /data-season-set="on"/, 'Settings says Calendar or Pick one, not a bare On');
-  for (const id of ['fall-harvest', 'fall-maple']) {
-    assert.match(html, new RegExp(`data-look-pick="${id}"`), `${id} has a tile`);
-    assert.match(html, new RegExp(`class="look-swatch" data-look="${id}"`), `${id} tile previews its own look`);
-  }
-  assert.match(html, /Sep 1 to Nov 30/, 'the season says when it shows');
-  assert.match(html, /In season/, 'the current season is marked');
-  assert.match(html, /Leaves &lt;drifting&gt;/, 'registry strings are escaped');
-  assert.match(html, /class="look-credit">Photo by &lt;NPS&gt;</, 'the tile credits the photo, escaped');
-  assert.equal((html.match(/class="look-credit"/g) || []).length, 1, 'no credit line for a look without one');
-  // string-built markup: balanced, one tile + one scene per look, each a toggle
-  const count = (re) => (html.match(re) || []).length;
-  assert.equal(count(/<div\b/g), count(/<\/div>/g), 'balanced divs across the three regrouped cards');
-  assert.equal(count(/<button\b/g), count(/<\/button>/g), 'balanced buttons');
-  assert.equal(count(/<span\b/g), count(/<\/span>/g), 'balanced spans');
-  assert.equal(count(/class="look-tile"/g), 2, 'one tile per registry look');
-  assert.equal(count(/class="look-swatch"/g), 2, 'one preview per tile');
-  assert.equal(count(/class="season"/g), 2, 'one scene per preview');
-  assert.equal(count(/aria-pressed=/g), 2, 'every tile is a toggle button');
-  assert.doesNotMatch(html, /<drifting>/);
-  // the Settings card and the popover both carry the accent note
-  assert.match(html, /class="look-accent-note"/);
-});
-
-// Two seasons, so folding has something to fold: fall (in season) and Christmas.
+// A second season: Christmas.
 const XMAS = { id: 'christmas', name: 'Christmas', from: [12, 1], to: [12, 31], looks: [
   { id: 'christmas-tree', name: 'Tree <lit>', blurb: 'Lights' },
 ] };
-function twoSeasonHub({ pin = null, active = 'fall' } = {}) {
-  const env = seasonHub();
-  Object.assign(env.sandbox, {
-    FH_SEASONS: [FALL[0], XMAS],
-    activeSeason: () => active,
-    seasonLook: (sid) => (sid === 'fall' ? 'fall-maple' : 'christmas-tree'),
-    pinnedLook: () => pin,
-  });
-  const host = env.document.createElement('div');
-  host._id = 'settings-full';
-  env.document.body.appendChild(host);
-  return { ...env, host };
-}
-
-test('Seasonal looks: each season folds under its own heading, open only while in season', () => {
-  const { sandbox, host } = twoSeasonHub();
-  sandbox.renderSettingsFull();
-  const html = host.innerHTML;
-  assert.match(html, /<details class="look-season" data-look-season="fall" open>/, 'the season showing now starts open');
-  assert.match(html, /<details class="look-season" data-look-season="christmas">/, 'a season not showing starts folded');
-  const count = (re) => (html.match(re) || []).length;
-  assert.equal(count(/<details\b/g), count(/<\/details>/g), 'balanced details');
-  assert.equal(count(/<summary class="look-season-head">/g), 2, 'one tappable heading per season');
-  assert.match(html, /class="look-season-count">2 looks</, 'the heading says how many looks are inside');
-  assert.match(html, /class="look-season-count">1 look</, 'one look is singular');
-  // the tiles stay inside their season's fold
-  const xmas = html.slice(html.indexOf('data-look-season="christmas"'));
-  assert.match(xmas.slice(0, xmas.indexOf('</details>')), /data-look-pick="christmas-tree"/);
-  assert.doesNotMatch(html, /<lit>/, 'look names are escaped');
-});
-
-test('Seasonal looks: the season holding the picked-for-every-day look starts open too', () => {
-  const { sandbox, host } = twoSeasonHub({ pin: 'christmas-tree' });
-  sandbox.renderSettingsFull();
-  assert.match(host.innerHTML, /data-look-season="christmas" open>/);
-  assert.match(host.innerHTML, /data-look-season="fall" open>/, 'the season in its dates stays open');
-});
-
-test('Seasonal looks: with nothing in season and nothing pinned, every season starts folded', () => {
-  const { sandbox, host } = twoSeasonHub({ active: null });
-  sandbox.renderSettingsFull();
-  assert.doesNotMatch(host.innerHTML, /<details class="look-season"[^>]* open>/);
-});
-
-test('reflectThemeControls names each season\'s chosen look in its folded heading', () => {
-  const { document, sandbox, host } = twoSeasonHub();
-  document.documentElement.setAttribute('data-season', 'on');
-  sandbox.renderSettingsFull();
-  assert.equal(host.querySelector('[data-look-season-picked="fall"]').textContent, 'Maple');
-  assert.equal(host.querySelector('[data-look-season-picked="christmas"]').textContent, 'Tree <lit>',
-    'set as text, so it is never markup');
-});
-
-test('reflectThemeControls: with a look pinned, only its season names a look', () => {
-  const { document, sandbox, host } = twoSeasonHub({ pin: 'christmas-tree' });
-  document.documentElement.setAttribute('data-season', 'on');
-  sandbox.renderSettingsFull();
-  assert.equal(host.querySelector('[data-look-season-picked="christmas"]').textContent, 'Tree <lit>');
-  assert.equal(host.querySelector('[data-look-season-picked="fall"]').textContent, '',
-    'fall paints nothing while a Christmas look is kept every day');
-});
-
-test('Seasonal looks: a season folded or opened by hand stays that way when Settings repaints', () => {
-  const { sandbox, host } = twoSeasonHub();
-  sandbox.renderSettingsFull();
-  host.querySelector('[data-look-season="fall"]').open = false;
-  host.querySelector('[data-look-season="christmas"]').open = true;
-  sandbox.renderSettingsFull();
-  assert.match(host.innerHTML, /data-look-season="fall">/, 'fall stays folded');
-  assert.match(host.innerHTML, /data-look-season="christmas" open>/, 'Christmas stays open');
-});
-
-test('reflectThemeControls marks the season switch and each season\'s picked look', () => {
-  const { document, sandbox } = seasonHub();
-  const host = document.createElement('div');
-  host._id = 'settings-full';
-  document.body.appendChild(host);
-  document.documentElement.setAttribute('data-season', 'on');
-  sandbox.renderSettingsFull();
-  const off = host.querySelector('[data-season-set="off"]');
-  assert.ok(!off.classList.contains('on'));
-  const on = host.querySelectorAll('[data-season-mode]').filter((b) => b.classList.contains('on'));
-  assert.deepEqual(on.map((b) => b.dataset.seasonMode), ['calendar'], 'no pin: Calendar is lit');
-  const maple = host.querySelector('[data-look-pick="fall-maple"]');
-  const harvest = host.querySelector('[data-look-pick="fall-harvest"]');
-  assert.ok(maple.classList.contains('on'));
-  assert.equal(maple.getAttribute('aria-pressed'), 'true');
-  assert.ok(!harvest.classList.contains('on'));
-  assert.equal(harvest.getAttribute('aria-pressed'), 'false');
-});
-
-test('with seasons off the favourite tile keeps its mark but never claims aria-pressed', () => {
-  const { document, sandbox } = seasonHub();
-  const host = document.createElement('div');
-  host._id = 'settings-full';
-  document.body.appendChild(host);
-  document.documentElement.setAttribute('data-season', 'off');
-  sandbox.renderSettingsFull();
-  const maple = host.querySelector('[data-look-pick="fall-maple"]');
-  assert.ok(maple.classList.contains('on'), 'still shows which look this season will use');
-  assert.equal(maple.getAttribute('aria-pressed'), 'false', 'nothing paints, so nothing is pressed');
-});
-
-test('reflectThemeControls: an unstamped season reflects as Off, never a blank switch', () => {
-  const { document, sandbox } = seasonHub();
-  const pop = document.createElement('div');
-  pop.innerHTML = '<div class="theme-ctl"><button data-season-set="off">Off</button>'
-    + '<button data-season-set="on">On</button></div>';
-  pop._id = 'theme-pop';
-  document.body.appendChild(pop);
-  sandbox.reflectThemeControls();
-  const on = pop.querySelectorAll('[data-season-set]').filter((b) => b.classList.contains('on'));
-  assert.deepEqual(on.map((b) => b.dataset.seasonSet), ['off']);
-});
-
-test('tapping the season switch and a look tile calls theme.js\'s setters', () => {
-  const { document, sandbox, docListeners, calls } = seasonHub();
-  const host = document.createElement('div');
-  host._id = 'settings-full';
-  document.body.appendChild(host);
-  sandbox.renderSettingsFull();
-  const tap = (sel) => {
-    const node = host.querySelector(sel);
-    // the fake DOM can't resolve '.theme-ctl [attr]' combinators; answer the
-    // listener's closest() only for selectors naming this control's attribute
-    const attr = sel.match(/\[([\w-]+)/)[1];
-    node.closest = (s) => (s.includes(`[${attr}]`) ? node : null);
-    (docListeners.click || []).forEach((fn) => fn({ target: node }));
-  };
-  // stateful stand-ins for theme.js, so the handler's re-reflect is observable
-  let fav = 'fall-maple';
-  sandbox.setSeason = (v) => { calls.push(['setSeason', v]); document.documentElement.setAttribute('data-season', v); };
-  sandbox.setSeasonLook = (v) => { calls.push(['setSeasonLook', v]); fav = v; document.documentElement.setAttribute('data-season', 'on'); };
-  sandbox.seasonLook = () => fav;
-  const isOn = (sel) => host.querySelector(sel).classList.contains('on');
-
-  let pin = null;
-  sandbox.followCalendar = () => { calls.push(['followCalendar']); pin = null; document.documentElement.setAttribute('data-season', 'on'); };
-  sandbox.pinnedLook = () => pin;
-  const setLook = sandbox.setSeasonLook;
-  sandbox.setSeasonLook = (v) => { setLook(v); pin = v; document.documentElement.setAttribute('data-look', v); };
-
-  tap('[data-season-set="off"]');
-  assert.ok(isOn('[data-season-set="off"]') && !isOn('[data-season-mode="calendar"]'));
-  tap('[data-season-mode="calendar"]');
-  assert.ok(isOn('[data-season-mode="calendar"]') && !isOn('[data-season-set="off"]'),
-    'the switch reflects the tap at once');
-  tap('[data-look-pick="fall-harvest"]');
-  assert.deepEqual(calls, [['setSeason', 'off'], ['followCalendar'], ['setSeasonLook', 'fall-harvest']]);
-  assert.ok(isOn('[data-season-mode="pick"]') && !isOn('[data-season-mode="calendar"]'),
-    'tapping a look pins it: Pick one lights up');
-  assert.match(host.querySelector('.season-idle-note').textContent, /Showing Harvest every day/);
-  // Pick one with nothing pinned keeps the look on screen now
-  tap('[data-season-mode="calendar"]');
-  document.documentElement.setAttribute('data-look', 'fall-maple');
-  tap('[data-season-mode="pick"]');
-  assert.deepEqual(calls.at(-1), ['setSeasonLook', 'fall-maple']);
-  tap('[data-look-pick="fall-harvest"]');
-  assert.ok(isOn('[data-look-pick="fall-harvest"]') && !isOn('[data-look-pick="fall-maple"]'),
-    'the picked tile takes the mark from the old favourite');
-  assert.equal(host.querySelector('[data-look-pick="fall-harvest"]').getAttribute('aria-pressed'), 'true');
-});
 
 test('seasonFxHtml: the skein has seven birds over the cards and five far ones behind the glass', () => {
   const { sandbox } = newHub();
@@ -10198,44 +9167,6 @@ test('reflectThemeControls with a pin from another season marks only the pinned 
   assert.equal(note.hidden, false);
 });
 
-test('Pick one with nothing on screen pins the season in force, else the next season, else nothing', () => {
-  const { document, sandbox, docListeners, calls } = seasonHub();
-  const host = document.createElement('div');
-  host._id = 'settings-full';
-  document.body.appendChild(host);
-  sandbox.renderSettingsFull();
-  const tapPick = () => {
-    const node = host.querySelector('[data-season-mode="pick"]');
-    node.closest = (s) => (s.includes('[data-season-mode]') ? node : null);
-    (docListeners.click || []).forEach((fn) => fn({ target: node }));
-  };
-  document.documentElement.setAttribute('data-season', 'off');
-  document.documentElement.setAttribute('data-look', 'none');
-  sandbox.activeSeason = () => 'fall';
-  sandbox.seasonLook = () => 'fall-harvest';
-  tapPick();
-  assert.deepEqual(calls.at(-1), ['setSeasonLook', 'fall-harvest'], 'the season in force gives the look');
-  sandbox.activeSeason = () => null;
-  sandbox.nextSeason = () => FALL[0];
-  sandbox.seasonLook = (id) => (id === 'fall' ? 'fall-maple' : null);
-  tapPick();
-  assert.deepEqual(calls.at(-1), ['setSeasonLook', 'fall-maple'], 'out of season: the coming season\'s favourite');
-  // Off hides a pin without forgetting it: Pick one brings THAT look back,
-  // not the season in force's favourite
-  sandbox.pinnedLook = () => 'fall-harvest';
-  sandbox.activeSeason = () => 'fall';
-  sandbox.seasonLook = () => 'fall-maple';
-  tapPick();
-  assert.deepEqual(calls.at(-1), ['setSeasonLook', 'fall-harvest'], 'the saved pin wins');
-  sandbox.pinnedLook = () => null;
-  sandbox.activeSeason = () => null;
-  const before = calls.length;
-  sandbox.FH_SEASONS = [];
-  sandbox.nextSeason = () => null;
-  tapPick();
-  assert.equal(calls.length, before, 'no seasons at all: nothing to pin, nothing thrown');
-});
-
 test('applyHouseTheme stamps the house season on a fresh device only', () => {
   const fresh = newHub();
   const stamped = [];
@@ -10278,46 +9209,6 @@ test('tickClock re-derives the look once per calendar date: midnight yes, a new 
     vm.runInContext('Date = globalThis.__RealDate;', sandbox);
   }
 });
-test('the In season badge only shows while the season is on the calendar', () => {
-  const { document, sandbox } = seasonHub();
-  sandbox.activeSeason = () => null;   // e.g. July
-  const host = document.createElement('div');
-  host._id = 'settings-full';
-  document.body.appendChild(host);
-  sandbox.renderSettingsFull();
-  assert.doesNotMatch(host.innerHTML, /In season/);
-  assert.match(host.innerHTML, /Sep 1 to Nov 30/, 'the dates still say when it will show');
-});
-
-test('hub.js survives theme.js missing: no registry, no setters, no throw', () => {
-  const { document, sandbox } = newHub();
-  const host = document.createElement('div');
-  host._id = 'settings-full';
-  document.body.appendChild(host);
-  sandbox.renderSettingsFull();
-  assert.match(host.innerHTML, /<h2>Seasonal looks<\/h2>/);
-  assert.doesNotMatch(host.innerHTML, /data-look-pick=/, 'no registry, no tiles');
-  sandbox.applyHouseTheme({ season: 'on' });   // no stampSeason defined: must not throw
-});
-
-test('an accent tap is ignored while a seasonal look owns the color, and works again after', () => {
-  const { document, sandbox, docListeners } = newHub();
-  const set = [];
-  sandbox.setAccent = (c) => set.push(c);
-  const pop = document.createElement('div');
-  pop.innerHTML = '<div class="theme-ctl"><button class="swatch" data-c="violet"></button></div>';
-  pop._id = 'theme-pop';
-  document.body.appendChild(pop);
-  const sw = pop.querySelector('[data-c="violet"]');
-  sw.closest = (s) => (s.includes('[data-c]') ? sw : null);
-  const tap = () => (docListeners.click || []).forEach((fn) => fn({ target: sw }));
-  document.documentElement.setAttribute('data-look', 'fall-maple');
-  tap();
-  assert.deepEqual(set, [], 'no hidden accent change saved under a look');
-  document.documentElement.setAttribute('data-look', 'none');
-  tap();
-  assert.deepEqual(set, ['violet']);
-});
 
 test('applyHouseTheme never undoes a season tap made this session, even with storage dead', () => {
   // kiosk WebView: storage refuses writes, so fh.season stays empty and the
@@ -10332,30 +9223,6 @@ test('applyHouseTheme never undoes a season tap made this session, even with sto
   sandbox.applyHouseTheme({ season: 'off' });
   assert.deepEqual(stamped, ['off'], 'a device that never chose still follows the house');
 });
-
-test('Season on, out of season: the note says when the next season starts', () => {
-  const { document, sandbox } = seasonHub();
-  const pop = document.createElement('div');
-  pop.innerHTML = '<div class="theme-ctl"><button data-season-set="on">On</button>'
-    + '<div class="season-idle-note" hidden></div></div>';
-  pop._id = 'theme-pop';
-  document.body.appendChild(pop);
-  const note = pop.querySelector('.season-idle-note');
-  sandbox.activeSeason = () => null;
-  sandbox.nextSeason = () => FALL[0];
-  document.documentElement.setAttribute('data-season', 'on');
-  sandbox.reflectThemeControls();
-  assert.equal(note.hidden, false);
-  assert.equal(note.textContent, 'Nothing is in season today. Fall starts Sep 1.');
-  sandbox.activeSeason = () => 'fall';           // in season: no note
-  sandbox.reflectThemeControls();
-  assert.equal(note.hidden, true);
-  sandbox.activeSeason = () => null;             // off: no note either
-  document.documentElement.setAttribute('data-season', 'off');
-  sandbox.reflectThemeControls();
-  assert.equal(note.hidden, true);
-});
-
 
 /* ------------------------------ to-do archive + source + idle refresh (2026-09-22) */
 
@@ -10844,12 +9711,6 @@ function idleWall() {
   return h;
 }
 
-function seedGear(document) {
-  const pop = document.createElement('div'); pop._id = 'theme-pop'; document.body.appendChild(pop);
-  const gear = document.createElement('button'); gear._id = 'wall-gear'; document.body.appendChild(gear);
-  return { pop, gear };
-}
-
 test('idle return: an event card opened from the home wall (no overlay) closes on idle', () => {
   const { document, sandbox, timers } = idleWall();
   sandbox.openEventDetail('e1');
@@ -10862,22 +9723,9 @@ test('idle return: an event card opened from the home wall (no overlay) closes o
   assert.ok(!sandbox.wallBusy(), 'nothing left open, so the deploy reload can proceed');
 });
 
-test('idle return: the gear popover left open closes on idle', () => {
-  const { document, sandbox, timers, fire } = idleWall();
-  const { pop, gear } = seedGear(document);
-  fire('click', { target: { closest: (s) => (s === '#wall-gear' ? gear : null) } });
-  assert.ok(pop.classList.contains('open'), 'the popover opened');
-  const idle = nextTimer(timers, sandbox.idleReturnMs(null));
-  assert.ok(idle, 'opening the popover arms the idle return');
-  idle.done = true; idle.fn();
-  assert.ok(!pop.classList.contains('open'), 'the popover closed');
-  assert.ok(!sandbox.wallBusy(), 'and no longer blocks the deploy reload');
-});
-
-test('idle return: a touch while only the popover is open re-arms the timer', () => {
-  const { document, sandbox, timers, fire } = idleWall();
-  const { gear } = seedGear(document);
-  fire('click', { target: { closest: (s) => (s === '#wall-gear' ? gear : null) } });
+test('idle return: a touch while only an event card is open re-arms the timer', () => {
+  const { sandbox, timers, fire } = idleWall();
+  sandbox.openEventDetail('e1');
   const first = nextTimer(timers, sandbox.idleReturnMs(null));
   fire('pointerdown');
   assert.ok(first.done, 'the old countdown was cleared');
@@ -10895,18 +9743,15 @@ test('idle return: a timer outliving a hand-closed card does nothing (no scroll 
     'nothing was open, so the return home must not scroll the page to the top');
 });
 
-test('idle return: closing a home event card or the popover on idle keeps the page scroll', () => {
+test('idle return: closing a home event card on idle keeps the page scroll', () => {
   // Only a full-screen overlay coming home scrolls to the top. A phone
   // scrolled down its Calendar tab keeps its place when a card closes.
-  const { document, sandbox, timers, fire } = idleWall();
-  const { pop, gear } = seedGear(document);
+  const { document, sandbox, timers } = idleWall();
   sandbox.openEventDetail('e1');
-  fire('click', { target: { closest: (s) => (s === '#wall-gear' ? gear : null) } });
   sandbox.scrollCalls.length = 0;
   const idle = nextTimer(timers, sandbox.idleReturnMs(null));
   idle.done = true; idle.fn();
   assert.ok(document.getElementById('ev-modal').classList.contains('hidden'), 'card closed');
-  assert.ok(!pop.classList.contains('open'), 'popover closed');
   assert.equal(sandbox.scrollCalls.length, 0, 'no scroll-to-top without an overlay');
 });
 
@@ -11040,62 +9885,6 @@ test('closing a dialog never re-focuses a text field (no keyboard pops up after 
   assert.notEqual(document.activeElement, field);
 });
 
-// ---- iCloud connect form keeps the typed Apple ID (frontend audit) ----
-
-test('connectCaldav: the "enter both" error keeps the Apple ID that was typed', async () => {
-  const { document, sandbox } = newHub();
-  const host = seedCaldavPanel(document);
-  vm.runInContext('hubData = { integrations: [] };', sandbox);
-  const u = document.createElement('input'); u._id = 'caldav-user-input'; u.value = 'me@example.com';
-  document.body.appendChild(u);
-  const p = document.createElement('input'); p._id = 'caldav-pw-input'; p.value = '';
-  document.body.appendChild(p);
-  await sandbox.connectCaldav();
-  assert.match(host.innerHTML, /Enter both the Apple ID/);
-  assert.match(host.innerHTML, /id="caldav-user-input"[^>]*value="me@example\.com"/,
-    'the redraw puts the typed Apple ID back');
-});
-
-test('connectCaldav: a failed connect keeps the Apple ID but never the password', async () => {
-  const { document, sandbox } = newHub();
-  const host = seedCaldavPanel(document);
-  vm.runInContext('hubData = { integrations: [] };', sandbox);
-  const u = document.createElement('input'); u._id = 'caldav-user-input'; u.value = 'bot@example.com';
-  document.body.appendChild(u);
-  const p = document.createElement('input'); p._id = 'caldav-pw-input'; p.value = 'wrong-pw';
-  document.body.appendChild(p);
-  sandbox.fetch = async () => { throw new Error('401: sign-in rejected'); };
-  await sandbox.connectCaldav();
-  assert.match(host.innerHTML, /id="caldav-user-input"[^>]*value="bot@example\.com"/);
-  assert.doesNotMatch(host.innerHTML, /wrong-pw/, 'the password is never written into markup');
-  assert.doesNotMatch(JSON.stringify(vm.runInContext('caldavUi', sandbox)), /wrong-pw/,
-    'nor kept in the panel state');
-});
-
-test('the Apple ID draft is dropped on a fresh Settings open and after connecting', async () => {
-  const { document, sandbox } = newHub();
-  vm.runInContext("caldavUi.user = 'old@example.com';", sandbox);
-  sandbox.openOverlay('settings');
-  assert.equal(vm.runInContext('caldavUi.user', sandbox), '', 'a fresh open starts clean');
-
-  const host = seedCaldavPanel(document);
-  vm.runInContext('hubData = { integrations: [] };', sandbox);
-  const u = document.createElement('input'); u._id = 'caldav-user-input'; u.value = 'bot@example.com';
-  document.body.appendChild(u);
-  const p = document.createElement('input'); p._id = 'caldav-pw-input'; p.value = 'pw';
-  document.body.appendChild(p);
-  sandbox.fetch = async (url) => {
-    if (String(url) === '/api/hub') {
-      return okResp({ integrations: [{ id: 'icloud_caldav', enabled: true, account: 'bot@example.com' }] });
-    }
-    return okResp({ ok: true });
-  };
-  await sandbox.connectCaldav();
-  assert.match(host.innerHTML, /Connected as/);
-  assert.equal(vm.runInContext('caldavUi.user', sandbox), '',
-    'after a good connect nothing is kept to prefill a later form');
-});
-
 // ---- review follow-ups: the remaining branches of the fixes above ----
 
 test('chores day browser: two loads of the SAME day, the older reply is dropped', async () => {
@@ -11147,17 +9936,6 @@ test('laundry: a stale poll FAILURE does not count toward blanking a good card',
   a.reject(new Error('timed out'));
   await older;
   assert.equal(vm.runInContext('laundryFails', sandbox), 0);
-});
-
-test('Escape with the popover open over an overlay closes only the popover and focuses the gear', () => {
-  const { document, sandbox, fire } = idleWall();
-  const { pop, gear } = seedGear(document);
-  sandbox.openOverlay('chores');
-  fire('click', { target: { closest: (s) => (s === '#wall-gear' ? gear : null) } });
-  fire('keydown', { key: 'Escape', target: document.body });
-  assert.ok(!pop.classList.contains('open'), 'popover closed');
-  assert.ok(document.getElementById('overlay').classList.contains('open'), 'overlay stays');
-  assert.equal(document.activeElement, gear, 'focus back on the gear');
 });
 
 test('stacked dialogs hand focus back layer by layer (overlay, editor, confirm)', async () => {
@@ -11768,7 +10546,6 @@ test('scheduledPoll hands refreshIdleOverlay the day from BEFORE the poll', asyn
   assert.deepEqual(seen, ['2026-09-21']);
 });
 
-
 // ---- Christmas: the snow and the photo's own lights ----
 test('seasonSnowHtml: 64 far and 28 near flakes, the same every load, spans only', () => {
   const { sandbox } = newHub();
@@ -12066,30 +10843,6 @@ test('streak badge: a name can not break out of it, and a tap says it all', () =
   const btn = { dataset: { badges: 'Ava’s streak badges: 100 days.' } };
   fire('click', { target: { closest: (s) => (s === '[data-badges]' ? btn : null) } });
   assert.equal(document.getElementById('toast').textContent, btn.dataset.badges);
-});
-
-test('wallet settings: Start over is drawn as it is and saved as it is drawn', () => {
-  const { sandbox, document } = newHub();
-  const real = document.getElementById;
-  for (const on of [true, false]) {
-    const settings = { cents_per_chore: 30, bonus_on: !on, restart_on: on, levels_on: !on, shields_on: !on,
-      milestones: [[100, 10000]], levels: [], shield_every: 20, shield_max: 2, fix_cutoff: '09:00' };
-    const html = sandbox.rewardsCardHtml({ settings, pin_set: true, feature_on: true, people: [],
-      launch: { day: '2026-12-01', seeds: {} }, active: true });
-    const lit = (name) => {
-      const b = (html.match(/<button[^>]*data-rw-toggle[^>]*>/g) || [])
-        .find((x) => x.includes(`data-rw-toggle="${name}"`) && /class="[^"]*\bon\b/.test(x));
-      return b ? { dataset: { rwVal: /data-rw-val="(\d)"/.exec(b)[1] } } : null;
-    };
-    const host = { querySelectorAll: () => [], querySelector: (s) => {
-      const m = /data-rw-toggle="(\w+)"/.exec(s);
-      return m ? lit(m[1]) : null;
-    } };
-    document.getElementById = (id) => (id === 'rewards-ctl' ? host : real(id));
-    assert.ok(lit('restart_on'), 'the row is there');
-    assert.equal(sandbox.readRewardsForm().restart_on, on);
-    assert.equal(sandbox.readRewardsForm().bonus_on, !on);
-  }
 });
 
 test('New Year\'s foil: seeded, near pieces in three shapes, and only its own tiles carry it', () => {
@@ -13472,85 +12225,6 @@ test('wallet Paid: a slow failure never reopens the box over a card opened meanw
   assert.equal(document.getElementById('ev-card').innerHTML, 'an event');
 });
 
-const rwEvent = (attr, dataset = {}) => ({
-  target: { closest: (sel) => (sel === `[${attr}]` ? { dataset, disabled: false } : null) },
-});
-
-test('rewardsClick: Paid asks through the parent PIN and posts the payout', async () => {
-  const { document, sandbox } = newHub();
-  const calls = [];
-  sandbox.jParent = async (url, opts, msg) => { calls.push([url, opts.method, msg]); return { paid: { cents: 1850 } }; };
-  sandbox.paintRewards = async () => {};
-  sandbox.poll = async () => {};
-  await sandbox.rewardsClick(rwEvent('data-rw-pay', { rwPay: '7' }));
-  assert.deepEqual(calls[0].slice(0, 2), ['/api/rewards/payout/7', 'POST']);
-  assert.match(calls[0][2], /needs a parent/);
-  assert.match(document.getElementById('toast').textContent, /Paid \$18\.50/);
-});
-
-test('rewardsClick: Earns money sends the switch through the parent PIN', async () => {
-  const { document, sandbox } = newHub();
-  const sent = [];
-  sandbox.jParent = async (url, opts, msg) => { sent.push([url, opts.method, JSON.parse(opts.body), msg]); return {}; };
-  let painted = 0;
-  sandbox.paintRewards = async () => { painted++; };
-  sandbox.poll = async () => {};
-  await sandbox.rewardsClick(rwEvent('data-rw-earns', { rwEarns: '5', rwVal: '0' }));
-  assert.deepEqual(sent[0].slice(0, 3), ['/api/rewards/people/5/earns', 'PUT', { earns: false }]);
-  assert.match(sent[0][3], /needs a parent/);
-  assert.match(document.getElementById('toast').textContent, /streak only from now on/);
-  assert.equal(painted, 1);
-  await sandbox.rewardsClick(rwEvent('data-rw-earns', { rwEarns: '5', rwVal: '1' }));
-  assert.deepEqual(sent[1][2], { earns: true });
-  assert.match(document.getElementById('toast').textContent, /earns money again from now on/);
-});
-
-test('rewardsClick: Earns money says so when today could not be re-priced', async () => {
-  const { document, sandbox } = newHub();
-  sandbox.jParent = async () => ({ repriced: false });
-  sandbox.paintRewards = async () => {};
-  sandbox.poll = async () => {};
-  await sandbox.rewardsClick(rwEvent('data-rw-earns', { rwEarns: '5', rwVal: '0' }));
-  assert.equal(document.getElementById('toast').textContent,
-    'Saved, but today’s prices could not be updated yet. Check again in a minute.');
-});
-
-test('rewardsClick: tapping the side already lit sends nothing', async () => {
-  const { sandbox } = newHub();
-  let sent = 0;
-  sandbox.jParent = async () => { sent++; return {}; };
-  sandbox.paintRewards = async () => {};
-  sandbox.poll = async () => {};
-  const lit = { dataset: { rwEarns: '5', rwVal: '1' }, classList: { contains: (c) => c === 'on' } };
-  await sandbox.rewardsClick({ target: { closest: (sel) => (sel === '[data-rw-earns]' ? lit : null) } });
-  assert.equal(sent, 0);
-});
-
-test('rewardsClick: Save sends the form as it stands, through the PIN', async () => {
-  const { sandbox } = newHub();
-  const sent = [];
-  sandbox.readRewardsForm = () => ({ cents_per_chore: 35, bonus_on: true, milestones: [[100, 10000]] });
-  sandbox.jParent = async (url, opts) => { sent.push([url, opts.method, JSON.parse(opts.body)]); return {}; };
-  sandbox.paintRewards = async () => {};
-  sandbox.poll = async () => {};
-  await sandbox.rewardsClick(rwEvent('data-rw-save'));
-  assert.equal(sent[0][0], '/api/rewards/settings');
-  assert.equal(sent[0][1], 'PUT');
-  assert.equal(sent[0][2].cents_per_chore, 35);
-});
-
-test('rewardsClick: setting a PIN needs it typed twice the same', async () => {
-  const { document, sandbox } = newHub();
-  const answers = ['2468', '2469'];
-  sandbox.askParentPin = async () => answers.shift();
-  let posted = 0;
-  sandbox.j = async () => { posted++; return null; };
-  sandbox.paintRewards = async () => {};
-  await sandbox.rewardsClick(rwEvent('data-rw-setpin'));
-  assert.equal(posted, 0);
-  assert.match(document.getElementById('toast').textContent, /didn’t match/);
-});
-
 /* ---- review fixes (2026-11-26) ---- */
 
 test('personCardHtml: a broken wallet keeps the old streak chip and says it is unavailable', () => {
@@ -13581,148 +12255,6 @@ test('parent PIN memory: kept two minutes, forgotten after, and after a wrong on
   vm.runInContext("parentPinCache = { pin: '2468', until: Date.now() + 60000 };", sandbox);
   sandbox.forgetParentPin();
   assert.equal(sandbox.parentPinHeaders(), null);
-});
-
-test('rewardsClick: Paid turns the button off while it saves, so a double tap pays once', async () => {
-  const { sandbox } = newHub();
-  const btn = { dataset: { rwPay: '7' }, disabled: false };
-  let calls = 0;
-  let release;
-  sandbox.jParent = () => { calls++; return new Promise((r) => { release = r; }); };
-  sandbox.paintRewards = async () => {};
-  sandbox.poll = async () => {};
-  const ev = { target: { closest: (sel) => (sel === '[data-rw-pay]' ? btn : null) } };
-  const first = sandbox.rewardsClick(ev);
-  await sandbox.rewardsClick(ev);              // the second tap, mid-request
-  assert.equal(calls, 1);
-  assert.equal(btn.disabled, true);
-  release({ paid: { cents: 30 } });
-  await first;
-});
-
-// --- Settings menu (2026-11-26: "settings needs a nav menu or something") ---
-
-test('settings menu: one button per Settings section, each pointing at a real card', () => {
-  const { document, sandbox } = newHub();
-  const host = document.createElement('div');
-  host._id = 'settings-full';
-  document.body.appendChild(host);
-  document.documentElement.getAttribute = () => null;
-  vm.runInContext("hubData = { integrations: [] };", sandbox);
-  sandbox.renderSettingsFull();
-  const html = document.getElementById('settings-full').innerHTML;
-  assert.ok(html.indexOf('class="settings-nav"') >= 0, 'the menu renders');
-  assert.ok(html.indexOf('class="settings-nav"') < html.indexOf('<h2>Display</h2>'),
-    'the menu sits above the first card');
-  const targets = [...html.matchAll(/data-settings-go="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(targets, ['settings-display', 'settings-looks', 'settings-screen',
-    'settings-features', 'rewards-card', 'backups-card', 'help-card']);
-  for (const id of targets) assert.match(html, new RegExp(`id="${id}"`), `${id} card exists`);
-  const labels = [...html.matchAll(/data-settings-go="[^"]+"[^>]*>([^<]+)</g)].map((m) => m[1]);
-  assert.deepEqual(labels, ['Display', 'Looks', 'This screen', 'Features', 'Chore wallet', 'Backups',
-    'How it works']);
-});
-
-test('settings menu: the section in view is the last one whose top has passed the menu', () => {
-  const { sandbox } = newHub();
-  // card tops relative to the scroller's top edge, after scrolling; menu is 60px tall
-  assert.equal(sandbox.settingsNavActive([0, 400, 900], 60), 0);
-  assert.equal(sandbox.settingsNavActive([-500, 40, 600], 60), 1);
-  assert.equal(sandbox.settingsNavActive([-900, -400, 61], 60), 1);
-  assert.equal(sandbox.settingsNavActive([-900, -400, 10], 60), 2);
-  assert.equal(sandbox.settingsNavActive([200, 900], 60), 0, 'before the first card, the first is lit');
-});
-
-test('settings menu: the strip centers a hidden active chip, and leaves a visible one alone', () => {
-  const { sandbox } = newHub();
-  const T = sandbox.settingsNavScrollTarget;
-  // a 300px strip over 700px of chips; a chip at 0..80 is already in view
-  assert.equal(T(0, 80, 0, 300, 700), 0);
-  // a chip at 500..600 is off to the right: center it (550 - 150 = 400), clamped to the end (400)
-  assert.equal(T(500, 100, 0, 300, 700), 400);
-  // a chip at 290..390 is cut off on the right: center it (340 - 150 = 190)
-  assert.equal(T(290, 100, 0, 300, 700), 190);
-  // scrolled right, a chip at 20..100 is off to the left: center it, never below 0
-  assert.equal(T(20, 80, 200, 300, 700), 0);
-  assert.equal(T(120, 80, 200, 300, 700), 10);
-  // a chip too near the edge (under the fade) counts as hidden
-  assert.equal(T(204, 80, 200, 300, 700), 94);
-  // a strip that fits has nothing to scroll
-  assert.equal(T(0, 80, 0, 700, 700), 0);
-});
-
-test('settings menu: the edge fades show only on a side that has more to scroll', () => {
-  const { sandbox } = newHub();
-  const F = sandbox.settingsNavFades;
-  assert.deepEqual(JSON.parse(JSON.stringify(F(0, 300, 700))), { left: false, right: true });
-  assert.deepEqual(JSON.parse(JSON.stringify(F(150, 300, 700))), { left: true, right: true });
-  assert.deepEqual(JSON.parse(JSON.stringify(F(400, 300, 700))), { left: true, right: false });
-  assert.deepEqual(JSON.parse(JSON.stringify(F(0, 700, 700))), { left: false, right: false });
-});
-
-test('wireSettingsNav: the first paint jumps the strip to the lit chip and lights the right fade', () => {
-  const { document, sandbox } = newHub();
-  const rect = (left, width, top = 0, height = 44) => ({ left, right: left + width, width, top, bottom: top + height, height });
-  // a 300px strip over 700px of buttons, scrolled to the start; the lit button
-  // (Backups) sits off screen to the right at 500..600
-  const calls = [];
-  const classes = new Set();
-  const strip = {
-    scrollLeft: 0, scrollWidth: 700, clientWidth: 300,
-    getBoundingClientRect: () => rect(0, 300),
-    scrollTo(opts) { calls.push(opts); },
-    addEventListener() {},
-    classList: { toggle(c, on) { if (on) classes.add(c); else classes.delete(c); } },
-  };
-  const lit = { getBoundingClientRect: () => rect(500, 100), textContent: 'Backups' };
-  const buttons = [0, 1, 2].map(() => ({ classList: { toggle() {} }, setAttribute() {}, removeAttribute() {} }));
-  const nav = {
-    getBoundingClientRect: () => rect(0, 300, 0, 62),
-    querySelector: (sel) => (sel === '.settings-strip' ? strip : sel === '.on' ? lit : null),
-    querySelectorAll: () => buttons,
-  };
-  const scroller = {
-    scrollTop: 0, clientHeight: 800, scrollHeight: 3000,
-    addEventListener() {}, getBoundingClientRect: () => rect(0, 300, 0, 800),
-  };
-  const host = { parentElement: scroller, querySelector: (sel) => (sel === '.settings-nav' ? nav : null) };
-  const realGet = document.getElementById;
-  document.getElementById = (id) => (id === 'settings-full' ? host : null);
-  try {
-    sandbox.wireSettingsNav();
-  } finally {
-    document.getElementById = realGet;   // later timers in the harness need the real lookup
-  }
-  assert.equal(calls.length, 1, 'the strip is moved once');
-  assert.equal(calls[0].left, 400, 'the lit chip is centered, clamped to the end of the strip');
-  assert.equal(calls[0].behavior, 'auto', 'the first paint jumps, it does not glide');
-  assert.ok(classes.has('fade-r') && !classes.has('fade-l'), 'more to the right, nothing to the left');
-});
-
-test('settings menu: the buttons sit in a scrolling strip inside the sticky menu', () => {
-  const { document, sandbox } = newHub();
-  const host = document.createElement('div');
-  host._id = 'settings-full';
-  document.body.appendChild(host);
-  document.documentElement.getAttribute = () => null;
-  vm.runInContext("hubData = { integrations: [] };", sandbox);
-  sandbox.renderSettingsFull();
-  const html = document.getElementById('settings-full').innerHTML;
-  assert.match(html, /<nav class="settings-nav" aria-label="Settings sections"><div class="settings-strip">/);
-});
-
-test('settings menu: a tap scrolls that card into view', () => {
-  const { document, sandbox, docListeners } = newHub();
-  const card = document.createElement('div');
-  card._id = 'rewards-card';
-  let scrolled = null;
-  card.scrollIntoView = (opts) => { scrolled = opts; };
-  document.body.appendChild(card);
-  const node = { dataset: { settingsGo: 'rewards-card' },
-    closest: (s) => (s === '[data-settings-go]' ? node : null) };
-  (docListeners.click || []).forEach((fn) => fn({ target: node }));
-  assert.ok(scrolled, 'the card was scrolled to');
-  assert.equal(scrolled.block, 'start');
 });
 
 test('demo camera tiles show their still photo, full screen too', () => {
@@ -13759,236 +12291,8 @@ test('toggleChore: a lost PIN key on an old-day tick shows the fix, not a retry'
   assert.match(document.getElementById('toast').textContent, /can’t be checked on this hub/);
 });
 
-test('rewardsClick: Remove PIN asks for the PIN and deletes it', async () => {
-  const { sandbox, document } = newHub();
-  const calls = [];
-  sandbox.jParent = async (url, opts, msg) => { calls.push([url, opts.method, msg]); return null; };
-  sandbox.paintRewards = async () => {};
-  await sandbox.rewardsClick(rwEvent('data-rw-clearpin'));
-  assert.deepEqual(calls[0].slice(0, 2), ['/api/rewards/pin', 'DELETE']);
-  assert.match(document.getElementById('toast').textContent, /PIN removed/);
-});
-
-
-// --- Settings > Backups (2026-11-27) ---
-
-test('backupsClick: Back up now turns the button off while it runs, so a double tap runs once', async () => {
-  const { document, sandbox } = newHub();
-  const btn = { dataset: { bkRun: '1' }, disabled: false };
-  let calls = 0;
-  let release;
-  sandbox.j = (url, opts) => {
-    calls++;
-    assert.equal(url, '/api/backups/run');
-    assert.equal(opts.method, 'POST');
-    return new Promise((r) => { release = r; });
-  };
-  let painted = 0;
-  sandbox.paintBackups = async () => { painted++; };
-  const ev = { target: { closest: (sel) => (sel === '[data-bk-run]' ? btn : null) } };
-  const first = sandbox.backupsClick(ev);
-  await sandbox.backupsClick(ev);
-  assert.equal(calls, 1);
-  assert.equal(btn.disabled, true);
-  release({ result: { ok: true }, state: {} });
-  await first;
-  assert.equal(painted, 1);
-  assert.match(document.getElementById('toast').textContent, /Backed up/);
-});
-
-test('backupsClick: a failed run says so instead of "backed up"', async () => {
-  const { document, sandbox } = newHub();
-  sandbox.j = async () => ({ result: { ok: false, error: 'The copy came out too small.' }, state: {} });
-  sandbox.paintBackups = async () => {};
-  const btn = { dataset: { bkRun: '1' }, disabled: false };
-  await sandbox.backupsClick({ target: { closest: (sel) => (sel === '[data-bk-run]' ? btn : null) } });
-  assert.match(document.getElementById('toast').textContent, /The backup failed\. The copy came out too small\./);
-});
-
-test('backupsClick: Test restore now posts once and toasts the result', async () => {
-  const { document, sandbox } = newHub();
-  const btn = { dataset: { bkTest: '1' }, disabled: false, textContent: 'Test restore now' };
-  const urls = [];
-  let release;
-  sandbox.j = (url, opts) => { urls.push([url, opts.method]); return new Promise((r) => { release = r; }); };
-  let painted = 0;
-  sandbox.paintBackups = async () => { painted++; };
-  const ev = { target: { closest: (sel) => (sel === '[data-bk-test]' ? btn : null) } };
-  const first = sandbox.backupsClick(ev);
-  await sandbox.backupsClick(ev);
-  assert.deepEqual(urls, [['/api/backups/restore-test', 'POST']], 'a double tap tests once');
-  assert.equal(btn.disabled, true);
-  release({ result: { ok: true }, state: {} });
-  await first;
-  assert.equal(painted, 1);
-  assert.equal(btn.disabled, false);
-  assert.match(document.getElementById('toast').textContent, /The restore test passed\./);
-});
-
-test('backupsClick: a refused restore test toasts why and leaves the button usable', async () => {
-  const { document, sandbox } = newHub();
-  sandbox.j = async () => { throw new Error('A backup is already running.'); };
-  sandbox.paintBackups = async () => {};
-  const btn = { dataset: { bkTest: '1' }, disabled: false, textContent: 'Test restore now' };
-  await sandbox.backupsClick({ target: { closest: (sel) => (sel === '[data-bk-test]' ? btn : null) } });
-  assert.match(document.getElementById('toast').textContent, /A backup is already running\./);
-  assert.equal(btn.disabled, false);
-});
-
-test('backupsClick: a failed restore test toasts its reason', async () => {
-  const { document, sandbox } = newHub();
-  sandbox.j = async () => ({ result: { ok: false, reason: 'It looks old or cut short.' }, state: {} });
-  sandbox.paintBackups = async () => {};
-  const btn = { dataset: { bkTest: '1' }, disabled: false, textContent: '' };
-  await sandbox.backupsClick({ target: { closest: (sel) => (sel === '[data-bk-test]' ? btn : null) } });
-  assert.match(document.getElementById('toast').textContent, /The restore test failed\. It looks old or cut short\./);
-});
-
-function backupsHost(document, a, b) {
-  const host = document.createElement('div');
-  host._id = 'backups-ctl';
-  document.body.appendChild(host);
-  const err = { textContent: '', classList: { hidden: true, add() { this.hidden = true; }, remove() { this.hidden = false; } } };
-  host.querySelector = (sel) => ({ '[name="bk_pw"]': { value: a }, '[name="bk_pw2"]': { value: b },
-    '#bk-pw-error': err }[sel] || null);
-  return err;
-}
-
-test('backupsClick: a mismatched password says so and sends nothing', async () => {
-  const { document, sandbox } = newHub();
-  const err = backupsHost(document, 'family hub 2026', 'family hub 2027');
-  let sent = 0;
-  sandbox.jParent = async () => { sent++; };
-  const ev = { target: { closest: (sel) => (sel === '[data-bk-savepw]' ? {} : null) } };
-  await sandbox.backupsClick(ev);
-  assert.equal(sent, 0);
-  assert.equal(err.classList.hidden, false);
-  assert.match(err.textContent, /didn’t match/);
-});
-
-test('backupsClick: a good password goes through the parent-PIN path and repaints', async () => {
-  const { document, sandbox } = newHub();
-  backupsHost(document, 'family hub 2026', 'family hub 2026');
-  let req = null;
-  sandbox.jParent = async (url, opts, msg) => { req = { url, opts, msg }; return {}; };
-  let painted = 0;
-  sandbox.paintBackups = async () => { painted++; };
-  await sandbox.backupsClick({ target: { closest: (sel) => (sel === '[data-bk-savepw]' ? {} : null) } });
-  assert.equal(req.url, '/api/backups/password');
-  assert.equal(req.opts.method, 'POST');
-  assert.deepEqual(JSON.parse(req.opts.body), { password: 'family hub 2026' });
-  assert.match(req.msg, /parent/);
-  assert.equal(painted, 1);
-  assert.match(document.getElementById('toast').textContent, /Write it down/);
-});
-
-test('backupsClick: Change password opens the folded form, Cancel folds it again', async () => {
-  const { document, sandbox } = newHub();
-  const host = document.createElement('div');
-  host._id = 'backups-ctl';
-  document.body.appendChild(host);
-  const cls = (hidden) => ({ hidden, toggle(c, force) { this.hidden = !!force; } });
-  const form = { classList: cls(true), querySelector: () => ({ focus() {} }) };
-  const btn = { classList: cls(false) };
-  host.querySelector = (sel) => ({ '#bk-pw-form': form, '[data-bk-changepw]': btn }[sel] || null);
-  await sandbox.backupsClick({ target: { closest: (sel) => (sel === '[data-bk-changepw]' ? {} : null) } });
-  assert.equal(form.classList.hidden, false);
-  assert.equal(btn.classList.hidden, true);
-  await sandbox.backupsClick({ target: { closest: (sel) => (sel === '[data-bk-cancelpw]' ? {} : null) } });
-  assert.equal(form.classList.hidden, true);
-  assert.equal(btn.classList.hidden, false);
-});
-
-test('backupsClick: a saved password paints the set state from the reply at once and toasts', async () => {
-  const { document, sandbox } = newHub();
-  const host = document.createElement('div');
-  host._id = 'backups-ctl';
-  document.body.appendChild(host);
-  const err = { textContent: '', classList: { add() {}, remove() {} } };
-  host.querySelector = (sel) => ({ '[name="bk_pw"]': { value: 'family hub 2026' },
-    '[name="bk_pw2"]': { value: 'family hub 2026' }, '#bk-pw-error': err }[sel] || null);
-  const state = { enabled: true, scheduled: true, dir: '/x', last_ok: null, keep: {}, counts: null,
-    password_set: true, password_set_at: new Date().toISOString(), settings: null };
-  sandbox.jParent = async () => state;
-  let refetched = 0;
-  sandbox.paintBackups = async () => { refetched++; };
-  await sandbox.backupsClick({ target: { closest: (sel) => (sel === '[data-bk-savepw]' ? {} : null) } });
-  assert.match(host.innerHTML, /Set ✓/);
-  assert.match(host.innerHTML, /data-bk-changepw/);
-  assert.equal(refetched, 0, 'the reply already is the new state');
-  assert.match(document.getElementById('toast').textContent, /Write it down/);
-});
-
-test('paintBackups: a load that fails says so in the card, and an older reply never paints over a newer one', async () => {
-  const { document, sandbox } = newHub();
-  const host = document.createElement('div');
-  host._id = 'backups-ctl';
-  document.body.appendChild(host);
-  sandbox.j = async () => { throw new Error('hub down'); };
-  await sandbox.paintBackups();
-  assert.match(host.innerHTML, /Couldn’t load the backup status\. hub down/);
-  const replies = [];
-  sandbox.j = () => new Promise((r) => replies.push(r));
-  const a = sandbox.paintBackups();
-  const b = sandbox.paintBackups();
-  replies[1]({ enabled: true, dir: 'NEWER', counts: null, keep: {}, last_ok: null });
-  await b;
-  replies[0]({ enabled: true, dir: 'OLDER', counts: null, keep: {}, last_ok: null });
-  await a;
-  assert.match(host.innerHTML, /NEWER/);
-  assert.ok(!/OLDER/.test(host.innerHTML));
-});
-
 const httpErr = (status, detail) => Object.assign(new Error(typeof detail === 'string' ? detail : `HTTP ${status}`),
   { status, detail });
-
-test('backupsClick: a refused run (409) shows the plain reason and the button works again', async () => {
-  const { document, sandbox } = newHub();
-  sandbox.j = async () => { throw httpErr(409, 'A backup is already running.'); };
-  sandbox.paintBackups = async () => {};
-  const btn = { dataset: { bkRun: '1' }, disabled: false };
-  await sandbox.backupsClick({ target: { closest: (sel) => (sel === '[data-bk-run]' ? btn : null) } });
-  assert.match(document.getElementById('toast').textContent, /A backup is already running\./);
-  assert.equal(btn.disabled, false, 'usable again');
-});
-
-test('backupsClick: a refused password (422 or 403) says why in the card and sends again on a retry', async () => {
-  for (const err of [httpErr(422, 'The backup password must be 8 to 1024 characters.'),
-    new Error('That PIN didn’t match. Nothing was changed.')]) {
-    const { document, sandbox } = newHub();
-    const box = backupsHost(document, 'family hub 2026', 'family hub 2026');
-    let calls = 0;
-    sandbox.jParent = async () => { calls++; throw err; };
-    sandbox.paintBackups = async () => {};
-    const ev = { target: { closest: (sel) => (sel === '[data-bk-savepw]' ? {} : null) } };
-    await sandbox.backupsClick(ev);
-    assert.equal(box.classList.hidden, false);
-    assert.equal(box.textContent, err.message);
-    await sandbox.backupsClick(ev);
-    assert.equal(calls, 2, 'the save button still works');
-  }
-});
-
-test('backupsClick: Use this folder goes through the parent-PIN path and repaints', async () => {
-  const { document, sandbox } = newHub();
-  let req = null;
-  sandbox.jParent = async (url, opts, msg) => { req = { url, opts, msg }; return {}; };
-  let painted = 0;
-  sandbox.paintBackups = async () => { painted++; };
-  await sandbox.backupsClick({ target: { closest: (sel) => (sel === '[data-bk-adopt]' ? {} : null) } });
-  assert.equal(req.url, '/api/backups/adopt');
-  assert.equal(req.opts.method, 'POST');
-  assert.equal(painted, 1);
-  assert.match(document.getElementById('toast').textContent, /this folder/);
-});
-
-test('backupsClick: a refused Use this folder (409) says why', async () => {
-  const { document, sandbox } = newHub();
-  sandbox.jParent = async () => { throw httpErr(409, 'No backup folder is set up.'); };
-  sandbox.paintBackups = async () => {};
-  await sandbox.backupsClick({ target: { closest: (sel) => (sel === '[data-bk-adopt]' ? {} : null) } });
-  assert.match(document.getElementById('toast').textContent, /No backup folder is set up\./);
-});
 
 // --- dim hours and away dimming: the clock, Settings, saving ---------------
 
@@ -14031,62 +12335,6 @@ test('tickClock: a phone never dims for nobody home', () => {
   assert.ok(!document.body.classList.contains('is-night'));
 });
 
-test('renderSettingsFull puts Dim hours in the Display card', () => {
-  const { document, sandbox } = newHub();
-  const host = document.createElement('div');
-  host._id = 'settings-full';
-  document.body.appendChild(host);
-  document.documentElement.getAttribute = () => null;
-  setHub(sandbox, { integrations: [], dim: { hours: DIM_NIGHT, away: null } });
-  sandbox.renderSettingsFull();
-  const html = host.innerHTML;
-  const display = html.slice(html.indexOf('id="settings-display"'), html.indexOf('id="settings-looks"'));
-  assert.match(display, /id="dim-ctl"/, 'Dim hours sits in Display, a household setting, not This screen');
-  assert.match(display, /data-dim-set="on"/);
-  assert.match(display, /Every screen in the house dims from 10pm to 6am/);
-});
-
-test('renderDimSettings repaints on each poll but never under an open time picker', () => {
-  const { document, sandbox } = newHub();
-  const host = document.createElement('div');
-  host._id = 'dim-ctl';
-  document.body.appendChild(host);
-  sandbox.renderDimSettings({ dim: { hours: DIM_NIGHT, away: null } });
-  assert.match(host.innerHTML, /10pm to 6am/);
-  const picker = { tagName: 'SELECT' };
-  host.contains = (n) => n === picker;
-  document.activeElement = picker;
-  sandbox.renderDimSettings({ dim: { hours: { on: true, start: '21:00', end: '06:00' }, away: null } });
-  assert.match(host.innerHTML, /10pm to 6am/, 'an open picker is left alone');
-  document.activeElement = null;
-  sandbox.renderDimSettings({ dim: { hours: { on: true, start: '21:00', end: '06:00' }, away: null } });
-  assert.match(host.innerHTML, /9pm to 6am/);
-});
-
-test('dim settings: Off, On and a new time each save the household setting', async () => {
-  const { sandbox } = newHub();
-  const calls = [];
-  sandbox.fetch = async (url, opts) => {
-    calls.push([url, opts && opts.method, opts && opts.body]);
-    return okResp({ on: true, start: '21:00', end: '06:00' });
-  };
-  let polled = 0;
-  sandbox.poll = async () => { polled++; };
-  const btn = (v) => ({ target: { closest: (s) => (s === '[data-dim-set]' ? { dataset: { dimSet: v } } : null) } });
-  await sandbox.dimClick(btn('off'));
-  await sandbox.dimClick(btn('on'));
-  const sel = (attr, value) => ({ target: { value, matches: (s) => s === `[${attr}]` } });
-  await sandbox.dimChange(sel('data-dim-start', '21:00'));
-  await sandbox.dimChange(sel('data-dim-end', '07:30'));
-  assert.deepEqual(calls.map((c) => [c[0], c[1], JSON.parse(c[2])]), [
-    ['/api/dim-hours', 'PUT', { on: false }],
-    ['/api/dim-hours', 'PUT', { on: true }],
-    ['/api/dim-hours', 'PUT', { start: '21:00' }],
-    ['/api/dim-hours', 'PUT', { end: '07:30' }],
-  ]);
-  assert.equal(polled, 4, 'each save repaints from the hub');
-});
-
 const awayHub = (away) => ({ integrations: [], dim: { hours: DIM_NIGHT, away } });
 
 test('tickClock: a failed poll lets an old nobody-home answer expire', async () => {
@@ -14114,124 +12362,6 @@ test('tickClock: a stale away payload held in memory never dims', () => {
   atClock(sandbox, 12, 5);
   sandbox.tickClock();
   assert.ok(!document.body.classList.contains('is-night'));
-});
-
-// A time picker as the change handler sees it: blur() really drops focus.
-function fakePicker(document, attr, value) {
-  const el = { value, matches: (s) => s === `[${attr}]`, tagName: 'SELECT' };
-  el.blur = () => { if (document.activeElement === el) document.activeElement = null; };
-  return el;
-}
-
-test('dim settings: an accepted time blurs the picker so the summary repaints', async () => {
-  const { document, sandbox } = newHub();
-  const host = document.createElement('div');
-  host._id = 'dim-ctl';
-  document.body.appendChild(host);
-  setHub(sandbox, awayHub(null));
-  sandbox.renderDimSettings(sandbox.hubData || vm.runInContext('hubData', sandbox));
-  const picker = fakePicker(document, 'data-dim-start', '21:00');
-  host.contains = (n) => n === picker;
-  document.activeElement = picker;
-  const saved = { on: true, start: '21:00', end: '06:00' };
-  sandbox.fetch = async (url) => (url === '/api/hub'
-    ? okResp({ integrations: [], dim: { hours: saved, away: null } }) : okResp(saved));
-  await sandbox.dimChange({ target: picker });
-  assert.equal(document.activeElement, null, 'the picker let go of focus before the save');
-  assert.match(host.innerHTML, /dims from 9pm to 6am/, 'the summary line shows the new time');
-});
-
-test('dim settings: a refused save says why and puts the stored time back', async () => {
-  const { document, sandbox } = newHub();
-  setHub(sandbox, awayHub(null));
-  sandbox.fetch = async () => failResp(422, "The start and end times can't be the same.");
-  sandbox.poll = async () => {};
-  const picker = fakePicker(document, 'data-dim-start', '06:00');
-  document.activeElement = picker;
-  await sandbox.dimChange({ target: picker });
-  assert.match(document.getElementById('toast').textContent, /can't be the same/);
-  assert.equal(picker.value, '22:00', 'the picker shows what is really saved');
-});
-
-/* ------------------------------------------------ Settings info tips */
-
-// Every integration the registry can list (src/family_hub/integrations.py).
-const ALL_INTEGS = [
-  ['chores', 'Chores', 'feature'], ['rewards', 'Chore wallet', 'feature'], ['todos', 'To-Dos', 'feature'],
-  ['backups', 'Backups', 'feature'], ['google_calendar', 'Google Calendar'], ['ics_calendar', 'Shared / ICS calendars'],
-  ['icloud_caldav', 'iCloud (CalDAV)'], ['cameras', 'Cameras'], ['weather', 'Weather'], ['climate', 'Climate'],
-  ['laundry', 'Laundry'], ['away_dim', 'Dim when nobody is home'], ['fleet', 'Fleet status'], ['printer', '3D printer'],
-].map(([id, name, group]) => ({ id, kind: id, name, enabled: true, group: group || 'integration' }));
-
-test('renderIntegrations: every switch has its own ⓘ beside the name, outside the switch button', () => {
-  const { sandbox } = newHub();
-  vm.runInContext("infoTipOpen = ''", sandbox);
-  sandbox.renderIntegrations({ integrations: ALL_INTEGS });
-  const html = sandbox.document.getElementById('integrations-ctl').innerHTML;
-  for (const it of ALL_INTEGS) {
-    assert.match(html, new RegExp(`data-tip="integ:${it.id}"`), `${it.id} has a tip`);
-    assert.match(html, new RegExp(`aria-label="What is ${it.name.replace(/[()]/g, '\\$&')}\\?"`), `${it.id} reads its name`);
-    assert.match(html, new RegExp(`id="tip-integ-${it.id.replace(/_/g, '-')}"[^>]*hidden>`), `${it.id} starts closed`);
-  }
-  // a button is never inside another button: the switch closes before the next tip
-  for (const chunk of html.split('<button').slice(1)) {
-    assert.ok(chunk.indexOf('</button>') < (chunk.indexOf('<button') === -1 ? Infinity : chunk.indexOf('<button')));
-  }
-  assert.equal((html.match(/class="integ-row"/g) || []).length, ALL_INTEGS.length, 'one switch per row');
-  // the switch still says what it turns on and off, with its warning
-  sandbox.renderIntegrations({ integrations: [{ id: 'laundry', kind: 'laundry', name: 'Laundry', enabled: true, status: 'needs_auth' }] });
-  const one = sandbox.document.getElementById('integrations-ctl').innerHTML;
-  assert.match(one, /role="switch" aria-checked="true" aria-label="Laundry \(reconnect\)" data-integ-toggle="laundry"/);
-  assert.match(one, /<span class="integ-name" data-integ-toggle="laundry">Laundry<span class="integ-warn">reconnect<\/span><\/span>/,
-    'a tap on the name still flips the switch');
-});
-
-test('info tips: a tap opens one, a 60 s repaint keeps it open, a second tap closes it', () => {
-  const { sandbox } = newHub();
-  vm.runInContext("infoTipOpen = ''", sandbox);
-  sandbox.toggleInfoTip('integ:weather');
-  sandbox.renderIntegrations({ integrations: ALL_INTEGS });
-  let html = sandbox.document.getElementById('integrations-ctl').innerHTML;
-  assert.match(html, /data-tip="integ:weather" aria-expanded="true"/);
-  assert.match(html, /id="tip-integ-weather" data-tip-body="integ:weather">/);
-  assert.equal((html.match(/aria-expanded="true"/g) || []).length, 1);
-  sandbox.toggleInfoTip('integ:cameras');    // another tip: it moves there
-  sandbox.renderIntegrations({ integrations: ALL_INTEGS });
-  html = sandbox.document.getElementById('integrations-ctl').innerHTML;
-  assert.match(html, /data-tip="integ:cameras" aria-expanded="true"/);
-  assert.match(html, /data-tip="integ:weather" aria-expanded="false"/);
-  sandbox.toggleInfoTip('integ:cameras');    // the same tip: it closes
-  assert.equal(vm.runInContext('infoTipOpen', sandbox), '');
-});
-
-test('info tips: opening Settings starts with every tip closed', () => {
-  const { sandbox } = newHub();
-  vm.runInContext("infoTipOpen = 'Theme'", sandbox);
-  sandbox.openOverlay('settings');
-  assert.equal(vm.runInContext('infoTipOpen', sandbox), '');
-});
-
-test('renderSettingsFull: Display, Seasonal looks and This screen labels each carry a tip', () => {
-  const { document, sandbox } = newHub();
-  vm.runInContext("infoTipOpen = ''", sandbox);
-  const host = document.createElement('div');
-  host._id = 'settings-full';
-  document.body.appendChild(host);
-  sandbox.renderSettingsFull();
-  const html = host.innerHTML;
-  for (const k of ['Theme', 'Accent', 'Columns', 'Dim hours', 'Mode', 'Layout', 'Auto-return']) {
-    assert.match(html, new RegExp(`<span class="settings-k">${k}</span><button class="tip-btn" type="button" data-tip="${k}"`), k);
-  }
-});
-
-test('renderTodoSourcePicker: the To-Do list label carries a tip', () => {
-  const { document, sandbox } = newHub();
-  const host = document.createElement('div'); host._id = 'todo-source-ctl';
-  document.body.appendChild(host);
-  vm.runInContext("infoTipOpen = ''; hubData = { todo_source: 'local', integrations: [{ id: 'icloud_caldav', name: 'iCloud (CalDAV)', enabled: true, readonly: true }] };", sandbox);
-  sandbox.renderTodoSourcePicker();
-  const html = host.innerHTML;
-  assert.match(html, /<span class="settings-k">To-Do list<\/span><button class="tip-btn" type="button" data-tip="To-Do list"/);
 });
 
 // ------------------------------------------------------------ year in review
@@ -15111,4 +13241,1598 @@ test('panels: laundry sits right under the weather, or first without one', () =>
     const got = [...html.matchAll(/id="(weather|climate|laundry|printer|fleet)-slot"/g)].map((m) => m[1]);
     assert.deepEqual(got, want);
   }
+});
+
+/* ================================================================
+   The Settings page (settings.js)
+   ================================================================ */
+
+const HUB = (over = {}) => ({ date: '2026-12-21', people: [], todos: { now: [], soon: [], later: [] },
+  calendar: { status: { ok: true }, events: [] }, links: {}, integrations: [], ...over });
+
+const INTEG = (id, over = {}) => ({ id, kind: id, name: id, enabled: true, ...over });
+
+const WALLET = (over = {}) => ({
+  today: '2026-12-21', pin_set: false, feature_on: true, active: true,
+  launch: { day: '2026-12-01', seeds: {} },
+  settings: { cents_per_chore: 30, bonus_on: true, milestones: [[100, 10000]], restart_on: true,
+    levels_on: false, levels: [], shields_on: true, shield_every: 20, shield_max: 2, fix_cutoff: '09:00' },
+  people: [
+    { id: 1, name: 'Ava', color: '#5BC9F0', active: true, earns: true, balance_cents: 1850,
+      history: { weeks: [{ week_start: '2026-12-07', earned_cents: 420 }],
+        ledger: [{ kind: 'payout', cents: 500, day: '2026-12-02' }] } },
+    { id: 2, name: 'Milo', color: '#F05B5B', active: false, earns: true, balance_cents: 90,
+      history: { weeks: [], ledger: [] } },
+  ],
+  ...over,
+});
+
+const BACKUPS = (over = {}) => ({
+  enabled: true, why_off: null, scheduled: true, dir: '/backups', running: false,
+  last_ok: { at: new Date(Date.now() - 20 * 60000).toISOString() }, last_error: null,
+  counts: null, keep: {}, password_set: false, password_problem: false, settings: null, ...over,
+});
+
+const refuse = (status, detail) => ({ __status: status, detail });
+
+/* Settings on a fake hub. `routes` maps 'METHOD url' to an answer, a
+   function of the call, or refuse(status, detail); anything else is offline.
+   `calls` records every request. */
+// page null is Settings opened with no group named
+async function mountSettings({ page = 'look', hub = HUB(), routes = {}, env, open = true } = {}) {
+  const h = env || newHub();
+  const { document, sandbox } = h;
+  const state = { hub };
+  const calls = [];
+  const all = { 'GET /api/hub': () => state.hub, ...routes };
+  const host = document.createElement('div');
+  host._id = 'settings-full';
+  document.body.appendChild(host);
+  await flush();   // let the load-time poll finish failing first
+  sandbox.fetch = async (url, opts) => {
+    const method = (opts && opts.method) || 'GET';
+    const call = { url: String(url), method, headers: (opts && opts.headers) || {},
+      body: opts && opts.body ? JSON.parse(opts.body) : undefined };
+    calls.push(call);
+    let v = all[`${method} ${url}`];
+    if (typeof v === 'function') v = await v(call);
+    if (v === undefined) throw new Error('offline in test');
+    return v && v.__status ? failResp(v.__status, v.detail) : okResp(v);
+  };
+  if (hub) vm.runInContext(`hubData = ${JSON.stringify(hub)}; openView = 'settings';`, sandbox);
+  else vm.runInContext("hubData = null; lastIntegrations = []; openView = 'settings';", sandbox);
+  if (open) { sandbox.renderSettingsFull(page); await settleReload(); }
+  const part = (name) => host.querySelector(`[data-st="${name}"]`);
+  const el = (sel) => host.querySelector(sel);
+  const need = (sel) => { const n = el(sel); assert.ok(n, `${sel} is on the page`); return n; };
+  return {
+    ...h, host, calls, routes: all, state, part, el, need,
+    all: (sel) => host.querySelectorAll(sel),
+    html: () => part('pane').innerHTML,
+    run: (code) => vm.runInContext(code, sandbox),
+    // a tap the way the page hears it: through the document listeners
+    tap: async (sel) => { const node = need(sel); h.fire('click', { target: node }); await settleReload(); return node; },
+    // the same tap, handing back the handler's own promise
+    press: (sel) => sandbox.stClick(need(sel)),
+    sent: (method, url) => calls.filter((c) => c.method === method && c.url === url),
+    fail: () => el('.st-fail'),
+    status: () => part('status').innerHTML,
+    toast: () => (document.getElementById('toast') ? document.getElementById('toast').textContent : ''),
+  };
+}
+
+const pinAsks = (s, pin = '2468') => {
+  const asked = [];
+  s.sandbox.askParentPin = async (msg) => {
+    asked.push(msg);
+    if (pin) s.run(`parentPinCache = { pin: '${pin}', until: Date.now() + 120000 };`);
+    return pin;
+  };
+  return asked;
+};
+
+// ---- saving ----
+
+test('stSave: a good save ticks the row, says so in the top bar, then both clear', async () => {
+  const s = await mountSettings({ page: 'dim' });
+  assert.equal(await s.sandbox.stSave('dim', async () => {}), true);
+  assert.match(s.need('.st-ok').innerHTML, /Saved/);
+  assert.match(s.status(), /Saved for the whole family/);
+  s.runTimers((t) => t.ms === 2600);
+  assert.equal(s.el('.st-ok'), null);
+  assert.equal(s.status(), '');
+});
+
+test('stSave: a refused save says why under the control, and Try again sends it again', async () => {
+  let ok = false;
+  const s = await mountSettings({ page: 'dim', routes: {
+    'PUT /api/dim-hours': () => (ok ? {} : refuse(422, 'The hub said <no>.')) } });
+  await s.press('[data-st-dim]');
+  assert.match(s.fail().innerHTML, /The hub said &lt;no&gt;\./);
+  assert.doesNotMatch(s.status(), /Saved/);
+  assert.equal(s.sent('GET', '/api/hub').length, 1, 'the hub was asked what it really holds');
+  ok = true;
+  await s.tap('[data-st-retry]');
+  assert.deepEqual(s.sent('PUT', '/api/dim-hours').map((c) => c.body), [{ on: false }, { on: false }]);
+  assert.equal(s.fail(), null, 'the error is gone');
+  assert.ok(s.el('.st-ok'), 'and the row is ticked');
+});
+
+test('stSave: a failure for a row that is not on screen is toasted', async () => {
+  const s = await mountSettings({ page: 'dim' });
+  await s.sandbox.stSave('card:weather', async () => { throw new Error('Nope.'); });
+  assert.equal(s.toast(), 'Nope.');
+});
+
+test('a choice for this screen says so, sends nothing, and clears', async () => {
+  const s = await mountSettings({ page: 'screen' });
+  s.sandbox.setLayout = (v) => s.document.documentElement.setAttribute('data-layout', v);
+  const before = s.calls.length;
+  await s.tap('[data-layout-set="desktop"]');
+  assert.match(s.status(), /Saved on this screen/);
+  assert.equal(s.calls.length, before, 'nothing went to the hub');
+  assert.equal(s.need('[data-layout-set="desktop"]').getAttribute('aria-pressed'), 'true');
+  s.runTimers((t) => t.ms === 2600);
+  assert.equal(s.status(), '');
+});
+
+// ---- the frame: groups, phone list, every page ----
+
+test('a phone opens on the list, goes into one group, and Back returns', async () => {
+  const s = await mountSettings({ env: newHub({ mobile: true }), page: null });
+  const root = s.need('.st');
+  assert.ok(root.classList.contains('is-index'), 'the list first');
+  assert.equal(s.part('title').textContent, 'Settings');
+  await s.tap('[data-st-go="dim"]');
+  assert.ok(!root.classList.contains('is-index'));
+  assert.equal(s.part('title').textContent, 'Dimming');
+  assert.match(s.html(), /Dim at night/);
+  await s.tap('[data-st-up]');
+  assert.ok(root.classList.contains('is-index'));
+  assert.equal(s.part('title').textContent, 'Settings');
+});
+
+test('the wall opens on Look, marks the open group, and ignores a group it does not have', async () => {
+  const s = await mountSettings({ page: null });
+  assert.equal(s.need('[data-st-go="look"]').getAttribute('aria-current'), 'page');
+  s.sandbox.stGo('nothing-by-this-name');
+  assert.equal(s.need('[data-st-go="look"]').getAttribute('aria-current'), 'page');
+  s.sandbox.stGo('cal');
+  assert.equal(s.need('[data-st-go="cal"]').getAttribute('aria-current'), 'page');
+  assert.equal(s.need('[data-st-go="look"]').getAttribute('aria-current'), null);
+});
+
+async function walkPages(s) {
+  const ids = JSON.parse(s.run('JSON.stringify(Object.keys(ST_PAGES))'));
+  const banded = JSON.parse(s.run('JSON.stringify(ST_BANDS.flatMap((b) => b.pages))'));
+  assert.deepEqual([...banded].sort(), [...ids].sort(), 'every group is listed once');
+  for (const id of ids) {
+    assert.doesNotThrow(() => s.sandbox.stGo(id), id);
+    const name = s.run(`ST_PAGES['${id}'].name`);
+    assert.ok(s.html().includes(`<h2>${name}</h2>`), `${id} drew its page`);
+    assert.doesNotMatch(s.html(), /undefined|NaN|\[object/, `${id} leaks no junk`);
+  }
+}
+
+test('every group builds with nothing known yet', async () => {
+  const s = await mountSettings({ hub: null });
+  s.run('rwState = null; rwError = ""; bkState = null; bkError = "";');
+  await walkPages(s);
+});
+
+test('every group builds with real-shaped answers', async () => {
+  const s = await mountSettings({
+    hub: HUB({ people: [{ id: 1, name: 'Ava', color: '#4a8' }], todo_source: 'icloud',
+      integrations: [INTEG('chores'), INTEG('rewards'), INTEG('todos'), INTEG('backups'),
+        INTEG('icloud_caldav', { account: 'bot@example.com', readonly: true }), INTEG('away_dim'), INTEG('laundry')],
+      dim: { hours: { on: true, start: '22:00', end: '06:00' }, away: { enabled: true, state: 'home', home: 2 } },
+      backup: { known: true, age_s: 60 } }),
+    routes: {
+      'GET /api/rewards': WALLET({ pin_set: true }),
+      'GET /api/backups': BACKUPS({ password_set: true }),
+      'GET /api/integrations': { not_set_up: [{ id: 'cameras', name: 'Cameras' }],
+        calendars: [{ name: 'School', color: '#ff0000', kind: 'ics' }] },
+      'GET /health/full': { db: { ok: true }, sources: { laundry: { configured: true, enabled: true, ok: true, status: 'ok' } } },
+      'GET /api/admin/state': { people: [{ id: 1, name: 'Ava', color: '#4a8', active: 1 }], chores: [], away_periods: [] },
+      'GET /api/integrations/icloud_caldav/collections': { collections: [] },
+    } });
+  await walkPages(s);
+  s.sandbox.stGo('people');
+  assert.match(s.html(), /Ava/);
+  s.sandbox.stGo('cal');
+  assert.match(s.html(), /School/);
+});
+
+// ---- typing is never painted over ----
+
+test('stRefresh never throws, and waits out any typing', async () => {
+  const s = await mountSettings({ page: 'dim' });
+  const select = s.need('[name="dim_start"]');
+  s.document.activeElement = select;
+  s.run("hubData = { integrations: [], dim: { hours: { on: true, start: '21:00', end: '06:00' } } };");
+  s.sandbox.stRefresh();
+  assert.equal(s.need('[name="dim_start"]'), select, 'an open time picker is left alone');
+  s.document.activeElement = null;
+  s.sandbox.stRefresh();
+  assert.notEqual(s.need('[name="dim_start"]'), select);
+  assert.match(s.html(), /from 9pm to 6am/);
+  s.sandbox.console = { ...console, error: () => {} };
+  s.run('hubData = { get integrations() { throw new Error("broken"); } };');
+  assert.doesNotThrow(() => s.sandbox.stRefresh());
+});
+
+test('a typed password is not repainted away by a late answer', async () => {
+  const s = await mountSettings({ page: 'backups', routes: { 'GET /api/backups': BACKUPS() } });
+  const field = s.need('[name="bk_pw"]');
+  field.value = 'family hub 2026';
+  s.run("bkState = { ...bkState, running: true };");
+  s.sandbox.stRefresh();
+  assert.equal(s.need('[name="bk_pw"]'), field);
+  assert.equal(field.value, 'family hub 2026');
+});
+
+// ---- This screen ----
+
+test('Screen: Start this screen over needs a second tap, and Cancel backs out', async () => {
+  const s = await mountSettings({ page: 'screen' });
+  let resets = 0;
+  s.sandbox.startScreenOver = () => { resets++; };
+  await s.tap('[data-st-reset="ask"]');
+  assert.equal(resets, 0, 'the first tap only asks');
+  await s.tap('[data-st-reset="no"]');
+  assert.equal(resets, 0);
+  assert.equal(s.el('[data-st-reset="yes"]'), null);
+  await s.tap('[data-st-reset="ask"]');
+  await s.tap('[data-st-reset="yes"]');
+  assert.equal(resets, 1);
+  assert.match(s.status(), /Saved on this screen/);
+});
+
+test('Screen: the idle switch shows the choice (On when unstamped) and flips it', async () => {
+  const s = await mountSettings({ page: 'screen' });
+  assert.equal(s.need('[data-st-idle]').getAttribute('aria-checked'), 'true');
+  const set = [];
+  s.sandbox.setIdleReturn = (v) => { set.push(v); s.document.documentElement.setAttribute('data-idle-return', v); };
+  await s.tap('[data-st-idle]');
+  assert.deepEqual(set, ['off']);
+  assert.equal(s.need('[data-st-idle]').getAttribute('aria-checked'), 'false');
+});
+
+test('Look: accent taps are ignored while a seasonal look paints, and work again after', async () => {
+  const s = await mountSettings();
+  const set = [];
+  s.sandbox.setAccent = (c) => set.push(c);
+  s.document.documentElement.setAttribute('data-look', 'fall-maple');
+  await s.tap('[data-c="violet"]');
+  assert.deepEqual(set, [], 'no hidden accent change saved under a look');
+  assert.doesNotMatch(s.status(), /Saved/);
+  assert.match(s.html(), /look-accent-note/);
+  s.document.documentElement.setAttribute('data-look', 'none');
+  await s.tap('[data-c="violet"]');
+  assert.deepEqual(set, ['violet']);
+});
+
+test('Look: the live theme is marked on its tile', async () => {
+  const env = newHub();
+  env.document.documentElement.setAttribute('data-theme', 'grey');
+  const s = await mountSettings({ env });
+  assert.equal(s.need('[data-theme-set="grey"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(s.need('[data-theme-set="light"]').getAttribute('aria-pressed'), 'false');
+});
+
+async function seasonSettings({ seasons = 'on', pin = null } = {}) {
+  const env = seasonHub();
+  Object.assign(env.sandbox, {
+    nextSeason: () => null,
+    FH_SEASONS: [FALL[0], XMAS],
+    seasonLook: (id) => (id === 'fall' ? 'fall-maple' : 'christmas-tree'),
+    pinnedLook: () => pin,
+  });
+  env.document.documentElement.setAttribute('data-season', seasons);
+  const s = await mountSettings({ env });
+  return { ...s, seasonCalls: env.calls };
+}
+
+test('Look: a switch of Off, calendar or one look, and a tile for each look of the season shown', async () => {
+  const env = seasonHub();
+  const s = await mountSettings({ env });
+  const html = s.html();
+  for (const sel of ['[data-season-set="off"]', '[data-season-mode="calendar"]', '[data-season-mode="pick"]']) s.need(sel);
+  assert.equal(s.el('[data-season-set="on"]'), null);
+  for (const id of ['fall-harvest', 'fall-maple']) {
+    s.need(`[data-look-pick="${id}"]`);
+    assert.match(html, new RegExp(`class="look-swatch" data-look="${id}"`), `${id} previews its own look`);
+  }
+  assert.match(html, /Sep 1 to Nov 30/);
+  assert.match(html, /<em>in season<\/em>/);
+  assert.doesNotMatch(html, /<drifting>|<NPS>/, 'registry text is never markup');
+  assert.match(html, /class="look-credit">Photo by &lt;NPS&gt;</, 'the credit is escaped');
+  assert.equal((html.match(/class="look-credit"/g) || []).length, 1);
+  const count = (re) => (html.match(re) || []).length;
+  for (const tag of ['div', 'button', 'span', 'section']) {
+    assert.equal(count(new RegExp(`<${tag}\\b`, 'g')), count(new RegExp(`</${tag}>`, 'g')), `balanced ${tag}`);
+  }
+});
+
+test('Look: one season is listed at a time; a season chip switches it and stays through a repaint', async () => {
+  const s = await seasonSettings();
+  s.need('[data-look-pick="fall-maple"]');
+  assert.equal(s.el('[data-look-pick="christmas-tree"]'), null);
+  assert.doesNotMatch(s.html(), /<lit>/, 'look names are escaped');
+  await s.tap('[data-st-season="christmas"]');
+  s.sandbox.stRefresh();
+  s.need('[data-look-pick="christmas-tree"]');
+  assert.equal(s.need('[data-st-season="christmas"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(s.need('[data-look-pick="christmas-tree"]').dataset.mark, 'Chosen', 'its chosen look is marked');
+});
+
+test('Look: the season holding the look kept for every day is the one listed first', async () => {
+  const s = await seasonSettings({ pin: 'christmas-tree' });
+  assert.equal(s.need('[data-look-pick="christmas-tree"]').getAttribute('aria-pressed'), 'true');
+  assert.match(s.need('.season-idle-note').textContent, /Showing Tree <lit> every day/);
+});
+
+test('Look: with seasons off nothing is marked and Off is lit', async () => {
+  const s = await seasonSettings({ seasons: 'off' });
+  assert.equal(s.need('[data-season-set="off"]').getAttribute('aria-pressed'), 'true');
+  for (const t of s.all('[data-look-pick]')) {
+    assert.equal(t.getAttribute('aria-pressed'), 'false');
+    assert.equal(t.dataset.mark, undefined);
+  }
+});
+
+test('Look: an unstamped season reads as Off, never a blank switch', async () => {
+  const s = await mountSettings({ env: seasonHub() });
+  assert.equal(s.need('[data-season-set="off"]').getAttribute('aria-pressed'), 'true');
+});
+
+test('Look: following the calendar out of season, the note says when the next one starts', async () => {
+  const env = seasonHub();
+  env.sandbox.activeSeason = () => null;
+  env.sandbox.nextSeason = () => FALL[0];
+  env.document.documentElement.setAttribute('data-season', 'on');
+  const s = await mountSettings({ env });
+  assert.doesNotMatch(s.html(), /in season/);
+  const note = s.need('.season-idle-note');
+  assert.equal(note.hidden, false);
+  assert.equal(note.textContent, 'Nothing is in season today. Fall starts Sep 1.');
+  s.sandbox.activeSeason = () => 'fall';
+  s.sandbox.reflectThemeControls();
+  assert.equal(note.hidden, true);
+});
+
+test('Look: the season switch and a look tile call theme.js and show the change at once', async () => {
+  const env = seasonHub();
+  Object.assign(env.sandbox, { nextSeason: () => null, pinnedLook: () => null });
+  const s = await mountSettings({ env });
+  const calls = env.calls;
+  const root = s.document.documentElement;
+  let pin = null;
+  s.sandbox.setSeason = (v) => { calls.push(['setSeason', v]); root.setAttribute('data-season', v); };
+  s.sandbox.followCalendar = () => { calls.push(['followCalendar']); pin = null; root.setAttribute('data-season', 'on'); };
+  s.sandbox.setSeasonLook = (v) => { calls.push(['setSeasonLook', v]); pin = v; root.setAttribute('data-season', 'on'); root.setAttribute('data-look', v); };
+  s.sandbox.chooseSeasonLook = (v) => calls.push(['chooseSeasonLook', v]);
+  s.sandbox.pinnedLook = () => pin;
+  const pressed = (sel) => s.need(sel).getAttribute('aria-pressed') === 'true';
+
+  await s.tap('[data-season-set="off"]');
+  assert.ok(pressed('[data-season-set="off"]') && !pressed('[data-season-mode="calendar"]'));
+  await s.tap('[data-season-mode="calendar"]');
+  assert.ok(pressed('[data-season-mode="calendar"]') && !pressed('[data-season-set="off"]'));
+  await s.tap('[data-look-pick="fall-harvest"]');
+  assert.deepEqual(calls.at(-1), ['chooseSeasonLook', 'fall-harvest'], 'following the calendar: the season takes it');
+  root.setAttribute('data-look', 'fall-maple');
+  await s.tap('[data-season-mode="pick"]');
+  assert.deepEqual(calls.at(-1), ['setSeasonLook', 'fall-maple'], 'Keep one look keeps what shows');
+  await s.tap('[data-look-pick="fall-harvest"]');
+  assert.deepEqual(calls.at(-1), ['setSeasonLook', 'fall-harvest'], 'kept: a tap keeps the new one');
+  assert.ok(pressed('[data-look-pick="fall-harvest"]') && !pressed('[data-look-pick="fall-maple"]'));
+});
+
+test('Keep one look: the kept look, else what shows, else this season\'s, else the next one\'s, else nothing', async () => {
+  const env = seasonHub();
+  Object.assign(env.sandbox, { nextSeason: () => null, pinnedLook: () => null });
+  const s = await mountSettings({ env });
+  const calls = env.calls;
+  s.sandbox.console = { ...console, warn: () => {} };
+  const pick = () => s.tap('[data-season-mode="pick"]');
+  s.document.documentElement.setAttribute('data-look', 'none');
+  s.sandbox.seasonLook = () => 'fall-harvest';
+  await pick();
+  assert.deepEqual(calls.at(-1), ['setSeasonLook', 'fall-harvest'], 'the season in force gives the look');
+  s.sandbox.activeSeason = () => null;
+  s.sandbox.nextSeason = () => FALL[0];
+  s.sandbox.seasonLook = (id) => (id === 'fall' ? 'fall-maple' : null);
+  await pick();
+  assert.deepEqual(calls.at(-1), ['setSeasonLook', 'fall-maple'], 'out of season: the coming season\'s');
+  s.sandbox.pinnedLook = () => 'fall-harvest';
+  s.sandbox.activeSeason = () => 'fall';
+  await pick();
+  assert.deepEqual(calls.at(-1), ['setSeasonLook', 'fall-harvest'], 'Off hid a kept look: it comes back');
+  s.sandbox.pinnedLook = () => null;
+  s.sandbox.activeSeason = () => null;
+  s.sandbox.nextSeason = () => null;
+  s.sandbox.FH_SEASONS = [];
+  const before = calls.length;
+  await pick();
+  assert.equal(calls.length, before, 'nothing to keep, nothing thrown');
+});
+
+test('Settings survives theme.js missing: no registry, no setters, no throw', async () => {
+  const s = await mountSettings();
+  assert.match(s.html(), /Seasonal look/);
+  assert.equal(s.el('[data-look-pick]'), null, 'no registry, no tiles');
+  s.sandbox.applyHouseTheme({ season: 'on' });
+});
+
+// ---- What's on the wall ----
+
+const cardsHub = () => HUB({ integrations: [INTEG('weather', { name: 'Weather' }), INTEG('cameras', { name: 'Cameras', enabled: false })] });
+
+test('cards: one switch per card showing its state; a tap sends the opposite and follows the hub', async () => {
+  const s = await mountSettings({ page: 'cards', hub: cardsHub(), routes: {} });
+  s.routes['PATCH /api/integrations/cameras'] = () => {
+    s.state.hub = HUB({ integrations: [INTEG('cameras', { name: 'Cameras' })] });
+    return {};
+  };
+  assert.equal(s.need('[data-integ-toggle="weather"]').getAttribute('aria-checked'), 'true');
+  assert.equal(s.need('[data-integ-toggle="cameras"]').getAttribute('aria-checked'), 'false');
+  await s.tap('[data-integ-toggle="cameras"]');
+  assert.deepEqual(s.sent('PATCH', '/api/integrations/cameras').map((c) => c.body), [{ enabled: true }]);
+  assert.equal(s.need('[data-integ-toggle="cameras"]').getAttribute('aria-checked'), 'true');
+});
+
+test('cards: with a PIN set, turning one off asks for it and turning one on does not', async () => {
+  const guarded = (call) => (call.body.enabled || call.headers['X-Parent-Pin'] ? {} : refuse(403, { pin: 'required' }));
+  const s = await mountSettings({ page: 'cards', hub: cardsHub(), routes: {
+    'GET /api/rewards': WALLET({ pin_set: true }),
+    'PATCH /api/integrations/weather': guarded, 'PATCH /api/integrations/cameras': guarded } });
+  assert.match(s.html(), /Turning a card off asks for the parent PIN/);
+  const asked = pinAsks(s);
+  await s.press('[data-integ-toggle="cameras"]');
+  assert.equal(asked.length, 0, 'on: nothing asked');
+  await s.press('[data-integ-toggle="weather"]');
+  assert.equal(asked.length, 1, 'off: asked once');
+  assert.match(asked[0], /needs a parent/);
+  assert.equal(s.sent('PATCH', '/api/integrations/weather').at(-1).headers['X-Parent-Pin'], '2468');
+});
+
+test('cards: a parent who cancels leaves the card on, with the reason under it', async () => {
+  const s = await mountSettings({ page: 'cards', hub: cardsHub(), routes: {
+    'PATCH /api/integrations/weather': refuse(403, { pin: 'required' }) } });
+  pinAsks(s, null);
+  await s.press('[data-integ-toggle="weather"]');
+  assert.equal(s.need('[data-integ-toggle="weather"]').getAttribute('aria-checked'), 'true');
+  assert.match(s.fail().innerHTML, /needs a parent/);
+});
+
+test('cards: a card the registry adds that Settings does not know still shows', async () => {
+  const s = await mountSettings({ page: 'cards', hub: HUB({ integrations: [INTEG('brand_new', { name: 'Brand <New>' })] }) });
+  assert.match(s.html(), /Brand &lt;New&gt;/);
+  assert.equal(s.need('[data-integ-toggle="brand_new"]').getAttribute('aria-checked'), 'true');
+});
+
+test('cards: a broken card says so on its row, a switched-off one does not', async () => {
+  const s = await mountSettings({ page: 'cards', hub: HUB({ integrations: [
+    INTEG('laundry', { name: 'Laundry', status: 'needs_auth' }),
+    INTEG('google_calendar', { name: 'Google calendars', status: 'error' }),
+    INTEG('weather', { name: 'Weather' }),
+    INTEG('climate', { name: 'House climate', enabled: false, status: 'error' })] }),
+  routes: { 'GET /health/full': { sources: { weather: { ok: false, status: 'stale' } } } } });
+  const html = s.html();
+  assert.match(html, /class="s warn">The sign-in has stopped working</);
+  assert.match(html, /class="s warn">Not working</);
+  assert.match(html, /class="s warn">Has stopped updating</, 'the health report speaks for a card too');
+  assert.equal((html.match(/class="s warn"/g) || []).length, 3);
+  assert.match(s.part('rail').innerHTML, /3 need a look/);
+});
+
+// ---- About and health ----
+
+test('About: a connection that has not answered yet is "Still checking", not fine and not broken', async () => {
+  const s = await mountSettings({ page: 'about', routes: { 'GET /health/full': { db: { ok: true },
+    sources: { weather: { configured: true, enabled: true, ok: false, status: 'waiting' } } } } });
+  assert.match(s.part('rail').innerHTML, /Still checking/);
+  assert.doesNotMatch(s.part('rail').innerHTML, /All connected|need.? a look/);
+  assert.match(s.html(), /Waiting for its first answer/);
+});
+
+test('About: a health report that does not load says so, and Check again asks again', async () => {
+  const s = await mountSettings({ page: 'about' });
+  assert.match(s.html(), /Couldn’t check the connections/);
+  s.routes['GET /health/full'] = { sources: {} };
+  await s.tap('[data-st-reload="health"]');
+  assert.match(s.html(), /Nothing outside the hub is connected/);
+});
+
+// ---- People and the wallet ----
+
+const walletPage = (state, routes = {}) => mountSettings({ page: 'wallet',
+  routes: { 'GET /api/rewards': state, ...routes } });
+const CONTROLS = '[data-rw-pay],[data-rw-step],[data-st-wallet],[data-rw-toggle],[data-st-step],[name="cents_per_chore"],[name="fix_cutoff"]';
+
+test('wallet: a locked page disables the money controls; Unlock checks the PIN and enables them', async () => {
+  let right = false;
+  const s = await walletPage(WALLET({ pin_set: true }), {
+    'POST /api/rewards/pin/check': () => (right ? {} : refuse(403, { pin: 'wrong' })) });
+  assert.ok(s.all(CONTROLS).length >= 8);
+  assert.ok(s.all(CONTROLS).every((c) => c.disabled), 'all locked');
+  pinAsks(s);
+  await s.press('[data-st-unlock]');
+  assert.match(s.html(), /That PIN didn’t match/);
+  assert.ok(s.need('[data-rw-pay="1"]').disabled);
+  right = true;
+  await s.press('[data-st-unlock]');
+  assert.equal(s.sent('POST', '/api/rewards/pin/check').at(-1).headers['X-Parent-Pin'], '2468');
+  assert.ok(!s.need('[data-rw-pay="1"]').disabled);
+  assert.ok(!s.need('[data-rw-step="5"]').disabled);
+  await s.tap('[data-st-relock]');
+  assert.ok(s.need('[data-rw-pay="1"]').disabled);
+});
+
+test('wallet: the page locks itself when the two minutes run out', async () => {
+  const s = await walletPage(WALLET({ pin_set: true }));
+  s.run("parentPinCache = { pin: '2468', until: Date.now() + 60000 };");
+  s.sandbox.stPaint(true);
+  s.sandbox.stTick();
+  assert.ok(!s.need('[data-rw-pay="1"]').disabled);
+  s.run('parentPinCache.until = Date.now() - 1;');
+  s.sandbox.stTick();
+  assert.ok(s.need('[data-rw-pay="1"]').disabled);
+});
+
+test('wallet: on, shows the amounts and each wallet, one who left the wall included', async () => {
+  const s = await walletPage(WALLET());
+  const html = s.html();
+  assert.match(html, /name="cents_per_chore" value="30"/);
+  assert.match(html, /name="fix_cutoff" value="09:00"/);
+  assert.match(html, /At 100 days in a row, pay \$100/);
+  assert.match(html, /\$18\.50/);
+  assert.match(html, /Not on the wall[\s\S]*Milo[\s\S]*(90¢|\$0\.90)/);
+  assert.match(html, /Ava’s history[\s\S]*paid out \$5\.00/);
+});
+
+test('wallet: before the first turn-on it says what happens, and offers no payout', async () => {
+  const s = await walletPage(WALLET({ launch: null, active: false }));
+  assert.match(s.html(), /everyone keeps the streak they have now/);
+  assert.equal(s.el('[data-rw-pay]'), null);
+  assert.equal(s.need('[data-st-wallet]').getAttribute('aria-checked'), 'false');
+});
+
+test('wallet: a lost PIN key says how to fix it and offers no money controls', async () => {
+  const s = await walletPage(WALLET({ pin_set: true, pin_key_missing: true }));
+  assert.match(s.html(), /can’t be checked on this hub/);
+  assert.equal(s.el(CONTROLS), null);
+});
+
+test('wallet: a load that fails says so, offers Try again, and drops the stale copy', async () => {
+  const s = await walletPage(WALLET());
+  s.routes['GET /api/rewards'] = refuse(500, 'hub broke');
+  await s.sandbox.stLoadRewards();
+  assert.match(s.html(), /Couldn’t load the chore wallet\. hub broke/);
+  assert.equal(s.el(CONTROLS), null);
+  s.routes['GET /api/rewards'] = WALLET();
+  await s.tap('[data-st-reload="rewards"]');
+  s.need('[data-rw-pay="1"]');
+});
+
+test('wallet: turning it on the first time switches the feature on and starts the wallets', async () => {
+  const s = await walletPage(WALLET({ feature_on: false, launch: null, active: false }), {
+    'PATCH /api/integrations/rewards': {}, 'POST /api/rewards/enable': {} });
+  await s.press('[data-st-wallet]');
+  assert.deepEqual(s.calls.filter((c) => c.method !== 'GET').map((c) => `${c.method} ${c.url}`),
+    ['PATCH /api/integrations/rewards', 'POST /api/rewards/enable']);
+});
+
+test('wallet: Paid sends the amount on the page, and a double tap pays once', async () => {
+  let release;
+  const s = await walletPage(WALLET(), {
+    'POST /api/rewards/payout/1?expect=1850': () => new Promise((r) => { release = r; }) });
+  const btn = s.need('[data-rw-pay="1"]');
+  const first = s.sandbox.stClick(btn);
+  s.sandbox.stClick(btn);
+  await flush();
+  assert.equal(s.sent('POST', '/api/rewards/payout/1?expect=1850').length, 1);
+  assert.equal(btn.disabled, true);
+  release({ paid: { cents: 1850 } });
+  await first;
+  assert.match(s.toast(), /Paid \$18\.50/);
+});
+
+test('wallet: a refused payout says why and the Paid button works again', async () => {
+  const s = await walletPage(WALLET(), {
+    'POST /api/rewards/payout/1?expect=1850': refuse(500, 'The hub could not write.') });
+  await s.press('[data-rw-pay="1"]');
+  assert.match(s.fail().innerHTML, /The hub could not write\./);
+  assert.ok(!s.need('[data-rw-pay="1"]').disabled, 'the button is put back');
+});
+
+test('wallet: a payout refused because the amount changed says so in words, not a web address', async () => {
+  const s = await walletPage(WALLET(), {
+    'POST /api/rewards/payout/1?expect=1850': refuse(409, { balance_changed: true, balance_cents: 1880 }) });
+  await s.press('[data-rw-pay="1"]');
+  assert.doesNotMatch(s.fail().innerHTML, /\/api\/|HTTP/);
+});
+
+test('wallet: taps on + settle into one save, and the page shows the new amount at once', async () => {
+  const s = await walletPage(WALLET(), { 'PUT /api/rewards/settings': {} });
+  await s.press('[data-rw-step="5"]');
+  await s.press('[data-rw-step="5"]');
+  assert.match(s.html(), /name="cents_per_chore" value="40"/);
+  assert.equal(s.sent('PUT', '/api/rewards/settings').length, 0, 'still settling');
+  s.runTimers((t) => t.ms === 700);
+  await settleReload();
+  const sent = s.sent('PUT', '/api/rewards/settings');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].body.cents_per_chore, 40);
+});
+
+test('wallet: a refused rule shows what is really saved, and Try again sends the change', async () => {
+  let ok = false;
+  const s = await walletPage(WALLET(), {
+    'PUT /api/rewards/settings': () => (ok ? {} : refuse(422, 'Not allowed.')) });
+  await s.press('[data-rw-toggle="shields_on"]');
+  assert.equal(s.need('[data-rw-toggle="shields_on"]').getAttribute('aria-checked'), 'true', 'put back');
+  assert.match(s.fail().innerHTML, /Not allowed\./);
+  ok = true;
+  await s.tap('[data-st-retry]');
+  assert.deepEqual(s.sent('PUT', '/api/rewards/settings').map((c) => c.body.shields_on), [false, false]);
+});
+
+test('wallet: a typed amount out of range is refused on the spot and the real one put back', async () => {
+  const s = await walletPage(WALLET(), { 'PUT /api/rewards/settings': {} });
+  const field = s.need('[name="cents_per_chore"]');
+  field.value = '900';
+  s.sandbox.stChange(field);
+  assert.match(s.fail().innerHTML, /from 0 to 500/);
+  assert.notEqual(s.need('[name="cents_per_chore"]'), field, 'redrawn');
+  assert.equal(s.sent('PUT', '/api/rewards/settings').length, 0);
+});
+
+test('wallet: a bonus step is typed in dollars, sent in cents and kept in order', async () => {
+  const s = await walletPage(WALLET(), { 'PUT /api/rewards/settings': {} });
+  await s.tap('[data-st-step="ms:new"]');
+  s.need('[name="st_days"]').value = '25';
+  s.need('[name="st_amt"]').value = '7.50';
+  await s.press('[data-st-step-save="ms:new"]');
+  assert.deepEqual(s.sent('PUT', '/api/rewards/settings')[0].body.milestones, [[25, 750], [100, 10000]]);
+});
+
+test('wallet: a bonus step that clashes says why, keeps what was typed and sends nothing', async () => {
+  const s = await walletPage(WALLET(), { 'PUT /api/rewards/settings': {} });
+  await s.tap('[data-st-step="ms:new"]');
+  const days = s.need('[name="st_days"]');
+  days.value = '100';
+  await s.press('[data-st-step-save="ms:new"]');
+  assert.match(s.fail().innerHTML, /already one at 100 days/);
+  assert.equal(s.need('[name="st_days"]'), days);
+  assert.equal(s.sent('PUT', '/api/rewards/settings').length, 0);
+});
+
+test('wallet: only the newest cost question is painted', async () => {
+  const s = await walletPage(WALLET());
+  const answers = [];
+  s.routes['POST /api/rewards/projection'] = () => new Promise((r) => answers.push(r));
+  const money = (n) => ({ children: [], total: { perfect: { week: n, month: n, year: n }, usual: { week: n, month: n, year: n } } });
+  const older = s.sandbox.stLoadCost();
+  const newer = s.sandbox.stLoadCost();
+  await flush();
+  answers[1](money(2200));
+  await newer;
+  answers[0](money(9900));
+  await older;
+  assert.match(s.html(), /About \$22 a month/);
+  assert.doesNotMatch(s.html(), /\$99/);
+});
+
+const peopleRoutes = (state) => ({ 'GET /api/rewards': state,
+  'GET /api/admin/state': { people: [{ id: 1, name: 'Ava', color: '#4a8', active: 1 }, { id: 2, name: 'Milo', color: '#a84', active: 1 }],
+    chores: [], away_periods: [] } });
+
+async function openPerson(state, routes = {}) {
+  const s = await mountSettings({ page: 'people', routes: { ...peopleRoutes(state), ...routes } });
+  await s.tap('[data-st-person="1"]');
+  return s;
+}
+
+test('people: earns money goes through the parent PIN path, and streak only keeps what was earned', async () => {
+  const s = await openPerson(WALLET(), { 'PUT /api/rewards/people/1/earns': {} });
+  await s.press('[data-rw-earns="1"]');
+  assert.deepEqual(s.sent('PUT', '/api/rewards/people/1/earns')[0].body, { earns: false });
+  assert.match(s.toast(), /streak only from now on\. Money already earned stays until Paid\./);
+});
+
+test('people: earns money says so when today could not be re-priced', async () => {
+  const s = await openPerson(WALLET(), { 'PUT /api/rewards/people/1/earns': { repriced: false } });
+  await s.press('[data-rw-earns="1"]');
+  assert.equal(s.toast(), 'Saved, but today’s prices could not be updated yet. Check again in a minute.');
+});
+
+test('wallet: streak only with money left keeps Paid; a negative wallet cannot be paid', async () => {
+  const st = WALLET();
+  st.people[0] = { ...st.people[0], earns: false, balance_cents: 90 };
+  st.people[1] = { ...st.people[1], active: true, earns: false, balance_cents: -30 };
+  const s = await walletPage(st);
+  assert.match(s.html(), /Streak only now\. The \$0\.90 earned before stays until you tap Paid\.|Streak only now\. The 90¢ earned before stays until you tap Paid\./);
+  assert.match(s.html(), /The wallet still shows -\$0\.30 from before\./);
+  assert.ok(!s.need('[data-rw-pay="1"]').disabled);
+  assert.ok(s.need('[data-rw-pay="2"]').disabled);
+});
+
+// ---- the parent PIN ----
+
+test('PIN: Set a PIN needs it typed twice the same; a mismatch sends nothing', async () => {
+  const s = await mountSettings({ page: 'pin', routes: { 'GET /api/rewards': WALLET(), 'POST /api/rewards/pin': {} } });
+  assert.equal(s.el('[data-rw-clearpin]'), null);
+  const answers = ['2468', '2469'];
+  s.sandbox.askParentPin = async () => answers.shift();
+  await s.press('[data-rw-setpin]');
+  assert.equal(s.sent('POST', '/api/rewards/pin').length, 0);
+  assert.match(s.fail().innerHTML, /didn’t match/);
+  answers.push('2468', '2468');
+  await s.press('[data-rw-setpin]');
+  assert.deepEqual(s.sent('POST', '/api/rewards/pin')[0].body, { pin: '2468' });
+});
+
+test('PIN: a change asks the old one first and a wrong one says so', async () => {
+  const s = await mountSettings({ page: 'pin', routes: {
+    'GET /api/rewards': WALLET({ pin_set: true }), 'POST /api/rewards/pin': refuse(403, { pin: 'wrong' }) } });
+  const answers = ['1111', '2468', '2468'];
+  s.sandbox.askParentPin = async () => answers.shift();
+  await s.press('[data-rw-setpin]');
+  assert.deepEqual(s.sent('POST', '/api/rewards/pin')[0].body, { pin: '2468', current: '1111' });
+  assert.match(s.fail().innerHTML, /The old PIN didn’t match\. Nothing was changed\./);
+});
+
+test('PIN: Remove deletes it', async () => {
+  const s = await mountSettings({ page: 'pin', routes: {
+    'GET /api/rewards': WALLET({ pin_set: true }), 'DELETE /api/rewards/pin': {} } });
+  s.routes['DELETE /api/rewards/pin'] = () => { s.routes['GET /api/rewards'] = WALLET(); return {}; };
+  await s.press('[data-rw-clearpin]');
+  assert.equal(s.sent('DELETE', '/api/rewards/pin').length, 1);
+  assert.match(s.html(), /No PIN is set/);
+});
+
+test('PIN: Try again after a failed Remove shows the PIN as gone once it works', async () => {
+  const s = await mountSettings({ page: 'pin', routes: {
+    'GET /api/rewards': WALLET({ pin_set: true }), 'DELETE /api/rewards/pin': refuse(500, 'Busy.') } });
+  await s.press('[data-rw-clearpin]');
+  s.routes['DELETE /api/rewards/pin'] = () => { s.routes['GET /api/rewards'] = WALLET(); return {}; };
+  await s.tap('[data-st-retry]');
+  assert.match(s.html(), /No PIN is set/, 'the page follows the hub after the retry');
+});
+
+// ---- backups ----
+
+const backupsPage = (state = BACKUPS(), routes = {}) => mountSettings({ page: 'backups',
+  routes: { 'GET /api/backups': state, ...routes } });
+
+for (const [sel, url, done] of [['[data-bk-run]', '/api/backups/run', 'Backed up'],
+  ['[data-bk-test]', '/api/backups/restore-test', 'The restore test passed']]) {
+  test(`backups: ${url} runs once on a double tap, then says how it went`, async () => {
+    let release;
+    const s = await backupsPage(BACKUPS(), { [`POST ${url}`]: () => new Promise((r) => { release = r; }) });
+    const btn = s.need(sel);
+    const first = s.sandbox.stClick(btn);
+    s.sandbox.stClick(btn);
+    await flush();
+    assert.equal(s.sent('POST', url).length, 1);
+    assert.equal(btn.disabled, true);
+    release({ result: { ok: true } });
+    await first;
+    assert.match(s.status(), new RegExp(done));
+    assert.ok(!s.need(sel).disabled, 'usable again');
+  });
+
+  test(`backups: ${url} failing or refused says why and leaves the button usable`, async () => {
+    const s = await backupsPage(BACKUPS(), { [`POST ${url}`]: { result: { ok: false, error: 'Too small.' } } });
+    await s.press(sel);
+    assert.match(s.fail().innerHTML, /failed\. Too small\./);
+    assert.doesNotMatch(s.status(), new RegExp(done));
+    s.routes[`POST ${url}`] = refuse(409, 'A backup is already running.');
+    await s.press(sel);
+    assert.match(s.fail().innerHTML, /A backup is already running\./);
+    assert.ok(!s.need(sel).disabled);
+  });
+}
+
+test('backups: a mismatched password says so and sends nothing', async () => {
+  const s = await backupsPage(BACKUPS(), { 'POST /api/backups/password': {} });
+  s.need('[name="bk_pw"]').value = 'family hub 2026';
+  s.need('[name="bk_pw2"]').value = 'family hub 2027';
+  await s.press('[data-bk-savepw]');
+  assert.match(s.fail().innerHTML, /didn’t match/);
+  assert.equal(s.sent('POST', '/api/backups/password').length, 0);
+  assert.equal(s.need('[name="bk_pw"]').value, 'family hub 2026', 'typed text stays');
+});
+
+async function typedPassword(routes) {
+  const s = await backupsPage(BACKUPS(), routes);
+  s.need('[name="bk_pw"]').value = 'family hub 2026';
+  s.need('[name="bk_pw2"]').value = 'family hub 2026';
+  return s;
+}
+
+test('backups: a good password goes through the parent-PIN path and paints the set state from the reply', async () => {
+  const s = await typedPassword({ 'POST /api/backups/password': BACKUPS({ password_set: true }) });
+  const loads = s.sent('GET', '/api/backups').length;
+  await s.press('[data-bk-savepw]');
+  assert.deepEqual(s.sent('POST', '/api/backups/password')[0].body, { password: 'family hub 2026' });
+  assert.match(s.html(), /Password set/);
+  assert.equal(s.el('[name="bk_pw"]'), null, 'the form folds away');
+  assert.match(s.status(), /Write it down/);
+  assert.equal(s.sent('GET', '/api/backups').length, loads, 'the reply already is the new state');
+});
+
+test('backups: a refused password says why and can be sent again', async () => {
+  const s = await typedPassword({ 'POST /api/backups/password': refuse(422, 'The backup password must be 8 to 1024 characters.') });
+  await s.press('[data-bk-savepw]');
+  assert.match(s.fail().innerHTML, /must be 8 to 1024/);
+  await s.press('[data-bk-savepw]');
+  assert.equal(s.sent('POST', '/api/backups/password').length, 2);
+});
+
+test('backups: Change opens the password form, Cancel folds it, nothing is sent', async () => {
+  const s = await backupsPage(BACKUPS({ password_set: true }));
+  assert.equal(s.el('[name="bk_pw"]'), null);
+  await s.tap('[data-bk-pwform="1"]');
+  s.need('[name="bk_pw"]');
+  await s.tap('[data-bk-pwform="0"]');
+  assert.equal(s.el('[name="bk_pw"]'), null);
+  assert.equal(s.calls.filter((c) => c.method !== 'GET' && c.url.startsWith('/api/backups')).length, 0);
+});
+
+test('backups: Use this folder goes through the parent-PIN path; a refusal says why', async () => {
+  const s = await backupsPage(BACKUPS({ enabled: false, why_off: 'marker_missing' }), { 'POST /api/backups/adopt': {} });
+  await s.press('[data-bk-adopt]');
+  assert.equal(s.sent('POST', '/api/backups/adopt').length, 1);
+  assert.match(s.status(), /this folder/);
+  s.routes['POST /api/backups/adopt'] = refuse(409, 'No backup folder is set up.');
+  await s.press('[data-bk-adopt]');
+  assert.match(s.fail().innerHTML, /No backup folder is set up\./);
+});
+
+test('backups: a load that fails says so, and an older reply never paints over a newer one', async () => {
+  const s = await backupsPage(refuse(500, 'hub down'));
+  assert.match(s.html(), /Couldn’t load the backup status\. hub down/);
+  const replies = [];
+  s.routes['GET /api/backups'] = () => new Promise((r) => replies.push(r));
+  const a = s.sandbox.stLoadBackups();
+  const b = s.sandbox.stLoadBackups();
+  await flush();
+  replies[1](BACKUPS({ dir: 'NEWER' }));
+  await b;
+  replies[0](BACKUPS({ dir: 'OLDER' }));
+  await a;
+  assert.match(s.html(), /NEWER/);
+  assert.doesNotMatch(s.html(), /OLDER/);
+});
+
+// ---- dimming ----
+
+const DIM_HUB = (hours = {}, away = null, integrations = []) =>
+  HUB({ integrations, dim: { hours: { on: true, start: '22:00', end: '06:00', ...hours }, away } });
+
+test('dimming: the switch, both times, and the away line only with Home Assistant', async () => {
+  const s = await mountSettings({ page: 'dim', hub: DIM_HUB() });
+  assert.equal(s.need('[data-st-dim]').getAttribute('aria-checked'), 'true');
+  assert.ok(!s.need('[name="dim_start"]').disabled && !s.need('[name="dim_end"]').disabled);
+  assert.match(s.html(), /Every screen in the house dims from 10pm to 6am/);
+  assert.match(s.html(), /Needs Home Assistant/);
+  const off = await mountSettings({ page: 'dim', hub: DIM_HUB({ on: false },
+    { enabled: true, state: 'unreadable' }, [INTEG('away_dim')]) });
+  assert.equal(off.need('[data-st-dim]').getAttribute('aria-checked'), 'false');
+  assert.ok(off.need('[name="dim_start"]').disabled, 'times are kept but locked while off');
+  assert.match(off.html(), /No screen dims for the time of day/);
+  off.need('[data-integ-toggle="away_dim"]');
+  assert.match(off.html(), /couldn&#39;t be read|couldn’t be read/);
+});
+
+test('dimming: Off and a new time each save the household setting', async () => {
+  const s = await mountSettings({ page: 'dim', hub: DIM_HUB(), routes: { 'PUT /api/dim-hours': {} } });
+  await s.press('[data-st-dim]');
+  for (const [name, value] of [['dim_start', '21:00'], ['dim_end', '07:30']]) {
+    const field = s.need(`[name="${name}"]`);
+    field.value = value;
+    await s.sandbox.stChange(field);
+  }
+  assert.deepEqual(s.sent('PUT', '/api/dim-hours').map((c) => c.body),
+    [{ on: false }, { start: '21:00' }, { end: '07:30' }]);
+});
+
+test('dimming: an accepted time lets go of the picker so the page shows it', async () => {
+  const s = await mountSettings({ page: 'dim', hub: DIM_HUB() });
+  s.routes['PUT /api/dim-hours'] = () => { s.state.hub = DIM_HUB({ start: '21:00' }); return {}; };
+  const field = s.need('[name="dim_start"]');
+  field.blur = () => { s.document.activeElement = null; };
+  field.value = '21:00';
+  s.document.activeElement = field;
+  await s.sandbox.stChange(field);
+  assert.match(s.html(), /from 9pm to 6am/);
+});
+
+test('dimming: a refused time says why and the picker is put back', async () => {
+  const s = await mountSettings({ page: 'dim', hub: DIM_HUB(), routes: {
+    'PUT /api/dim-hours': refuse(422, "The start and end times can't be the same.") } });
+  const field = s.need('[name="dim_start"]');
+  field.value = '06:00';
+  await s.sandbox.stChange(field);
+  assert.match(s.fail().innerHTML, /can&#39;t be the same|can't be the same/);
+  assert.notEqual(s.need('[name="dim_start"]'), field, 'redrawn, so it shows the stored time again');
+});
+
+// ---- calendars, lists and iCloud ----
+
+const ICLOUD = (over = {}) => INTEG('icloud_caldav', { account: 'bot@example.com', readonly: true, status: null, ...over });
+const calHub = (integrations = [ICLOUD()], source = 'local') => HUB({ integrations, todo_source: source });
+const COLLS = '/api/integrations/icloud_caldav/collections';
+const coll = (enabled = true) => ({ collections: [{ id: 'caldav:ab12', name: 'Family', color: null, comp_type: 'VEVENT', enabled }] });
+const calPage = (hub = calHub(), routes = {}) => mountSettings({ page: 'cal', hub, routes });
+
+async function signIn(user, pw, routes) {
+  const s = await calPage(calHub([]), routes);
+  s.need('#caldav-user-input').value = user;
+  s.need('#caldav-pw-input').value = pw;
+  return s;
+}
+
+test('iCloud: empty fields show a form error, keep the Apple ID and never call the hub', async () => {
+  const s = await signIn('me@example.com', '');
+  const before = s.calls.length;
+  await s.press('[data-caldav-connect]');
+  assert.match(s.html(), /Type both the Apple ID and the app-specific password/);
+  assert.equal(s.need('#caldav-user-input').value, 'me@example.com');
+  assert.equal(s.calls.length, before);
+});
+
+test('iCloud: a good sign-in blanks the password, shows the account and tests at once', async () => {
+  const s = await signIn('bot@example.com', 'app-specific-pw', {
+    'POST /api/integrations/icloud_caldav/test': { ok: true, events: 5, reminders: 1 } });
+  const typed = s.need('#caldav-pw-input');
+  s.routes['POST /api/integrations/icloud_caldav/credentials'] = () => { s.state.hub = calHub(); return {}; };
+  await s.press('[data-caldav-connect]');
+  await settleReload();
+  assert.equal(typed.value, '');
+  const cred = s.sent('POST', '/api/integrations/icloud_caldav/credentials');
+  assert.deepEqual(cred[0].body, { user: 'bot@example.com', app_password: 'app-specific-pw' });
+  assert.ok(!s.calls.some((c) => c !== cred[0] && JSON.stringify(c).includes('app-specific-pw')));
+  assert.match(s.html(), /bot@example\.com/);
+  assert.match(s.html(), /Connected - 5 events, 1 reminder\./);
+  assert.equal(s.run('caldavUi.user'), '', 'nothing kept to prefill a later form');
+});
+
+test('iCloud: a failed sign-in says why, keeps the Apple ID and never the password', async () => {
+  const s = await signIn('bot@example.com', 'wrong-pw', {
+    'POST /api/integrations/icloud_caldav/credentials': refuse(401, 'Sign-in rejected.') });
+  await s.press('[data-caldav-connect]');
+  assert.match(s.html(), /Sign-in rejected\./);
+  assert.equal(s.need('#caldav-user-input').value, 'bot@example.com');
+  assert.equal(s.need('#caldav-pw-input').value, '');
+  assert.ok(!s.need('[data-caldav-connect]').disabled, 'not stuck on Connecting');
+  assert.doesNotMatch(s.html(), /wrong-pw/);
+  assert.doesNotMatch(s.run('JSON.stringify(caldavUi)'), /wrong-pw/);
+});
+
+test('iCloud: the Apple ID is kept as it is typed, and dropped on a fresh open', async () => {
+  const s = await calPage(calHub([]));
+  const field = s.need('#caldav-user-input');
+  field.value = 'me@example.com';
+  s.fire('input', { target: { id: 'caldav-user-input' } });
+  assert.equal(s.run('caldavUi.user'), 'me@example.com');
+  s.run("caldavUi.formError = 'stale';");
+  s.sandbox.openOverlay('settings');
+  assert.equal(s.run('caldavUi.user'), '');
+  assert.equal(s.run('caldavUi.formError'), '');
+});
+
+test('iCloud: Test shows it is testing, then the result, and refreshes the calendars', async () => {
+  let release;
+  const s = await calPage(calHub(), { 'GET /api/integrations/icloud_caldav/collections': coll(),
+    'POST /api/integrations/icloud_caldav/test': () => new Promise((r) => { release = r; }) });
+  const loads = s.sent('GET', COLLS).length;
+  const done = s.sandbox.stClick(s.need('[data-caldav-test]'));
+  assert.ok(s.need('[data-caldav-test]').disabled);
+  assert.match(s.html(), /Testing…/);
+  await flush();
+  release({ needs_auth: true });
+  await done;
+  await settleReload();
+  assert.match(s.html(), /Sign-in rejected/);
+  assert.equal(s.sent('GET', COLLS).length, loads + 1);
+});
+
+test('iCloud: a test that cannot reach the hub shows why', async () => {
+  const s = await calPage();
+  await s.press('[data-caldav-test]');
+  assert.match(s.html(), /class="st-note warn">offline in test</);
+});
+
+test('iCloud: Sign out deletes the credentials, clears the old results and goes back to the form', async () => {
+  const s = await calPage(calHub(), { 'GET /api/integrations/icloud_caldav/collections': coll() });
+  s.run('caldavUi.testResult = { ok: true, events: 1, reminders: 0 }; caldavUi.collectionsError = true;');
+  s.routes['DELETE /api/integrations/icloud_caldav/credentials'] = () => { s.state.hub = calHub([]); return {}; };
+  await s.press('[data-caldav-disconnect]');
+  assert.equal(s.sent('DELETE', '/api/integrations/icloud_caldav/credentials').length, 1);
+  assert.equal(s.run('caldavUi.testResult'), null);
+  assert.equal(s.run('caldavUi.collections.length'), 0);
+  assert.equal(s.run('caldavUi.collectionsError'), false);
+  s.need('[data-caldav-connect]');
+});
+
+test('iCloud: a failed Sign out says so and keeps the account', async () => {
+  const s = await calPage();
+  await s.press('[data-caldav-disconnect]');
+  assert.match(s.fail().innerHTML, /offline in test/);
+  s.need('[data-caldav-disconnect]');
+});
+
+test('iCloud: the check-off switch sends the new readonly value and follows the hub; a failure says so', async () => {
+  const s = await calPage();
+  await s.press('[data-caldav-readonly]');
+  assert.ok(s.fail());
+  assert.equal(s.need('[data-caldav-readonly]').getAttribute('aria-checked'), 'false');
+  s.routes['PATCH /api/integrations/icloud_caldav'] = () => { s.state.hub = calHub([ICLOUD({ readonly: false })]); return {}; };
+  await s.press('[data-caldav-readonly]');
+  assert.deepEqual(s.sent('PATCH', '/api/integrations/icloud_caldav').at(-1).body, { readonly: false });
+  assert.equal(s.need('[data-caldav-readonly]').getAttribute('aria-checked'), 'true');
+});
+
+test('iCloud calendars: asked for on every open; none asked for when signed out', async () => {
+  const s = await calPage(calHub(), { [`GET ${COLLS}`]: coll() });
+  assert.equal(s.sent('GET', COLLS).length, 1);
+  s.need('[data-caldav-collection-toggle="caldav:ab12"]');
+  const out = await calPage(calHub([]));
+  assert.equal(out.sent('GET', COLLS).length, 0);
+});
+
+test('iCloud calendars: a failed refresh keeps the last list and flags it; a good one clears the flag', async () => {
+  const s = await calPage(calHub(), { [`GET ${COLLS}`]: coll() });
+  s.routes[`GET ${COLLS}`] = refuse(500, 'boom');
+  s.sandbox.console = { ...console, warn: () => {} };
+  await s.sandbox.fetchCaldavCollections();
+  s.need('[data-caldav-collection-toggle="caldav:ab12"]');
+  assert.match(s.html(), /may be out of date/);
+  s.routes[`GET ${COLLS}`] = { collections: [] };
+  await s.sandbox.fetchCaldavCollections();
+  assert.match(s.html(), /No calendars found yet/);
+});
+
+test('iCloud calendars: a switch sends the opposite with the id encoded, then refetches', async () => {
+  const url = `${COLLS}/caldav%3Aab12`;
+  let on = true;
+  const s = await calPage(calHub(), { [`GET ${COLLS}`]: () => coll(on) });
+  s.routes[`PATCH ${url}`] = () => { on = false; return {}; };
+  await s.press('[data-caldav-collection-toggle="caldav:ab12"]');
+  assert.deepEqual(s.sent('PATCH', url)[0].body, { enabled: false });
+  assert.equal(s.need('[data-caldav-collection-toggle="caldav:ab12"]').getAttribute('aria-checked'), 'false');
+});
+
+test('iCloud calendars: a failed switch says so and stays; an unknown id does nothing', async () => {
+  const s = await calPage(calHub(), { [`GET ${COLLS}`]: coll() });
+  await s.press('[data-caldav-collection-toggle="caldav:ab12"]');
+  assert.match(s.fail().innerHTML, /offline in test/);
+  assert.equal(s.need('[data-caldav-collection-toggle="caldav:ab12"]').getAttribute('aria-checked'), 'true');
+  const before = s.calls.length;
+  await s.sandbox.toggleCaldavCollection('nope');
+  assert.equal(s.calls.length, before);
+});
+
+test('to-do list: the choice shows only with iCloud, with a view-only hint while it is one-way', async () => {
+  const none = await calPage(calHub([]));
+  assert.equal(none.el('[data-todo-source]'), null);
+  const s = await calPage(calHub([ICLOUD()], 'icloud'));
+  assert.equal(s.need('[data-todo-source="icloud"]').getAttribute('aria-pressed'), 'true');
+  assert.match(s.html(), /To check them off here, turn on the switch under iCloud/);
+});
+
+test('to-do list: a new source is sent, shown, and the open view refetched', async () => {
+  const s = await calPage(calHub([ICLOUD({ readonly: false })]), {
+    'GET /api/reminders': { buckets: { overdue: [], today: [], upcoming: [], no_date: [] }, configured: true, writable: true } });
+  s.routes['PATCH /api/todo-source'] = () => { s.state.hub = calHub([ICLOUD({ readonly: false })], 'icloud'); return {}; };
+  const done = s.sandbox.stClick(s.need('[data-todo-source="icloud"]'));
+  s.run("openView = 'todos';");
+  await done;
+  assert.deepEqual(s.sent('PATCH', '/api/todo-source')[0].body, { source: 'icloud' });
+  assert.equal(s.sent('GET', '/api/reminders').length, 1);
+  assert.equal(s.need('[data-todo-source="icloud"]').getAttribute('aria-pressed'), 'true');
+});
+
+// ---- How it works ----
+
+const helpHub = () => HUB({ integrations: [INTEG('chores'), INTEG('todos'), INTEG('weather'),
+  INTEG('laundry', { enabled: false })], todo_source: 'local', backup: { known: true } });
+
+test('help: lists only the features this wall has on', async () => {
+  const s = await mountSettings({ page: 'help', hub: helpHub() });
+  const html = s.html();
+  for (const id of ['chores', 'trips', 'editing', 'todos', 'weather', 'phone', 'screen', 'backup']) {
+    assert.match(html, new RegExp(`data-help="${id}"`), `${id} topic shows`);
+  }
+  for (const id of ['laundry', 'cameras', 'calendar', 'printer']) {
+    assert.ok(!html.includes(`data-help="${id}"`), `${id} topic hidden`);
+  }
+  assert.match(html, /<details class="help-item"/, 'native tap-to-open rows');
+});
+
+test('help: a repaint keeps an open topic open', async () => {
+  const s = await mountSettings({ page: 'help', hub: helpHub() });
+  const first = s.need('[data-help="trips"]');
+  first.open = true;
+  s.run("hubData = { integrations: [{ id: 'chores', enabled: true }, { id: 'laundry', enabled: true }] };");
+  s.sandbox.stRefresh();
+  const again = s.need('[data-help="trips"]');
+  assert.notEqual(again, first, 'it did repaint');
+  assert.equal(again.open, true);
+  assert.notEqual(s.need('[data-help="chores"]').open, true);
+});
+
+test('help: says Loading before the first poll, and unreachable once a poll fails', async () => {
+  const s = await mountSettings({ page: 'help', hub: null });
+  s.document.body.dataset.conn = '';
+  s.sandbox.stPaint(true);
+  assert.match(s.html(), /Loading what this wall has on\./);
+  for (const id of ['chores', 'trips', 'editing', 'todos']) assert.match(s.html(), new RegExp(`data-help="${id}"`));
+  s.routes['GET /api/hub'] = undefined;
+  await s.sandbox.poll();
+  assert.match(s.html(), /The hub could not be reached/);
+  assert.doesNotMatch(s.html(), /Loading what this wall has on/);
+});
+
+test('help: a failing card says so once the answer is in', async () => {
+  const s = await mountSettings({ page: 'help', hub: HUB({ integrations: [INTEG('laundry', { status: 'needs_auth' })] }) });
+  assert.match(s.html(), /not connecting right now/);
+});
+
+test('help: openHelp opens Settings on How it works', () => {
+  const { sandbox } = newHub();
+  const opened = [];
+  sandbox.openOverlay = (v) => opened.push(v);
+  sandbox.stGo = (p) => opened.push(p);
+  sandbox.openHelp();
+  assert.deepEqual(opened, ['settings', 'help']);
+});
+
+test('a switched-off card stamps its body gate, and switching it on clears it', () => {
+  const { sandbox, document } = newHub();
+  sandbox.renderIntegrations({ integrations: [INTEG('weather'), INTEG('cameras', { enabled: false })] });
+  assert.ok(document.body.classList.contains('integ-off-cameras'));
+  assert.ok(!document.body.classList.contains('integ-off-weather'));
+  sandbox.renderIntegrations({ integrations: [INTEG('cameras')] });
+  assert.ok(!document.body.classList.contains('integ-off-cameras'));
+});
+
+test('wallet: After the biggest bonus shows the saved side; only the other side sends', async () => {
+  const s = await walletPage(WALLET(), { 'PUT /api/rewards/settings': {} });
+  const [keep, over] = ['0', '1'].map((v) => `[data-rw-restart="${v}"]`);
+  assert.equal(s.need(over).getAttribute('aria-pressed'), 'true');
+  assert.equal(s.need(keep).getAttribute('aria-pressed'), 'false');
+  await s.press(over);
+  assert.equal(s.sent('PUT', '/api/rewards/settings').length, 0, 'already lit');
+  await s.press(keep);
+  assert.equal(s.sent('PUT', '/api/rewards/settings')[0].body.restart_on, false);
+});
+
+test('calendars: a list that will not load says so and can be tried again', async () => {
+  const s = await mountSettings({ page: 'cal', routes: { 'GET /api/integrations': undefined } });
+  s.sandbox.stLoadSetup && await s.sandbox.stLoadSetup();
+  assert.match(s.html(), /Couldn’t load the calendar list\./);
+  assert.doesNotMatch(s.html(), /Loading\./);
+  s.routes['GET /api/integrations'] = { not_set_up: [], calendars: [{ name: 'Family', kind: 'google', color: '#123456' }] };
+  await s.press('[data-st-reload="setup"]');
+  assert.match(s.html(), /Family/);
+});
+
+test('backups: a repaint while a job runs keeps both buttons off', () => {
+  const { sandbox } = newHub();
+  const st = { enabled: true, last_ok: { at: '2026-12-01T00:00:00Z' }, keep: {}, password_set: true };
+  const off = (html) => Array.from(html.matchAll(/<button[^>]*data-bk-(run|test)="1"[^>]*>([^<]*)/g), (m) => [m[1], m[2], /\bdisabled\b/.test(m[0])]);
+  const at = Date.parse('2026-12-01T01:00:00Z');
+  assert.deepEqual(off(sandbox.backupsPageHtml(st, '', at, false, '')), [['run', 'Back up now', false], ['test', 'Test now', false]]);
+  assert.deepEqual(off(sandbox.backupsPageHtml(st, '', at, false, 'bk_test')), [['run', 'Back up now', true], ['test', 'Testing…', true]]);
+  assert.deepEqual(off(sandbox.backupsPageHtml(st, '', at, false, 'bk_run')), [['run', 'Backing up…', true], ['test', 'Test now', true]]);
+});
+
+// ---- payouts that go wrong ----
+
+const PAY = '/api/rewards/payout/1?expect=1850';
+
+test('payout: Try again after a failure only looks at the wallet again, and never pays by itself', async () => {
+  const s = await walletPage(WALLET(), { [`POST ${PAY}`]: refuse(500, 'The hub could not write.') });
+  await s.press('[data-rw-pay="1"]');
+  await settleReload();
+  const loads = s.sent('GET', '/api/rewards').length;
+  await s.tap('[data-st-retry]');
+  assert.equal(s.sent('POST', PAY).length, 1, 'still the one payout');
+  assert.equal(s.sent('GET', '/api/rewards').length, loads + 1);
+  assert.equal(s.fail(), null);
+});
+
+test('payout: a changed amount says what the wallet holds now, or that it is already paid', async () => {
+  for (const [cents, words] of [[1880, /holds \$18\.80 now, so nothing was paid/], [0, /already paid/]]) {
+    const s = await walletPage(WALLET(), {
+      [`POST ${PAY}`]: refuse(409, { balance_changed: true, balance_cents: cents }) });
+    await s.press('[data-rw-pay="1"]');
+    assert.match(s.fail().innerHTML, words, `${cents} cents`);
+  }
+});
+
+// ---- every write the hub may guard with the parent PIN ----
+
+const PIN_WRITES = [
+  { name: 'payout', method: 'POST', url: PAY,
+    open: (r) => walletPage(WALLET(), r), act: (s) => s.press('[data-rw-pay="1"]') },
+  { name: 'earns money', method: 'PUT', url: '/api/rewards/people/1/earns',
+    open: (r) => openPerson(WALLET(), r), act: (s) => s.press('[data-rw-earns="1"]') },
+  { name: 'backup password', method: 'POST', url: '/api/backups/password',
+    open: (r) => typedPassword(r), act: (s) => s.press('[data-bk-savepw]') },
+  { name: 'use this backup folder', method: 'POST', url: '/api/backups/adopt',
+    open: (r) => backupsPage(BACKUPS({ enabled: false, why_off: 'marker_missing' }), r),
+    act: (s) => s.press('[data-bk-adopt]') },
+  { name: 'iCloud sign out', method: 'DELETE', url: '/api/integrations/icloud_caldav/credentials',
+    open: (r) => calPage(calHub(), r), act: (s) => s.press('[data-caldav-disconnect]') },
+  // the hub asks when a sign-in would replace the account it already holds
+  { name: 'replacing the iCloud account', method: 'POST', url: '/api/integrations/icloud_caldav/credentials',
+    open: (r) => signIn('bot@example.com', 'app-specific-pw', r), act: (s) => s.press('[data-caldav-connect]') },
+  { name: 'deleting a person', method: 'DELETE', url: '/api/admin/people/1',
+    open: (r) => openPerson(WALLET(), r),
+    act: async (s) => { await s.tap('[data-pdel="1"]'); await s.sandbox.confirmDelete(); } },
+  { name: 'turning a card off', method: 'PATCH', url: '/api/integrations/weather',
+    open: (r) => mountSettings({ page: 'cards', hub: cardsHub(), routes: r }),
+    act: (s) => s.press('[data-integ-toggle="weather"]') },
+];
+
+for (const w of PIN_WRITES) {
+  test(`parent PIN: ${w.name} asks once, sends the PIN, and saves`, async () => {
+    const s = await w.open({ [`${w.method} ${w.url}`]: (call) => (call.headers['X-Parent-Pin']
+      ? {} : refuse(403, { pin: 'required' })) });
+    const asked = pinAsks(s);
+    await w.act(s);
+    await settleReload();
+    const sent = s.sent(w.method, w.url);
+    assert.equal(asked.length, 1);
+    assert.deepEqual(sent.map((c) => c.headers['X-Parent-Pin']), [undefined, '2468']);
+    assert.deepEqual(sent[1].body, sent[0].body, 'the same change the second time');
+    assert.equal(s.fail(), null);
+    assert.doesNotMatch(s.toast(), /needs a parent|Couldn’t|HTTP/);
+  });
+}
+
+// ---- people, changed from Settings ----
+
+const PERSON = (id, name, active = 1) => ({ id, name, color: '#4a8', active });
+
+async function peoplePage() {
+  const roster = { people: [PERSON(1, 'Ava'), PERSON(2, 'Milo')], chores: [], away_periods: [] };
+  const s = await mountSettings({ page: 'people', routes: {
+    'GET /api/rewards': WALLET(), 'GET /api/admin/state': () => ({ ...roster, people: [...roster.people] }) } });
+  await s.tap('[data-st-person="1"]');
+  return { s, roster };
+}
+
+test('people: the On the wall switch sends the change and the row follows', async () => {
+  const { s, roster } = await peoplePage();
+  s.routes['PATCH /api/admin/people/1'] = () => { roster.people[0] = PERSON(1, 'Ava', 0); return {}; };
+  assert.doesNotMatch(s.html(), /Not on the wall/);
+  await s.tap('[data-ptoggle="1"]');
+  assert.deepEqual(s.sent('PATCH', '/api/admin/people/1')[0].body, { active: 0 });
+  assert.match(s.html(), /Not on the wall/);
+  assert.equal(s.need('[data-ptoggle="1"]').getAttribute('aria-checked'), 'false');
+});
+
+test('people: Delete removes the row from the Settings page', async () => {
+  const { s, roster } = await peoplePage();
+  s.routes['DELETE /api/admin/people/1'] = () => { roster.people.shift(); return {}; };
+  await s.tap('[data-pdel="1"]');
+  assert.equal(s.sent('DELETE', '/api/admin/people/1').length, 0, 'only after the confirm');
+  await s.sandbox.confirmDelete();
+  await settleReload();
+  assert.equal(s.el('[data-st-person="1"]'), null);
+  s.need('[data-st-person="2"]');
+});
+
+test('people: a reload that fails keeps the list and says it may be out of date', async () => {
+  const { s } = await peoplePage();
+  assert.doesNotMatch(s.html(), /may be out of date/);
+  s.routes['GET /api/admin/state'] = refuse(500, 'busy');
+  await s.sandbox.ensurePeopleThenRerender();
+  assert.match(s.html(), /This list may be out of date/);
+  s.need('[data-st-person="2"]');
+  s.need('[data-st-people]');
+});
+
+// ---- wallet rules ----
+
+const RULES = '/api/rewards/settings';
+
+async function rulesPage(settings = {}) {
+  const state = WALLET();
+  Object.assign(state.settings, settings);
+  const s = await walletPage(() => ({ ...state, settings: { ...state.settings } }), {
+    [`PUT ${RULES}`]: (call) => { Object.assign(state.settings, call.body); return {}; } });
+  return { s, state };
+}
+const bodies = (s) => s.sent('PUT', RULES).map((c) => c.body);
+const settleSave = async (s) => { s.runTimers((t) => t.ms === 700); await settleReload(); };
+
+test('wallet rules: a pay step is sent in cents as typed, and only that list goes', async () => {
+  const { s } = await rulesPage({ levels_on: true, levels: [[10, 35], [25, 50]] });
+  await s.tap('[data-st-step="lv:new"]');
+  s.need('[name="st_days"]').value = '40';
+  s.need('[name="st_amt"]').value = '60';
+  await s.press('[data-st-step-save="lv:new"]');
+  assert.deepEqual(bodies(s), [{ levels: [[10, 35], [25, 50], [40, 60]] }]);
+});
+
+test('wallet rules: Remove drops only that step', async () => {
+  const { s } = await rulesPage({ levels_on: true, levels: [[10, 35], [25, 50], [40, 60]] });
+  await s.tap('[data-st-step="lv:25"]');
+  await s.press('[data-st-step-del="lv:25"]');
+  assert.deepEqual(bodies(s), [{ levels: [[10, 35], [40, 60]] }]);
+});
+
+test('wallet rules: the cutoff time and a typed amount each send only themselves', async () => {
+  const { s } = await rulesPage();
+  const time = s.need('[name="fix_cutoff"]');
+  time.value = '08:30';
+  s.sandbox.stChange(time);
+  await settleSave(s);
+  const cents = s.need('[name="cents_per_chore"]');
+  cents.value = '45';
+  await s.sandbox.stChange(cents);
+  assert.deepEqual(bodies(s), [{ fix_cutoff: '08:30' }, { cents_per_chore: 45 }]);
+});
+
+test('wallet rules: a second + while the first is still saving ends on the newest amount', async () => {
+  const { s, state } = await rulesPage();
+  let release;
+  const save = s.routes[`PUT ${RULES}`];
+  s.routes[`PUT ${RULES}`] = (call) => new Promise((r) => { release = () => r(save(call)); });
+  await s.press('[data-rw-step="5"]');
+  await settleSave(s);
+  await s.press('[data-rw-step="5"]');
+  await settleSave(s);
+  assert.equal(bodies(s).length, 1, 'one save at a time');
+  s.routes[`PUT ${RULES}`] = save;
+  release();
+  await settleReload();
+  s.runTimers((t) => t.ms === 300);
+  await settleReload();
+  assert.deepEqual(bodies(s), [{ cents_per_chore: 35 }, { cents_per_chore: 40 }]);
+  assert.equal(state.settings.cents_per_chore, 40);
+  assert.match(s.html(), /name="cents_per_chore" value="40"/);
+});
+
+test('wallet rules: Try again keeps a change made since the failure', async () => {
+  for (const [first, then, want] of [
+    ['[data-rw-toggle="shields_on"]', ['[data-rw-step="5"]'], { shields_on: false, cents_per_chore: 35 }],
+    // the same rule twice: the newer amount wins over the refused one
+    ['[data-rw-step="5"]', ['[data-rw-step="5"]', '[data-rw-step="5"]'], { cents_per_chore: 40 }],
+  ]) {
+    const { s } = await rulesPage();
+    const save = s.routes[`PUT ${RULES}`];
+    s.routes[`PUT ${RULES}`] = refuse(500, 'Busy.');
+    await s.press(first);
+    await settleSave(s);
+    s.routes[`PUT ${RULES}`] = save;
+    for (const sel of then) await s.press(sel);
+    await s.tap('[data-st-retry]');
+    await settleReload();
+    assert.deepEqual(bodies(s).at(-1), want);
+  }
+});
+
+test('wallet: the switch turns it off with one card change and starts nothing', async () => {
+  const s = await mountSettings({ page: 'wallet', hub: HUB({ integrations: [INTEG('rewards')] }), routes: {
+    'GET /api/rewards': WALLET(), 'PATCH /api/integrations/rewards': {} } });
+  await s.press('[data-st-wallet]');
+  assert.deepEqual(s.sent('PATCH', '/api/integrations/rewards').map((c) => c.body), [{ enabled: false }]);
+  assert.equal(s.sent('POST', '/api/rewards/enable').length, 0);
+});
+
+// ---- answers that leave the outcome unsure ----
+
+test('save: a hub that took too long is never reported as saved or unchanged', async () => {
+  const s = await mountSettings({ page: 'dim', routes: { 'PUT /api/dim-hours': () => {
+    const e = new Error('This operation was aborted'); e.name = 'AbortError'; throw e; } } });
+  await s.press('[data-st-dim]');
+  assert.match(s.fail().innerHTML, /may or may not have saved/);
+  assert.doesNotMatch(s.fail().innerHTML, /nothing changed|aborted/);
+});
+
+test('save: saved but the screen could not refresh says exactly that', async () => {
+  const s = await mountSettings({ page: 'dim', routes: { 'PUT /api/dim-hours': {} } });
+  s.routes['GET /api/hub'] = refuse(500, 'down');
+  await s.press('[data-st-dim]');
+  assert.match(s.status(), /Saved, but this screen couldn’t refresh/);
+  assert.match(s.toast(), /Saved, but this screen couldn’t refresh/);
+  assert.equal(s.fail(), null);
+});
+
+// ---- a half-typed bonus ----
+
+async function typingBonus(open, settings = {}) {
+  const state = WALLET({ pin_set: true });
+  Object.assign(state.settings, settings);
+  const s = await walletPage(() => ({ ...state, people: state.people.map((p) => ({ ...p })) }));
+  s.run("parentPinCache = { pin: '2468', until: Date.now() + 90000 };");
+  s.sandbox.stPaint(true);
+  await s.tap(`[data-st-step="${open}"]`);
+  const type = (days, amt) => {
+    s.need('[name="st_days"]').value = days;
+    s.need('[name="st_amt"]').value = amt;
+  };
+  const shown = () => ['st_days', 'st_amt'].map((n) => s.need(`[name="${n}"]`).value);
+  return { s, state, type, shown };
+}
+
+test('bonus typing survives leaving the field, a poll and the unlock clock', async () => {
+  const { s, state, type, shown } = await typingBonus('ms:new');
+  type('33', '4.5');
+  s.fire('focusout', { target: s.need('[name="st_amt"]') });
+  s.runTimers((t) => t.ms === 0);
+  assert.deepEqual(shown(), ['33', '4.5'], 'after leaving the field');
+  state.people[0].balance_cents = 1900;     // something to redraw
+  await s.sandbox.poll();
+  await settleReload();
+  assert.match(s.html(), /\$19\.00/, 'the poll did redraw');
+  assert.deepEqual(shown(), ['33', '4.5'], 'after a poll');
+  s.run('parentPinCache.until -= 30000;');
+  s.sandbox.stTick();
+  assert.deepEqual(shown(), ['33', '4.5'], 'after the clock moved');
+});
+
+test('bonus typing: opening another bonus shows that bonus’s own numbers', async () => {
+  const { s, type, shown } = await typingBonus('ms:25', { milestones: [[25, 500], [100, 500]] });
+  type('30', '7');
+  await s.tap('[data-st-step="ms:100"]');
+  assert.deepEqual(shown(), ['100', '5']);
+});
+
+test('bonus typing: a bonus another screen adds does not touch what was typed', async () => {
+  const { s, state, type, shown } = await typingBonus('ms:new', { milestones: [[25, 500]] });
+  type('60', '15');
+  state.settings.milestones = [[25, 500], [50, 700]];     // the suggested days move to 75
+  await s.sandbox.stLoadRewards();
+  assert.match(s.html(), /At 50 days in a row/, 'it did redraw');
+  assert.deepEqual(shown(), ['60', '15']);
+});
+
+test('bonus typing: the save goes to the bonus being changed, wherever it sits now', async () => {
+  const { s, state, type, shown } = await typingBonus('ms:100', { milestones: [[25, 500], [100, 500]] });
+  s.routes[`PUT ${RULES}`] = {};
+  type('100', '9');
+  state.settings.milestones = [[10, 500], [25, 500], [100, 500]];
+  await s.sandbox.stLoadRewards();
+  assert.deepEqual(shown(), ['100', '9']);
+  await s.press('[data-st-step-save="ms:100"]');
+  assert.deepEqual(bodies(s), [{ milestones: [[10, 500], [25, 500], [100, 900]] }]);
+});
+
+test('bonus typing: a bonus another screen removed closes and says so, and saves nothing', async () => {
+  const { s, state, type } = await typingBonus('ms:25', { milestones: [[25, 500], [100, 500]] });
+  type('25', '9');
+  state.settings.milestones = [[100, 500]];
+  await s.sandbox.stLoadRewards();
+  assert.equal(s.el('[name="st_amt"]'), null);
+  assert.match(s.fail().innerHTML, /Another screen changed or removed that one/);
+  await s.sandbox.stStepSave('ms:25');
+  await s.sandbox.stStepDel('ms:25');
+  assert.deepEqual(bodies(s), []);
+});
+
+// ---- the gear, the cards list and the poll ----
+
+test('the gear opens Settings on Look, and Done closes it', async () => {
+  const s = await mountSettings({ open: false });
+  const gear = { closest: (sel) => (sel === '#wall-gear' ? gear : null) };
+  s.fire('click', { target: gear });
+  await settleReload();
+  assert.equal(s.run('openView'), 'settings');
+  assert.equal(s.need('[data-st-go="look"]').getAttribute('aria-current'), 'page');
+  await s.tap('.st-done');
+  assert.equal(s.run('openView'), null);
+});
+
+test('cards: a set-up list that did not load offers Try again, which loads it', async () => {
+  const s = await mountSettings({ page: 'cards', hub: cardsHub(), routes: {
+    'GET /api/integrations': refuse(500, 'busy') } });
+  assert.match(s.html(), /Couldn’t load what is left to set up/);
+  s.routes['GET /api/integrations'] = { not_set_up: [{ id: 'printer', name: 'Printer' }], calendars: [] };
+  await s.tap('[data-st-reload="setup"]');
+  assert.doesNotMatch(s.html(), /Couldn’t load what is left/);
+  assert.match(s.html(), /Not set up yet[\s\S]*Printer/);
+});
+
+test('a poll asks for the wallet again only on the pages that show it', async () => {
+  const s = await mountSettings({ routes: { 'GET /api/rewards': WALLET() } });
+  const ids = JSON.parse(s.run('JSON.stringify(Object.keys(ST_PAGES))'));
+  const asked = [];
+  for (const id of ids) {
+    s.sandbox.stGo(id);
+    await settleReload();
+    const before = s.sent('GET', '/api/rewards').length;
+    await s.sandbox.poll();
+    await settleReload();
+    if (s.sent('GET', '/api/rewards').length > before) asked.push(id);
+  }
+  assert.deepEqual(asked.sort(), ['people', 'pin', 'wallet']);
+});
+
+test('a poll leaves the wallet alone while a rule is waiting or saving', async () => {
+  const { s } = await rulesPage();
+  const loads = () => s.sent('GET', '/api/rewards').length;
+  let release;
+  s.routes[`PUT ${RULES}`] = () => new Promise((r) => { release = r; });
+  await s.press('[data-rw-step="5"]');
+  let before = loads();
+  await s.sandbox.poll();
+  await settleReload();
+  assert.equal(loads(), before, 'still settling');
+  await settleSave(s);
+  before = loads();
+  await s.sandbox.poll();
+  await settleReload();
+  assert.equal(loads(), before, 'still saving');
+  release({});
+  await settleReload();
+});
+
+// ---- this screen's keyboard, Edit chores, a locked-out PIN ----
+
+async function keyboardPage({ hubUp = true, store, refuseStore = false } = {}) {
+  const env = newHub({ mobile: false, store });
+  const addresses = [];
+  env.sandbox.URL = URL;
+  env.sandbox.history = { replaceState: (a, b, url) => addresses.push(url) };
+  env.sandbox.location.href = 'http://hub.example/?kiosk=1&x=2';
+  if (refuseStore) env.sandbox.localStorage.setItem = () => { throw new Error('full'); };
+  const s = await mountSettings({ env, page: 'screen', routes: hubUp ? { 'GET /api/version': { version: '1' } } : {} });
+  s.sandbox.console = { ...console, warn: () => {} };
+  return { ...s, addresses };
+}
+
+test('keyboard switch: on is remembered, the address is tidied and the page reloads', async () => {
+  const s = await keyboardPage();
+  assert.equal(s.need('[data-st-kb]').getAttribute('aria-checked'), 'false');
+  await s.press('[data-st-kb]');
+  assert.equal(s.sandbox.localStorage.getItem('oskKiosk'), '1');
+  assert.deepEqual(s.addresses, ['http://hub.example/?x=2']);
+  assert.equal(s.reloadCalls.length, 1);
+});
+
+test('keyboard switch: off forgets it; with the hub away nothing reloads and it says when it starts', async () => {
+  const s = await keyboardPage({ hubUp: false, store: { oskKiosk: '1' } });
+  assert.equal(s.need('[data-st-kb]').getAttribute('aria-checked'), 'true');
+  await s.press('[data-st-kb]');
+  assert.equal(s.sandbox.localStorage.getItem('oskKiosk'), null);
+  assert.equal(s.reloadCalls.length, 0);
+  assert.match(s.toast(), /starts the next time this page loads/);
+});
+
+test('keyboard switch: a browser that will not remember it says so and does not reload', async () => {
+  const s = await keyboardPage({ refuseStore: true });
+  await s.press('[data-st-kb]');
+  assert.match(s.fail().innerHTML, /won’t remember that/);
+  assert.equal(s.reloadCalls.length, 0);
+});
+
+test('Edit chores opens the editor, and with chores off says where to turn them on', async () => {
+  const off = await mountSettings({ page: 'people', hub: HUB({ integrations: [INTEG('chores', { enabled: false })] }) });
+  await off.press('[data-st-chores]');
+  assert.match(off.toast(), /Chores are off\. Turn them on under What’s on the wall\./);
+  assert.equal(off.run('openView'), 'settings');
+  assert.equal(off.run('choreState.editing'), false);
+  const on = await mountSettings({ page: 'people', hub: HUB({ integrations: [INTEG('chores')] }) });
+  await on.press('[data-st-chores]');
+  assert.equal(on.run('openView'), 'chores');
+  assert.equal(on.run('choreState.editing'), true);
+});
+
+test('Unlock while locked out shows the wait and stays locked', async () => {
+  const s = await walletPage(WALLET({ pin_set: true }), {
+    'POST /api/rewards/pin/check': refuse(429, { pin: 'locked', wait_s: 120 }) });
+  pinAsks(s);
+  await s.press('[data-st-unlock]');
+  assert.match(s.html(), /Too many wrong tries\. Try again in 2 minutes\./);
+  assert.ok(s.need('[data-rw-pay="1"]').disabled);
 });

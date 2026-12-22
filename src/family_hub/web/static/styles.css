@@ -239,7 +239,7 @@ button, input, select, textarea { font-family: inherit; }
 .topbar {
   display: flex; align-items: center; gap: 14px;
   padding: 20px 4px 18px;
-  position: relative;   /* anchor for the theme gear's popover */
+  position: relative; 
 }
 .breath-dot {
   width: 9px; height: 9px; border-radius: 50%;
@@ -1104,7 +1104,6 @@ button, input, select, textarea { font-family: inherit; }
   box-shadow: 0 0 14px 3px var(--accent-soft); }
 .pr-spool.is-active .pr-spool-k { color: var(--accent-text); }
 .pr-foot { font-size: 14px; color: var(--dim); }
-
 
 /* ========================== calendar ========================= */
 .cal { grid-area: cal; display: flex; flex-direction: column; gap: 12px; }
@@ -2671,41 +2670,8 @@ body.kiosk-cursor-hidden, body.kiosk-cursor-hidden * { cursor: none !important; 
 @media (max-width: 375px) { .tabbar { padding-left: 0; padding-right: 0; } .tab-btn { letter-spacing: -.2px; padding-left: 0; padding-right: 0; } }
 
 /* ==================== theme / accent / columns control ==================== */
-/* The persisted display picker (Task 5): Light/Dark segmented, four accent
-   swatches, None/Wells columns. Shown on the admin page and inside the wall's
-   gear popover. Control CSS copied VERBATIM from the binding mockup spec, but
-   SCOPED under .theme-ctl so the mockup's `.swatch` (a 22px accent dot) never
-   collides with the admin's own person-color `.swatch` (a 32px square). */
-.theme-ctl { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
-.theme-ctl .seg { display: inline-flex; background: var(--surface-2); border: 1px solid var(--edge);
-       border-radius: 999px; padding: 3px; gap: 2px; }
-.theme-ctl .seg button { appearance: none; border: 0; background: none; cursor: pointer;
-  font: inherit; font-size: 14px; font-weight: 600; letter-spacing: .04em;
-  color: var(--dim); padding: 8px 16px; border-radius: 999px; line-height: 1;
-  min-height: 40px; }
-/* The Theme seg carries five modes (Light / Soft / Blue / Grey / Black), too
-   many for the default 2-up pill row. Lay it out as a tidy 5-column grid with
-   trimmed horizontal padding so every label stays legible in the narrow gear
-   popover. Only the Theme seg opts in (via .seg-theme); the 3-button Columns
-   seg keeps the default inline-flex row. */
-.theme-ctl .seg.seg-theme { display: grid; grid-template-columns: repeat(5, 1fr); }
-.theme-ctl .seg.seg-theme button { padding: 8px 4px; letter-spacing: .02em; text-align: center; }
-.theme-ctl .seg button.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
-.theme-ctl .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.theme-ctl .swatches { display: inline-flex; gap: 7px; }
-/* 30px clears the 24px WCAG tap-target minimum (was 22px) — these live in the
-   wall's gear popover and get poked with a fingertip. */
-.theme-ctl .swatch { width: 30px; height: 30px; border-radius: 50%; cursor: pointer; border: 2px solid transparent;
-  outline: none; padding: 0; }
-.theme-ctl .swatch[data-c="cyan"]   { background: #29b6e0; }
-.theme-ctl .swatch[data-c="violet"] { background: #8b6cf2; }
-.theme-ctl .swatch[data-c="amber"]  { background: #e2a03c; }
-.theme-ctl .swatch[data-c="green"]  { background: #22b583; }
-.theme-ctl .swatch.on { border-color: var(--ink); }
-.theme-ctl .swatch:focus-visible { box-shadow: 0 0 0 3px var(--accent-soft); }
 
-/* wall gear + its dismissible popover (so the wall can be re-themed without a
-   phone). The gear sits in the topbar; the popover floats under it. */
+/* the gear opens Settings, so the wall can be changed without a phone */
 .wall-gear, .wall-refresh {
   flex: none; width: 40px; height: 40px; border-radius: 10px;
   display: inline-grid; place-items: center;
@@ -2722,194 +2688,311 @@ body.kiosk-cursor-hidden, body.kiosk-cursor-hidden * { cursor: none !important; 
 .wall-refresh.is-syncing { color: var(--accent-text); border-color: var(--accent); }
 .wall-refresh.is-syncing .wall-refresh-glyph { animation: wall-refresh-spin 1s linear infinite; }
 @keyframes wall-refresh-spin { to { transform: rotate(360deg); } }
-.theme-pop {
-  position: absolute; top: 58px; right: 24px; z-index: 60;
-  display: none;
-  background: var(--surface); border: 1px solid var(--edge);
-  border-radius: 16px; box-shadow: var(--shadow);
-  padding: 16px 16px 18px;
-}
-.theme-pop.open { display: block; }
-.theme-pop .theme-pop-row { display: flex; flex-direction: column; gap: 8px; }
-.theme-pop .theme-pop-row + .theme-pop-row { margin-top: 14px; }
-.theme-pop .theme-pop-k {
-  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
-  letter-spacing: 0.16em; text-transform: uppercase; color: var(--faint);
-}
-/* stack the three groups vertically inside the popover (the admin page keeps
-   them in a row via the default .theme-ctl flex-wrap) */
-.theme-pop .theme-ctl { flex-direction: column; align-items: flex-start; gap: 0; }
-/* The popover's one link out to the full Settings overlay (Integrations and
-   the iCloud CalDAV panel don't fit a small anchored popover, especially on a
-   narrow phone): a full-width pill so it reads as this row's own action, not
-   another display option. Deliberately its OWN class rather than .expand:
-   .expand carries an implicit contract with the big delegated click
-   listener's generic handler (openOverlay(el.dataset.overlay)), which this
-   button doesn't want (it needs to close the popover first, then open the
-   overlay) and has no data-overlay to give it anyway. */
-.theme-pop-settings-link {
-  appearance: none; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600;
-  letter-spacing: .04em; color: var(--dim); background: var(--surface); border: 1px solid var(--edge);
-  padding: 8px 12px; border-radius: 9px; min-height: 44px;
-  display: flex; width: 100%; align-items: center; justify-content: center; gap: 6px;
-  margin-top: 2px;
-}
-.theme-pop-settings-link:hover { color: var(--ink); border-color: var(--accent); }
-.theme-pop-settings-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ---- Version readout (debug/ops) ---- */
-/* A quiet deployed-version line at the foot of the Settings overlay — visible
-   when you go looking, invisible on the wall otherwise. Filled from
-   /api/version by hub.js paintVersion(). */
-.settings-version {
-  margin-top: 14px; padding: 4px 2px;
-  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; letter-spacing: 0.04em;
-  color: var(--faint);
-}
 
 /* ---- integrations toggles (Settings overlay) ---- */
-/* One on/off switch per available data source / tile. hub.js renderIntegrations
-   fills .integrations-ctl and stamps body.integ-off-<id> for each disabled one,
-   which the gating rules below use to hide that tile on the wall. Lives inside
-   the Settings overlay's Integrations card now (see .settings-card below); the
-   quick gear popover only links out to it (.theme-pop-settings-link). */
-.settings-card .integrations-ctl { display: flex; flex-direction: column; gap: 0; }
-.integ-row {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 14px; width: 100%; min-height: 44px; padding: 6px 2px;
-  background: none; border: 0; cursor: pointer; color: inherit; text-align: left;
-}
-.integ-row + .integ-row { border-top: 1px solid var(--edge-soft); }
-.integ-group-title {
-  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; letter-spacing: 0.12em;
-  text-transform: uppercase; color: var(--faint);
-  margin: 14px 2px 6px; }
-.integ-group-title:first-child { margin-top: 2px; }
-.integ-name { font-size: 14px; color: var(--ink); }
-.integ-warn {
-  margin-left: 8px; font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px;
-  letter-spacing: 0.08em; text-transform: uppercase; color: var(--warn-text);
-}
-.integ-switch {
-  flex: none; position: relative;
-  width: 40px; height: 24px; border-radius: 999px;
-  background: var(--edge); border: 1px solid var(--edge);
-  transition: background 140ms ease;
-}
-.integ-switch::after {
-  content: ""; position: absolute; top: 2px; left: 2px;
-  width: 18px; height: 18px; border-radius: 50%;
-  background: var(--surface); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-  transition: transform 140ms ease;
-}
-.integ-switch.on { background: var(--accent); border-color: var(--accent); }
-.integ-switch.on::after { transform: translateX(16px); }
-.integ-row:focus-visible {
-  outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px;
-}
-.integ-empty { font-size: 14px; color: var(--faint); padding: 6px 2px; }
-/* A switch row with its ⓘ tip (hub.js renderIntegrations): the name and the
-   tip sit outside the switch button, which fills the rest of the row, so a
-   tap on the name or the empty middle still flips it. */
-.integ-item + .integ-item { border-top: 1px solid var(--edge-soft); }
-.integ-line { display: flex; align-items: stretch; min-height: 44px; }
-.integ-line > .tip-head, .integ-line > .integ-name { align-self: center; }
-.integ-line .integ-name { cursor: pointer; padding: 6px 0 6px 2px; }
-.integ-line > .integ-row { flex: 1 1 auto; width: auto; min-width: 56px; justify-content: flex-end; }
-.integ-item > .tip-body { margin: 0 0 10px; }
-.rw-people > .tip-body { margin: -2px 0 10px; }
-
-/* ---- Settings: the ⓘ info tips (common.js SETTING_TIPS / tipLabelHtml) ----
-   A small round button right after a setting's label. Tapping it shows the
-   explanation in the flow, right under the label, pushing the rest down:
-   no hover and no floating popover, so it works the same with a finger, the
-   wall's mouse-style touchscreen and a keyboard, and can't run off-screen.
-   The button draws 18px and takes no extra height in the label row (negative
-   margin); a transparent ::before grows its tap area to 44px. */
-.tip-head { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; max-width: 100%; }
-.tip-btn {
-  position: relative; z-index: 1; flex: none;
-  width: 18px; height: 18px; margin: -4px 0; padding: 0;
-  display: inline-flex; align-items: center; justify-content: center;
-  border-radius: 50%; border: 1px solid var(--edge); background: var(--surface-2);
-  color: var(--dim); font: italic 700 13px/1 Georgia, "Times New Roman", serif;
-  letter-spacing: 0; text-transform: none; cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.tip-btn::before { content: ""; position: absolute; inset: -18px -13px -8px; }
-.tip-btn[aria-expanded="true"] { background: var(--accent-fill); border-color: var(--accent); color: var(--accent-ink); }
-.tip-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.tip-body {
-  max-width: 62ch; padding: 10px 12px; border-radius: 10px;
-  background: var(--surface-2); border: 1px solid var(--edge-soft); border-left: 3px solid var(--accent);
-  font-size: 13.5px; line-height: 1.45; color: var(--ink);
-  text-transform: none; letter-spacing: normal; font-family: inherit; font-weight: 400;
-}
-.tip-body[hidden] { display: none; }
 
 /* ---- full Settings overlay (openOverlay('settings'), hub.js renderSettingsFull) ---- */
-/* Two .card sections (Display, Integrations): the one card + .shead system
-   every other section uses, so this reads as another wall surface, not a
-   bolted-on admin page. */
-#settings-full { display: flex; flex-direction: column; gap: 16px; }
-.settings-card { display: flex; flex-direction: column; gap: 16px; }
-/* Display's Theme/Accent/Columns rows: a label above its control, laid out as
-   a wrapping row inside the plain (unscoped) .theme-ctl flex container; the
-   overlay has room to spare, unlike the gear popover's forced single column
-   (.theme-pop .theme-ctl above). */
-.settings-row { display: flex; flex-direction: column; gap: 8px; }
-.settings-k {
-  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
-  letter-spacing: 0.16em; text-transform: uppercase; color: var(--faint);
-}
-/* To-Do source picker (local vs iCloud), between the integrations switch list
-   and the CalDAV panel. Empty (no CalDAV configured) => it takes no space, so
-   the card's flex gap doesn't open a hole where the picker isn't shown. */
-.todo-source-ctl { display: flex; flex-direction: column; gap: 8px; }
-/* Dim hours (Display card, hub.js renderDimSettings): On/Off, then the two
-   time pickers side by side, wrapping on a phone. 44px pickers for a
-   fingertip; locked (not hidden) while Off, so On brings back the same times. */
-.dim-times { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
-.dim-times label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--dim); }
-.dim-times .txt-input { width: auto; min-width: 120px; min-height: 44px; }
-.dim-times .txt-input:disabled { opacity: .5; cursor: not-allowed; }
-.dim-ctl > .settings-row { flex: 1 1 100%; }
-/* the row is a column, so the On/Off pill would stretch the full card width */
-.dim-ctl .seg { align-self: flex-start; }
-/* the nobody-home line: its own sentence, a little apart from the hours */
-.settings-sub.dim-away { margin-top: 2px; }
-.todo-source-ctl:empty { display: none; }
 
-/* ---- iCloud (CalDAV) account panel, inside the Integrations card ---- */
-.caldav-panel {
-  margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--edge-soft);
-  display: flex; flex-direction: column; gap: 14px;
+/* ==================== Settings (settings.js) ====================
+   Groups on the left, one group on the right, under one bar. On a phone the
+   list first, then one group. The bar, the list and the page are grid rows, so
+   nothing is fixed or sticky and nothing floats over a scrolling part. */
+.settings-panel, #settings-full { position: absolute; inset: 0; }
+.overlay.in-settings > .overlay-home { display: none; }   /* Settings has its own */
+.st, .st * { box-sizing: border-box; }
+.st {
+  position: absolute; inset: 0; display: grid;
+  grid-template-columns: 372px minmax(0, 1fr); grid-template-rows: 80px minmax(0, 1fr);
+  background: var(--ground); color: var(--ink); font-family: var(--sans); font-size: 18px; line-height: 1.3;
 }
-.caldav-account { font-size: 15px; color: var(--ink); }
-.caldav-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-.caldav-test-result { font-size: 14px; color: var(--dim); }
-.caldav-test-result.ok { color: var(--good-text); }
-.caldav-test-result.err { color: var(--crit); }
-/* Outbox backlog note: wall edits still queued for the next push. Quiet (--dim,
-   not an alarm colour) — a transient, self-clearing state, not an error. */
-.caldav-pending, .caldav-parked { font-size: 14px; color: var(--dim); }
-.caldav-gone { font-size: 14px; color: var(--warn-text); }
-/* The Calendars picker: same heading/caption pair as the Display rows above
-   (.settings-k / .hint), then a plain list of .integ-row toggles - gap:0 so
-   only the shared .integ-row + .integ-row border-top separates them, same as
-   .integrations-ctl higher up the overlay. */
-.caldav-collections { display: flex; flex-direction: column; gap: 8px; }
-.caldav-collections-list { display: flex; flex-direction: column; gap: 0; }
-.caldav-cal-dot {
-  display: inline-block; width: 8px; height: 8px; border-radius: 50%;
-  margin-right: 8px; vertical-align: middle;
+:where(.st) :is(button, input, select) { font: inherit; color: inherit; }
+.st svg { flex: none; }
+.st :is(button, input, select, summary):focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.st-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.st-top { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 0 24px; border-bottom: 1px solid var(--edge-soft); }
+.st-back {
+  appearance: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px 0 14px;
+  border-radius: 999px; background: var(--surface); border: 1px solid var(--edge); font-size: 17px; font-weight: 650;
 }
-.caldav-cal-kind {
-  margin-left: 8px; font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px;
-  letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint);
+.st-up { display: none; }
+.st-title { font-size: 28px; font-weight: 700; letter-spacing: -.01em; margin: 0 0 0 8px; }
+.st-top .sp { flex: 1; }
+.st-saved { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; color: var(--good-text); }
+.st-done {
+  appearance: none; cursor: pointer; min-height: 48px; padding: 0 26px; border-radius: 12px; border: 0;
+  font-size: 17px; font-weight: 700; background: var(--accent-fill); color: var(--accent-ink);
 }
 
-/* Tile gating: hide a disabled integration's tile. Cameras are also blanked
+/* the list of groups */
+.st-rail { overflow-y: auto; padding: 18px 12px 24px 24px; }
+.st-band {
+  display: flex; align-items: center; gap: 8px; margin: 18px 8px 8px;
+  font-size: 14px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--dim);
+}
+.st-band:first-child { margin-top: 2px; }
+.st-band small { margin-left: auto; font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--faint); }
+.st-group { display: flex; flex-direction: column; gap: 4px; }
+.st-nav {
+  appearance: none; cursor: pointer; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 7px 12px;
+  border-radius: 14px; background: none; border: 1px solid transparent; text-align: left;
+}
+.st .ic {
+  flex: none; width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center;
+  background: var(--surface-2); color: var(--dim);
+}
+.st-nav .nm { flex: 1; min-width: 0; font-size: 18px; font-weight: 600; }
+.st .val { display: block; margin-top: 1px; font-size: 15px; font-weight: 500; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st .val.warn { color: var(--warn-text); font-weight: 600; }
+.st-nav .lock { display: inline-flex; color: var(--faint); }
+.st-nav.on { background: var(--surface); border-color: var(--edge); box-shadow: var(--shadow); }
+.st-nav.on .ic { background: var(--accent-soft); color: var(--accent-text); }
+.st-nav .chev, .st-quick { display: none; }
+.st .chev { color: var(--faint); }
+
+/* the open group */
+.st-pane { overflow-y: auto; padding: 22px 32px 40px 20px; }
+.st-pane > * { max-width: 1500px; }
+.st-phead { display: flex; align-items: flex-start; gap: 16px; margin: 0 0 18px; }
+.st-phead h2 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.01em; }
+.st-phead p { margin: 6px 0 0; max-width: 1000px; font-size: 17px; color: var(--dim); }
+.st-scope {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 999px;
+  font-size: 16px; font-weight: 650; white-space: nowrap; background: var(--surface-2); border: 1px solid var(--edge);
+}
+.st-scope.fam { background: var(--accent-soft); border-color: transparent; color: var(--accent-text); }
+.st-cols { display: grid; grid-template-columns: 560px minmax(0, 1fr); gap: 20px; align-items: start; }
+.st-cols.even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.st-stack { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.st-stack:empty { display: none; }
+.st-card { min-width: 0; padding: 18px 20px 20px; background: var(--surface); border: 1px solid var(--edge); border-radius: 18px; box-shadow: var(--shadow); }
+.st-card.flush { padding: 6px 20px; }
+.st-h { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 19px; font-weight: 700; }
+.st-h .tick { width: 3px; height: 17px; border-radius: 3px; background: var(--accent); }
+.st-h .k { display: inline-flex; align-items: center; gap: 10px; }
+.st-h .more { margin-left: auto; font-size: 16px; font-weight: 500; color: var(--faint); text-align: right; }
+.st-sub { margin: 16px 0 2px; font-size: 15px; font-weight: 700; color: var(--dim); }
+.st-note { margin: 12px 0 0; font-size: 16px; color: var(--dim); overflow-wrap: anywhere; }
+.st-card.flush > .st-note { margin: 10px 0; }
+.st-note.warn { color: var(--warn-text); font-weight: 600; }
+.st-note.good { color: var(--good-text); font-weight: 600; }
+.st-ok { display: inline-flex; align-items: center; gap: 5px; font-size: 15px; font-weight: 650; color: var(--good-text); }
+.st-fail { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 8px; font-size: 16px; font-weight: 600; color: var(--crit); }
+.st-why { font-size: 16px; font-weight: 600; color: var(--crit); }
+
+/* one setting */
+.st-row { display: flex; align-items: center; gap: 16px; min-height: 68px; padding: 10px 0; }
+.st-row + .st-row, .st-row + .st-pbox, .st-pbox + .st-pbox, .st-pbox + .st-row, .st-fold + .st-row { border-top: 1px solid var(--edge-soft); }
+.st-row .tx { flex: 1; min-width: 0; }
+.st-row .k { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: 18px; font-weight: 600; }
+.st-row .s { margin-top: 3px; font-size: 16px; font-weight: 400; color: var(--dim); overflow-wrap: anywhere; }
+.st-row .s.warn { color: var(--warn-text); font-weight: 600; }
+.st-row.off :is(.k, .ic) { color: var(--faint); }
+.st-row.sub { min-height: 60px; padding-left: 54px; }
+.st-row.st-slim { min-height: 56px; padding: 4px 0; }
+.st-row.st-slim .k { font-weight: 500; }
+.st-row.st-add .tx { display: none; }
+.st-btns { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+div.st-btns { display: flex; margin-top: 12px; }
+.st-tag { font-size: 15px; color: var(--faint); }
+.st-pinchip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+  font-size: 14px; font-weight: 650; background: var(--surface-2); border: 1px solid var(--edge); color: var(--dim);
+}
+.st-go {
+  appearance: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 48px; min-width: 48px; padding: 0 16px; border-radius: 12px;
+  background: var(--surface-2); border: 1px solid var(--edge); font-size: 16px; font-weight: 650; white-space: nowrap;
+}
+.st-go.pri { background: var(--accent-soft); border-color: transparent; color: var(--accent-text); }
+.st-go.bad { color: var(--crit); }
+.st-go.bare { padding: 0 6px; background: none; border-color: transparent; color: var(--faint); }
+.st :is(.st-go, .st-sw, .st-in, .st-num, .st-step button, .st-seg button)[disabled] { opacity: .45; cursor: default; }
+
+/* a switch: the whole 60 by 48 box is the button */
+.st-sw { appearance: none; cursor: pointer; flex: none; width: 60px; height: 48px; padding: 0; border: 0; background: none; display: grid; place-items: center; }
+.st-sw i { position: relative; display: block; width: 56px; height: 32px; border-radius: 999px; background: var(--surface-2); border: 2px solid var(--faint); }
+.st-sw i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--faint); transition: left 140ms ease; }
+.st-sw[aria-checked="true"] i { background: var(--accent-fill); border-color: var(--accent-fill); }
+.st-sw[aria-checked="true"] i::after { left: 27px; background: var(--accent-ink); }
+
+/* one of a few */
+.st-seg { display: inline-flex; gap: 4px; max-width: 100%; padding: 4px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--edge); }
+.st-seg button {
+  appearance: none; cursor: pointer; border: 0; background: none; min-height: 44px; padding: 0 18px; border-radius: 10px;
+  font-size: 17px; font-weight: 600; color: var(--dim); white-space: nowrap;
+}
+.st-seg button.on { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--edge), var(--shadow); }
+
+/* pictures to pick from */
+.st-tiles { display: grid; gap: 10px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.st-tiles[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.st-tile { appearance: none; cursor: pointer; min-width: 0; padding: 0; background: none; border: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.st-tile .pv {
+  position: relative; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 12px; border: 2px solid var(--edge);
+  background: var(--g); display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 5%; padding: 14% 8% 10%;
+}
+.st-tile .pv::before { content: ""; position: absolute; left: 8%; top: 5.5%; width: 30%; height: 4px; border-radius: 2px; background: var(--i); opacity: .8; }
+.st-tile .pv b { position: relative; border-radius: 4px; background: var(--s); border: 1px solid var(--e); }
+.st-tile .pv b::after { content: ""; position: absolute; left: 14%; top: 16%; width: 46%; height: 3px; border-radius: 2px; background: var(--accent); }
+.st-tile .lb { font-size: 16px; font-weight: 600; color: var(--dim); }
+.st-tile.on .pv { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.st-tile.on .lb { color: var(--ink); }
+.st-tile .ck { position: absolute; right: 6px; bottom: 6px; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-fill); color: var(--accent-ink); display: none; place-items: center; }
+.st-tile .ck svg { width: 14px; height: 14px; }
+.st-tile.on .ck { display: grid; }
+/* each theme's own four colors, so its picture is true whatever is showing */
+.st-tile[data-theme-set="light"] { --g: #EEF1F6; --s: #FFFFFF; --e: #D6DCE6; --i: #171C26; }
+.st-tile[data-theme-set="soft"]  { --g: #E8E3D7; --s: #F7F3EB; --e: #D2CABA; --i: #2B271F; }
+.st-tile[data-theme-set="dark"]  { --g: #0B0E15; --s: #141A26; --e: #29313F; --i: #E9EDF5; }
+.st-tile[data-theme-set="grey"]  { --g: #141415; --s: #1F1F21; --e: #38383B; --i: #ECECEE; }
+.st-tile[data-theme-set="black"] { --g: #000000; --s: #0C0C0E; --e: #28282B; --i: #ECECEE; }
+.st-tile[data-cols-set] { --g: var(--ground); --s: var(--surface); --e: var(--edge); --i: var(--ink); }
+.st-tile[data-cols-set] .pv { aspect-ratio: 16 / 8; }
+.st-tile[data-cols-set="wells"] .pv { gap: 3%; }
+.st-tile[data-cols-set="wells"] .pv b { box-shadow: 0 0 0 5px var(--surface-2); }
+.st-tile[data-cols-set="lines"] .pv b + b::before { content: ""; position: absolute; left: -12%; top: -14%; bottom: -14%; width: 2px; background: var(--faint); }
+.st-acc { display: flex; gap: 18px; }
+.st-acc button {
+  appearance: none; cursor: pointer; border: 0; background: none; min-width: 64px; padding: 4px 0 0;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; color: var(--dim);
+}
+.st-acc i { width: 48px; height: 48px; border-radius: 50%; background: var(--dot); display: grid; place-items: center; color: #06121A; }
+.st-acc i svg { display: none; }
+.st-acc .on { color: var(--ink); }
+.st-acc .on i { box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--ink); }
+.st-acc .on i svg { display: block; }
+.st-acc [data-c="cyan"] { --dot: #29b6e0; }
+.st-acc [data-c="violet"] { --dot: #8b6cf2; }
+.st-acc [data-c="amber"] { --dot: #e2a03c; }
+.st-acc [data-c="green"] { --dot: #22b583; }
+.st-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 14px; }
+.st-chip {
+  appearance: none; cursor: pointer; min-height: 44px; padding: 0 14px; border-radius: 999px; display: inline-flex; align-items: center; gap: 8px;
+  background: var(--surface-2); border: 1px solid var(--edge); font-size: 16px; font-weight: 600; color: var(--dim);
+}
+.st-chip.on { background: var(--surface); color: var(--ink); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.st-chip em { font-style: normal; font-size: 14px; font-weight: 700; color: var(--accent-text); }
+.st .look-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: none; gap: 12px; }
+.st .look-tile { position: relative; }
+.st .look-swatch { height: 112px; }
+.st .look-label { padding: 9px 12px 11px; }
+.st .look-name { font-size: 16px; }
+.st .look-credit { margin-top: 1px; font-size: 14px; color: var(--dim); }
+.st .look-tile[data-mark]::after {
+  content: attr(data-mark); position: absolute; right: 8px; top: 8px; z-index: 2; padding: 3px 9px; border-radius: 999px;
+  font-size: 14px; font-weight: 700; background: var(--accent-fill); color: var(--accent-ink);
+}
+.st .look-tile[data-mark="Chosen"] { border-color: var(--edge); box-shadow: none; }
+.st .look-tile[data-mark="Chosen"]::after { background: var(--surface); color: var(--ink); }
+
+/* the parent lock */
+.st-lock { display: flex; align-items: center; gap: 14px; margin: 0 0 18px; padding: 12px 16px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--edge); font-size: 17px; }
+.st-lock .st-go { margin-left: auto; }
+.st-lock.open { background: var(--accent-soft); border-color: transparent; }
+
+/* numbers, times and words to type (16px or more: iOS zooms in on less) */
+.st-step { display: inline-flex; align-items: center; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--edge); font-size: 19px; font-weight: 700; }
+.st-step button { appearance: none; cursor: pointer; width: 48px; height: 48px; border: 0; background: none; font-size: 24px; font-weight: 500; color: var(--dim); }
+.st-num { width: 52px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; text-align: right; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
+.st-in[type="number"] { appearance: textfield; -moz-appearance: textfield; }
+:is(.st-num, .st-in)::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.st-in::-webkit-calendar-picker-indicator { filter: invert(.55); }
+.st .season-idle-note { max-width: none; font-size: 16px; color: var(--dim); }
+.st-in { height: 48px; min-width: 0; padding: 0 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--edge); font-size: 18px; font-weight: 600; }
+.st-fields { display: flex; flex-wrap: wrap; gap: 12px 20px; }
+.st-fields label, .st-form label { display: flex; flex-direction: column; gap: 6px; font-size: 16px; font-weight: 600; color: var(--dim); }
+.st-fields .st-in { width: 170px; color: var(--ink); }
+.st-form { display: flex; flex-direction: column; gap: 14px; max-width: 460px; }
+.st-form .st-in { width: 100%; color: var(--ink); }
+
+/* people and wallets */
+.st-person { display: inline-flex; align-items: center; gap: 10px; min-width: 0; font-weight: inherit; }
+.st-person i { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--pc); }
+.st-prow { appearance: none; cursor: pointer; width: 100%; border: 0; background: none; text-align: left; }
+.st-prow .tx, .st-prow .s { display: block; }
+.st-prow .chev { display: inline-flex; }
+.st-pbox.open .st-prow .chev { rotate: 90deg; }
+.st-pmore { margin: 0 0 14px; padding: 2px 16px; border-radius: 14px; background: var(--surface-2); }
+.st-pmore .st-go { background: var(--surface); }
+.st-pmore .st-row .k { font-size: 17px; }
+.st-money { min-width: 84px; font-size: 21px; font-weight: 700; text-align: right; }
+.st-fold { padding: 2px 0 10px; font-size: 16px; color: var(--dim); }
+.st-fold > summary { cursor: pointer; display: flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--accent-text); }
+.st-fold ul { margin: 4px 0 0; padding-left: 20px; }
+.st-list { margin: 0; padding-left: 22px; font-size: 17px; line-height: 1.7; }
+.st-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--good); }
+.st-dot.bad { background: var(--warn); }
+.st-dot.wait { background: var(--faint); }
+.st-dir { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.st-ver { font-size: 17px; font-weight: 600; }
+
+@media (max-width: 1000px) {
+  :root:not([data-layout="desktop"]) .st { grid-template-columns: minmax(0, 1fr); grid-template-rows: calc(64px + env(safe-area-inset-top)) minmax(0, 1fr); font-size: 17px; }
+  :root:not([data-layout="desktop"]) .st-top { padding: env(safe-area-inset-top) 12px 0; gap: 8px; }
+  :root:not([data-layout="desktop"]) .st-title { flex: 1; min-width: 0; margin: 0; font-size: 20px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :root:not([data-layout="desktop"]) .st-top .sp { display: none; }
+  :root:not([data-layout="desktop"]) .st-saved span { display: none; }
+  :root:not([data-layout="desktop"]) .st-back { min-height: 44px; padding: 0 12px 0 8px; font-size: 16px; }
+  :root:not([data-layout="desktop"]) .st-done { min-height: 44px; padding: 0 16px; font-size: 16px; }
+  :root:not([data-layout="desktop"]) .st.is-index .st-pane, :root:not([data-layout="desktop"]) .st:not(.is-index) .st-rail, :root:not([data-layout="desktop"]) .st:not(.is-index) .st-home:not(.st-done), :root:not([data-layout="desktop"]) .st-wide, :root:not([data-layout="desktop"]) .st-nav.has-quick { display: none; }
+  :root:not([data-layout="desktop"]) .st:not(.is-index) .st-up { display: inline-flex; width: 44px; padding: 0; justify-content: center; }
+  :root:not([data-layout="desktop"]) .st-rail { padding: 10px 12px calc(28px + env(safe-area-inset-bottom)); }
+  :root:not([data-layout="desktop"]) .st-group { gap: 0; background: var(--surface); border: 1px solid var(--edge); border-radius: 16px; padding: 2px 6px; }
+  :root:not([data-layout="desktop"]) .st-nav { min-height: 60px; border-radius: 0; padding: 6px; }
+  :root:not([data-layout="desktop"]) .st-nav + .st-nav:not(.has-quick + .st-nav) { border-top: 1px solid var(--edge-soft); }
+  :root:not([data-layout="desktop"]) .st-nav.on { background: none; border-color: transparent; box-shadow: none; }
+  :root:not([data-layout="desktop"]) .st-nav.on .ic { background: var(--surface-2); color: var(--dim); }
+  :root:not([data-layout="desktop"]) .st-nav .chev { display: inline-flex; }
+  :root:not([data-layout="desktop"]) .st-quick { appearance: none; cursor: pointer; display: flex; align-items: center; gap: 14px; width: 100%; margin-bottom: 8px; padding: 10px; border-radius: 16px; background: var(--surface); border: 1px solid var(--edge); text-align: left; }
+  :root:not([data-layout="desktop"]) .st-quick .look-swatch { flex: none; width: 116px; height: 76px; border-radius: 10px; }
+  :root:not([data-layout="desktop"]) .st-quick .tx { flex: 1; min-width: 0; }
+  :root:not([data-layout="desktop"]) .st-quick .k { font-size: 18px; font-weight: 700; }
+  :root:not([data-layout="desktop"]) .st-quick .val { white-space: normal; }
+  :root:not([data-layout="desktop"]) .st-pane { padding: 12px 12px calc(28px + env(safe-area-inset-bottom)); }
+  :root:not([data-layout="desktop"]) .st-phead { flex-direction: column; gap: 10px; margin-bottom: 14px; }
+  :root:not([data-layout="desktop"]) .st-phead h2 { display: none; }
+  :root:not([data-layout="desktop"]) .st-phead p { margin: 0; font-size: 16px; }
+  :root:not([data-layout="desktop"]) .st-scope { order: -1; margin-left: 0; }
+  :root:not([data-layout="desktop"]) .st-cols, :root:not([data-layout="desktop"]) .st-cols.even { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  :root:not([data-layout="desktop"]) .st-stack { gap: 14px; }
+  :root:not([data-layout="desktop"]) .st-card { padding: 14px 14px 16px; border-radius: 16px; }
+  :root:not([data-layout="desktop"]) .st-card.flush { padding: 4px 14px; }
+  :root:not([data-layout="desktop"]) .st-h { flex-wrap: wrap; }
+  :root:not([data-layout="desktop"]) .st-h .more { flex-basis: 100%; margin-left: 13px; font-size: 15px; text-align: left; }
+  :root:not([data-layout="desktop"]) .st-row { gap: 12px; }
+  :root:not([data-layout="desktop"]) .st-row.sub { padding-left: 0; }
+  :root:not([data-layout="desktop"]) .st-row.st-tm { flex-wrap: wrap; row-gap: 10px; }
+  :root:not([data-layout="desktop"]) .st-row.st-tm .ic + .tx { flex-basis: calc(100% - 50px); }
+  :root:not([data-layout="desktop"]) .st-row.st-tm > .tx:first-child { flex-basis: 100%; }
+  :root:not([data-layout="desktop"]) .st-row.st-tm .ic ~ :not(.tx) { margin-left: 50px; }
+  :root:not([data-layout="desktop"]) .st-row.pay { flex-wrap: wrap; row-gap: 8px; }
+  :root:not([data-layout="desktop"]) .st-row.pay .tx { flex-basis: 100%; }
+  :root:not([data-layout="desktop"]) .st-row.pay .st-money { flex: 1; text-align: left; }
+  :root:not([data-layout="desktop"]) .st-seg { display: flex; }
+  :root:not([data-layout="desktop"]) .st-seg button { flex: 1; padding: 0 8px; font-size: 16px; }
+  :root:not([data-layout="desktop"]) .st-seg.long { flex-direction: column; }
+  :root:not([data-layout="desktop"]) .st-seg.long button { padding: 0 14px; text-align: left; }
+  :root:not([data-layout="desktop"]) .st-tiles { gap: 7px; }
+  :root:not([data-layout="desktop"]) .st-tile .lb { font-size: 15px; }
+  :root:not([data-layout="desktop"]) .st-tile .ck { width: 18px; height: 18px; right: 3px; bottom: 3px; }
+  :root:not([data-layout="desktop"]) .st-tile .ck svg { width: 12px; height: 12px; }
+  :root:not([data-layout="desktop"]) .st-acc { gap: 8px; justify-content: space-between; }
+  :root:not([data-layout="desktop"]) .st .look-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  :root:not([data-layout="desktop"]) .st .look-swatch { height: 96px; }
+  :root:not([data-layout="desktop"]) .st-lock { flex-wrap: wrap; font-size: 16px; }
+  :root:not([data-layout="desktop"]) .st-lock > .tx, :root:not([data-layout="desktop"]) .st-lock > div { flex: 1 1 200px; }
+  :root:not([data-layout="desktop"]) .st-lock .st-go { flex: 1 1 100%; margin-left: 0; }
+  :root:not([data-layout="desktop"]) .st-fields label { flex: 1 1 130px; }
+  :root:not([data-layout="desktop"]) .st-fields .st-in { width: 100%; }
+}
+@media (max-width: 375px) {
+  :root:not([data-layout="desktop"]) .st-title { font-size: 18px; letter-spacing: -.02em; }
+}
+
+/* Tile gating: hub.js renderIntegrations stamps body.integ-off-<id> for each card that is off. Cameras are also blanked
    server-side (links), so this is belt-and-suspenders + covers the Cameras tab. */
 body.integ-off-weather #weather-slot { display: none; }
 body.integ-off-climate #climate-slot { display: none; }
@@ -3089,7 +3172,7 @@ body.integ-off-todos .todo-slot { display: none; }
   :root:not([data-layout="desktop"]) .wall-refresh { display: none; }
   /* everything tapped on a phone is at least 44px. Guard: test_phone_buttons_are_44px */
   :root:not([data-layout="desktop"]) :is(.wall-gear, .ev-close, .chore-close, .cal-nav-btn, .swatch) { min-width: 44px; min-height: 44px; }
-  :root:not([data-layout="desktop"]) :is(.cal-ev, .seg-btn, .overlay-home, .todo-add input, .theme-ctl .seg button) { min-height: 44px; }
+  :root:not([data-layout="desktop"]) :is(.cal-ev, .seg-btn, .overlay-home, .todo-add input) { min-height: 44px; }
   :root:not([data-layout="desktop"]) .hub-down { font-size: 20px; }
   /* stretch overrides the wall grid's align-items:start — without it every
      section shrinks to content width (caught on the phone 2026-08-13) */
@@ -3151,25 +3234,6 @@ body.integ-off-todos .todo-slot { display: none; }
   :root:not([data-layout="desktop"]) body[data-tab="todos"] .todos-page { display: block; padding: 12px; }
   /* full-screen views on a small screen */
   :root:not([data-layout="desktop"]) .overlay-panel { padding: 64px 12px 20px; }
-  /* the Settings menu keeps the Home pill's row on the phone's narrower panel */
-  :root:not([data-layout="desktop"]) .overlay-panel.settings-panel { padding-top: 8px; }
-  /* The Home pill shrinks to a 44px round icon beside the strip, never over it;
-     the strip runs to the screen edge so its fade and a half-cut chip say it scrolls. */
-  :root:not([data-layout="desktop"]) .overlay:has(.settings-panel) > .overlay-home {
-    top: 16px; left: 12px; width: 44px; height: 44px; padding: 0;
-    font-size: 0; letter-spacing: 0; display: flex; align-items: center; justify-content: center;
-  }
-  :root:not([data-layout="desktop"]) .overlay:has(.settings-panel) > .overlay-home::before {
-    content: "⌂"; font-size: 22px; line-height: 1;
-  }
-  :root:not([data-layout="desktop"]) .settings-nav {
-    margin: 0 -12px 0 64px; padding: 8px 0 10px 0;
-  }
-  :root:not([data-layout="desktop"]) .settings-strip { gap: 6px; padding-right: 12px; }
-  :root:not([data-layout="desktop"]) .settings-nav button {
-    padding: 0 12px; font-family: var(--sans); font-size: 13.5px; font-weight: 600;
-    letter-spacing: 0; text-transform: none;
-  }
   :root:not([data-layout="desktop"]) .cal-nav { flex-wrap: wrap; row-gap: 8px; }
   :root:not([data-layout="desktop"]) .cal-nav-title { font-size: 17px; }
   /* phone month: bars shrink to colored strips, timed events to dots —
@@ -3207,52 +3271,14 @@ body.integ-off-todos .todo-slot { display: none; }
 /* <<< phone shell (max-width:1000px unless forced desktop) <<< */
 
 /* ============ Settings: the Backups card ============ */
-.backups-ctl { display: flex; flex-direction: column; gap: 10px; }
-.backups-ctl .btn-primary { align-self: flex-start; }
-.bk-dir { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
-.bk-error { color: var(--warn-text); }
-.backups-ctl > .padmin-btn { align-self: flex-start; }
-/* a failed restore test names backup files, which have no spaces to wrap at */
-.bk-test-error { overflow-wrap: anywhere; }
-.bk-pw { gap: 8px; margin-top: 6px; }
-.bk-pw .txt-input { max-width: 420px; }
-.bk-pw .padmin-btn { align-self: flex-start; }
-.bk-pw.hidden { display: none; }
-.bk-pw-btns { display: flex; flex-wrap: wrap; gap: 8px; }
-.bk-held { overflow-wrap: anywhere; }
 
 /* ============ Settings: the chore wallet card ============ */
-.rewards-ctl { display: flex; flex-direction: column; gap: 10px; }
-.rw-form { display: flex; flex-direction: column; gap: 8px; }
-.rw-form .txt-input.rw-num { width: 96px; flex: none; text-align: right; }
-.rw-form .txt-input.rw-time { width: 170px; flex: none; }
-.rw-inline { display: flex; align-items: center; gap: 8px; }
-.rw-word { color: var(--dim); font-size: 14px; }
-.rw-sub { padding-left: 12px; border-left: 2px solid var(--edge); }
-.rw-steps { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-.rw-step { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.rw-projection { margin-top: 6px; }
+
 .rw-proj-head { margin-top: 10px; font-size: 14px; color: var(--dim); }
 .rw-proj { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 14px; }
 .rw-proj th, .rw-proj td { padding: 4px 8px; text-align: right; border-bottom: 1px solid var(--edge); }
 .rw-proj th[scope="row"] { text-align: left; font-weight: 500; }
 .rw-total th, .rw-total td { font-weight: 700; color: var(--ink); }
-.rw-unsaved {
-  margin-left: 8px; padding: 1px 8px; border-radius: 999px;
-  font-size: 14px; font-weight: 600; color: var(--warn-text);
-  background: color-mix(in srgb, var(--warn) 15%, transparent);
-}
-.rw-people { margin-top: 8px; }
-.rw-kid { flex-wrap: wrap; }
-.rw-bal { margin-left: auto; font-size: 18px; font-weight: 700; color: var(--ink); }
-.rw-sum { flex-basis: 100%; font-size: 15px; line-height: 1.35; color: var(--ink); }
-/* "Earns money" On / Off on each wallet row; off is streak only */
-.rw-earns-tip { padding: 6px 4px 2px; }
-.rw-earns { flex-basis: 100%; gap: 10px; }
-.rw-earns-k { font-size: 14px; color: var(--dim); }
-.rw-tag { font-size: 14px; font-weight: 600; color: var(--dim); }
-.rw-hist { flex-basis: 100%; font-size: 14px; color: var(--dim); }
-.rw-hist ul { margin: 4px 0 0 18px; padding: 0; }
 
 /* ==================== reduced motion ========================= */
 @media (prefers-reduced-motion: reduce) {
@@ -3283,7 +3309,7 @@ body.integ-off-todos .todo-slot { display: none; }
    The reusable add/edit form (common.js buildChoreForm + buildPersonForm),
    opened from the all-chores overlay's edit mode. */
 .field { display: flex; flex-direction: column; gap: 6px; }
-.field > label, .field > .tip-head > label {
+.field > label {
   font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px;
   letter-spacing: 0.06em; color: var(--dim);
 }
@@ -4294,8 +4320,8 @@ body.integ-off-todos .todo-slot { display: none; }
   -webkit-backdrop-filter: blur(20px) saturate(1.35); backdrop-filter: blur(20px) saturate(1.35);
 }
 /* z-index: backdrop-filter makes the bar its own stacking context, which traps
-   the gear popover (z-index 60) inside it; without lifting the bar, the glass
-   cards later in the page paint over the open popover. */
+   its hanging lights inside it; without lifting the bar, the glass cards later
+   in the page paint over them. */
 :where(:root[data-look]:not([data-look="none"])) .topbar {
   position: relative; z-index: 30;
   background: var(--glass); border: 1px solid var(--glass-edge); border-radius: 16px;
@@ -4981,53 +5007,10 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 
 /* While a look paints, it owns the accent: the swatches step back and say why. */
 .look-accent-note { display: none; font-size: 14px; color: var(--faint); }
-:root[data-look]:not([data-look="none"]) .theme-ctl .swatches { opacity: .35; pointer-events: none; }
+:root[data-look]:not([data-look="none"]) .st-acc { opacity: .35; pointer-events: none; }
 :root[data-look]:not([data-look="none"]) .look-accent-note { display: block; }
 
 /* ---- Settings: the Seasonal looks picker ---- */
-/* as wide as the tile grid, so a heading's look name and +/− sit over the tiles */
-.look-picker { min-width: 0; max-width: 900px; }
-/* Each season is a native fold: tap its heading to open or close it. The
-   heading is a full-width 44px tap target with its own +/− mark, like the
-   How it works rows; closed, it still says which look the season uses. */
-.look-season { border-top: 1px solid var(--edge); }
-.look-season:last-child { border-bottom: 1px solid var(--edge); }
-.look-season-head {
-  list-style: none; cursor: pointer;
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  min-height: 48px; padding: 6px 2px;
-}
-.look-season-head::-webkit-details-marker { display: none; }
-.look-season-head::after { content: "+"; flex: none; font-size: 20px; color: var(--dim); width: 14px; text-align: center; }
-.look-season[open] > .look-season-head::after { content: "−"; }
-.look-season-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.look-season-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
-.look-season-meta { display: flex; align-items: baseline; gap: 10px; margin-left: auto; min-width: 0; text-align: right; }
-.look-season-picked { font-size: 14px; color: var(--dim); min-width: 0;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
-.look-season-picked:empty { display: none; }
-.look-season-count { flex: none; font-size: 14px; color: var(--faint); }
-.look-season[open] > .look-tiles { padding: 4px 0 18px; }
-.look-season-name { font-size: 15px; font-weight: 650; color: var(--ink); }
-.look-season-when { font-size: 14px; color: var(--faint); }
-.look-season-now { font-size: 13px; font-weight: 600; color: var(--accent-text);
-  background: var(--accent-soft); padding: 2px 8px; border-radius: 999px; }
-/* Phones: the heading stacks its two halves, so a long look name never
-   crowds the season's name, and the tiles go two across at a shorter height
-   so a season reads without endless scrolling. */
-@media (max-width: 1000px) {
-  :root:not([data-layout="desktop"]) .look-season-head {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto 14px; align-items: start; padding: 10px 2px; }
-  :root:not([data-layout="desktop"]) .look-season-title { flex-direction: column; align-items: flex-start; gap: 2px; }
-  :root:not([data-layout="desktop"]) .look-season-now { margin-top: 2px; }
-  :root:not([data-layout="desktop"]) .look-season-meta { flex-direction: column; align-items: flex-end; gap: 2px; }
-  :root:not([data-layout="desktop"]) .look-season-picked { max-width: 40vw; }
-  :root:not([data-layout="desktop"]) .look-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  :root:not([data-layout="desktop"]) .look-swatch { height: 96px; }
-  :root:not([data-layout="desktop"]) .look-label { padding: 8px 10px 10px; }
-  :root:not([data-layout="desktop"]) .look-name { font-size: 14px; }
-  :root:not([data-layout="desktop"]) .look-blurb { font-size: 13px; }
-}
 .look-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; max-width: 900px; }
 .look-tile {
   appearance: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
@@ -5054,63 +5037,12 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 .look-card-line.short { flex: .5; background: var(--accent); opacity: 1; }
 .look-label { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 2px; }
 .look-name { font-size: 14px; font-weight: 650; color: var(--ink); }
-.look-blurb { font-size: 14px; color: var(--dim); }
 /* who made the photo or artwork (full attribution in static/seasons/CREDITS.md) */
 .look-credit { font-size: 13px; color: var(--faint); margin-top: 2px; }
-.settings-sub { font-size: 14px; color: var(--faint); margin-top: -4px; }
 
 /* How it works: native disclosure rows (tap a title to open it). Static, no
    transition, so there is nothing for reduced motion to guard. Each title is
    a full-width 44px tap target with its own open/closed mark. */
-/* the gear's How it works link scrolls here: leave room for the overlay's
-   Home pill, which would otherwise sit over the heading */
-#help-card { scroll-margin-top: 76px; }
-/* Settings menu: a sticky row of section buttons inside the Settings scroller
-   (.overlay-panel). It shares the top row with the overlay's Home pill (pulled
-   up into the panel's top padding, left room for the pill), stays put while
-   the cards scroll, and scrolls sideways on a phone. Solid ground, no blur:
-   a blurred sticky bar drops taps on iOS. */
-.settings-nav {
-  position: sticky; top: 0; z-index: 5;
-  /* it starts beside the Home pill, so its sideways scroll never slides under it */
-  margin: 0 -24px 0 88px; padding: 8px 24px 10px 0;
-  background: var(--ground); border-bottom: 1px solid var(--edge);
-  /* paint the 8px strip above it too, so scrolled cards never peek over it */
-  box-shadow: 0 -8px 0 var(--ground), -120px 0 0 var(--ground), -120px -8px 0 var(--ground);
-}
-/* Settings drops the panel's tall top padding (it cleared the Home pill):
-   the menu takes that row itself, so a plain top: 0 holds it in place in
-   every browser, with no negative offsets to read differently on iOS. */
-.overlay-panel.settings-panel { padding-top: 8px; }
-/* the buttons scroll sideways inside the sticky menu; a soft edge fades on a
-   side that has more beyond it (set from hub.js) and the buttons snap */
-.settings-strip {
-  display: flex; gap: 8px; flex-wrap: nowrap; overflow-x: auto;
-  scrollbar-width: none; scroll-snap-type: x proximity; overscroll-behavior-x: contain;
-}
-.settings-strip::-webkit-scrollbar { display: none; }
-.settings-strip.fade-r {
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
-}
-.settings-strip.fade-l {
-  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent);
-  mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent);
-}
-.settings-strip.fade-l.fade-r {
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
-}
-.settings-nav button {
-  flex: none; min-height: 44px; padding: 0 16px; border-radius: 999px;
-  border: 1px solid var(--edge); background: var(--surface); color: var(--dim);
-  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600;
-  letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer;
-  scroll-snap-align: start;
-}
-.settings-nav button.on { color: var(--ink); border-color: var(--accent); }
-.settings-nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.settings-card { scroll-margin-top: 76px; }
 .help-list { display: flex; flex-direction: column; margin-top: 4px; }
 .help-item { border-top: 1px solid var(--edge); }
 .help-item:last-child { border-bottom: 1px solid var(--edge); }
@@ -5129,15 +5061,6 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 .help-body p:last-child { margin-bottom: 0; }
 /* "Nothing is in season today. Fall starts Sep 1." (Season on, out of season) */
 .season-idle-note { font-size: 14px; color: var(--faint); max-width: 240px; }
-/* a row's switch keeps its own width when a note beside it is wider */
-.theme-pop .theme-pop-row > .seg { align-self: flex-start; }
-/* nowrap matters: a WRAPPING column flex box sizes its height as if the tile
-   grid were one tile wide, leaving a tall empty gap under the tiles */
-.theme-ctl.stack { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 16px; }
-.theme-ctl.stack .seg { align-self: flex-start; }
-:root:not([data-season="on"]) .look-tile.on { box-shadow: none; }
-/* the gear popover: a hairline between "how the hub looks" and "how this screen behaves" */
-.theme-pop .theme-pop-sep { align-self: stretch; height: 1px; background: var(--edge-soft); margin: 16px 0 14px; }
 /* ---- seasonal looks, reduced motion ----
    Last in the file on purpose: these must beat the animated leaf rules above
    at equal specificity. The photo still shows, just without the arrival
