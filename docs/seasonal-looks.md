@@ -336,6 +336,20 @@ A second look at both seasons, after they shipped, found these:
   ("washed out and like the whole screen is on fire"): a fireplace needs
   its room.
 
+### Lessons from the season audit (2026-12-22)
+
+- **Still trim never sits on a word.** It is there all day. Two settled leaves
+  covered "in 3 days" and the W of "Wallet", and frost was strongest behind
+  each card's name. Hang still pieces in the padding, above the card's edge or
+  in a stretch no card writes in, and check them on a chores card, a calendar
+  day and the To-Do card, on the wall and a phone.
+- **A creature on a camera reads as something in the yard.** The spiders keep
+  off camera tiles (`spiderNoGo` in hub.js). Anything new that wanders does too.
+- **Small dark birds over small print read as bugs.** The geese fly behind the
+  cards, bigger, through the open band under the cameras.
+- **Look at a photo's corners at full size.** Pumpkin Patch shipped with a
+  signature in one.
+
 ### Before the next season
 
 Read everything above first. Then, in order:

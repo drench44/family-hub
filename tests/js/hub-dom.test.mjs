@@ -9105,6 +9105,72 @@ test('the crawler keeps its whole self on screen even when it wants to go far', 
   }
 });
 
+// cameras under the spider layer, as [left, top, width, height] on screen
+function stageCameras(document, layer, cams) {
+  const rect = ([left, top, width, height]) => ({ left, top, width, height, right: left + width, bottom: top + height });
+  layer.getBoundingClientRect = () => rect([0, 0, 1920, 1080]);
+  const real = document.querySelectorAll;
+  document.querySelectorAll = (sel) => (sel === '.tile-camera'
+    ? cams.map((c) => ({ getBoundingClientRect: () => rect(c) })) : real.call(document, sel));
+}
+const CAMS = [[840, 140, 620, 380], [840, 540, 620, 380]];
+const onCamera = (p) => CAMS.some(([l, t, w, h]) => p.x > l && p.x < l + w && p.y > t && p.y < t + h);
+
+test('the crawler never walks onto or across a camera', async () => {
+  // it sat on the back yard camera, where it reads as something in the yard
+  const { document, sandbox } = newHub();
+  const { layer, moves } = walkRecorder(sandbox, document, { stopAfter: 120 });
+  stageCameras(document, layer, CAMS);
+  sandbox.spiderWalk();
+  await settle(3000);
+  assert.ok(moves.length >= 60, `it keeps wandering (got ${moves.length})`);
+  const spots = moves.map(xy);
+  for (let i = 1; i < spots.length; i++) {
+    for (let k = 0; k <= 50; k++) {
+      const p = { x: spots[i - 1].x + (spots[i].x - spots[i - 1].x) * k / 50, y: spots[i - 1].y + (spots[i].y - spots[i - 1].y) * k / 50 };
+      assert.ok(!onCamera(p), `move ${i} crosses a camera at ${p.x.toFixed(0)}, ${p.y.toFixed(0)}`);
+    }
+  }
+});
+
+test('a camera opened under the crawler sends it somewhere clear', async () => {
+  const { document, sandbox } = newHub();
+  const { el, layer, moves } = walkRecorder(sandbox, document, { stopAfter: 40 });
+  const cams = [];
+  stageCameras(document, layer, cams);
+  const real = el.animate;
+  el.animate = (...a) => { if (moves.length === 6) cams.push([300, 0, 1620, 1080]); return real(...a); };
+  sandbox.spiderWalk();
+  await settle(3000);
+  assert.ok(moves.length >= 20, `it carries on (got ${moves.length})`);
+  assert.ok(moves.slice(-10).map(xy).every((p) => p.x <= 300), 'and lives in the clear strip from then on');
+});
+
+test('cameras filling the screen keep the crawler away, with nothing cycling', async () => {
+  const { document, sandbox } = newHub();
+  const { el, layer, moves } = walkRecorder(sandbox, document, {});
+  stageCameras(document, layer, [[0, 0, 1920, 1080]]);
+  sandbox.spiderWalk();
+  await settle(1500);
+  assert.equal(moves.length, 0);
+  assert.ok(!el.classList.contains('walking'));
+  assert.match(el.style.transform, /translate3d\(-\d+px, -\d+px, 0\)/, 'parked off-screen');
+});
+
+test('the dangler comes down beside the cameras, never in front of one', async () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const { document, sandbox } = newHub();
+    const { el, layer, moves } = walkRecorder(sandbox, document, { stopAfter: 3 });
+    sandbox.Math.random = seededRandom(seed);
+    stageCameras(document, layer, CAMS);
+    sandbox.spiderDrop();
+    await settle(400);
+    assert.ok(moves.length >= 1, 'it visits');
+    const x = parseInt(el.style.left, 10);
+    assert.ok(x < 840 || x > 1460, `seed ${seed}: the thread hangs at ${x}, over a camera`);
+  }
+});
+
 test('the crawler stops walking the moment its layer goes', async () => {
   // night, reduced motion or the look going away all hide the layer; the
   // walker must notice between moves rather than finishing a tour of a
