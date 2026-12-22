@@ -1699,6 +1699,7 @@ _SEASON_SHAPE_TOKENS = {
                         "--sn-web", "--sn-haze"]),
     "christmas-": ([], ["--sn-snow", "--sn-snow-shade", "--sn-haze"]),
     "newyear-": ([], ["--sn-foil-shade", "--sn-haze"]),
+    "winter-": ([], ["--sn-snow", "--sn-snow-shade", "--sn-haze"]),
 }
 _THEME_OWNED = ["--ground", "--surface", "--surface-2", "--edge", "--edge-soft",
                 "--ink", "--dim", "--faint", "--shadow", "--glass", "--glass-edge", "--sn-wash"]
@@ -1922,20 +1923,21 @@ def test_the_card_head_fits_a_long_name_and_a_full_streak():
     assert ".chip-wallet { white-space: nowrap; }" in CSS
 
 
-def test_newyear_looks_are_credited_as_ai_and_can_be_remade():
-    """Every New Year's look says it is AI made on its tile, has a CREDITS.md
+@pytest.mark.parametrize("season", ["newyear", "winter"])
+def test_made_looks_are_credited_as_ai_and_can_be_remade(season):
+    """Every New Year's and winter look says it is AI made on its tile, has a CREDITS.md
     row naming the models and the date, and keeps its prompt and seed in
     art/recipes, so any of them can be made again."""
     theme = (STATIC / "theme.js").read_text()
     credits = (STATIC / "seasons" / "CREDITS.md").read_text()
-    looks = [l for l in _look_ids() if l.startswith("newyear-")]
+    looks = [l for l in _look_ids() if l.startswith(f"{season}-")]
     assert len(looks) == 8
     for look in looks:
         assert "FLUX.2 (AI)" in re.search(r'id: "%s"[^\n]*' % look, theme).group(0)
         row = next((ln for ln in credits.splitlines() if ln.startswith(f"| `{look}.webp`")), "")
         for needle in ("FLUX.2 klein 4B", "Apache 2.0", "SeedVR2", "2026-12-21"):
             assert needle in row, f"{look}.webp's credit row must name {needle}"
-    recipe = STATIC.parents[3] / "art" / "recipes" / "newyear-looks.json"
+    recipe = STATIC.parents[3] / "art" / "recipes" / f"{season}-looks.json"
     if not (STATIC.parents[3] / "art").is_dir():
         pytest.skip("no art/ here (a staged deploy tree)")
     import json
@@ -2768,14 +2770,14 @@ def test_the_window_snow_shows_only_once_fitted_and_holds_still_with_the_rest():
     """The heavier window snowfall (.sn-snow.pane) is hidden until
     placeSeasonLights fits it to the panes, goes at night with the far snow,
     and the phone keeps a fraction of it."""
-    assert ':root[data-look^="christmas-"] body > .season .sn-snow.pane:not([data-where="panes"]) { display: none; }' in CSS
+    assert ':root:is([data-look^="christmas-"], [data-look^="winter-"]) body > .season .sn-snow.pane:not([data-where="panes"]) { display: none; }' in CSS
     assert ':root[data-look]:not([data-look="none"]) body.is-night > .season .sn-snow { display: none; }' in CSS
     hub = (STATIC / "hub.js").read_text()
     n = int(re.search(r"pane: \{ seed: \d+, n: (\d+),", hub).group(1))
     keep = int(re.search(r"\.sn-snow\.pane \.sn-flake:nth-child\(n\+(\d+)\)", CSS).group(1)) - 1
     assert 0.25 <= keep / n <= 0.45, (keep, n)
     # the hide rule comes after the rule that shows every .sn-snow
-    show = CSS.index(':root[data-look^="christmas-"] body > .season .sn-snow,')
+    show = CSS.index(':root:is([data-look^="christmas-"], [data-look^="winter-"]) body > .season .sn-snow,')
     hide = CSS.index('.sn-snow.pane:not([data-where="panes"]) { display: none; }')
     assert hide > show
     assert "filter:" not in re.search(r"\.sn-snow\.pane \.sn-flake[^{]*\{([^}]*)\}", CSS).group(1), \
@@ -3161,3 +3163,24 @@ def test_year_in_review_static_guards():
     year = (STATIC / "year.js").read_text()
     names = re.findall(r"'(newyear-[a-z-]+)'", year)
     assert len(names) == 8 and all((STATIC / "seasons" / f"{n}.webp").is_file() for n in names)
+
+
+def test_winter_gets_the_snow_and_frost_of_christmas_and_none_of_its_lights():
+    """Winter shares Christmas's snowfall, frosted corners and drifts, so each
+    of those rules must name both. The strand of lights is the holidays'."""
+    both = ':is([data-look^="christmas-"], [data-look^="winter-"])'
+    for rule in (f":root{both} body > .season-fx .sn-snow,", f".look-swatch{both} .sn-snow {{ display: block; }}",
+                 f":root{both} {{\n  --sn-frost:", f":where(:root{both} .wrap) .card::after {{",
+                 f":where(:root{both} .wrap) .card::before {{",
+                 # the frost is placed against its own card, and darker on light glass
+                 f":where(:root{both} .wrap) .card {{ position: relative; }}",
+                 f':root{both}:is([data-theme="light"], [data-theme="soft"]) {{\n  --sn-frost:'):
+        assert rule in CSS, rule
+    assert '.look-swatch[data-look^="winter-"] .look-mark,' in CSS, "winter's Settings tiles lose their snowflake"
+    glows = re.search(r"([^{}]*)body > \.season-fx \.sn-lights \{ display: block; \}", CSS).group(1)
+    assert "winter-" in glows, "the cozy cabin's windows never glow"
+    strands = [ln for ln in CSS.splitlines() if "--sn-strand" in ln or ".topbar::" in ln]
+    assert strands and not any("winter-" in ln for ln in strands)
+    assert re.search(r'\[data-look\^="winter-"\] \.season-mark,[^{]*\{ --mark: url\("seasons/snowflake\.svg"\)', CSS)
+    clipped = re.search(r":where\(:root:is\(([^)]*)\) \.wrap\) \.card\.wx::before \{ display: none; \}", CSS).group(1)
+    assert "winter-" in clipped, "the weather card clips, so a drift on it would be cut in half"
