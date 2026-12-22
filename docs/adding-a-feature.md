@@ -217,8 +217,9 @@ gate below. A feature absent from demo is invisible everywhere that matters.*
 
 ## 8. Docs & screenshots — updated IN THE SAME PR
 
-- [ ] README: feature bullet in "What it looks like" + a row in the
-      config.json reference.
+- [ ] README: one plain line in the "Everything it does" table. The detail goes
+      in [`features.md`](features.md), and any new config key in
+      [`configuration.md`](configuration.md).
 - [ ] **Regenerate the README pictures** with `python art/make_gallery.py`
       (it starts the demo itself): `docs/hub.png` (full page, 1920 wide),
       `docs/phone.png` and the kitchen gallery in `docs/gallery/`. Make the

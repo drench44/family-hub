@@ -10,7 +10,7 @@ streams:
   porch: rtsps://YOUR-PROTECT-CONSOLE:7441/PASTE_ALIAS_HERE?enableSrtp#media=video
 
   # ALSO drop this channel's keyframe interval from Protect's 5s default to 1s
-  # (README > Cameras > "Slow first picture?") — otherwise every viewer joining
+  # (docs/configuration.md, Cameras, "Slow first picture?"). Otherwise every viewer joining
   # a running stream waits up to 5s on black for the next keyframe.
 
   # Optional 4K/high-res twin for full-screen (reference it as "hd" in the
@@ -25,13 +25,13 @@ streams:
   # wyze: rtsp://wyze-bridge:8554/back_yard#media=video
   #
   # BLURRY FULL-SCREEN? A camera full-screens the SAME stream its tile uses
-  # unless you give it a distinct "hd" twin (README > Cameras). Point the tile
+  # unless you give it a distinct "hd" twin (docs/configuration.md, Cameras). Point the tile
   # at the lighter SUBSTREAM and the "hd" twin at the full-res MAIN stream:
   #   wyze:    rtsp://wyze-bridge:8554/back_yard?sub#media=video   (tile)
   #   wyze_hd: rtsp://wyze-bridge:8554/back_yard#media=video       (full-screen)
   # then set  { "src": "wyze", "hd": "wyze_hd" }  in config.json. Requires
   # SUBSTREAM enabled on the bridge. NOTE: a Wyze v4 on recent firmware runs
-  # the bridge's WebRTC fallback (see README), whose cloud path is capped at
+  # the bridge's WebRTC fallback (same page), whose cloud path is capped at
   # SD — for those cams the main stream is the sharpest source available.
 
 # No `api:` section is needed: go2rtc's API (port 1984) is only reachable by

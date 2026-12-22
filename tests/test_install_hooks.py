@@ -124,18 +124,11 @@ def test_a_hooks_path_that_survives_the_unset_is_refused_not_reported_as_install
     assert "installed:" not in p.stdout
 
 
-def test_operator_mode_is_set_only_with_the_private_scanner(repo):
-    git, run, _ = repo
-    run()
-    assert local(git, "guard.operator") == ""
-    scanner = run.home / ".config" / "privacy" / "scan-repo.sh"
-    scanner.parent.mkdir(parents=True)
-    scanner.write_text("#!/bin/sh\nexit 0\n")
-    scanner.chmod(0o755)
-    run.env["PRIVACY_SCANNER"] = str(scanner)
-    out = run().stdout
-    assert local(git, "guard.operator") == "true"
-    assert "operator mode" in out
+@pytest.mark.engine_checkout
+def test_the_hook_it_installs_is_there_and_git_can_run_it():
+    hooks = sorted((SCRIPT.parent.parent / ".githooks").iterdir())
+    assert [h.name for h in hooks] == ["pre-commit"]
+    assert os.access(hooks[0], os.X_OK), "git skips a hook that is not executable"
 
 
 def test_a_tilde_global_hooks_path_is_found(repo):

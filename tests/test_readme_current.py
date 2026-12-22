@@ -22,6 +22,8 @@ from family_hub.integrations import available_integrations
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
+# The long version of every feature. The README names each one and links here.
+FEATURES = ROOT / "docs" / "features.md"
 STATIC = ROOT / "src" / "family_hub" / "web" / "static"
 
 # How many commits to the files that change how the wall looks may pass since
@@ -184,11 +186,70 @@ def test_every_integration_is_in_the_readme():
 
 
 @pytest.mark.engine_checkout
-def test_every_settings_section_is_in_the_readme():
+def test_every_settings_section_is_in_the_features_page():
     labels = settings_sections((STATIC / "settings.js").read_text())
     assert len(labels) >= 11, labels
-    missing = sections_missing(README.read_text(), labels)
-    assert not missing, "The README never names these Settings sections: " + ", ".join(missing)
+    # only its own section: "Dimming" and "Backups" are bold elsewhere too
+    section = re.search(r"^## Settings\n(.*?)(?=^## |\Z)", FEATURES.read_text(), re.M | re.S)
+    assert section, "docs/features.md has no Settings section"
+    missing = sections_missing(section.group(1), labels)
+    assert not missing, "docs/features.md never names these Settings sections: " + ", ".join(missing)
+
+
+@pytest.mark.engine_checkout
+def test_every_integration_is_in_the_features_page():
+    missing = integrations_missing(FEATURES.read_text(), registry_ids())
+    assert not missing, "docs/features.md does not name: " + "; ".join(missing)
+
+
+def heading_anchors(text: str) -> set[str]:
+    """The #anchors GitHub gives a page's headings; a repeat gets -1, -2."""
+    out, seen = set(), {}
+    text = re.sub(r"^```.*?^```", "", text, flags=re.M | re.S)
+    for h in re.findall(r"^#+ (.+)$", text, re.M):
+        slug = re.sub(r"[^\w\- ]", "", h.strip().lower()).replace(" ", "-")
+        n = seen.get(slug, 0)
+        seen[slug] = n + 1
+        out.add(f"{slug}-{n}" if n else slug)
+    return out
+
+
+def test_heading_anchors_match_github():
+    text = "# \u2708 Trip\n## A & b\n## A & b\n```\n# not a heading\n```\n"
+    assert heading_anchors(text) == {"-trip", "a--b", "a--b-1"}
+
+
+def broken_links(page: pathlib.Path) -> list[str]:
+    """Links to a file that is not there, or to a heading the page lacks."""
+    out = []
+    for target in re.findall(r"\]\(([^)\s]+)\)", page.read_text()):
+        if re.match(r"[a-z]+:", target):
+            continue
+        path, _, anchor = target.partition("#")
+        dest = (page.parent / path).resolve() if path else page
+        if not dest.exists():
+            out.append(f"{page.name}: {target}")
+        elif anchor and dest.suffix == ".md":
+            if anchor not in heading_anchors(dest.read_text()):
+                out.append(f"{page.name}: {target}")
+    return out
+
+
+def test_a_broken_link_is_caught(tmp_path):
+    (tmp_path / "b.md").write_text("## Two words\n")
+    page = tmp_path / "a.md"
+    page.write_text("[x](b.md) [x](b.md#two-words) [x](https://x.test/gone.md)")
+    assert broken_links(page) == []
+    page.write_text("[x](gone.md) [x](b.md#nope) [x](#nope)")
+    assert broken_links(page) == ["a.md: gone.md", "a.md: b.md#nope", "a.md: #nope"]
+
+
+@pytest.mark.engine_checkout
+def test_the_readme_and_the_pages_it_was_split_into_have_no_dead_links():
+    pages = [README, ROOT / "CONTRIBUTING.md", FEATURES,
+             ROOT / "docs" / "configuration.md", ROOT / "docs" / "how-it-works.md",
+             ROOT / "docs" / "adding-a-feature.md"]
+    assert [b for p in pages for b in broken_links(p)] == []
 
 
 @pytest.mark.engine_checkout
