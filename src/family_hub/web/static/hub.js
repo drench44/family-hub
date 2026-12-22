@@ -963,6 +963,7 @@ function renderPeople(data) {
     ? `<div class="cal-note">away status unavailable</div>` : '';
   host.innerHTML =
     sectionHead('Chores', { overlay: 'chores', expandLabel: 'All chores', extra: TRIP_BTN })
+    + yearRowHtml(data.year)
     + tripBlockHtml(data)
     + awayNote
     + data.people.map((p) => personCardHtml(p, { readonly: false, editing: false, nameById, day: data.date })).join('');
@@ -1930,6 +1931,124 @@ function replayMoment(pid) {
   if (p) openMoment(p);
 }
 
+/* ------------------------------------------------------ year in review
+   Story pages about the year (year.js draws them, /api/year has the numbers).
+   A button in the wall's header, and a row over the cards on a phone, open
+   it from December 15 to January 2. It never opens by itself. */
+
+const yearState = { pages: [], at: 0, seq: 0, loading: false, count: null };
+
+function yearRowHtml(year) {
+  return Number(year) > 0
+    ? `<button class="yr-row" type="button" data-year-open="1"><span aria-hidden="true">✨</span> Our ${Number(year)} in review<span class="yr-see">See it</span></button>` : '';
+}
+
+function renderYear(data) {
+  const pill = document.getElementById('yr-pill');
+  if (!pill) return;
+  const year = Number(data.year) || 0;
+  pill.hidden = !year;
+  pill.textContent = year ? `✨ Our ${year}` : '';
+}
+
+async function openYear() {
+  if (yearState.loading || modalShown('year-review')) return;   // a second tap changes nothing
+  yearState.loading = true;
+  const seq = ++yearState.seq;
+  let pages;
+  try {
+    const d = await j('/api/year');
+    if (seq !== yearState.seq) return;
+    pages = yearPages(d);
+  } catch (e) {
+    console.error('year in review could not open', e);
+    if (seq !== yearState.seq) return;
+    yearState.loading = false;
+    if (e.status === 404) {         // over, or switched off, since this page last looked
+      showToast('The year in review isn’t open right now.');
+      poll();
+    } else {
+      showToast('The year in review couldn’t load. Try again in a minute.');
+    }
+    return;
+  }
+  yearState.loading = false;
+  // something else was opened while it loaded: that is what they want now
+  if (surfaceOpen()) return;
+  yearState.pages = pages;
+  document.getElementById('yr-bars').innerHTML = pages.map(() => '<i></i>').join('');
+  document.getElementById('year-review').classList.remove('hidden');
+  showYearPage(0);
+  dialogOpened('year-review', document.getElementById('yr-next'));
+  armIdle();
+}
+
+function showYearPage(at) {
+  const page = yearState.pages[at];
+  yearState.at = at;
+  const root = document.getElementById('year-review');
+  root.style.setProperty('--yc', page.color);
+  const url = (p) => `seasons/${p.scene}.webp`;
+  document.getElementById('yr-bg').style.backgroundImage = `url("${url(page)}")`;
+  const next = yearState.pages[at + 1];
+  if (next) { const im = new Image(); im.src = url(next); }   // ready before the tap
+  Array.from(document.getElementById('yr-bars').children).forEach((b, i) => b.classList.toggle('on', i <= at));
+  const host = document.getElementById('yr-page');
+  host.innerHTML = page.html;
+  host.classList.remove('in');
+  void host.offsetWidth;            // start the entrance again
+  host.classList.add('in');
+  const back = document.getElementById('yr-back');
+  if (at === 0 && document.activeElement === back) document.getElementById('yr-next').focus();
+  back.disabled = at === 0;
+  document.getElementById('yr-next').textContent = next ? 'Next' : 'Done';
+  countUpYear(host.querySelector('.yr-n'));
+}
+
+/* The big number runs up to its value in under a second. */
+function countUpYear(el) {
+  if (yearState.count) { clearInterval(yearState.count); yearState.count = null; }
+  if (!el) return;
+  const to = Number(el.dataset.n) || 0;
+  let still = false;
+  try { still = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* count */ }
+  if (still || to < 10) return;
+  const t0 = Date.now();
+  const paint = () => {
+    const t = Math.min(1, (Date.now() - t0) / 900);
+    el.textContent = yearNum(to * (1 - (1 - t) ** 3));
+    if (t === 1) { clearInterval(yearState.count); yearState.count = null; }
+  };
+  paint();
+  yearState.count = setInterval(paint, 40);
+}
+
+/* Forward or back. Past the last page it closes. */
+function stepYear(by) {
+  const to = yearState.at + by;
+  if (to >= yearState.pages.length) { closeYear(); return; }
+  if (to >= 0) showYearPage(to);
+}
+
+function closeYear() {
+  yearState.loading = false;
+  yearState.seq++;                  // one still loading must not pop up later
+  const root = document.getElementById('year-review');
+  if (!root || root.classList.contains('hidden')) return;
+  if (yearState.count) { clearInterval(yearState.count); yearState.count = null; }
+  root.classList.add('hidden');
+  dialogClosed('year-review');
+  soonPlayMoment();
+}
+
+/* A tap anywhere: the left quarter goes back, the rest goes on. */
+function tapYear(e) {
+  if (e.target.closest('[data-yr-close]')) { closeYear(); return; }
+  const btn = e.target.closest('[data-yr-step]');
+  if (btn) { stepYear(Number(btn.dataset.yrStep)); return; }
+  stepYear(e.clientX < window.innerWidth / 4 ? -1 : 1);
+}
+
 function celebrate(card, color) {
   card.classList.add('card-celebrate');
   const burst = document.createElement('div');
@@ -2853,6 +2972,7 @@ function closeOverlay() {
    #34: only closeOverlay() knew to close the overlay, nothing closed these). */
 const MODAL_CLOSERS = {
   'streak-moment': () => closeMoment(),
+  'year-review': () => closeYear(),
   'pin-modal': () => closePinPrompt(null),
   'ev-modal': () => closeEventDetail(),
   'chore-modal': () => closeChoreEditor(),
@@ -4761,6 +4881,7 @@ const RENDER_STEPS = {
   renderCalendar: { label: 'Calendar', panel: true },
   renderPeople: { label: 'Chores', panel: true },
   renderTodoSlot: { label: 'To-dos', panel: true },
+  renderYear: { label: 'Year in review', panel: false },
   renderIntegrations: { label: 'Settings list', panel: false },
   renderDimSettings: { label: 'Dim hours', panel: false },
   renderBackup: { label: 'Backup badge', panel: false },
@@ -4841,6 +4962,7 @@ async function poll() {
   renderStep('renderCalendar', () => renderCalendar(data));
   renderStep('renderPeople', () => renderPeople(data));
   renderStep('renderTodoSlot', () => renderTodoSlot(data));
+  renderStep('renderYear', () => renderYear(data));
   renderStep('renderIntegrations', () => renderIntegrations(data));
   renderStep('renderDimSettings', () => renderDimSettings(data));
   renderStep('renderBackup', () => renderBackup(data));
@@ -5540,6 +5662,8 @@ document.addEventListener('click', (e) => {
   const tabBtn = e.target.closest('.tab-btn');
   if (tabBtn) { setTab(tabBtn.dataset.tab); return; }
   if (e.target.closest('#streak-moment')) { closeMoment(true); return; }
+  if (e.target.closest('#year-review')) { tapYear(e); return; }
+  if (e.target.closest('[data-year-open]')) { openYear(); return; }
   const badge = e.target.closest('[data-badges]');
   if (badge) { showToast(badge.dataset.badges); return; }
   const again = e.target.closest('[data-moment]');
@@ -7776,6 +7900,10 @@ document.addEventListener('keydown', (e) => {
     closePinPrompt(e.target.value.trim());
     return;
   }
+  if (modalShown('year-review') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+    stepYear(e.key === 'ArrowRight' ? 1 : -1);
+    return;
+  }
   if (e.key !== 'Escape') return;
   const pop = document.getElementById('theme-pop');
   if (pop && pop.classList.contains('open')) {
@@ -7785,6 +7913,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (modalShown('streak-moment')) { closeMoment(true); return; }
+  if (modalShown('year-review')) { closeYear(); return; }
   if (modalShown('pin-modal')) { closePinPrompt(null); return; }
   if (modalShown('confirm-modal')) { closeDeleteConfirm(); return; }
   if (modalShown('chore-modal')) { closeChoreEditor(); return; }

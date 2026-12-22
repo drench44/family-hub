@@ -2003,6 +2003,7 @@ const SETTING_TIPS = {
   'integ:chores': 'Shows each person’s chore card, with checkmarks and streaks, on the wall and phones. Off hides the chores, and nothing is deleted.',
   'integ:rewards': 'Lets each finished house chore add money to a wallet on that person’s card. Nothing happens until a parent taps Turn on the wallet in the Chore wallet card.',
   'integ:todos': 'Shows the shared To-Do list. Off hides the card, and the list is kept.',
+  'integ:year_review': 'Story pages about what the family got done this year. A button for it shows on the wall and phones from December 15 to January 2. It never opens by itself.',
   'integ:backups': 'Lets the hub save a copy of its data every hour. It only runs once a backup folder is set up, and the Backups card says what is wrong if it can’t.',
   'integ:google_calendar': 'Shows events from this hub’s Google calendars on the Calendar card. They update every five minutes.',
   'integ:ics_calendar': 'Shows events from shared calendar links, such as a school or team schedule, on the Calendar card. They update every five minutes.',

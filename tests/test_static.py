@@ -2468,7 +2468,7 @@ def test_overlays_and_modals_are_announced_as_modal_dialogs():
     index = (STATIC / "index.html").read_text()
     for el_id, role in (("overlay", "dialog"), ("ev-modal", "dialog"),
                         ("chore-modal", "dialog"), ("confirm-modal", "alertdialog"),
-                        ("streak-moment", "dialog")):
+                        ("streak-moment", "dialog"), ("year-review", "dialog")):
         m = re.search(r'<div [^>]*id="%s"[^>]*>' % el_id, index)
         assert m, f"#{el_id} missing from index.html"
         tag = m.group(0)
@@ -3132,3 +3132,32 @@ def test_streak_celebration_static_guards():
     assert "transform" not in rule and "backdrop-filter" not in rule
     btn = re.search(r"(?m)^\.moment-replay \{([^}]*)\}", CSS).group(1)
     assert "min-height: 44px" in btn
+
+
+def test_year_in_review_static_guards():
+    """The story pages load before hub.js uses them, close with every other
+    modal (or they would block the idle return and the deploy reload), hold
+    still for reduced motion, hide with their switch, and stay tappable."""
+    index = (STATIC / "index.html").read_text()
+    assert index.index("common.js?v=") < index.index("year.js?v=") < index.index("hub.js?v=")
+    closers = re.search(r"const MODAL_CLOSERS = \{(.*?)\n\};", HUB, re.S).group(1)
+    assert "'year-review'" in closers
+    reduced = CSS[CSS.index("@media (prefers-reduced-motion: reduce)", CSS.index(".yr-page.in > *")):]
+    assert ".yr-page.in > * { animation: none; }" in reduced
+    assert re.search(r"body\.integ-off-year_review \.yr-pill, body\.integ-off-year_review \.yr-row "
+                     r"\{ display: none; \}", CSS)
+    # a transform or backdrop-filter on the fixed layer breaks taps on iOS
+    rule = re.search(r"(?m)^\.year-review \{([^}]*)\}", CSS).group(1)
+    assert "transform" not in rule and "filter" not in rule
+    for sel, size in ((".yr-pill", 44), (".yr-row", 48), (".yr-btn", 52)):
+        got = re.search(r"(?m)^" + re.escape(sel) + r" \{[^}]*min-height: (\d+)px", CSS)
+        assert got and int(got.group(1)) == size, sel
+    # what hub.js reaches for is really on the page
+    for el_id in ("yr-bg", "yr-bars", "yr-page", "yr-back", "yr-next", "yr-pill"):
+        assert f'id="{el_id}"' in index, el_id
+    for hook in ('data-yr-step="-1"', 'data-yr-step="1"', "data-yr-close=", "data-year-open="):
+        assert hook in index, hook
+    # every scene the pages name is a file we ship
+    year = (STATIC / "year.js").read_text()
+    names = re.findall(r"'(newyear-[a-z-]+)'", year)
+    assert len(names) == 8 and all((STATIC / "seasons" / f"{n}.webp").is_file() for n in names)
