@@ -14,9 +14,9 @@ ones; each was learned the hard way.
 | Winter looks (8) | `static/seasons/winter-*.webp` | `recipes/winter-looks.json` | `scripts/prep-season-photo.py` |
 | New Year's trim (glitter, confetti) | `static/seasons/glitter-corner*.webp`, `confetti-edge.webp` | `recipes/newyear-trim.json` | `art/finish_trim.py` |
 | Streak badge (1) | `static/badges/seal.webp` | `recipes/streak-badge.json` | `art/finish_trim.py --solid` |
-| Demo camera stills (5) | `static/demo-cams/*.webp` | `recipes/demo-cameras.json` | `art/finish_cameras.py` |
-| Kitchen scenes (3) | `art/kitchen/*.jpg` | `recipes/kitchen-scenes.json` | `art/find_screen.py` |
-| README gallery | `docs/gallery/`, `docs/hub.png`, `docs/phone.png` | `art/gallery.json` | `art/make_gallery.py` |
+| Demo camera stills (4) | `static/demo-cams/*.webp` | `recipes/demo-cameras.json` | `art/finish_cameras.py` |
+| Kitchen scenes (7) | `art/kitchen/*.jpg` | `recipes/kitchen-scenes.json` | `art/find_screen.py` |
+| README gallery | `docs/kitchen.webp`, `docs/gallery/`, `docs/hub.png`, `docs/phone.png` | `art/gallery.json` | `art/make_gallery.py` |
 
 ## After a change to the app: rebuild the README pictures
 
@@ -41,7 +41,7 @@ What the script holds to, and why:
 - **Zoomed in.** The picture is cropped so the screen is half its width
   (`zoom` 0.5). The owner asked for this: "Maybe want to zoom in a bit."
 - **Daytime.** The hub dims itself from 10pm to 6am. The demo and the browser
-  both run in a time zone where it is early afternoon now (`hour` 13), so a
+  both run in a time zone where it is late afternoon now (`hour` 16), so a
   late-evening run is not gray, and relative times (the washer's minutes left)
   stay right. Pinning the browser's clock instead made the washer read "553
   min". The script stops if the page is still dimmed.
@@ -52,8 +52,15 @@ What the script holds to, and why:
   reads brighter than the room; pasted as-is the dark themes looked murky.
   The light theme gets none (`"glow": 1.0` on its shot): brightened, its
   cards wash out.
-- **A light theme on a dark frame.** Light on the white wall-mount scene
-  did not read as a screen at all, so light themes go on the counter scene.
+- **A screen on the counter, not the wall.** The owner: a wall mount "is harder
+  for people to plan and setup" than an all-in-one set on a counter, which is
+  what the family runs. A black frame also lets the light theme read as a screen.
+- **Each holiday in its own kitchen, on its own day.** `days` in
+  `gallery.json` gives a picture its date, calendar and weather, and the page is
+  fed those while it is photographed. The Christmas picture once showed a state
+  fair at 81 degrees. The camera pictures have a green lawn, so no day snows.
+- **The seasons lead.** `docs/kitchen.webp` fades from one kitchen to the next,
+  Christmas first. Anyone who asked their device for less motion gets the still.
 
 ## Remaking or adding a generated picture
 
@@ -100,13 +107,18 @@ festive, really feel like the holiday spirit and magic"):
 
 **Demo camera stills:**
 
-- A realistic home security camera view from above (porch, yard, driveway,
-  mailbox, side gate) of a made-up house, daytime.
+- A crisp home security camera view from above (driveway, back yard, front
+  walk, side gate) of one made-up house, daytime. The owner asked for "a more
+  luxury home/view", so it is a modern house above a lake.
 - No people, no readable text, no license plates, no house numbers.
-- The model draws a fisheye ring; `finish_cameras.py` keeps the center 70%.
+- Say "no fisheye ring" in the prompt, or the model draws a black one.
 
 **Kitchen scenes** (for the gallery):
 
+- A real home, warm and a little messy, dressed for the day. The first set, a
+  bare counter in a showroom, "looks like a business meeting" (the owner).
+- The model likes to draw a maker's mark on the frame under the screen, and
+  made-up lettering on packaging. Paint them out with what is beside them.
 - The camera stands dead in front of the screen, square to the wall, so the
   screen is a flat rectangle. Opposite edges more than about 5 px apart mean
   it is tilted: remake it. Three of the first six had to be redone for this.
@@ -117,7 +129,7 @@ festive, really feel like the holiday spirit and magic"):
   the prompt fixed a warped double bezel.
 - The screen fills about a third of the full picture, so the crop has room.
 - `find_screen.py` finds the corners; for a scene whose wall is close to the
-  screen's color, give it a rough box (evening-b needs one, see its help).
+  screen's color, give it a rough box (see its help).
 
 ## What is not in the repo
 

@@ -11,18 +11,20 @@ computer, and there is no account, no subscription and no tracking.
 [![Latest release](https://img.shields.io/github/v/release/drench44/family-hub?sort=semver)](https://github.com/drench44/family-hub/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-<p align="center"><a href="docs/gallery/dark.jpg"><img src="docs/gallery/dark.jpg" alt="family-hub on a kitchen all-in-one: chores, calendar, cameras, weather and laundry" width="100%"></a></p>
+<p align="center"><a href="docs/gallery/christmas.jpg"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/gallery/christmas.jpg"><img src="docs/kitchen.webp" alt="family-hub on a touchscreen PC on a kitchen counter, dressed for Christmas, Halloween, Thanksgiving, New Year's and an ordinary day" width="100%"></picture></a></p>
+
+<p align="center"><b>It dresses up for the holidays.</b> Ours runs on a used all-in-one PC that cost $150. Set one on the counter, or hang it on a wall.</p>
 
 <p align="center">
-<a href="docs/gallery/dark.jpg"><img src="docs/gallery/dark-thumb.jpg" alt="Blue theme" width="11%"></a>
-<a href="docs/gallery/light.jpg"><img src="docs/gallery/light-thumb.jpg" alt="Light theme" width="11%"></a>
 <a href="docs/gallery/christmas.jpg"><img src="docs/gallery/christmas-thumb.jpg" alt="Christmas look" width="11%"></a>
 <a href="docs/gallery/newyear.jpg"><img src="docs/gallery/newyear-thumb.jpg" alt="New Year's look" width="11%"></a>
 <a href="docs/gallery/winter.jpg"><img src="docs/gallery/winter-thumb.jpg" alt="Winter look" width="11%"></a>
 <a href="docs/gallery/halloween.jpg"><img src="docs/gallery/halloween-thumb.jpg" alt="Halloween look" width="11%"></a>
 <a href="docs/gallery/thanksgiving.jpg"><img src="docs/gallery/thanksgiving-thumb.jpg" alt="Thanksgiving look" width="11%"></a>
+<a href="docs/gallery/dark.jpg"><img src="docs/gallery/dark-thumb.jpg" alt="Blue theme" width="11%"></a>
+<a href="docs/gallery/light.jpg"><img src="docs/gallery/light-thumb.jpg" alt="Light theme" width="11%"></a>
 <a href="docs/phone.png"><img src="docs/gallery/phone-thumb.jpg" alt="On a phone" width="11%"></a>
-<br><sub><b>Blue</b> · <b>Light</b> · <b>Christmas</b> · <b>New Year's</b> · <b>Winter</b> · <b>Halloween</b> · <b>Thanksgiving</b> · <b>Phone</b>. Tap one to see it full size.</sub>
+<br><sub><b>Christmas</b> · <b>New Year's</b> · <b>Winter</b> · <b>Halloween</b> · <b>Thanksgiving</b> · <b>Blue</b> · <b>Light</b> · <b>Phone</b>. Tap one to see it full size.</sub>
 </p>
 
 **[Try it with a sample family](#try-the-demo)** · **[Set it up](#quick-start)** · **[Put it on a wall](#put-it-on-a-wall)** · **[Everything it does](#everything-it-does)**
@@ -85,7 +87,7 @@ through together with everyone's own numbers.
 
 **[Read about each one in detail](docs/features.md)**
 
-![The far view: chores on the left, a big clock, next event, weather and laundry, and two large cameras](docs/far.jpg)
+![The far view: chores on the left, a big clock, next event, weather and laundry, and two large cameras, in a Christmas look](docs/far.jpg)
 
 ## Is it a good fit?
 

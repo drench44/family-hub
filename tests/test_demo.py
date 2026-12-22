@@ -159,7 +159,7 @@ def test_demo_camera_page_is_a_four_tile_grid(demo_client):
     """The Cameras-tab 2x2 grid renders four placeholder cameras in DEMO so a
     screenshot shows a full grid; all four are placeholders with no go2rtc URLs."""
     grid = demo_client.get("/api/hub").json()["links"]["camera_page"]
-    assert [c["label"] for c in grid] == ["Driveway", "Mailbox", "Back Yard", "Side Gate"]
+    assert [c["label"] for c in grid] == ["Driveway", "Front Walk", "Back Yard", "Side Gate"]
     assert all(c["demo"] is True and "tile" not in c for c in grid)
 
 
@@ -575,7 +575,7 @@ def test_demo_cameras_show_a_still_photo(demo_client):
     css = (static / "styles.css").read_text()
     stills = {c["label"]: c["still"] for c in links["cameras"] + links["camera_page"]}
     assert stills == {"Back Yard": "back-yard", "Driveway": "driveway",
-                      "Mailbox": "mailbox", "Side Gate": "side-gate"}
+                      "Front Walk": "front-walk", "Side Gate": "side-gate"}
     # the front-door still (a camera looking out from inside the door) was
     # retired at the owner's word: "It looks weird having a camera inside the
     # front door." No file, credit or style for it may linger.

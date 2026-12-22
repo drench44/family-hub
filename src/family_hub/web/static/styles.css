@@ -2087,7 +2087,7 @@ body.hub-empty .tabbar { display: none; }
 .cam-demo-photo { background: #1a1d22 center / cover no-repeat; }
 .cam-demo-photo[data-still="back-yard"] { background-image: url("demo-cams/back-yard.webp"); }
 .cam-demo-photo[data-still="driveway"] { background-image: url("demo-cams/driveway.webp"); }
-.cam-demo-photo[data-still="mailbox"] { background-image: url("demo-cams/mailbox.webp"); }
+.cam-demo-photo[data-still="front-walk"] { background-image: url("demo-cams/front-walk.webp"); }
 .cam-demo-photo[data-still="side-gate"] { background-image: url("demo-cams/side-gate.webp"); }
 .cam-demo-mark {
   font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 600;
