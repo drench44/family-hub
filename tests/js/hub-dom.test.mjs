@@ -12022,24 +12022,65 @@ test('watchSeasonLights: follows the look, theme, layout, night and the window s
   assert.equal(runs(), 2);
 });
 
-test('streak badges: a row under the name, also on read-only cards, gone while editing', () => {
+test('streak badge: one seal in the card head, also on read-only cards, gone while editing', () => {
   const { sandbox } = newHub();
   const card = (badges, opts, error) => sandbox.personCardHtml({
-    person: { id: 1, name: 'Ava', color: '#5BC9F0' }, chores: [], week: [], streak: 0,
+    person: { id: 1, name: 'Ava Lee', color: '#5BC9F0' }, chores: [], week: [], streak: 0,
     reward: error ? { error: true, badges } : { streak: 3, goal: 100, shields: 0, shield_max: 0, wallet_cents: 0, earns: true, outcomes7: [], badges },
   }, opts);
-  const html = card([{ at: 100, times: 2 }, { at: 1200, times: 1 }]);
-  assert.equal((html.match(/class="badge/g) || []).length, 3, 'the row and two badges');
-  assert.match(html, /aria-label="100-day streak badge, earned 2 times"/);
-  assert.match(html, /×2/);
-  assert.equal((html.match(/×/g) || []).length, 1, 'one earned once carries no count');
-  assert.match(html, /class="badge long"[^>]*aria-label="1200-day streak badge"/);
-  assert.ok(html.indexOf('class="badges"') > html.indexOf('person-head'), 'under the name');
-  assert.match(card([{ at: 100, times: 1 }], { readonly: true }), /class="badges"/);
-  assert.doesNotMatch(card([{ at: 100, times: 1 }], { editing: true }), /class="badges"/);
-  for (const none of [[], undefined, null]) assert.doesNotMatch(card(none), /class="badges"/);
-  assert.doesNotMatch(card([{ at: 100, times: 1 }], {}, true), /class="badges"/);
+  const html = card([{ at: 200, times: 1 }, { at: 100, times: 2 }]);
+  assert.equal((html.match(/class="badge"/g) || []).length, 1, 'one seal, however many were earned');
+  assert.match(html, /<span aria-hidden="true">200</, 'the longest one');
+  assert.match(html, /<i aria-hidden="true">\+2</, 'the other two are counted');
+  assert.match(html, /aria-label="Ava’s streak badges: 200 days, 100 days \(2 times\)\."/);
+  assert.match(card([{ at: 100, times: 2 }]), /<i aria-hidden="true">×2</, 'the same one twice');
+  assert.match(html, /chip-wallet"[^>]*><button[^>]*class="badge"/, 'inside the streak chip, where the flame was');
+  assert.doesNotMatch(html, /🔥/);
+  assert.match(card([]), /🔥/, 'no badge yet: the flame');
+  assert.doesNotMatch(card([{ at: 100, times: 1 }]), /<i aria-hidden/, 'a single badge carries no count');
+  assert.match(card([{ at: 1200, times: 1 }]), /class="badge long"/);
+  assert.match(card([{ at: 100, times: 1 }], { readonly: true }), /data-badges/);
+  assert.doesNotMatch(card([{ at: 100, times: 1 }], { editing: true }), /data-badges/);
+  for (const none of [[], undefined, null]) assert.doesNotMatch(card(none), /data-badges/);
+  assert.doesNotMatch(card([{ at: 100, times: 1 }], {}, true), /data-badges/);
   assert.doesNotMatch(card([{ at: '<img src=x>', times: '<b>' }]), /<img|<b>/);
+  // the count started over at 100: the tap still says the whole run
+  const r = { streak: 30, run: 130, badges: [{ at: 100, times: 1 }] };
+  assert.equal(sandbox.badgesText('Ava', r), 'Ava’s streak badges: 100 days. 130 days in a row so far.');
+  assert.equal(sandbox.badgesText('Ava', { ...r, run: 30 }), 'Ava’s streak badges: 100 days.');
+});
+
+test('streak badge: a name can not break out of it, and a tap says it all', () => {
+  const { sandbox, document, fire } = newHub();
+  const html = sandbox.badgesHtml({ badges: [{ at: 100, times: 1 }] }, '"><img src=x>');
+  assert.doesNotMatch(html, /<img/);
+  const btn = { dataset: { badges: 'Ava’s streak badges: 100 days.' } };
+  fire('click', { target: { closest: (s) => (s === '[data-badges]' ? btn : null) } });
+  assert.equal(document.getElementById('toast').textContent, btn.dataset.badges);
+});
+
+test('wallet settings: Start over is drawn as it is and saved as it is drawn', () => {
+  const { sandbox, document } = newHub();
+  const real = document.getElementById;
+  for (const on of [true, false]) {
+    const settings = { cents_per_chore: 30, bonus_on: !on, restart_on: on, levels_on: !on, shields_on: !on,
+      milestones: [[100, 10000]], levels: [], shield_every: 20, shield_max: 2, fix_cutoff: '09:00' };
+    const html = sandbox.rewardsCardHtml({ settings, pin_set: true, feature_on: true, people: [],
+      launch: { day: '2026-12-01', seeds: {} }, active: true });
+    const lit = (name) => {
+      const b = (html.match(/<button[^>]*data-rw-toggle[^>]*>/g) || [])
+        .find((x) => x.includes(`data-rw-toggle="${name}"`) && /class="[^"]*\bon\b/.test(x));
+      return b ? { dataset: { rwVal: /data-rw-val="(\d)"/.exec(b)[1] } } : null;
+    };
+    const host = { querySelectorAll: () => [], querySelector: (s) => {
+      const m = /data-rw-toggle="(\w+)"/.exec(s);
+      return m ? lit(m[1]) : null;
+    } };
+    document.getElementById = (id) => (id === 'rewards-ctl' ? host : real(id));
+    assert.ok(lit('restart_on'), 'the row is there');
+    assert.equal(sandbox.readRewardsForm().restart_on, on);
+    assert.equal(sandbox.readRewardsForm().bonus_on, !on);
+  }
 });
 
 test('New Year\'s foil: seeded, near pieces in three shapes, and only its own tiles carry it', () => {

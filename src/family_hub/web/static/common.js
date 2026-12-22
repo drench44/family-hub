@@ -1812,7 +1812,7 @@ const SHIELD_SVG = (on) => `<svg class="shield ${on ? 'shield-on' : 'shield-off'
 
 /* The card head when the wallet is on: the streak toward the next goal and
    one shield per save held (an outline for each still to earn). Pure. */
-function rewardHeadHtml(r) {
+function rewardHeadHtml(r, seal = '') {
   if (!r || r.error) return '';
   const max = Math.max(0, Number(r.shield_max) || 0);
   const held = Math.min(max, Math.max(0, Number(r.shields) || 0));
@@ -1823,10 +1823,10 @@ function rewardHeadHtml(r) {
   // streak only (earns false): the count alone, since "/ goal" is bonus progress
   if (r.earns === false) {
     return `<span class="chip-streak chip-wallet" title="${Number(r.streak)} days in a row">`
-      + `🔥 <span class="num">${Number(r.streak)}</span></span>` + shields;
+      + `${seal || '🔥 '}<span class="num">${Number(r.streak)}</span></span>` + shields;
   }
   return `<span class="chip-streak chip-wallet" title="${Number(r.streak)} days in a row toward ${Number(r.goal)}">`
-    + `🔥 <span class="num">${Number(r.streak)} / ${Number(r.goal)}</span></span>` + shields;
+    + `${seal || '🔥 '}<span class="num">${Number(r.streak)} / ${Number(r.goal)}</span></span>` + shields;
 }
 
 /* The last week before a streak bonus: {days, text}, or null outside it.
@@ -1835,7 +1835,7 @@ function rewardHeadHtml(r) {
 function bonusCountdown(r) {
   if (!r || r.error || r.earns === false || !r.next_bonus) return null;
   if (Number(r.bonus_today_cents) > 0) return null;
-  const days = Number(r.next_bonus.at) - Number(r.streak);
+  const days = Number(r.next_bonus_in ?? r.next_bonus.at - r.streak);
   if (!(days >= 1 && days <= 7)) return null;
   const prize = formatBonus(r.next_bonus.cents);
   const last = (r.outcomes7 || [])[(r.outcomes7 || []).length - 1];
@@ -1868,7 +1868,9 @@ function walletLineHtml(r, pid) {
   } else if (bonusCountdown(r)) {
     right = `<span class="wallet-near">${bonusCountdown(r).text}</span>`;
   } else if (r.next_bonus) {
-    right = `<span class="wallet-next">next bonus ${formatBonus(r.next_bonus.cents)} at ${Number(r.next_bonus.at)}</span>`;
+    right = `<span class="wallet-next">next bonus ${formatBonus(r.next_bonus.cents)} ${
+      // still standing on the last step: "at 100" would read as due now
+      Number(r.next_bonus.at) <= Number(r.streak) ? `in ${Number(r.next_bonus_in)} days` : `at ${Number(r.next_bonus.at)}`}</span>`;
   } else if (r.next_level) {
     right = `<span class="wallet-next">${formatCents(r.next_level.cents)} a chore at ${Number(r.next_level.at)}</span>`;
   }
@@ -2020,7 +2022,8 @@ const SETTING_TIPS = {
   // Chore wallet
   'Parent PIN': 'An optional 4 to 6 digit code. When it is set, paying out, changing amounts and fixing older days ask for it. Without it, anyone at the wall can do those.',
   'Each chore pays': 'What each finished house chore adds to that person’s wallet. For example, at 40¢ a chore, 3 chores is $1.20 that day. Personal goals and one-time items don’t earn money.',
-  'Streak bonus': 'A one-time payment when a streak reaches a set number of days, for example $100 at 100 days. After the biggest step the steps start over, so the same streak pays again at 200 days.',
+  'Streak bonus': 'A one-time payment when a streak reaches a set number of days, for example $100 at 100 days. After the biggest step the steps start over, so another 100 days pays again.',
+  'Start over after the last step': 'Off, the card keeps counting past the biggest step, so 100 is followed by 101. On, it starts again at 1 the next day. The money, shields and badges stay either way.',
   'More per chore on a streak': 'Pays more for each chore once a streak is long enough. For example, if 25 days or more pays 35¢, someone on a 30 day streak earns 35¢ a chore. The highest step reached counts, and a broken streak goes back to the usual amount.',
   'Shields': 'A missed day uses a shield by itself, so the streak doesn’t end. Everyone gets one free to start, then earns one every 20 good days and can hold 2 by default. The next day the card asks whether to keep that save or give the shield back and start over at 0.',
   'Fix yesterday until': 'Until this time each morning, yesterday’s chores can still be checked or unchecked without the PIN. For example, at 9:00 AM a chore forgotten last night can be fixed at breakfast. After that, changing yesterday needs the parent PIN, if one is set.',
@@ -2238,7 +2241,8 @@ function rewardsCardHtml(st) {
     + `<div class="settings-row">${tipLabelHtml('Each chore pays')}`
     + `<div class="rw-inline"><input class="txt-input rw-num" type="number" min="0" max="500" inputmode="numeric" name="cents_per_chore" value="${Number(s.cents_per_chore)}" aria-label="Cents a chore"><span class="rw-word">¢ for each house chore done</span></div></div>`
     + `<div class="settings-row">${tipLabelHtml('Streak bonus')}${RW_ONOFF('bonus_on', s.bonus_on)}</div>`
-    + `<div class="rw-sub${s.bonus_on ? '' : ' hidden'}" data-rw-for="bonus_on">${rwStepsHtml('ms', s.milestones)}</div>`
+    + `<div class="rw-sub${s.bonus_on ? '' : ' hidden'}" data-rw-for="bonus_on">${rwStepsHtml('ms', s.milestones)}`
+    + `<div class="settings-row">${tipLabelHtml('Start over after the last step')}${RW_ONOFF('restart_on', s.restart_on)}</div></div>`
     + `<div class="settings-row">${tipLabelHtml('More per chore on a streak')}${RW_ONOFF('levels_on', s.levels_on)}</div>`
     + `<div class="rw-sub${s.levels_on ? '' : ' hidden'}" data-rw-for="levels_on">${rwStepsHtml('lv', s.levels)}</div>`
     + `<div class="settings-row">${tipLabelHtml('Shields')}${RW_ONOFF('shields_on', s.shields_on)}`
@@ -2421,7 +2425,7 @@ function rewardsDraft(f) {
     .sort((a, b) => a[0] - b[0]);
   return {
     cents_per_chore: Math.round(Number(f.cents_per_chore) || 0),
-    bonus_on: !!f.bonus_on, levels_on: !!f.levels_on, shields_on: !!f.shields_on,
+    bonus_on: !!f.bonus_on, restart_on: !!f.restart_on, levels_on: !!f.levels_on, shields_on: !!f.shields_on,
     fix_cutoff: f.fix_cutoff,
     milestones: steps(f.milestones || [], (r) => (String(r.dollars).trim() === '' ? '' : Number(r.dollars) * 100)),
     levels: steps(f.levels || [], (r) => r.cents),
@@ -3012,7 +3016,7 @@ function walletHelpParas(w) {
     ? s.milestones.map(([d, c]) => `${formatBonus(c)} at ${d} days`).join(', ') : '';
   const paras = [
     `Each house chore adds ${formatCents(s.cents_per_chore)} to the wallet on that person’s card${s.levels_on && s.levels.length ? ', and more on a long streak' : ''}. The row shows what it pays. A personal goal stays on the card but doesn’t earn money or count for the streak.`,
-    `The 🔥 line counts days in a row where every house chore got done. A day with nothing due counts too, and away days are skipped.${bonuses ? ` The streak bonus pays ${bonuses}, and starts again after. Each one you reach puts a gold badge under your name for good, even if the streak breaks later.` : ''}`,
+    `The 🔥 line counts days in a row where every house chore got done. A day with nothing due counts too, and away days are skipped.${bonuses ? ` The streak bonus pays ${bonuses}, and starts again after.${s.restart_on ? ' The count on the card starts over too, so the next day says 1.' : ''} Each one you reach leaves a gold badge that takes the place of the 🔥 for good, even if the streak breaks later. Tap it to see them all.` : ''}`,
   ];
   if (s.shields_on && s.shield_max > 0) {
     paras.push(`Shields keep one bad day from wiping out a streak. Everyone gets one free shield to start. After that you earn one for every ${s.shield_every} good days, up to ${s.shield_max}. A missed day uses a shield instead of starting over. The next day your card asks if you want to keep that save. Tap Give it back to start over at 0 and keep the shield for a longer streak. You can undo that until midnight.`);
