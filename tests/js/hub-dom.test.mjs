@@ -13142,6 +13142,12 @@ test('personCardHtml: the last week counts down and glows, the milestone card is
     card({ moment }, { readonly: true }), card({ moment }, { editing: true })]) {
     assert.doesNotMatch(c, /card-gold|data-moment/);
   }
+  // finished as well: the ring joins the glow and the gold, never replaces them
+  const chores = WALLET_P.chores.map((c) => ({ ...c, done: true }));
+  const doneCard = (reward) => sandbox.personCardHtml({ ...WALLET_P, chores, reward: { ...WALLET_P.reward, ...reward } },
+    { day: sandbox.todayISO(Date.now()) });
+  assert.match(doneCard({ streak: 96 }), /person-card card-done card-near"/);
+  assert.match(doneCard({ streak: 100, bonus_today_cents: 10000, moment }), /person-card card-done card-gold"/);
 });
 
 // The celebration through the real poll, timers, clicks and keys.
@@ -14675,6 +14681,7 @@ test('evening: from 5pm open chores lead and finished ones fold; before 5pm noth
   assert.deepEqual(order(), ['1', '2', '3']);
   sandbox.renderPeople(d, at(17));
   assert.deepEqual(order(), ['2', '2 done']);
+  assert.doesNotMatch(people.innerHTML, /is-all/, 'one still open');
   assert.match(people.innerHTML, /aria-expanded="false"/);
   sandbox.renderPeople(data([ch(1, 'a', true), ch(2, 'b', true)]), at(18));
   sandbox.renderPeople(data([ch(1, 'a', true), ch(2, 'b', true)]), at(18, 1));
@@ -14797,7 +14804,7 @@ test('evening: off in Settings, on an old answer, and in the full views, nothing
 
 test('a person with every chore done stands out: a ring on the card, a banner in the evening', () => {
   const { sandbox } = eveningHub();
-  const day = '2026-12-22';
+  const day = sandbox.todayISO(Date.now());
   const chore = (id, done) => ({ id, title: `c${id}`, icon: '', done });
   const who = (chores, more) => ({ person: { id: 1, name: 'Ava', color: '#ff00aa' }, chores, week: [], streak: 0, ...more });
   const card = (chores, opts, more) => sandbox.personCardHtml(who(chores, more), { day, ...opts });
@@ -14808,8 +14815,20 @@ test('a person with every chore done stands out: a ring on the card, a banner in
   assert.doesNotMatch(card(done, {}, { away: true }), /card-done/, 'away');
   assert.doesNotMatch(card(done, { readonly: true }), /card-done/, 'another day');
   assert.doesNotMatch(card(done, { editing: true }), /card-done/, 'editing');
+  assert.doesNotMatch(card(done, { day: '2020-01-01' }), /card-done/, 'yesterday’s answer still up');
   assert.match(sandbox.foldRowHtml('chores:1', 'All 2 done', '', false, true), /class="fold-row is-all"/);
   assert.match(sandbox.foldRowHtml('events', '1 earlier today', '', false), /class="fold-row"/);
+});
+
+test('evening: one unticked inside the open line takes the ring and the banner away', () => {
+  const { sandbox, at, people, data, ch, order } = eveningHub();
+  sandbox.renderPeople(data([ch(1, 'a', true), ch(2, 'b', true)]), at(18));
+  assert.match(people.innerHTML, /card-done[\s\S]*is-all/);
+  sandbox.t0 = at(18);
+  vm.runInContext("foldOpen.set('chores:1', t0)", sandbox);
+  sandbox.renderPeople(data([ch(1, 'a', true), ch(2, 'b', false)]), at(18));
+  assert.deepEqual(order(), ['1 done', '1', '2']);
+  assert.doesNotMatch(people.innerHTML, /is-all|card-done/);
 });
 
 test('evening: a tap opens the line, a second shuts it, and it shuts itself after two minutes', () => {
