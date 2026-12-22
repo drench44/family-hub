@@ -3349,6 +3349,25 @@ def test_evening_moves_the_highlight_to_tomorrow():
     assert ".cal-day.is-next .cal-dayname { color: var(--accent-text); }" in CSS
 
 
+def test_new_year_static_guards():
+    index = (STATIC / "index.html").read_text()
+    assert index.index("streak.js?v=") < index.index("newyear.js?v=") < index.index("far.js?v="), "it draws with streak.js's fireworks"
+    for one in ('id="ny-moment"', 'id="ny-canvas"', 'id="ny-words"'):
+        assert index.count(one) == 1, one
+    closers = re.search(r"const MODAL_CLOSERS = \{(.*?)\n\};", HUB, re.S).group(1)
+    assert "'ny-moment'" in closers
+    assert "e.target.closest('#ny-moment')" in HUB and "nyTick()" in HUB and "nySky()" in HUB
+    assert "go === 'newyear'" in HUB
+    # midnight comes inside the dim hours: its own screen is not dimmed, and the
+    # week's fireworks are off then
+    assert ".is-night > .ny-moment { filter: none; }" in CSS
+    assert '.sn-burst { display: none; position: absolute; }' in CSS
+    assert ':root[data-look^="newyear-"] body:not(.is-night) > .season .sn-burst { display: block; }' in CSS
+    _, _, hidden = _last_reduced_motion_selectors()
+    assert ':root[data-look^="newyear-"] body:not(.is-night) > .season .sn-burst' in hidden
+    assert "backdrop-filter" not in _css_rule(".ny-moment")
+
+
 def test_far_view_static_guards():
     index = (STATIC / "index.html").read_text()
     assert index.index("now.js?v=") < index.index("far.js?v=") < index.index("hub.js?v=")
