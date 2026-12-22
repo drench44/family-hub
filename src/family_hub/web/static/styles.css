@@ -5061,6 +5061,55 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 .help-body p:last-child { margin-bottom: 0; }
 /* "Nothing is in season today. Fall starts Sep 1." (Season on, out of season) */
 .season-idle-note { font-size: 14px; color: var(--faint); max-width: 240px; }
+/* ======================= the far view (far.js) =======================
+   body.far on the wall layout. The chores keep their exact place: the top bar
+   leaves its space behind. The camera tiles are the same ones, only bigger,
+   so their video never restarts. */
+.far-card { display: none; }
+.far .topbar, .far .shead .act { visibility: hidden; }
+.far .wrap { padding-bottom: 12px; display: flow-root; }   /* it all fits in 1080 */
+.far :is(.cal, .todo-slot, .panels, .camgrid, .tiles .shead, .tiles .tile:nth-of-type(n+3)) { display: none !important; }
+/* !important: the wall writes its own columns inline (applyWallLayout) */
+.far .hub-grid { grid-template: "people far tiles" auto / 360px minmax(0, 1fr) 830px !important; }
+.far.far-nochores .hub-grid { grid-template: "far tiles" auto / minmax(0, 1fr) 830px !important; }
+.far.far-nocams .hub-grid { grid-template: "people far" auto / 360px minmax(0, 1fr) !important; }
+.far.far-nochores.far-nocams .hub-grid { grid-template: "far" auto / minmax(0, 1fr) !important; }
+.far .far-card { grid-area: far; display: flex; flex-direction: column; justify-content: space-between; gap: 26px;
+  min-width: 0; min-height: 950px; padding: 22px 28px; animation: far-in .6s ease-out; }
+:root:is(:not([data-look]), [data-look="none"]) .far-card { background: none; border-color: transparent; box-shadow: none; }
+#far-text { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 22px; min-width: 0; }
+.far-clock { font-size: 150px; font-weight: 700; line-height: 1; letter-spacing: -.03em; color: var(--ink); white-space: nowrap; }
+.far-clock small { margin-left: 12px; font-size: 52px; font-weight: 600; letter-spacing: 0; color: var(--dim); }
+.far-date { margin-top: 10px; font-size: 42px; color: var(--dim); }
+.far-alert { font-size: 30px; line-height: 1.25; color: var(--crit); }
+.far-k { font-size: 34px; font-weight: 650; color: var(--accent); }
+.far-title { font-size: 54px; font-weight: 700; line-height: 1.1; color: var(--ink); overflow: hidden; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.far-when { margin-top: 6px; font-size: 38px; color: var(--dim); }
+.far-wx { display: flex; align-items: center; gap: 24px; }
+.far-temp { font-size: 112px; font-weight: 600; line-height: 1; color: var(--ink); }
+.far-cond { min-width: 0; font-size: 36px; line-height: 1.15; color: var(--dim); }
+.far-cond small { display: block; font-size: 30px; }
+.far-cond .far-old { font-size: 22px; color: var(--warn-text); }
+.far-laundry { display: grid; gap: 12px; }
+.far-laundry:empty { display: none; }
+.far-laundry .ln-m { display: grid; grid-template-columns: 124px minmax(0, 1fr); column-gap: 24px; align-items: center; text-align: left; padding: 10px 14px; }
+.far-laundry .ln-door { width: 124px; height: 124px; grid-row: 1 / 3; }
+.far-laundry .ln-label { margin: 0; align-self: end; font-size: 32px; letter-spacing: 0; text-transform: none; }
+.far-laundry .ln-big { margin: 0; align-self: start; font-size: 48px; }
+.far-laundry .ln-big .num { font-size: 60px; }
+.far-laundry .ln-unit { font-size: 32px; }
+.far-laundry .ln-sub { display: none; }
+.far .tiles { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.far .tiles .tile { padding: 0; overflow: hidden; }
+.far .tiles :is(.cam-frame, .cam-demo) { border-radius: 13px; }
+.far .tiles .tile-label { position: absolute; z-index: 1; left: 16px; top: 16px; margin: 0; padding: 6px 14px; border-radius: 10px;
+  font-size: 28px; letter-spacing: 0; text-transform: none; color: #FFF; background: rgba(10, 13, 20, .7); }
+.far .tiles .tile.is-offline { min-height: 220px; }
+.far .tiles .tile-offline { position: absolute; left: 30px; bottom: 22px; font-size: 28px; }
+@keyframes far-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .far .far-card { animation: none; } }
+
 /* ---- seasonal looks, reduced motion ----
    Last in the file on purpose: these must beat the animated leaf rules above
    at equal specificity. The photo still shows, just without the arrival

@@ -12,6 +12,8 @@ It writes, all from the same demo:
   docs/seasons.jpg                 the seasonal-looks sheet (Christmas and Halloween)
   docs/streak.jpg                  the 100-day streak celebration, wall and phone
   docs/year.jpg                    the year in review, wall and phone
+  docs/settings.jpg                the Settings page, wall and phone
+  docs/far.jpg                     the far view on the wall
   docs/gallery/<name>.jpg          each shot of art/gallery.json on its kitchen screen
   docs/gallery/<name>-thumb.jpg    the small copy the README strip shows
 
@@ -211,6 +213,21 @@ def capture_settings(browser, url, width, height, zone, group, scale=1):
     return Image.open(io.BytesIO(png)).convert("RGB")
 
 
+def capture_far(browser, url, zone):
+    """The far view, as the wall looks two minutes after the last touch."""
+    ctx = browser.new_context(viewport={"width": 1920, "height": 1080}, timezone_id=zone)
+    ctx.add_init_script(prefs_script("dark", None))
+    page = ctx.new_page()
+    page.goto(url)
+    page.wait_for_selector(".person-card", timeout=20000)
+    page.wait_for_timeout(1500)
+    page.evaluate("setFarView('on'); farEnter()")
+    page.wait_for_timeout(1500)
+    png = page.screenshot()
+    ctx.close()
+    return Image.open(io.BytesIO(png)).convert("RGB")
+
+
 def side_by_side(shots, conf, out):
     shots = [s.resize((round(s.width * conf["height"] / s.height), conf["height"]), Image.LANCZOS)
              for s in shots]
@@ -290,7 +307,7 @@ def save_shot(pic, gal, name, cfg):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=8141, help="port for the demo this script starts")
-    ap.add_argument("--only", nargs="*", help="shot names to redo: hub, phone, streak, year, settings or a gallery.json name")
+    ap.add_argument("--only", nargs="*", help="shot names to redo: hub, phone, streak, year, settings, far or a gallery.json name")
     a = ap.parse_args()
     cfg = json.loads((ART / "gallery.json").read_text())
     screens = json.loads((ART / "kitchen" / "screens.json").read_text())
@@ -329,6 +346,9 @@ def main():
                 sc = cfg["settings"]
                 side_by_side([capture_settings(browser, url, *sc["wall"], zone, sc["group"]),
                               capture_settings(browser, url, *sc["phone"], zone, None, scale=2)], sc, "settings.jpg")
+            if want("far"):
+                capture_far(browser, url, zone).save(DOCS / "far.jpg", quality=86, optimize=True)
+                print("docs/far.jpg")
             ph = cfg["phone"]
             if want(ph["name"]):
                 shot = capture(browser, url, ph["width"], ph["height"], ph["theme"], ph["look"], zone,

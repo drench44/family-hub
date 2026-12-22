@@ -47,6 +47,7 @@ const ST_IC = {
   clock: stSvg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
   eve: stSvg('<path d="M3 17h18M6 17a6 6 0 0 1 12 0M12 5v2M5 9l1.500 1.500M19 9l-1.500 1.500"/>'),
   year: stSvg('<path d="M12 3l2.600 5.600 6.100.700-4.500 4.200 1.200 6-5.400-3-5.400 3 1.200-6-4.500-4.200 6.100-.700z"/>'),
+  far: stSvg('<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/>'),
   kb: stSvg('<rect x="2.500" y="6" width="19" height="12" rx="2"/><path d="M6.500 10h.01M10 10h.01M13.500 10h.01M17 10h.01M7.500 14h9"/>'),
   idle: stSvg('<path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v4h4"/>'),
   reset: stSvg('<path d="M20 12a8 8 0 1 1-2.500-5.800M20 4v4h-4"/>'),
@@ -599,13 +600,16 @@ function stScreenHtml() {
     stCard('', stRow({ ic: 'idle', key: 'idle', k: 'Go back to the main page',
       s: 'After a minute and a half without a touch, and a few minutes on the calendar, a camera or here. Turn it off on your own phone.',
       ctl: stSwitch(idleReturnEnabled(), 'Go back to the main page when idle', 'data-st-idle="1"') })
+      + `<div class="st-wide">${stRow({ ic: 'far', key: 'far', k: 'Far view',
+        s: 'After two minutes without a touch, the clock, next event, weather, laundry and top two cameras get big enough to read across the room. Chores stay put, and one tap still checks one off.',
+        ctl: (farPref() ? stBtn('Show me', 'data-st-far-now="1"') : '') + stSwitch(farPref(), 'Far view', 'data-st-far="1"') })}</div>`
       + `<div class="st-wide">${stRow({ ic: 'kb', key: 'kb', k: 'On-screen keyboard',
         s: 'For a touch screen with no keyboard. It also hides the mouse pointer. The page reloads when you change it.',
         ctl: stSwitch(stKeyboardOn(), 'On-screen keyboard', 'data-st-kb="1"') })}</div>`)
     + stCard('', stRow({ ic: 'moon', k: 'Dimming', s: `A whole family setting. ${dim ? `${escapeHtml(dim)}.` : 'Off at night.'}`,
       ctl: stBtn(ST_IC.chev, 'data-st-go="dim" aria-label="Open Dimming"', 'bare') })
       + stRow({ ic: 'reset', key: 'reset', k: 'Start this screen over',
-        s: stAsk === 'reset' ? 'This screen goes back to the house look. Nothing else changes.' : 'Go back to the house look, layout and idle setting. The keyboard switch stays as it is.',
+        s: stAsk === 'reset' ? 'This screen goes back to the house look. Nothing else changes.' : 'Go back to the house look and the usual screen settings. The keyboard switch stays as it is.',
         cls: 'st-tm', ctl: stAsk === 'reset'
           ? `<span class="st-btns">${stBtn('Yes, start over', 'data-st-reset="yes"', 'pri')}${stBtn('Cancel', 'data-st-reset="no"')}</span>`
           : stBtn('Start over', 'data-st-reset="ask"') })),
@@ -1568,6 +1572,8 @@ function stClick(t) {
   if ((el = hit('[data-cols-set]'))) return stLocal('cols', () => setColumns(el.dataset.colsSet));
   if ((el = hit('[data-layout-set]'))) return stLocal('layout', () => setLayout(el.dataset.layoutSet));
   if (hit('[data-st-idle]')) return stLocal('idle', () => { setIdleReturn(idleReturnEnabled() ? 'off' : 'on'); armIdle(); });
+  if (hit('[data-st-far-now]')) { closeAllOverlays(); return farEnter(); }
+  if (hit('[data-st-far]')) return stLocal('far', () => setFarView(farPref() ? 'off' : 'on'));
   if (hit('[data-st-kb]')) return stKeyboard();
   if ((el = hit('[data-st-reset]'))) {
     if (el.dataset.stReset !== 'yes') { stAsk = el.dataset.stReset === 'ask' ? 'reset' : null; return stPaint(true); }

@@ -61,6 +61,7 @@
   var DEFAULT_COLUMNS = "none";
   var DEFAULT_LAYOUT = "auto";
   var DEFAULT_IDLE_RETURN = "on";
+  var FAR_VIEWS = ["on", "off"];   // the far view (far.js): each screen chooses, off until it does
 
   // localStorage can throw (private mode / disabled storage); never let that
   // break first paint.
@@ -192,6 +193,11 @@
   window.setColumns = setColumns;
   window.setLayout = setLayout;
   window.setIdleReturn = setIdleReturn;
+  window.setFarView = function (v) {
+    if (FAR_VIEWS.indexOf(v) === -1) return;
+    writeStored("fh.farView", v);
+    root.setAttribute("data-far-view", v);
+  };
 
   // ---- stamp-only appliers: validate + re-stamp live, WITHOUT persisting ----
   // The house default from server config (window.FH_THEME / /api/hub) is applied
@@ -645,13 +651,14 @@
     stampColumns(resolve(COLUMNS, "fh.cols", "columns", DEFAULT_COLUMNS));
     stampLayout(resolve(LAYOUTS, "fh.layout", "layout", DEFAULT_LAYOUT));
     stampIdleReturn(resolve(IDLE_RETURNS, "fh.idleReturn", "idleReturn", DEFAULT_IDLE_RETURN));
+    root.setAttribute("data-far-view", readStored("fh.farView") === "on" ? "on" : "off");
     stampSeason(resolve(SEASON_PREFS, "fh.season", "season", DEFAULT_SEASON));
     refreshLook();
   }
   // Settings' "Start this screen over": forget every choice made on this
   // device, so the house default applies again (and later house changes too).
   window.startScreenOver = function () {
-    ["fh.theme", "fh.accent", "fh.cols", "fh.layout", "fh.idleReturn", "fh.season", PIN_KEY].forEach(removeStored);
+    ["fh.theme", "fh.accent", "fh.cols", "fh.layout", "fh.idleReturn", "fh.farView", "fh.season", PIN_KEY].forEach(removeStored);
     SEASONS.forEach(function (s) { removeStored("fh.look." + s.id); });
     lookPicks = {};
     lookPinMem = "";

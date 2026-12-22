@@ -3248,3 +3248,19 @@ def test_evening_moves_the_highlight_to_tomorrow():
     assert ".cal-day.is-over .cal-dayname, .cal-day.is-over .cal-daynum { color: var(--dim); }" in CSS
     assert ".cal-day.is-next .cal-daynum { color: var(--accent-ink); background: var(--accent-fill); }" in CSS
     assert ".cal-day.is-next .cal-dayname { color: var(--accent-text); }" in CSS
+
+
+def test_far_view_static_guards():
+    index = (STATIC / "index.html").read_text()
+    assert index.index("now.js?v=") < index.index("far.js?v=") < index.index("hub.js?v=")
+    far = CSS[CSS.index("= the far view (far.js) ="):CSS.index("---- seasonal looks, reduced motion ----")]
+    # the chores must not move when it comes up: their column and the space of
+    # the top bar stay, and a tap in the same spot still hits the same chore
+    assert ".far .topbar, .far .shead .act { visibility: hidden; }" in far
+    assert '"people far tiles" auto / 360px ' in far
+    assert "grid-template-columns: 360px " in _css_rule(".hub-grid")
+    # the live cameras are the same tiles: moved ones would drop their video
+    js = (STATIC / "far.js").read_text()
+    assert not re.search(r"appendChild|insertBefore|iframe", js)
+    assert not re.search(r"(?<!text-)transform|filter:", far), "it would unpin the glass"
+    assert "document.addEventListener('click', farTap, true)" in js
