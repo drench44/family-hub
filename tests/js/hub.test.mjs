@@ -117,13 +117,13 @@ test('isDayOutsideWindow: fails open when the window is missing or malformed', (
 });
 
 test('descToText: Google HTML descriptions render as clean text', () => {
-  const raw = '<b> Justice Hackworth</b><br><strong> New Leaf Pest Control</strong>'
-    + '<br><strong> New Leaf Crawl Space &amp; Drainage Solutions</strong>'
-    + '<br><strong> 360-562-0650</strong><br>Visit us online at:<br>'
+  const raw = '<b> Sample Person</b><br><strong> Example Gutter Service</strong>'
+    + '<br><strong> Example Roof &amp; Window Cleaning</strong>'
+    + '<br><strong> 212-555-0142</strong><br>Visit us online at:<br>'
     + '<a href="http://www.example.com/" target="_blank">www.example.com</a>';
   assert.equal(sandbox.descToText(raw),
-    'Justice Hackworth\nNew Leaf Pest Control\nNew Leaf Crawl Space & Drainage Solutions'
-    + '\n360-562-0650\nVisit us online at:\nwww.example.com');
+    'Sample Person\nExample Gutter Service\nExample Roof & Window Cleaning'
+    + '\n212-555-0142\nVisit us online at:\nwww.example.com');
 });
 
 test('descToText: plain text passes through, entities decode once', () => {
