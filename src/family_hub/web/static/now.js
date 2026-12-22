@@ -10,6 +10,7 @@
 const NOW_SOON_MIN = 90;        // an event shows from this long before it starts
 const NOW_LONG_MS = 4 * 3600e3; // a longer event (a work day) is not "right now"
 const NOW_ALMOST_MIN = 10;      // a load or a print about to finish
+const NOW_NAMES = 3;            // more people than this and the names crowd the line
 const NOW_CHORES_HOUR = 16;     // chores left are a nudge after school, not at breakfast
 
 function nowIn(mins) {
@@ -69,7 +70,7 @@ function nowPrinter(p, stale) {
    their card means the day is not all done. */
 function nowChores(people, now) {
   const open = [];
-  let total = 0, awayOpen = false, chores = 0, goals = 0;
+  let total = 0, awayOpen = false, chores = 0, goals = 0;   // open: who, in the family's own order
   for (const p of people || []) {
     const all = p.chores || [];
     if (p.away) { awayOpen = awayOpen || all.some((c) => !c.done && !c.personal); continue; }
@@ -78,15 +79,17 @@ function nowChores(people, now) {
     const own = left.filter((c) => c.personal).length;
     goals += own;
     chores += left.length - own;
-    if (left.length) open.push(p.person.name);
+    if (left.length) open.push({ name: p.person.name, color: p.person.color, n: left.length });
   }
   if (!total) return [];
   const item = { icon: '🧹', go: 'chores' };
   if (!open.length) return awayOpen ? [] : [{ ...item, icon: '🎉', title: 'Chores', text: 'all done', tone: 'good' }];
   if (new Date(now).getHours() < NOW_CHORES_HOUR) return [];
-  const some = (n, word) => (n ? [`${n} ${word}${n === 1 ? '' : 's'}`] : []);
-  const title = `${[...some(chores, 'chore'), ...some(goals, 'goal')].join(', ')} left`;
-  return [{ ...item, title, text: open.length <= 2 ? open.join(' and ') : `for ${open.length} people`, tone: '' }];
+  const some = (n, word) => (n ? [[n, `${word}${n === 1 ? '' : 's'}`]] : []);
+  const counts = [...some(chores, 'chore'), ...some(goals, 'goal')];
+  const few = open.length <= NOW_NAMES;
+  return [{ ...item, title: `${counts.map((c) => c.join(' ')).join(', ')} left`, counts, who: few ? open : [],
+    text: few ? '' : `for ${open.length} people`, tone: '' }];
 }
 
 /* The hub stopped answering: since when, with the day once it is not today. */
@@ -114,9 +117,19 @@ function nowItems({ hub, laundry, fleet, on, today, hubStale, fleetStale, down }
     .slice(0, 3).map((x) => x.item);
 }
 
+/* Chores left, made to stand out: the number in a filled circle, then each
+   person's own count in their color. Read aloud it is still one sentence. */
+function nowCountHtml(i) {
+  const say = `${i.title}${i.who.length ? `. ${i.who.map((w) => `${w.name} ${w.n}`).join(', ')}` : ` ${i.text}`}`;
+  return `<button class="now-item now-count" type="button" data-now="${i.go}" aria-label="${escapeHtml(say)}">`
+    + `<b>${i.counts.map(([n, word]) => `<i class="now-num">${n}</i> ${word}`).join(' ')} left</b>`
+    + (i.who.length ? `<span class="now-whos">${i.who.map((w) => `<span class="now-who" style="--pc:${safeColor(w.color)}"><i>${w.n}</i> ${escapeHtml(w.name)}</span>`).join('')}</span>` : '')
+    + (i.text ? `<span class="now-text">${escapeHtml(i.text)}</span>` : '') + '</button>';
+}
+
 function nowHtml(items) {
-  return items.map((i) => `<button class="now-item${i.tone ? ` now-${i.tone}` : ''}" type="button"`
+  return items.map((i) => (i.counts ? nowCountHtml(i) : `<button class="now-item${i.tone ? ` now-${i.tone}` : ''}" type="button"`
     + ` data-now="${i.go}"${i.id ? ` data-now-id="${escapeHtml(i.id)}"` : ''}>`
     + `<span aria-hidden="true">${i.icon}</span>`
-    + `<b>${escapeHtml(i.title)}</b><span class="now-text">${escapeHtml(i.text)}</span></button>`).join('');
+    + `<b>${escapeHtml(i.title)}</b><span class="now-text">${escapeHtml(i.text)}</span></button>`)).join('');
 }

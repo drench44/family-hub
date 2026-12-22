@@ -296,7 +296,9 @@ button, input, select, textarea { font-family: inherit; }
   /* chores lead the wall (operator, 2026-08-12); to-dos moved under the
      calendar and cameras got their own column (operator, 2026-08-14):
      people | calendar+to-dos | cameras | dashboards */
-  grid-template-columns: 360px minmax(0, 1fr) 540px 340px;
+  /* cameras and the laundry got the width the calendar did not need (owner,
+     2026-12-21); chores keep their 360px */
+  grid-template-columns: 360px minmax(0, 1fr) 620px 420px;
   /* The 1fr second row only works because .hub-grid's own height stays
      indefinite (the page grows/scrolls to fit it). If an ancestor ever pins
      a definite height or overflow:hidden for a no-scroll kiosk mode, 1fr
@@ -1106,6 +1108,29 @@ button, input, select, textarea { font-family: inherit; }
 
 /* ========================== calendar ========================= */
 .cal { grid-area: cal; display: flex; flex-direction: column; gap: 12px; }
+.cal-box { position: relative; }
+.cal-days { display: flex; flex-direction: column; gap: 12px; }
+.cal-more { display: none; }
+/* Only the wall ever boxes it (hub.js fitCalendar). The padding gives the
+   shadows and the snow on the first card room inside the clip. The clip-path is
+   what cuts a seasonal look's glass at the edge: the glass is a fixed picture,
+   which overflow alone does not hold. Never use a transform or filter here. */
+.cal-box.is-boxed .cal-scroll {
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+  box-sizing: content-box; margin: -10px -8px; padding: 10px 8px;
+  scrollbar-width: none; clip-path: inset(4px 0 0);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 92px), rgba(0,0,0,.12) calc(100% - 34px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 92px), rgba(0,0,0,.12) calc(100% - 34px), transparent);
+}
+.cal-box.is-boxed.is-end .cal-scroll { -webkit-mask-image: none; mask-image: none; }
+.cal-box.is-boxed .cal-days { padding-bottom: 56px; }   /* the last day clears the pill */
+.cal-box.is-boxed .cal-more:not([hidden]) {
+  display: block; position: absolute; left: 50%; bottom: 0; translate: -50% 0;
+  min-height: 44px; padding: 0 20px; border-radius: 999px; white-space: nowrap; cursor: pointer;
+  border: 1px solid var(--edge); background: var(--surface-2); color: var(--ink);
+  font-family: var(--sans); font-size: 16px; font-weight: 650;
+}
+.cal-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cal-note {
   background: var(--surface);
   border: 1px solid var(--edge);
@@ -1424,6 +1449,16 @@ body.integ-off-right_now .now-line + .spacer { display: block; }
 .now-item:not([data-now="event"]) { flex-shrink: 0; }
 .now-item b { font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .now-text { color: var(--dim); flex: none; }
+.now-count { padding-left: 5px; font-size: 19px; border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.now-count i { font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center; }
+.now-num { min-width: 36px; height: 34px; padding: 0 6px; margin-right: 3px; box-sizing: border-box;
+  background: var(--accent-fill); color: var(--accent-ink); font-size: 23px; }
+.now-num + .now-num { margin-left: 4px; }
+.now-whos { display: inline-flex; gap: 8px; }
+.now-who { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 3px 12px 3px 3px; border-radius: 999px;
+  font-size: 17px; font-weight: 650; background: color-mix(in srgb, var(--pc) 24%, transparent); }
+.now-who i { min-width: 26px; height: 26px; padding: 0 5px; box-sizing: border-box; background: var(--pc); color: #14161A; font-size: 15px; }
 .now-warn { border-color: var(--warn); }
 .now-good { border-color: var(--good); }
 .now-crit { border-color: var(--crit); }
@@ -1449,6 +1484,13 @@ body.integ-off-right_now .now-line + .spacer { display: block; }
     margin: 4px 0; /* not padding: a third line would show in it */
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
   }
+  /* the people stay together: beside the number, or all on a row under it */
+  :root:not([data-layout="desktop"]) .now-count { flex-wrap: wrap; padding: 4px 12px 4px 5px; row-gap: 6px; }
+  :root:not([data-layout="desktop"]) .now-count b { display: block; margin: 0; overflow: visible; }
+  :root:not([data-layout="desktop"]) .now-whos { flex-wrap: wrap; gap: 6px; }
+  :root:not([data-layout="desktop"]) .now-num { min-width: 30px; height: 30px; font-size: 19px; margin-right: 1px; }
+  :root:not([data-layout="desktop"]) .now-who { font-size: 15px; padding-right: 10px; gap: 5px; }
+  :root:not([data-layout="desktop"]) .now-who i { min-width: 24px; height: 24px; }
   :root:not([data-layout="desktop"]) .now-item:nth-child(n+3),
   :root:not([data-layout="desktop"]) body:not([data-tab="chores"]) .now-line { display: none; }
 }
@@ -2924,7 +2966,7 @@ body.integ-off-todos .todo-slot { display: none; }
   .away-badge { padding: 8px 4px; }
 
   /* calendar */
-  .cal { gap: 10px; }
+  .cal, .cal-days { gap: 10px; }
   .cal-note { padding: 12px 16px; margin-bottom: 4px; }
   .cal-day { padding: 7px 14px 6px; }
   .cal-day.is-today { padding: 9px 14px 8px; }
@@ -2945,11 +2987,14 @@ body.integ-off-todos .todo-slot { display: none; }
    line or two, so the column gives its room to what is happening. A phone's
    Laundry tab has nothing else on it and keeps the full doors. */
 @media (min-width: 1001px) {
+  .ln-door { width: 128px; height: 128px; }
+  .ln-big { font-size: 32px; }
+  .ln-big .num { font-size: 38px; }
   .ln-rest { padding: 6px 12px; }
   .ln-rest .ln-grid { grid-template-columns: 1fr; gap: 0; }
-  .ln-rest .ln-m { display: grid; grid-template-columns: 28px auto minmax(0, 1fr); column-gap: 10px; align-items: center;
+  .ln-rest .ln-m { display: grid; grid-template-columns: 40px auto minmax(0, 1fr); column-gap: 12px; align-items: center;
     text-align: left; padding: 3px 0; }
-  .ln-rest .ln-door { width: 28px; height: 28px; }
+  .ln-rest .ln-door { width: 40px; height: 40px; }
   .ln-rest .ln-label { margin: 0; letter-spacing: .04em; }
   .ln-rest .ln-big { display: none; }
   .ln-rest .ln-sub { margin: 0; text-align: right; white-space: nowrap; }

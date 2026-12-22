@@ -720,7 +720,7 @@ test('applyWallLayout: chores off drops the leftmost column and reflows left', (
   // 'people' track and area are gone; the other three columns remain, in order
   assert.ok(!grid.style.gridTemplateAreas.includes('people'),
     'people area dropped');
-  assert.equal(grid.style.gridTemplateColumns, 'minmax(0, 1fr) 540px 340px');
+  assert.equal(grid.style.gridTemplateColumns, 'minmax(0, 1fr) 620px 420px');
   assert.equal(document.querySelector('.people-col').style.display, 'none',
     'hidden section removed so it cannot auto-place');
 });
@@ -829,7 +829,7 @@ test('applyWallLayout: all on -> the default four-column template', () => {
     { id: 'climate', enabled: true, group: 'integration' },
   ] });
   const grid = document.querySelector('.hub-grid');
-  assert.equal(grid.style.gridTemplateColumns, '360px minmax(0, 1fr) 540px 340px');
+  assert.equal(grid.style.gridTemplateColumns, '360px minmax(0, 1fr) 620px 420px');
 });
 
 test('applyWallLayout + updateTabVisibility: empty list is a no-op (fail-open)', () => {
@@ -3254,14 +3254,14 @@ test('renderTodoSlot: header sits OUTSIDE the .card, the list sits INSIDE it (Ta
   assert.match(html,
     /<button class="todo-row" type="button" data-todo="1" aria-label="mark done: Call dentist">/);
 
-  // The card is now a 3-tier digest: one labelled group per non-empty tier,
+  // The card is a digest of Now and Soon: one labelled group per non-empty tier,
   // each head carrying that tier's OPEN count (done items excluded). The old
   // now-only + count-chip footer is gone.
   assert.match(html, />Now<span class="todo-grp-count">1</);
   assert.match(html, />Soon<span class="todo-grp-count">1</);
-  assert.match(html, />Later<span class="todo-grp-count">2</);
   assert.match(html, /Return the bottles/, 'the soon tier now shows on the card');
-  assert.match(html, /Order dog food/, 'the later tier now shows on the card');
+  assert.doesNotMatch(html, /Order dog food/, 'Later waits in the full list');
+  assert.match(html.slice(0, cardIdx), /shead-chip">2 later</, 'and the header says how many');
   assert.doesNotMatch(html, /class="foot"/, 'the count-chip footer is gone');
 });
 
@@ -8904,10 +8904,10 @@ test('todoDigest: open items win the budget over another tier\'s just-checked li
 test('todoCardHtml: renders labeled tier groups with open counts and drops the old chip footer', () => {
   const { sandbox } = newHub();
   const html = sandbox.todoCardHtml({ now: tOpen(2, 'now'), soon: tOpen(3, 'soon'), later: tOpen(2, 'later') });
-  assert.equal((html.match(/todo-grp-head/g) || []).length, 3, 'a head per non-empty tier');
+  assert.equal((html.match(/todo-grp-head/g) || []).length, 2, 'a head per non-empty tier');
   assert.match(html, />Now<span class="todo-grp-count">2</);
   assert.match(html, />Soon<span class="todo-grp-count">3</);
-  assert.match(html, />Later<span class="todo-grp-count">2</);
+  assert.match(html, /shead-chip">2 later</);
   assert.match(html, /data-todo="1"/, 'rows are tap-to-complete');
   assert.ok(!/class="foot"/.test(html), 'the count-chip footer is gone');
 });
@@ -8916,7 +8916,8 @@ test('todoCardHtml: an over-budget tier shows a "+N more" control that opens the
   const { sandbox } = newHub();
   const html = sandbox.todoCardHtml({ now: tOpen(12, 'now'), soon: [], later: [] });
   assert.match(html, /class="todo-more"[^>]*data-overlay="todos"/);
-  assert.match(html, /\+3 more/);
+  assert.match(html, /\+6 more/);
+  assert.doesNotMatch(html, /shead-chip/, 'nothing under Later, nothing said');
 });
 
 test('todoCardHtml: an empty list shows the empty note and no tier groups', () => {
@@ -8924,6 +8925,13 @@ test('todoCardHtml: an empty list shows the empty note and no tier groups', () =
   const html = sandbox.todoCardHtml({ now: [], soon: [], later: [] });
   assert.match(html, /nothing on the list/);
   assert.ok(!/todo-grp/.test(html));
+});
+
+test('todoCardHtml: with items only under Later the card does not read as an empty list', () => {
+  const { sandbox } = newHub();
+  const html = sandbox.todoCardHtml({ now: [], soon: [], later: [...tOpen(4, 'later'), ...tDone(1, 'later')] });
+  assert.match(html, /nothing for now or soon/);
+  assert.match(html, /shead-chip">4 later</, 'open ones only');
 });
 
 test('todoCardHtml: a read error (ok=false) shows the load-failed note and no groups', () => {
@@ -14430,7 +14438,7 @@ function nowHub() {
     laundry: { available: true, machines: src.machines || [] },
     fleet: { available: true, printer: src.printer }, on: src.on || (() => true), today: src.today || 'D',
     hubStale: src.hubStale, fleetStale: src.fleetStale, down: src.down }, now)
-    .map((i) => `${i.title} ${i.text}${i.tone ? ` [${i.tone}]` : ''}`);
+    .map((i) => `${i.title} ${i.text || (i.who || []).map((w) => w.name).join(' and ')}${i.tone ? ` [${i.tone}]` : ''}`);
   return Object.assign(h, { T, at, who, chores });
 }
 const evs = (...list) => ({ hub: { calendar: { events: list } } });
@@ -14485,7 +14493,8 @@ test('right now: chores and personal goals left after 4pm, nobody who is away', 
   const c = (people, now, over) => say({ hub: { people, ...over } }, now)[0];
   assert.equal(c([who('Ava', 1, 2), who('Milo', 3, 0)]), '2 chores left Ava');
   assert.equal(c([who('Ava', 1, 2), who('Milo', 3, 1)]), '3 chores left Ava and Milo');
-  assert.equal(c([who('Ava', 0, 1), who('Milo', 0, 1), who('Ruby', 0, 1)]), '3 chores left for 3 people');
+  assert.equal(c([who('Ava', 0, 1), who('Milo', 0, 1), who('Ruby', 0, 1)]), '3 chores left Ava and Milo and Ruby');
+  assert.equal(c([who('Ava', 0, 1), who('Milo', 0, 1), who('Ruby', 0, 1), who('Theo', 0, 1)]), '4 chores left for 4 people');
   assert.equal(c([who('Ava', 0, 1)]), '1 chore left Ava');
   assert.equal(c([who('Ava', 0, 1)], T - 2 * 3600e3), undefined, 'not at 3pm');
   assert.equal(c([who('Ava', 0, 1)], T - 61 * 60e3), undefined, '3:59');
@@ -14507,6 +14516,23 @@ test('right now: chores and personal goals left after 4pm, nobody who is away', 
   assert.equal(c([who('Ava', 0, 1)], T, { date: 'yesterday' }), undefined, 'an answer from yesterday');
   assert.equal(c([who('Ava', 0, 1)], T, { away_ok: false }), undefined, 'who is away is not known');
   assert.deepEqual([...say({ hub: { people: [who('Ava', 0, 1)] }, hubStale: true })], [], 'an old answer');
+});
+
+test('right now: the chores count is big, with each person in their own color', () => {
+  const { sandbox, who, chores } = nowHub();
+  const goal = { personal: true, done: false };
+  const people = [who('Milo', 1, 2, { person: { id: 2, name: 'M<i>lo', color: '#3E9BE8' }, chores: [...chores(1, 2), goal] }),
+    who('Ava', 0, 1, { person: { id: 1, name: 'Ava', color: 'red;x' } })];
+  const [item] = sandbox.nowItems({ hub: { date: 'D', people }, on: () => true, today: 'D' }, new Date(2026, 11, 21, 17).getTime());
+  assert.deepEqual([...item.who].map((w) => w.n), [3, 1], 'goals are in a person\'s own number, in the family\'s order');
+  const html = sandbox.nowHtml([item]);
+  assert.match(html, /<b><i class="now-num">3<\/i> chores <i class="now-num">1<\/i> goal left<\/b>/);
+  assert.match(html, /style="--pc:#3E9BE8"><i>3<\/i> M&lt;i&gt;lo</);
+  assert.doesNotMatch(html, /red;x/, 'a bad color never reaches the style');
+  assert.match(html, /aria-label="3 chores, 1 goal left. M&lt;i&gt;lo 3, Ava 1"/);
+  const many = sandbox.nowHtml([{ ...item, who: [], text: 'for 4 people' }]);
+  assert.match(many, /aria-label="3 chores, 1 goal left for 4 people"/);
+  assert.match(many, /now-text">for 4 people</);
 });
 
 test('right now: offline says since when, ahead of everything', () => {
@@ -14845,4 +14871,119 @@ test('evening: the full calendar and the All chores page never fold', async () =
   await paint('cal-full', () => sandbox.renderCalFull(), /Dentist/);
   await paint('chores-full', () => sandbox.renderChoresFull(sandbox.testHub.people), /data-chore="1"/);
   assert.equal(seen.length, 3);
+});
+
+// ---- the wall's calendar box -------------------------------------------
+// A stand-in for the painted box: real heights need a browser, the rules do not.
+function calBoxHub({ daysH = 1000, top = 123, todoH = 320, phone = false, zoom = '' } = {}) {
+  const h = newHub();
+  const cls = new Set(), btn = { hidden: true, textContent: '' };
+  const box = { classList: { toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)), contains: (c) => cls.has(c) }, querySelector: () => btn };
+  const cards = ['2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25'].map((day, i) => ({ dataset: { day },
+    getBoundingClientRect: () => ({ top: top + i * 250 - el.scrollTop, bottom: top + (i + 1) * 250 - 10 - el.scrollTop }) }));
+  const went = [];
+  const el = { scrollTop: 0, style: {}, parentElement: box, firstElementChild: { getBoundingClientRect: () => ({ height: daysH }) },
+    get clientHeight() { return parseInt(el.style.maxHeight, 10) || daysH; }, get scrollHeight() { return daysH + 56; },
+    getBoundingClientRect: () => ({ top, height: el.clientHeight, bottom: top + el.clientHeight }),
+    querySelectorAll: () => cards, scrollTo: ({ top: t }) => { went.push(t); el.scrollTop = t; } };
+  h.sandbox.calScroller = () => el;
+  h.sandbox.phoneLayoutActive = () => phone;
+  h.sandbox.window.innerHeight = 1080;
+  h.sandbox.window.scrollY = 0;
+  h.document.getElementById('todo-slot').getBoundingClientRect = () => ({ height: todoH });
+  const wrap = { style: { zoom } }, q = h.document.querySelector.bind(h.document);
+  h.document.querySelector = (s) => (s === '.wrap' ? wrap : q(s));
+  return Object.assign(h, { el, btn, cls, went, cards });
+}
+
+test('calendar box: takes the height the to-dos leave, on the wall only', () => {
+  const a = calBoxHub();
+  a.sandbox.fitCalendar();
+  assert.equal(a.el.style.maxHeight, '597px', '1080 less the top, the to-dos, the gap and the edge');
+  assert.ok(a.cls.has('is-boxed'));
+  const off = calBoxHub({ todoH: 0 });
+  off.sandbox.fitCalendar();
+  assert.equal(off.el.style.maxHeight, '941px', 'to-dos off: down to the edge');
+  const long = calBoxHub({ todoH: 900 });
+  long.sandbox.fitCalendar();
+  assert.equal(long.el.style.maxHeight, '260px', 'a long list never squeezes today out');
+  for (const quiet of [calBoxHub({ phone: true }), calBoxHub({ daysH: 400 })]) {
+    quiet.sandbox.fitCalendar();
+    assert.equal(quiet.el.style.maxHeight, '', 'a phone, or a few short days: no box');
+    assert.ok(!quiet.cls.has('is-boxed') && quiet.btn.hidden);
+  }
+  const small = calBoxHub({ zoom: '0.5', top: 60, todoH: 160 });
+  small.sandbox.fitCalendar();
+  assert.equal(small.el.style.maxHeight, '1680px', 'a shrunk wall measures small and is set in its own pixels');
+});
+
+test('calendar box: the pill names the days below, moves on, then leads back', () => {
+  const { sandbox, el, btn, went } = calBoxHub();
+  sandbox.fitCalendar();
+  assert.equal(btn.textContent, '▼ More below: Thu, Fri', 'Tue and Wed show whole');
+  assert.equal(btn.hidden, false);
+  sandbox.calMoreTap();
+  assert.deepEqual(went, [490], 'the first day not fully showing comes to the top');
+  el.scrollTop = 1056 - 597;
+  sandbox.paintCalMore();
+  assert.equal(btn.textContent, '▲ Back to today');
+  sandbox.calMoreTap();
+  assert.equal(went.at(-1), 0);
+});
+
+test('calendar box: a day taller than the box still moves on', () => {
+  const { sandbox, el, cards, went } = calBoxHub();
+  sandbox.fitCalendar();
+  cards[0].getBoundingClientRect = () => ({ top: 123 - el.scrollTop, bottom: 1100 - el.scrollTop });
+  sandbox.calMoreTap();
+  assert.ok(went[0] > 300, `moved ${went[0]}`);
+});
+
+test('calendar box: goes back to today after a minute, unless this screen stays put', () => {
+  for (const stays of [false, true]) {
+    const { sandbox, el, went } = calBoxHub();
+    const timers = [];
+    sandbox.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
+    sandbox.idleReturnEnabled = () => !stays;
+    sandbox.fitCalendar();
+    el.scrollTop = 0; sandbox.calScrolled();
+    assert.equal(timers.length, 0, 'already at today');
+    el.scrollTop = 200; sandbox.calScrolled();
+    assert.deepEqual(timers.map((t) => t.ms), stays ? [] : [60000]);
+    if (!stays) { timers[0].fn(); assert.deepEqual(went, [0]); }
+  }
+});
+
+test('calendar box: a refresh keeps the place, a new day starts at the top', () => {
+  const { document, sandbox } = newHub();
+  const day = (date, title) => ({ date, calendar: { status: { ok: true }, events: [
+    { id: 'e', title, start_ts: `${date}T10:00:00`, end_ts: `${date}T11:00:00`, all_day: 0 }] } });
+  let el = { scrollTop: 0, addEventListener() {} }, paints = 0;
+  sandbox.calScroller = () => el;
+  sandbox.fitCalendar = () => {};
+  const host = document.getElementById('cal');
+  let html = '';
+  Object.defineProperty(host, 'innerHTML', { get: () => html, set: (v) => { html = v; paints += 1; el = { scrollTop: 0, addEventListener() {} }; } });
+  const noon = new Date(2026, 11, 22, 12).getTime();
+  sandbox.renderCalendar(day('2026-12-22', 'Guitar'), noon);
+  el.scrollTop = 300;
+  sandbox.renderCalendar(day('2026-12-22', 'Guitar'), noon);
+  assert.equal(paints, 1, 'same words: not repainted under a finger');
+  assert.equal(el.scrollTop, 300);
+  sandbox.renderCalendar(day('2026-12-22', 'Piano'), noon);
+  assert.equal(paints, 2);
+  assert.equal(el.scrollTop, 300, 'a changed event keeps the place');
+  sandbox.renderCalendar(day('2026-12-23', 'Piano'), noon + 86400e3);
+  assert.equal(el.scrollTop, 0, 'a new day');
+});
+
+test('panels: laundry sits right under the weather, or first without one', () => {
+  for (const [ids, want] of [[['weather', 'climate'], ['weather', 'laundry', 'climate', 'printer', 'fleet']], [['climate'], ['laundry', 'climate', 'printer', 'fleet']]]) {
+    const { document, sandbox } = newHub();
+    sandbox.testPanels = ids.map((id) => ({ id, label: id, url: 'http://x' }));
+    vm.runInContext('links = { panels: testPanels }; panelsBuilt = false; buildPanels()', sandbox);
+    const html = document.getElementById('panels').innerHTML;
+    const got = [...html.matchAll(/id="(weather|climate|laundry|printer|fleet)-slot"/g)].map((m) => m[1]);
+    assert.deepEqual(got, want);
+  }
 });
