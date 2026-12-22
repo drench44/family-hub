@@ -89,16 +89,26 @@ function nowChores(people, now) {
   return [{ ...item, title, text: open.length <= 2 ? open.join(' and ') : `for ${open.length} people`, tone: '' }];
 }
 
+/* The hub stopped answering: since when, with the day once it is not today. */
+function nowOffline(since, now) {
+  if (since == null) return [];
+  const d = new Date(since), at = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase();
+  // a weekday alone would read as this week, so an older one gets its date
+  const how = now - since > 6 * 86400e3 ? { month: 'short', day: 'numeric' } : { weekday: 'short' };
+  const day = d.toDateString() === new Date(now).toDateString() ? '' : `${d.toLocaleDateString('en-US', how)} `;
+  return [{ icon: '⚠️', title: 'Offline', text: `since ${day}${at}`, tone: 'crit', go: 'offline' }];
+}
+
 /* Everything worth saying, most pressing first: something broken, then what
    starts soon, then what is waiting for hands, then the day's chores. */
-function nowItems({ hub, laundry, fleet, on, today, hubStale, fleetStale }, now) {
+function nowItems({ hub, laundry, fleet, on, today, hubStale, fleetStale, down }, now) {
   const h = hub || {};
   const ln = on('laundry') && laundry && laundry.available ? nowLaundry(laundry.machines, now) : [];
   const pr = on('printer') && fleet && fleet.available ? nowPrinter(fleet.printer, fleetStale) : [];
   // chores ticked on a phone since the hub last answered are not in here, so an
   // old answer, or one from yesterday, says nothing about them
-  const ch = on('chores') && !hubStale && h.date === today && h.away_ok !== false ? nowChores(h.people, now) : [];
-  const all = [...ln, ...pr, ...nowEvents((h.calendar || {}).events, now), ...ch];
+  const ch = on('chores') && down == null && !hubStale && h.date === today && h.away_ok !== false ? nowChores(h.people, now) : [];
+  const all = [...nowOffline(down, now), ...ln, ...pr, ...nowEvents((h.calendar || {}).events, now), ...ch];
   const rank = (i) => (i.tone === 'crit' ? 0 : i.go === 'event' ? 1 : i.go === 'chores' ? 3 : 2);
   return all.map((item, i) => ({ item, i })).sort((a, b) => rank(a.item) - rank(b.item) || a.i - b.i)
     .slice(0, 3).map((x) => x.item);

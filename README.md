@@ -246,9 +246,10 @@ and a one-shot confetti celebration when someone clears their day.
 
 one line at the top of the wall, and above the chores on a phone. It names an
 event about to start, a load that is done, a washer or printer that needs a
-look, and the chores and personal goals still open after 4pm. Three things at
-most, the most pressing first, and a tap goes to it. When nothing needs you the
-line is not there. Its switch is in Settings.
+look, and the chores and personal goals still open after 4pm. If the hub stops
+answering, it says since when. Three things at most, the most pressing first,
+and a tap goes to it. When nothing needs you the line is not there. Its switch
+is in Settings.
 
 </details>
 
