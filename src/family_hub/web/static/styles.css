@@ -1381,6 +1381,9 @@ button, input, select, textarea { font-family: inherit; }
 .yr-pill { min-height: 44px; margin: -12px 0; padding: 0 16px; border-radius: 999px; font-size: 16px; white-space: nowrap; }
 .yr-pill[hidden] { display: none; }
 .yr-row { display: none; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 16px; border-radius: 14px; font-size: 16px; text-align: left; }
+/* the phone row sits straight on a holiday photo, so its tint goes over a solid
+   surface; the pill rides the header's own glass */
+.yr-row { background: color-mix(in srgb, var(--warn) 14%, var(--surface)); }
 .yr-row .yr-see { margin-left: auto; font-weight: 500; font-size: 14px; color: var(--dim); }
 .yr-pill:focus-visible, .yr-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 body.integ-off-year_review .yr-pill, body.integ-off-year_review .yr-row { display: none; }
@@ -1390,10 +1393,10 @@ body.integ-off-year_review .yr-pill, body.integ-off-year_review .yr-row { displa
 }
 /* The "right now" line: sits in the header's empty middle on the wall, so it
    costs no height. On a phone it is its own row above the chores, two at most. */
-.now { flex: 1; min-width: 0; display: flex; justify-content: center; gap: 10px; margin: -12px 0; }
-.now[hidden], body.integ-off-right_now .now { display: none; }
-.now:not([hidden]) + .spacer { display: none; }
-body.integ-off-right_now .now + .spacer { display: block; }
+.now-line { flex: 1; min-width: 0; display: flex; justify-content: center; gap: 10px; margin: -12px 0; }
+.now-line[hidden], body.integ-off-right_now .now-line { display: none; }
+.now-line:not([hidden]) + .spacer { display: none; }
+body.integ-off-right_now .now-line + .spacer { display: block; }
 .now-item {
   display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 0 16px;
   border: 1px solid var(--edge); border-radius: 999px; background: var(--surface); color: var(--ink);
@@ -1416,12 +1419,12 @@ body.integ-off-right_now .now + .spacer { display: block; }
      on the first row even at 360px with "offline" showing. */
   :root:not([data-layout="desktop"]) .topbar { flex-wrap: wrap; }
   :root:not([data-layout="desktop"]) .topbar .wordmark { flex: 1000 1 0; max-width: max-content; }
-  :root:not([data-layout="desktop"]) .now { order: 9; flex: 0 0 100%; margin: 0; flex-direction: column; gap: 6px; }
-  :root:not([data-layout="desktop"]) .now + .spacer { display: block; }
+  :root:not([data-layout="desktop"]) .now-line { order: 9; flex: 0 0 100%; margin: 0; flex-direction: column; gap: 6px; }
+  :root:not([data-layout="desktop"]) .now-line + .spacer { display: block; }
   :root:not([data-layout="desktop"]) .now-item { font-size: 16px; border-radius: 14px; }
   :root:not([data-layout="desktop"]) .now-text { margin-left: auto; }
   :root:not([data-layout="desktop"]) .now-item:nth-child(n+3),
-  :root:not([data-layout="desktop"]) body:not([data-tab="chores"]) .now { display: none; }
+  :root:not([data-layout="desktop"]) body:not([data-tab="chores"]) .now-line { display: none; }
 }
 /* its own night sky in every theme, like the streak celebration */
 .year-review {
@@ -4598,8 +4601,8 @@ body.integ-off-todos .todo-slot { display: none; }
 :where(:root[data-look^="thanksgiving-"]) .topbar::before { transform: translateX(-100%) scaleX(-1); }
 :where(:root[data-look^="thanksgiving-"]) .topbar::after { transform: translateX(-4px); }
 /* that middle is where the "right now" line goes: the wheat makes room */
-:root[data-look^="thanksgiving-"] body:not(.integ-off-right_now) .topbar:has(> .now:not([hidden]))::before,
-:root[data-look^="thanksgiving-"] body:not(.integ-off-right_now) .topbar:has(> .now:not([hidden]))::after { display: none; }
+:root[data-look^="thanksgiving-"] body:not(.integ-off-right_now) .topbar:has(> .now-line:not([hidden]))::before,
+:root[data-look^="thanksgiving-"] body:not(.integ-off-right_now) .topbar:has(> .now-line:not([hidden]))::after { display: none; }
 @media (max-width: 1000px) {
   :root:not([data-layout="desktop"])[data-look^="thanksgiving-"] .topbar::before,
   :root:not([data-layout="desktop"])[data-look^="thanksgiving-"] .topbar::after { display: none; }
