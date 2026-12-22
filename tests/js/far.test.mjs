@@ -29,6 +29,7 @@ function far({ pref = 'on', phone = false, open = false } = {}) {
     phoneLayoutActive: () => phone, surfaceOpen: () => open, fitCalendar: () => { calls.fit += 1; }, scrollPageToTop: () => { calls.top += 1; },
     laundryTickIn: () => { calls.tick += 1; }, lnMachineHtml: (m) => `<div class="ln-m" id="ln-m-${m.id}"></div>`,
   };
+  sandbox.renderStep = (name, fn) => { try { fn(); sandbox.renderFailed.delete(name); } catch (e) { sandbox.renderFailed.add(name); } };
   vm.createContext(sandbox);
   for (const f of ['common.js', 'now.js', 'far.js']) vm.runInContext(readFileSync(join(dir, f), 'utf8'), sandbox);
   const tap = (...sels) => {
@@ -239,13 +240,16 @@ test('if it cannot be drawn the full page comes back, and stays a while', () => 
   assert.equal(f.on(), true);
   const fine = f.sandbox.nowItems;
   f.sandbox.nowItems = () => { throw new Error('boom'); };
-  assert.throws(() => f.sandbox.farTick(t0 + 1000), /boom/);
+  f.sandbox.farTick(t0 + 1000);
   assert.equal(f.on(), false);
   f.sandbox.nowItems = fine;
   f.sandbox.farTick(t0 + 2000);
   assert.equal(f.on(), false, 'not straight back');
+  assert.ok(f.sandbox.renderFailed.has('farView'), 'the header still names it');
   f.sandbox.farTick(t0 + 1000 + 120000);
   assert.equal(f.on(), true);
+  assert.ok(!f.sandbox.renderFailed.has('farView'));
+  assert.doesNotMatch(f.els['far-text'].innerHTML, /stuck/, 'its own old trouble is not a stuck card');
 });
 
 test('a page that just loaded waits two minutes as well', () => {
