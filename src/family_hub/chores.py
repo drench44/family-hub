@@ -247,6 +247,9 @@ def day_plan(rows: list[dict], people: list[dict], completions) -> list[dict]:
                   "rot": bool(r["rot"]), "rot_week": r["rot"] == 2,
                   "done": r["chore_id"] in completed,
                   "covering_for": r.get("covering_for"),
+                  # a personal goal, whether or not the chore wallet is on (its
+                  # own "kind" is only on the row while the wallet runs)
+                  "personal": r.get("kind") == "personal",
                   # finished, then taken off today's plan: shown done, read-only
                   "locked": bool(r.get("locked"))}
                  for r in rows if r["person_id"] == pid]

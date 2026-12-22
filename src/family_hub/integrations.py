@@ -109,6 +109,8 @@ def available_integrations(cfg, env: dict | None = None,
     add("todos", "todos", "To-Dos", True, group="feature")
     # Story pages about the year, open December 15 to January 2 (yearreview.py).
     add("year_review", "year", "Year in review", True, group="feature")
+    # One line in the header with what matters this minute (now.js).
+    add("right_now", "now", "Right now line", True, group="feature")
     # The hub's own hourly backup (backups.py). Listed everywhere so its
     # switch always shows; it only runs once a backup folder is mounted, and
     # Settings > Backups says why when it can't.

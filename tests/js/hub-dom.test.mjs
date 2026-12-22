@@ -14414,3 +14414,164 @@ test('a ring reading of 100% takes the narrower type, shorter ones do not', () =
   assert.doesNotMatch(sandbox.wxGauge('Humidity', 57, '%', '', null, 0.57), /wide/);
   assert.doesNotMatch(sandbox.wxGauge('Air Quality', 151, '', '', null, 0.5), /wide/);
 });
+
+// ------------------------------------------------------------ the right now line
+function nowHub() {
+  const h = newHub();
+  vm.runInContext(readFileSync(join(staticDir, 'now.js'), 'utf8'), h.sandbox);
+  const T = new Date(2026, 11, 22, 17, 0).getTime();
+  const at = (min) => new Date(T + min * 60000).toISOString();
+  const chores = (done, open, more = {}) => [
+    ...Array.from({ length: done }, () => ({ kind: 'house', done: true })),
+    ...Array.from({ length: open }, () => ({ kind: 'house', done: false, ...more }))];
+  const who = (name, done, open, over = {}) => ({ person: { id: 1, name }, away: false, chores: chores(done, open), ...over });
+  h.say = (src = {}, now = T) => h.sandbox.nowItems({ hub: { date: 'D', people: [], ...src.hub },
+    laundry: { available: true, machines: src.machines || [] },
+    fleet: { available: true, printer: src.printer }, on: src.on || (() => true), today: src.today || 'D',
+    hubStale: src.hubStale, fleetStale: src.fleetStale }, now)
+    .map((i) => `${i.title} ${i.text}${i.tone ? ` [${i.tone}]` : ''}`);
+  return Object.assign(h, { T, at, who, chores });
+}
+const evs = (...list) => ({ hub: { calendar: { events: list } } });
+
+test('right now: an event shows from 90 minutes out, then until it ends', () => {
+  const { say, at } = nowHub();
+  const ev = (from, to, over = {}) => ({ id: 'e', title: 'Guitar', start_ts: at(from), end_ts: at(to), ...over });
+  assert.deepEqual([...say(evs(ev(91, 120)))], []);
+  assert.deepEqual([...say(evs(ev(90, 120)))], ['Guitar in 1h 30m']);
+  assert.deepEqual([...say(evs(ev(60, 90)))], ['Guitar in 1h']);
+  assert.deepEqual([...say(evs(ev(12, 60)))], ['Guitar in 12 min [warn]']);
+  assert.deepEqual([...say(evs(ev(-10, 30)))].map((s) => s.slice(0, 13)), ['Guitar until ']);
+  assert.deepEqual([...say(evs(ev(-30, 0)))], [], 'over');
+  assert.deepEqual([...say(evs(ev(-60, 420)))], [], 'a work day is not right now');
+  assert.deepEqual([...say(evs(ev(10, 20, { all_day: 1 }), { id: 'x' }, null))], []);
+  assert.deepEqual([...say(evs(ev(-5, 60, { title: 'On' }), ev(40, 60, { title: 'Later' }), ev(20, 60, { title: 'Next' })))],
+    ['Next in 20 min', 'Later in 40 min'], 'soonest first, two at most');
+});
+
+test('right now: laundry speaks up when it wants hands, not while it turns', () => {
+  const { say, at } = nowHub();
+  const m = (phase, over = {}) => say({ machines: [{ kind: 'washer', label: 'Washer', phase, ...over }] })[0];
+  assert.equal(m('done'), 'Washer is done [good]');
+  assert.equal(m('waiting'), 'Washer has a load waiting [warn]');
+  assert.equal(m('error'), 'Washer needs a look [crit]');
+  assert.equal(m('running', { finishes_at: at(8) }), 'Washer done in 8 min');
+  assert.equal(m('running', { finishes_at: at(11) }), undefined);
+  assert.equal(m('running', { finishes_at: at(-1) }), 'Washer done any minute');
+  assert.equal(m('running', { finishes_at: at(8), status: 'detecting' }), undefined, 'not a real time yet');
+  for (const quiet of ['idle', 'offline', 'paused', 'reserved', 'running']) assert.equal(m(quiet), undefined, quiet);
+});
+
+test('right now: the printer speaks up for trouble and the last ten minutes', () => {
+  const { say } = nowHub();
+  const p = (printer, fleetStale) => say({ printer: printer && { online: true, ...printer }, fleetStale })[0];
+  assert.equal(p({ state: 'RUNNING', remainingMinutes: 9 }), 'Print done in 9 min');
+  assert.equal(p({ state: 'RUNNING', remainingMinutes: 480 }), undefined);
+  assert.equal(p({ state: 'RUNNING', remainingMinutes: null }), undefined);
+  assert.equal(p({ state: 'RUNNING', remainingMinutes: 480, errorCode: 'x' }), 'Printer needs a look [crit]');
+  assert.equal(p({ state: 'FAILED' }), 'Printer needs a look [crit]');
+  assert.equal(p({ state: 'PAUSE' }), 'Print is paused [warn]');
+  assert.equal(p({ state: 'FINISH' }), undefined, 'it stays finished for days');
+  assert.equal(p({ state: 'FAILED', online: false }), undefined);
+  assert.equal(p(null), undefined);
+  assert.equal(p({ state: 'RUNNING', remainingMinutes: 5, online: null }), undefined, 'the card says unknown');
+  assert.equal(p({ state: 'RUNNING', remainingMinutes: 9 }, true), undefined, 'old minutes do not count down');
+  assert.equal(p({ state: 'FAILED' }, true), 'Printer needs a look [crit]');
+});
+
+test('right now: chores left after 4pm, house chores only, nobody who is away', () => {
+  const { say, T, who, chores } = nowHub();
+  const c = (people, now, over) => say({ hub: { people, ...over } }, now)[0];
+  assert.equal(c([who('Ava', 1, 2), who('Milo', 3, 0)]), '2 chores left Ava');
+  assert.equal(c([who('Ava', 1, 2), who('Milo', 3, 1)]), '3 chores left Ava and Milo');
+  assert.equal(c([who('Ava', 0, 1), who('Milo', 0, 1), who('Ruby', 0, 1)]), '3 chores left for 3 people');
+  assert.equal(c([who('Ava', 0, 1)]), '1 chore left Ava');
+  assert.equal(c([who('Ava', 0, 1)], T - 2 * 3600e3), undefined, 'not at 3pm');
+  assert.equal(c([who('Ava', 0, 1)], T - 61 * 60e3), undefined, '3:59');
+  assert.equal(c([who('Ava', 0, 1)], T - 60 * 60e3), '1 chore left Ava', '4:00');
+  assert.equal(c([who('Ava', 2, 0)], T - 8 * 3600e3), 'Chores all done [good]', 'good news any time');
+  assert.equal(c([who('Ava', 2, 0), who('Milo', 4, 0, { away: true })]), 'Chores all done [good]');
+  assert.equal(c([who('Ava', 2, 0), who('Milo', 0, 1, { away: true })]), undefined, 'one is open on an away card');
+  assert.equal(c([who('Ava', 0, 1), who('Milo', 0, 4, { away: true })]), '1 chore left Ava');
+  assert.equal(c([who('Ava', 1, 0, { chores: [...chores(1, 0), { personal: true, done: false }] })]), 'Chores all done [good]');
+  assert.equal(c([who('Ava', 1, 0, { chores: chores(1, 1, { locked: true }) })]), 'Chores all done [good]');
+  assert.equal(c([who('Ava', 0, 0)]), undefined, 'a day without chores is not all done');
+  assert.equal(c([who('Ava', 0, 1)], T, { date: 'yesterday' }), undefined, 'an answer from yesterday');
+  assert.equal(c([who('Ava', 0, 1)], T, { away_ok: false }), undefined, 'who is away is not known');
+  assert.deepEqual([...say({ hub: { people: [who('Ava', 0, 1)] }, hubStale: true })], [], 'an old answer');
+});
+
+test('right now: trouble first, three at most, and a switched-off source is silent', () => {
+  const { say, at, who } = nowHub();
+  const src = { ...evs({ id: 'e', title: 'Guitar', start_ts: at(20), end_ts: at(50) }),
+    machines: [{ kind: 'dryer', label: 'Dryer', phase: 'done' }], printer: { online: true, state: 'FAILED' } };
+  src.hub.people = [who('Ava', 0, 1)];
+  assert.deepEqual([...say(src)], ['Printer needs a look [crit]', 'Guitar in 20 min', 'Dryer is done [good]']);
+  assert.deepEqual([...say({ ...src, on: (id) => id === 'chores' })], ['Guitar in 20 min', '1 chore left Ava']);
+  assert.deepEqual([...say({ ...src, on: () => false })], ['Guitar in 20 min'], 'chores off too');
+});
+
+test('right now: painted, escaped, tappable, and left alone when nothing changed', () => {
+  const h = nowHub();
+  const el = h.document.createElement('div'); el.id = 'now'; el.hidden = true; h.document.body.appendChild(el);
+  const now = Date.now();
+  const run = (code) => vm.runInContext(code, h.sandbox);
+  run('hubDataAt = Date.now()');
+  h.sandbox.testHub = { date: 'x', people: [], calendar: { events: [
+    { id: 'a"b', title: '<i>Guitar', start_ts: new Date(now + 20 * 60000).toISOString(), end_ts: new Date(now + 50 * 60000).toISOString() }] } };
+  run('hubData = testHub; laundryData = null; fleetData = null; renderNow()');
+  assert.equal(el.hidden, false);
+  assert.match(el.innerHTML, /data-now="event" data-now-id="a&quot;b"/);
+  assert.match(el.innerHTML, /<b>&lt;i&gt;Guitar<\/b>/);
+  el.innerHTML = 'untouched';
+  run('renderNow()');
+  assert.equal(el.innerHTML, 'untouched', 'same words: no repaint under a finger');
+  run('hubData = { date: "x", people: [] }; renderNow()');
+  assert.equal(el.hidden, true, 'nothing to say: the line is gone');
+});
+
+test('right now: the page hands it live laundry, printer and chores, and a tap goes there', () => {
+  const h = nowHub();
+  const run = (code) => vm.runInContext(code, h.sandbox);
+  const add = (id) => { const e = h.document.createElement('div'); e.id = id; h.document.body.appendChild(e); return e; };
+  const el = add('now');
+  const d = new Date();
+  const five = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 17, 0).getTime();
+  h.sandbox.five = five;
+  h.sandbox.testHub = { date: h.sandbox.todayISO(), people: [h.who('<b>Ava', 0, 2)] };
+  run(`hubData = testHub; hubDataAt = five; fleetFails = 0;
+    laundryData = { available: true, machines: [{ kind: 'washer', label: 'Washer', phase: 'done' }] };
+    fleetData = { available: true, printer: { online: true, state: 'FAILED' } }; renderNow(five)`);
+  for (const go of ['printer', 'laundry', 'chores']) assert.match(el.innerHTML, new RegExp(`data-now="${go}"`));
+  assert.match(el.innerHTML, /&lt;b&gt;Ava/);
+  run('renderNow(five + 6 * 60000)');
+  assert.doesNotMatch(el.innerHTML, /data-now="chores"/, 'the hub has not answered for six minutes');
+
+  const went = [];
+  for (const id of ['laundry-slot', 'printer-slot']) add(id).scrollIntoView = () => went.push(id);
+  Object.assign(h.sandbox, { openEventDetail: (id) => went.push(id), openOverlay: (v) => went.push(v),
+    setTab: (t) => went.push(`tab ${t}`), phoneLayoutActive: () => true });
+  const tap = (dataset) => h.fire('click', { target: { closest: (s) => (s === '[data-now]' ? { dataset } : null) } });
+  for (const x of [{ now: 'event', nowId: 'e1' }, { now: 'chores' }, { now: 'laundry' }, { now: 'printer' }]) tap(x);
+  assert.deepEqual(went, ['e1', 'chores', 'tab laundry', 'laundry-slot', 'tab weather', 'printer-slot']);
+  went.length = 0;
+  h.sandbox.phoneLayoutActive = () => false;
+  tap({ now: 'laundry' });
+  assert.deepEqual(went, ['laundry-slot'], 'the wall has no tabs');
+});
+
+test('right now: a laundry update repaints it at once, and a broken line hides and is reported', () => {
+  const h = nowHub();
+  const run = (code) => vm.runInContext(code, h.sandbox);
+  for (const id of ['now', 'conn-word']) {
+    if (!h.document.getElementById(id)) { const e = h.document.createElement('div'); e.id = id; h.document.body.appendChild(e); }
+  }
+  const el = h.document.getElementById('now');
+  run(`document.body.dataset.conn = 'up'; hubData = { date: 'x', people: [] }; hubDataAt = Date.now(); fleetData = null;
+    applyLaundry({ available: true, machines: [{ kind: 'dryer', label: 'Dryer', phase: 'done' }] })`);
+  assert.match(el.innerHTML, /Dryer/);
+  assert.equal(el.hidden, false);
+  run('console.error = () => {}; hubData = { date: todayISO(), people: [{}, null] }; nowBeat()');
+  assert.equal(el.hidden, true, 'no old words left standing');
+  assert.match(h.document.getElementById('conn-word').textContent, /1 part failed/);
+});

@@ -31,7 +31,8 @@ STATIC = ROOT / "src" / "family_hub" / "web" / "static"
 MAX_UI_CHANGES = 40
 UI_FILES = ("src/family_hub/web/static/styles.css",
             "src/family_hub/web/static/hub.js",
-            "src/family_hub/web/static/common.js")
+            "src/family_hub/web/static/common.js",
+            "src/family_hub/web/static/now.js")
 
 # Registry id -> words the README may use for it (any one is enough, case
 # does not matter). A new registry id with no entry here fails the test, so
@@ -41,6 +42,7 @@ README_NAMES = {
     "rewards": ("chore wallet",),
     "todos": ("to-dos",),
     "year_review": ("year in review",),
+    "right_now": ("right now",),
     "backups": ("backups",),
     "google_calendar": ("google calendar",),
     "ics_calendar": ("ics feed", "ics/webcal"),

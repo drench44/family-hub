@@ -743,3 +743,13 @@ def test_weekly_rotation_on_an_every_few_days_chore_counts_calendar_weeks():
     assert ch.turn_slot(chore, dt.date(2026, 8, 9)) == 0     # Sunday of the epoch's week
     assert ch.turn_slot(chore, dt.date(2026, 8, 11)) == 1    # Tuesday, next week
     assert ch.turn_slot(chore, dt.date(2026, 8, 17)) == 2
+
+
+def test_day_plan_marks_personal_goals_with_the_wallet_off():
+    """The "right now" line must not nag about a personal goal. The wallet adds
+    `kind` to a row only while it runs, so the plan carries its own mark."""
+    people = [{"id": 1, "name": "Ava", "color": "#111111"}]
+    rows = [{"person_id": 1, "chore_id": n, "title": "t", "icon": "", "rot": 0, "kind": k}
+            for n, k in ((1, "house"), (2, "personal"), (3, "once"), (4, None))]
+    chores_out = ch.day_plan(rows, people, set())[0]["chores"]
+    assert [c["personal"] for c in chores_out] == [False, True, False, False]
