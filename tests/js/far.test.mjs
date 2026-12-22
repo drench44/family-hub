@@ -21,10 +21,10 @@ function far({ pref = 'on', phone = false, open = false } = {}) {
       body: { dataset: { conn: 'up' }, classList: { contains: (c) => classes.has(c), add: (c) => classes.add(c), remove: (c) => classes.delete(c),
         toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) } },
       documentElement: { getAttribute: (k) => (k === 'data-far-view' ? pref : null) },
-      getElementById: el, querySelector: (s) => (s === '.tiles' && sandbox.camsOff ? { style: { display: 'none' } } : { style: {} }),
+      getElementById: el, querySelector: (s) => (s in sandbox.page ? sandbox.page[s] : { style: {} }),
       addEventListener: (t, f, capture) => { listeners[t] = { f, capture }; },
     },
-    camsOff: false, hubData: { date: '2026-12-22', calendar: { events: [] }, people: [] }, hubDataAt: NOON, weatherData: null, fleetData: null, fleetFails: 0,
+    page: {}, renderFailed: new Set(), hubData: { date: '2026-12-22', calendar: { events: [] }, people: [] }, hubDataAt: NOON, weatherData: null, fleetData: null, fleetFails: 0,
     laundryData: null, lastInteraction: 0, NOW_HUB_STALE_MS: 300000, featureEnabled: () => true,
     phoneLayoutActive: () => phone, surfaceOpen: () => open, fitCalendar: () => { calls.fit += 1; }, scrollPageToTop: () => { calls.top += 1; },
     laundryTickIn: () => { calls.tick += 1; }, lnMachineHtml: (m) => `<div class="ln-m" id="ln-m-${m.id}"></div>`,
@@ -147,8 +147,10 @@ test('an open card keeps its own taps', () => {
 test('keys: walking the chores stays, anything else wakes the page', () => {
   const f = far();
   f.sandbox.farEnter();
-  f.listeners.keydown.f({ key: 'Tab' });
-  assert.equal(f.on(), true);
+  for (const key of ['Tab', 'Enter', ' ', 'Shift']) {
+    f.listeners.keydown.f({ key });
+    assert.equal(f.on(), true, `"${key}"`);
+  }
   f.listeners.keydown.f({ key: 'Escape' });
   assert.equal(f.on(), false);
 });
@@ -177,10 +179,100 @@ test('a hub that stopped answering says so', () => {
 
 test('turning it off, or a wall with no cameras, is noticed', () => {
   const f = far();
-  f.sandbox.camsOff = true;
+  f.sandbox.page = { '.tiles': { style: { display: 'none' } } };
   f.sandbox.farEnter();
   assert.ok(f.classes.has('far-nocams') && !f.classes.has('far-nochores'));
   f.sandbox.document.documentElement.getAttribute = () => 'off';
+  f.sandbox.farTick();
+  assert.equal(f.on(), false);
+});
+
+test('soon beats all day, even just past midnight, and evenings look ahead', () => {
+  const late = new Date(2026, 11, 22, 23, 30).getTime(), evening = new Date(2026, 11, 22, 18, 0).getTime();
+  const flight = ev('Flight', at(0, 15, 23), at(3, 0, 23)), school = ev('School', at(8, 30, 23), at(15, 0, 23));
+  assert.equal(next([day('Birthday', 22, 23), flight], late), 'Next | Flight | 12:15am, in 45 min');
+  assert.equal(next([day('Visit', 21, 24), school], evening), 'Tomorrow | School | 8:30am');
+  assert.equal(next([day('Visit', 21, 24)], evening), 'Today | Visit | all day');
+});
+
+test('notes the full page shows are said here too', () => {
+  const said = (status, failed = []) => {
+    const f = far();
+    f.sandbox.hubData.calendar.status = status;
+    f.sandbox.renderFailed = new Set(failed);
+    f.sandbox.farEnter();
+    return (f.els['far-text'].innerHTML.match(/far-alert">.*?<\/div>/g) || []).join('');
+  };
+  assert.equal(said({ ok: true }), '');
+  assert.match(said({ ok: true, needs_auth: true }), /Calendar sign-in expired/);
+  assert.match(said({ ok: true, degraded: true }), /Calendar may be old/);
+  assert.match(said({ ok: false, error: 'timeout' }), /Calendar may be old/);
+  assert.equal(said({ ok: false, error: 'not configured' }), '');
+  assert.match(said({ ok: true }, ['renderPeople']), /Some cards are stuck/);
+  assert.equal(said({ ok: true }, ['farTick']), '');
+});
+
+test('three warnings make two lines, and the second counts the rest', () => {
+  const f = far();
+  f.sandbox.hubData.calendar.status = { needs_auth: true };
+  f.sandbox.renderFailed = new Set(['renderPeople']);
+  f.sandbox.document.body.dataset.conn = 'down';
+  f.sandbox.farEnter();
+  const lines = f.els['far-text'].innerHTML.match(/far-alert">.*?<\/div>/g);
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], /Offline/);
+  assert.match(lines[1], /stuck.* \+1</);
+  assert.match(f.els['far-text'].innerHTML, /far-tight/);
+});
+
+test('every urgent note shows, not only the offline one', () => {
+  const f = far();
+  f.sandbox.nowItems = () => [{ icon: 'P', title: 'Printer', text: 'stopped', tone: 'crit' }, { icon: 'D', title: 'Dryer', text: 'done', tone: '' }];
+  f.sandbox.farEnter();
+  assert.match(f.els['far-text'].innerHTML, /far-alert.*Printer/);
+  assert.doesNotMatch(f.els['far-text'].innerHTML, /Dryer/);
+});
+
+test('if it cannot be drawn the full page comes back, and stays a while', () => {
+  const f = far(), t0 = Date.now() + 9e6;
+  f.sandbox.farTick(t0);
+  assert.equal(f.on(), true);
+  const fine = f.sandbox.nowItems;
+  f.sandbox.nowItems = () => { throw new Error('boom'); };
+  assert.throws(() => f.sandbox.farTick(t0 + 1000), /boom/);
+  assert.equal(f.on(), false);
+  f.sandbox.nowItems = fine;
+  f.sandbox.farTick(t0 + 2000);
+  assert.equal(f.on(), false, 'not straight back');
+  f.sandbox.farTick(t0 + 1000 + 120000);
+  assert.equal(f.on(), true);
+});
+
+test('a page that just loaded waits two minutes as well', () => {
+  const f = far();
+  f.sandbox.farTick(Date.now() + 1000);
+  assert.equal(f.on(), false);
+});
+
+test('a card or box that is open keeps the view when a key is pressed', () => {
+  const f = far({ open: true });
+  f.sandbox.farEnter();
+  f.listeners.keydown.f({ key: 'Escape' });
+  assert.equal(f.on(), true);
+});
+
+test('chores off, no camera tile, laundry off, and a switch to the phone layout', () => {
+  let f = far();
+  f.sandbox.page = { '.people-col': { style: { display: 'none' } }, '.tiles .tile': null };
+  f.sandbox.featureEnabled = (id) => id !== 'laundry';
+  f.sandbox.laundryData = { available: true, machines: [{ id: 'w', phase: 'running' }] };
+  f.sandbox.farEnter();
+  assert.ok(f.classes.has('far-nochores') && f.classes.has('far-nocams'));
+  assert.equal(f.els['far-laundry'].innerHTML, '');
+  f.sandbox.page = {};
+  f.sandbox.farTick();
+  assert.ok(!f.classes.has('far-nochores') && !f.classes.has('far-nocams'), 'switched back on from a phone');
+  f.sandbox.phoneLayoutActive = () => true;
   f.sandbox.farTick();
   assert.equal(f.on(), false);
 });

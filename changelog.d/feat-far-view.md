@@ -6,3 +6,5 @@
   with a switch for each screen under Settings, Screen.
 - The far view names tomorrow's first event once today is over, and shows the
   day's high and low.
+- The far view says when the calendar may be old or part of the screen is
+  stuck, and gives the full page back if it cannot be drawn.

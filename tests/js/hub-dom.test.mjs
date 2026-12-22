@@ -14848,8 +14848,11 @@ test('Screen: the far view starts off, flips here only, and Show me brings it up
   assert.equal(s.el('[data-st-far-now]'), null);
   await s.press('[data-st-far]');
   assert.deepEqual(picks, ['on']);
+  await s.press('[data-st-far]');
+  await s.press('[data-st-far]');
+  assert.deepEqual(picks, ['on', 'off', 'on']);
   let up = 0;
-  s.sandbox.farEnter = () => { up += 1; };
+  s.sandbox.farEnter = () => { up += 1; assert.equal(s.run('openView'), null, 'Settings is out of the way first'); };
   await s.press('[data-st-far-now]');
   assert.equal(up, 1);
 });
