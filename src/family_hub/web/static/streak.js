@@ -77,6 +77,73 @@ function streakProgress(t) {
   return u <= 0 ? 0 : u >= 1 ? 1 : Math.pow(u, 1.5);
 }
 
+/* ---- one firework, shared with New Year's (newyear.js) ---- */
+
+/* A soft round glow, drawn once and stamped (a blur per bulb per frame is what
+   makes a wall stutter). */
+function sparkGlow(color) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d');
+  x.fillStyle = color;
+  for (let r = 32; r > 0; r -= 2) {
+    x.globalAlpha = 0.012 + 0.10 * Math.pow(1 - r / 32, 2);
+    x.beginPath(); x.arc(32, 32, r, 0, 7); x.fill();
+  }
+  return c;
+}
+
+/* `n` sparks thrown in every direction of a ball, seen flat: full in the
+   middle, crisp at the rim, never a ring of dots. */
+function burstRays(n) {
+  return Array.from({ length: n }, (_, i) => {
+    const a = i * 2.39996 + Math.random() * 0.25;
+    const d = Math.sqrt((i + 0.5) / n) * (0.9 + Math.random() * 0.2);
+    return [Math.cos(a) * d, Math.sin(a) * d];
+  });
+}
+
+/* Where a spark is, `age` 0 to 1 into its burst: fast out, then falling. */
+function burstSpark(f, [dx, dy], age) {
+  const out = 1 - Math.pow(1 - age, 3.2);
+  return [f.x + dx * f.reach * out, f.y + dy * f.reach * out + f.reach * 0.42 * age * age];
+}
+
+/* Burst `f` ({x, y, reach, rays}) at `age` 0 to 1. `glow` is its sparkGlow. */
+function drawBurst(g, f, age, glow, color) {
+  const fade = age < 0.45 ? 1 : 1 - (age - 0.45) / 0.55;
+  // all the tails in one stroke: cheap enough for the wall
+  g.globalAlpha = 0.55 * fade;
+  g.strokeStyle = color;
+  g.lineWidth = Math.max(1.2, f.reach * 0.009);
+  g.beginPath();
+  f.rays.forEach((ray) => {
+    const [ax, ay] = burstSpark(f, ray, Math.max(0, age - 0.09));
+    const [bx, by] = burstSpark(f, ray, age);
+    g.moveTo(ax, ay); g.lineTo(bx, by);
+  });
+  g.stroke();
+  const s = f.reach * (0.075 - 0.035 * age);
+  g.globalAlpha = fade;
+  f.rays.forEach((ray) => {
+    const [x, y] = burstSpark(f, ray, age);
+    g.drawImage(glow, x - s, y - s, s * 2, s * 2);
+  });
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  const q = Math.max(1, f.reach * 0.008);
+  f.rays.forEach((ray) => {
+    const [x, y] = burstSpark(f, ray, age);
+    g.moveTo(x + q, y); g.arc(x, y, q, 0, 7);
+  });
+  g.fill();
+  if (age < 0.16) {   // the flash as it opens
+    const R = f.reach * 0.55;
+    g.globalAlpha = 1 - age / 0.16;
+    g.drawImage(glow, f.x - R, f.y - R, R * 2, R * 2);
+  }
+}
+
 /* Play the scene on `canvas`. `o`: days, color, still (reduced motion: the
    finished picture, no movement), onDay(n), onLand(), onEnd(), onError(e). Returns
    stop().
@@ -104,22 +171,9 @@ function streakScene(canvas, o) {
     top = H * (W < H ? 0.2 : 0.13);
   };
 
-  // a soft round glow per color, drawn once and stamped (a blur per bulb per
-  // frame is what makes a wall stutter)
-  const glow = (color) => {
-    const c = document.createElement('canvas');
-    c.width = c.height = 64;
-    const x = c.getContext('2d');
-    x.fillStyle = color;
-    for (let r = 32; r > 0; r -= 2) {
-      x.globalAlpha = 0.012 + 0.10 * Math.pow(1 - r / 32, 2);
-      x.beginPath(); x.arc(32, 32, r, 0, 7); x.fill();
-    }
-    return c;
-  };
-  const halo = glow(o.color);
+  const halo = sparkGlow(o.color);
   const COLORS = [o.color, '#ffd98a', '#fff4dc', '#ff8fb0', '#8ae0ad'];
-  const sparks = COLORS.map(glow);
+  const sparks = COLORS.map(sparkGlow);
   const bursts = [];
   let nextBurst = STREAK_T.land;
   let shot = 0;
@@ -139,21 +193,8 @@ function streakScene(canvas, o) {
     const y = wide ? H * (0.14 + Math.random() * 0.56)
       : H * (side ? 0.05 + Math.random() * 0.09 : 0.86 + Math.random() * 0.08);
     const reach = Math.min(W, H) * (0.2 + Math.random() * 0.12);
-    // sparks thrown in every direction of a ball, seen flat: full in the
-    // middle, crisp at the rim, never a ring of dots
-    const rays = Array.from({ length: 64 }, (_, i) => {
-      const a = i * 2.39996 + Math.random() * 0.25;
-      const d = Math.sqrt((i + 0.5) / 64) * (0.9 + Math.random() * 0.2);
-      return [Math.cos(a) * d, Math.sin(a) * d];
-    });
-    bursts.push({ t, x, y, reach, c: shot % COLORS.length, rays });
+    bursts.push({ t, x, y, reach, c: shot % COLORS.length, rays: burstRays(64) });
     shot++;
-  };
-
-  // where a spark is, `age` 0 to 1 into its burst: fast out, then falling
-  const flung = (f, [dx, dy], age) => {
-    const out = 1 - Math.pow(1 - age, 3.2);
-    return [f.x + dx * f.reach * out, f.y + dy * f.reach * out + f.reach * 0.42 * age * age];
   };
 
   const draw = (t) => {
@@ -181,37 +222,7 @@ function streakScene(canvas, o) {
       const f = bursts[b];
       const age = (t - f.t) / 1.9;
       if (age >= 1) { bursts.splice(b, 1); continue; }
-      const fade = age < 0.45 ? 1 : 1 - (age - 0.45) / 0.55;
-      // all the tails in one stroke: cheap enough for the wall
-      g.globalAlpha = 0.55 * fade;
-      g.strokeStyle = COLORS[f.c];
-      g.lineWidth = Math.max(1.2, f.reach * 0.009);
-      g.beginPath();
-      f.rays.forEach((ray) => {
-        const [ax, ay] = flung(f, ray, Math.max(0, age - 0.09));
-        const [bx, by] = flung(f, ray, age);
-        g.moveTo(ax, ay); g.lineTo(bx, by);
-      });
-      g.stroke();
-      const s = f.reach * (0.075 - 0.035 * age);
-      g.globalAlpha = fade;
-      f.rays.forEach((ray) => {
-        const [x, y] = flung(f, ray, age);
-        g.drawImage(sparks[f.c], x - s, y - s, s * 2, s * 2);
-      });
-      g.fillStyle = '#ffffff';
-      g.beginPath();
-      f.rays.forEach((ray) => {
-        const [x, y] = flung(f, ray, age);
-        const q = Math.max(1, f.reach * 0.008);
-        g.moveTo(x + q, y); g.arc(x, y, q, 0, 7);
-      });
-      g.fill();
-      if (age < 0.16) {   // the flash as it opens
-        const R = f.reach * 0.55;
-        g.globalAlpha = 1 - age / 0.16;
-        g.drawImage(sparks[f.c], f.x - R, f.y - R, R * 2, R * 2);
-      }
+      drawBurst(g, f, age, sparks[f.c], COLORS[f.c]);
     }
     g.globalAlpha = 1;
   };
