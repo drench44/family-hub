@@ -9,11 +9,13 @@
 
 const FAR_AFTER_MS = 120000;   // this long without a touch
 const FAR_BOOT = Date.now();   // a page that just loaded waits its turn too
+const FAR_EVENING = 17;        // from here on, tomorrow's plans beat a day-long one
 
 const farSpoken = (iso) => new Date(iso).toDateString();
 
-/* The one event worth reading from the next room: what starts next today or
-   tomorrow, else what is on now, else something that lasts all day. */
+/* The one event worth reading from the next room. What starts soon wins, even
+   just past midnight, then what is on now, the rest of today, something all day,
+   and tomorrow. In the evening tomorrow's first event goes before all day. */
 function farNext(events, now, today) {
   const soon = [], on = [], allDay = [], early = [];
   const tomorrow = addDays(today, 1);
@@ -35,11 +37,26 @@ function farNext(events, now, today) {
   const title = (ev) => ev.title || 'Busy';
   const mins = next ? Math.ceil((next.from - now) / 60000) : Infinity;
   if (under && mins > NOW_SOON_MIN) return { label: 'Now', title: title(under.ev), when: `until ${fmtTime(under.ev.end_ts)}` };
-  if (next && farSpoken(next.from) === farSpoken(now)) return { label: 'Next', title: title(next.ev), when: `${fmtTime(next.ev.start_ts)}, ${nowIn(mins)}` };
+  if (next && (mins <= NOW_SOON_MIN || farSpoken(next.from) === farSpoken(now))) return { label: 'Next', title: title(next.ev), when: `${fmtTime(next.ev.start_ts)}, ${nowIn(mins)}` };
+  const later = next && String(next.ev.start_ts).slice(0, 10) === tomorrow
+    ? { label: 'Tomorrow', title: title(next.ev), when: fmtTime(next.ev.start_ts) } : null;
+  if (later && new Date(now).getHours() >= FAR_EVENING) return later;
   if (allDay.length) return { label: 'Today', title: title(allDay[0]), when: 'all day' };
-  if (next && String(next.ev.start_ts).slice(0, 10) === tomorrow) return { label: 'Tomorrow', title: title(next.ev), when: fmtTime(next.ev.start_ts) };
+  if (later) return later;
   if (early.length) return { label: 'Tomorrow', title: title(early[0]), when: 'all day' };
   return null;
+}
+
+/* The notes the full page shows in places this view hides, in words short
+   enough to read from far away. Old events must never pass for today's. */
+function farTrouble(cal, failed) {
+  const st = (cal && cal.status) || {};
+  const notSetUp = String(st.error || '').includes('not configured');
+  const out = [];
+  if (failed) out.push({ icon: '⚠️', title: 'Some cards are stuck', text: '' });
+  if (st.needs_auth) out.push({ icon: '⚠️', title: 'Calendar sign-in expired', text: '' });
+  else if (st.degraded || (st.ok === false && !notSetUp)) out.push({ icon: '⚠️', title: 'Calendar may be old', text: '' });
+  return out;
 }
 
 /* A machine that is doing nothing is not news from across the room. */
@@ -59,12 +76,15 @@ function farClockHtml(now) {
 
 function farHtml({ hub, weather, on, today, alerts }, now) {
   const cal = (hub && hub.calendar) || {};
+  const warn = alerts || [];
   const next = farNext(cal.events, now, today);
   const wx = on('weather') && weather && weather.available ? weather : null;
   const deg = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? '' : `${Math.round(Number(v))}°`);
   const range = wx && deg(wx.high) && deg(wx.low) ? `${deg(wx.high)} / ${deg(wx.low)}` : '';
-  return `<div>${farClockHtml(now)}</div>`
-    + (alerts || []).map((a) => `<div class="far-alert">${a.icon} <b>${escapeHtml(a.title)}</b> ${escapeHtml(a.text)}</div>`).join('')
+  return `<div${warn.length ? ' class="far-tight"' : ''}>${farClockHtml(now)}</div>`
+    // two at most, so the laundry stays on the screen
+    + warn.slice(0, 2).map((a, i) => `<div class="far-alert">${a.icon} <b>${escapeHtml(a.title)}</b> ${escapeHtml(a.text)}`
+      + `${i === 1 && warn.length > 2 ? ` +${warn.length - 2}` : ''}</div>`).join('')
     + (next ? `<div><div class="far-k">${next.label}</div><div class="far-title">${escapeHtml(next.title)}</div>`
       + `<div class="far-when">${escapeHtml(next.when)}</div></div>` : '')
     + (wx && deg(wx.temp) ? `<div class="far-wx"><span class="far-temp num">${deg(wx.temp)}</span><span class="far-cond">${escapeHtml(String(wx.conditions == null ? '' : wx.conditions))}`
@@ -77,14 +97,33 @@ const farOn = () => document.body.classList.contains('far');
 const farPref = () => document.documentElement.getAttribute('data-far-view') === 'on';
 const farWanted = () => farPref() && !phoneLayoutActive();
 let farShown = '', farLaundryShown = '';
+let farBroke = 0;              // when it last could not be drawn
 
+/* A clock that stopped is worse than no clock: if this cannot be drawn the full
+   page comes back, and the caller still hears about it. */
 function farPaint(now = Date.now()) {
+  try {
+    farDraw(now);
+  } catch (e) {
+    farBroke = now;
+    farShown = farLaundryShown = '';
+    farLeave();
+    throw e;
+  }
+}
+
+function farDraw(now) {
   const text = document.getElementById('far-text'), wash = document.getElementById('far-laundry');
   if (!text || !wash) return;
+  // every time: a card can be switched off from a phone while this is up
+  const shown = (sel) => { const el = document.querySelector(sel); return !!el && el.style.display !== 'none'; };
+  document.body.classList.toggle('far-nochores', !shown('.people-col'));
+  document.body.classList.toggle('far-nocams', !shown('.tiles') || !document.querySelector('.tiles .tile'));
   const down = document.body.dataset.conn === 'down' ? hubDataAt : null;
   // only what is wrong: the rest of the "right now" line has its own place here
   const alerts = nowItems({ hub: hubData, laundry: null, fleet: fleetData, on: featureEnabled, today: todayISO(),
-    hubStale: now - hubDataAt > NOW_HUB_STALE_MS, fleetStale: fleetFails > 0, down }, now).filter((i) => i.tone === 'crit');
+    hubStale: now - hubDataAt > NOW_HUB_STALE_MS, fleetStale: fleetFails > 0, down }, now).filter((i) => i.tone === 'crit')
+    .concat(farTrouble(hubData && hubData.calendar, [...renderFailed].some((k) => k !== 'farTick')));
   const html = farHtml({ hub: hubData, weather: weatherData, on: featureEnabled, today: todayISO(), alerts }, now);
   if (html !== farShown) { farShown = html; text.innerHTML = html; }
   // rebuilt only when the machines change, so the drum never jumps; the minutes
@@ -98,9 +137,6 @@ function farPaint(now = Date.now()) {
 }
 
 function farEnter() {
-  const shown = (sel) => { const el = document.querySelector(sel); return !!el && el.style.display !== 'none'; };
-  document.body.classList.toggle('far-nochores', !shown('.people-col'));
-  document.body.classList.toggle('far-nocams', !shown('.tiles') || !document.querySelector('.tiles .tile'));
   farShown = farLaundryShown = '';
   document.body.classList.add('far');
   farPaint();
@@ -121,7 +157,7 @@ function farTick(now = Date.now()) {
     return;
   }
   if (!farWanted() || surfaceOpen() || !hubData) return;
-  if (now - Math.max(lastInteraction, FAR_BOOT) >= FAR_AFTER_MS) farEnter();
+  if (now - Math.max(lastInteraction, FAR_BOOT, farBroke) >= FAR_AFTER_MS) farEnter();
 }
 
 /* Runs before every other tap handler. A chore, or a person's folded chores,

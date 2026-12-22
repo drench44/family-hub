@@ -3264,3 +3264,10 @@ def test_far_view_static_guards():
     assert not re.search(r"appendChild|insertBefore|iframe", js)
     assert not re.search(r"(?<!text-)transform|filter:", far), "it would unpin the glass"
     assert "document.addEventListener('click', farTap, true)" in js
+    # its two boxes are in the page: farDraw gives up quietly without them
+    for one in ('id="far"', 'id="far-text"', 'id="far-laundry"', 'class="people-col"', 'id="tiles"'):
+        assert index.count(one) == 1, one
+    assert ".far .far-card { grid-area: far; display: flex" in far
+    # the names farTap knows a chore, a folded row and a person by
+    for cls in ("chore-row", "fold-row", "person-head"):
+        assert re.search(r'(class="|const cls = `)' + cls + r'\b', HUB) and f".people-col .{cls}" in js, cls
