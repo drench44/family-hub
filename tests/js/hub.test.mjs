@@ -1808,6 +1808,11 @@ test('walletLineHtml: the wallet and what comes next', () => {
   const w = sandbox.walletLineHtml(R);
   assert.match(w, /\$18\.50/);
   assert.match(w, /next bonus \$100 at 100/);
+  // the day after 100, before today's chores: the next 100 is not due now
+  const on100 = { ...R, streak: 100, next_bonus_in: 100 };
+  assert.match(sandbox.walletLineHtml(on100), /next bonus \$100 in 100 days/);
+  // several steps: the card still says 100 and the next one is at 7
+  assert.match(sandbox.walletLineHtml({ ...on100, next_bonus: { at: 7, cents: 500 }, next_bonus_in: 7 }), /7 days to go for \$5/);
   const lv = sandbox.walletLineHtml({ ...R, next_bonus: null, next_level: { at: 25, cents: 35 } });
   assert.match(lv, /35¢ a chore at 25/);
   const none = sandbox.walletLineHtml({ ...R, next_bonus: null, next_level: null });
@@ -1927,7 +1932,7 @@ test('buildChorePayload and choreToModel carry house chore or personal goal', ()
 /* ------------------------------------------------ chore wallet: Settings */
 
 const RW_SET = {
-  cents_per_chore: 30, bonus_on: true, milestones: [[100, 10000]],
+  cents_per_chore: 30, bonus_on: true, milestones: [[100, 10000]], restart_on: true,
   levels_on: false, levels: [[25, 35], [50, 40], [100, 45]],
   shields_on: true, shield_every: 20, shield_max: 2, fix_cutoff: '09:00',
 };
@@ -2070,13 +2075,13 @@ test('rewardsCardHtml: the switch off in Features says so', () => {
 
 test('rewardsDraft: reads dollars as cents and keeps steps in order', () => {
   const d = sandbox.rewardsDraft({
-    cents_per_chore: '35', bonus_on: true, levels_on: false, shields_on: true,
+    cents_per_chore: '35', bonus_on: true, restart_on: true, levels_on: false, shields_on: true,
     fix_cutoff: '08:30',
     milestones: [{ days: '100', dollars: '100' }, { days: '25', dollars: '7.50' }, { days: '', dollars: '5' }],
     levels: [{ days: '50', cents: '40' }],
   });
   assert.deepEqual(JSON.parse(JSON.stringify(d)), {
-    cents_per_chore: 35, bonus_on: true, levels_on: false, shields_on: true,
+    cents_per_chore: 35, bonus_on: true, restart_on: true, levels_on: false, shields_on: true,
     fix_cutoff: '08:30',
     milestones: [[25, 750], [100, 10000]],
     levels: [[50, 40]],
@@ -2163,8 +2168,10 @@ test('rewardsCardHtml: streak only with money left from before keeps it and Paid
 test('walletHelpParas: says badges stay, only when a bonus is on', () => {
   const w = { cents_per_chore: 30, bonus_on: true, milestones: [[100, 10000]], levels_on: false,
     levels: [], shields_on: true, shield_every: 20, shield_max: 2, fix_cutoff: '09:00' };
-  assert.match(sandbox.walletHelpParas(w).join(' '), /gold badge under your name for good/);
+  assert.match(sandbox.walletHelpParas(w).join(' '), /gold badge that takes the place of the 🔥 for good/);
   assert.doesNotMatch(sandbox.walletHelpParas({ ...w, bonus_on: false }).join(' '), /gold badge/);
+  assert.match(sandbox.walletHelpParas({ ...w, restart_on: true }).join(' '), /The count on the card starts over too/);
+  assert.doesNotMatch(sandbox.walletHelpParas({ ...w, restart_on: false }).join(' '), /starts over too/);
 });
 
 test('walletHelpParas: says how streak only works', () => {

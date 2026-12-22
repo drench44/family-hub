@@ -173,6 +173,28 @@ def next_milestone(streak: int, milestones):
     return nxt[0] if nxt else None
 
 
+def lap(n: int, settings: dict) -> int:
+    """The streak number to SHOW for a run of ``n`` days. With ``restart_on``
+    (off by default) the count starts over once the biggest bonus step is
+    reached: 100 shows as 100, the day after it as 1. Only the shown
+    number: the run itself keeps counting, and bonuses, shields and pay all
+    go by the run."""
+    cycle = (_cycle(settings.get("milestones") or [])
+             if settings.get("bonus_on") and settings.get("restart_on") else 0)
+    return (n - 1) % cycle + 1 if cycle > 0 and n > 0 else n
+
+
+def lap_goal(streak: int, goal: int, settings: dict) -> int:
+    """The goal that goes with lap(streak): the same number of days away, and
+    the step itself (100 / 100) while the shown count still stands on it."""
+    shown = lap(streak, settings)
+    if shown == streak and lap(streak + 1, settings) == streak + 1:
+        return goal                     # not restarting, or still on the first lap
+    if lap(streak + 1, settings) == 1:
+        return shown
+    return shown + goal - streak
+
+
 def _levels(settings: dict) -> list:
     if not settings.get("levels_on"):
         return []
