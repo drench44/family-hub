@@ -1951,6 +1951,44 @@ function renderYear(data) {
   pill.textContent = year ? `✨ Our ${year}` : '';
 }
 
+/* The "right now" line (now.js says what is on it). Repaints only when the
+   words change, so a finger on a button never loses it to a refresh. */
+const NOW_HUB_STALE_MS = 5 * 60000;
+let nowShown = '';
+function renderNow(now = Date.now()) {
+  const el = document.getElementById('now');
+  if (!el || !hubData) return;
+  try {
+    const html = nowHtml(nowItems({ hub: hubData, laundry: laundryData, fleet: fleetData,
+      on: featureEnabled, today: todayISO(), hubStale: now - hubDataAt > NOW_HUB_STALE_MS,
+      fleetStale: fleetFails > 0 }, now));
+    if (html === nowShown) return;
+    nowShown = html;
+    el.innerHTML = html;
+    el.hidden = !html;
+  } catch (e) {
+    nowShown = '';        // never leave "in 12 min" standing on a line that broke
+    el.hidden = true;
+    throw e;
+  }
+}
+
+/* Every caller (a poll, the timer, a laundry update) comes through here: a failure shows in the header
+   like any other part's, instead of reading as a bad laundry feed. */
+function nowBeat() {
+  renderStep('renderNow', () => renderNow());
+  if (document.body.dataset.conn === 'up') paintConnWord();
+}
+
+function nowGo(btn) {
+  const go = btn.dataset.now;
+  if (go === 'event') { openEventDetail(btn.dataset.nowId); return; }
+  if (go === 'chores') { openOverlay('chores'); return; }
+  if (phoneLayoutActive()) setTab(go === 'laundry' ? 'laundry' : 'weather');
+  const slot = document.getElementById(`${go}-slot`);
+  if (slot) slot.scrollIntoView({ block: 'center' });
+}
+
 async function openYear() {
   if (yearState.loading || modalShown('year-review')) return;   // a second tap changes nothing
   yearState.loading = true;
@@ -4247,6 +4285,7 @@ function applyLaundry(data) {
   laundryData = data;
   if (JSON.stringify(data) !== before) renderLaundry();
   else laundryTick();   // still advance the countdown on the beat
+  nowBeat();
 }
 
 /* Poll the fail-soft laundry endpoint on the hub cadence; same last-good-card
@@ -4888,6 +4927,7 @@ const RENDER_STEPS = {
   renderPeople: { label: 'Chores', panel: true },
   renderTodoSlot: { label: 'To-dos', panel: true },
   renderYear: { label: 'Year in review', panel: false },
+  renderNow: { label: 'Right now line', panel: false },
   renderIntegrations: { label: 'Settings list', panel: false },
   renderDimSettings: { label: 'Dim hours', panel: false },
   renderBackup: { label: 'Backup badge', panel: false },
@@ -4969,6 +5009,7 @@ async function poll() {
   renderStep('renderPeople', () => renderPeople(data));
   renderStep('renderTodoSlot', () => renderTodoSlot(data));
   renderStep('renderYear', () => renderYear(data));
+  nowBeat();
   renderStep('renderIntegrations', () => renderIntegrations(data));
   renderStep('renderDimSettings', () => renderDimSettings(data));
   renderStep('renderBackup', () => renderBackup(data));
@@ -5670,6 +5711,8 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('#streak-moment')) { closeMoment(true); return; }
   if (e.target.closest('#year-review')) { tapYear(e); return; }
   if (e.target.closest('[data-year-open]')) { openYear(); return; }
+  const nowBtn = e.target.closest('[data-now]');
+  if (nowBtn) { nowGo(nowBtn); return; }
   const badge = e.target.closest('[data-badges]');
   if (badge) { showToast(badge.dataset.badges); return; }
   const again = e.target.closest('[data-moment]');
@@ -8309,4 +8352,5 @@ setInterval(fetchLaundry, POLL_MS);
 setInterval(fetchFleet, POLL_MS);
 // the countdown + timer arc stay live between polls (in-place, no re-render)
 setInterval(laundryTick, 30000);
+setInterval(nowBeat, 30000);   // "in 12 min" counts down between polls
 setInterval(scheduledProbeCamera, CAM_PROBE_MS);
