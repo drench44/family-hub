@@ -902,8 +902,9 @@ function personCardHtml(p, opts = {}) {
   const live = !readonly && !editing;
   const near = live ? bonusCountdown(p.reward) : null;
   const replay = live ? momentReplayHtml(p.reward, p.person.id) : '';
-  // everything ticked for today: the card wears a ring in the person's color
-  const allDone = live && !p.away && p.chores.length > 0 && p.chores.every((ch) => ch.done);
+  // everything ticked for today: the card wears a ring in the person's color.
+  // Not on a stale answer left up past midnight.
+  const allDone = live && day === todayISO(eveningNow || Date.now()) && !p.away && p.chores.length > 0 && p.chores.every((ch) => ch.done);
   const mood = (allDone ? ' card-done' : '') + (replay ? ' card-gold' : near ? ' card-near' : '');
   // --pc drives the done check + strike color: completion wears YOUR color
   return `<div class="card person-card${editing ? ' is-editing' : ''}${mood}" data-person="${p.person.id}" style="--pc:${safeColor(p.person.color)}${near ? `;--near:${8 - near.days}` : ''}">`

@@ -1964,9 +1964,8 @@ body.todo-dragging, body.todo-dragging * { cursor: grabbing !important; user-sel
 /* Completion celebration — one shot when a person clears their whole day. */
 .card-celebrate { animation: celebrate 900ms ease-out; position: relative; }
 @keyframes celebrate {
-  0% { border-color: var(--edge); }
-  30% { border-color: var(--good); box-shadow: 0 0 22px color-mix(in srgb, var(--good) 35%, transparent); }
-  100% { border-color: var(--edge); box-shadow: none; }
+  /* only the peak: it starts from and returns to the card's own ring */
+  30% { border-color: var(--pc, var(--good)); box-shadow: 0 0 24px color-mix(in srgb, var(--pc, var(--good)) 60%, transparent); }
 }
 .confetti {
   position: absolute; inset: 0; overflow: visible;
@@ -3273,7 +3272,7 @@ body.integ-off-todos .todo-slot { display: none; }
   /* the seasonal scene's motion is stopped by its own block at the END of the
      file ("seasonal looks, reduced motion"): its animated rules come later
      than this block, so rules here would lose the cascade to them */
-  .card-celebrate { border-color: var(--good); }
+  .card-celebrate { border-color: var(--pc, var(--good)); }
   .confetti-particle { display: none; }
   .money-float { display: none; }
   .streak-moment, .landed .sm-words { animation: none; }
