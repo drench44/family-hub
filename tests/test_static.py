@@ -3244,9 +3244,8 @@ def test_the_wall_calendar_box_holds_its_glass_and_leaves_phones_alone():
     assert "clip-path: inset(" in rule and "overflow-y: auto" in rule and "overscroll-behavior: contain" in rule
     for sel in (".cal-box", ".cal-box.is-boxed .cal-scroll", ".cal-box.is-boxed .cal-days"):
         assert not re.search(r"(?<!-)\b(transform|filter|backdrop-filter|contain|will-change)\s*:", _css_rule(sel)), sel
-    # only hub.js fitCalendar boxes it, never on the phone layout
+    # only hub.js fitCalendar boxes it (hub-dom.test.mjs has the phone case)
     assert ".cal-more { display: none; }" in CSS
-    assert "const boxed = !phoneLayoutActive() &&" in HUB
     assert "min-height: 44px" in _css_rule(".cal-box.is-boxed .cal-more:not([hidden])")
 
 

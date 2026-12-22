@@ -14530,6 +14530,7 @@ test('right now: the chores count is big, with each person in their own color', 
   assert.match(html, /style="--pc:#3E9BE8"><i>3<\/i> M&lt;i&gt;lo</);
   assert.doesNotMatch(html, /red;x/, 'a bad color never reaches the style');
   assert.match(html, /aria-label="3 chores, 1 goal left. M&lt;i&gt;lo 3, Ava 1"/);
+  assert.match(html, /<button class="now-item now-count" type="button" data-now="chores"/, 'a tap still opens the chores');
   const many = sandbox.nowHtml([{ ...item, who: [], text: 'for 4 people' }]);
   assert.match(many, /aria-label="3 chores, 1 goal left for 4 people"/);
   assert.match(many, /now-text">for 4 people</);
@@ -14875,17 +14876,17 @@ test('evening: the full calendar and the All chores page never fold', async () =
 
 // ---- the wall's calendar box -------------------------------------------
 // A stand-in for the painted box: real heights need a browser, the rules do not.
-function calBoxHub({ daysH = 1000, top = 123, todoH = 320, phone = false, zoom = '' } = {}) {
+function calBoxHub({ daysH = 1000, top = 123, todoH = 320, phone = false, zoom = '', shown = 1 } = {}) {
   const h = newHub();
   const cls = new Set(), btn = { hidden: true, textContent: '' };
   const box = { classList: { toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)), contains: (c) => cls.has(c) }, querySelector: () => btn };
   const cards = ['2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25'].map((day, i) => ({ dataset: { day },
-    getBoundingClientRect: () => ({ top: top + i * 250 - el.scrollTop, bottom: top + (i + 1) * 250 - 10 - el.scrollTop }) }));
-  const went = [];
+    getBoundingClientRect: () => ({ top: top + (i * 250 - el.scrollTop) * shown, bottom: top + ((i + 1) * 250 - 10 - el.scrollTop) * shown }) }));
+  const went = [], how = [];
   const el = { scrollTop: 0, style: {}, parentElement: box, firstElementChild: { getBoundingClientRect: () => ({ height: daysH }) },
     get clientHeight() { return parseInt(el.style.maxHeight, 10) || daysH; }, get scrollHeight() { return daysH + 56; },
-    getBoundingClientRect: () => ({ top, height: el.clientHeight, bottom: top + el.clientHeight }),
-    querySelectorAll: () => cards, scrollTo: ({ top: t }) => { went.push(t); el.scrollTop = t; } };
+    getBoundingClientRect: () => ({ top, height: el.clientHeight * shown, bottom: top + el.clientHeight * shown }),
+    querySelectorAll: () => cards, scrollTo: ({ top: t, behavior }) => { went.push(t); how.push(behavior); el.scrollTop = t; } };
   h.sandbox.calScroller = () => el;
   h.sandbox.phoneLayoutActive = () => phone;
   h.sandbox.window.innerHeight = 1080;
@@ -14893,7 +14894,7 @@ function calBoxHub({ daysH = 1000, top = 123, todoH = 320, phone = false, zoom =
   h.document.getElementById('todo-slot').getBoundingClientRect = () => ({ height: todoH });
   const wrap = { style: { zoom } }, q = h.document.querySelector.bind(h.document);
   h.document.querySelector = (s) => (s === '.wrap' ? wrap : q(s));
-  return Object.assign(h, { el, btn, cls, went, cards });
+  return Object.assign(h, { el, btn, cls, went, how, cards });
 }
 
 test('calendar box: takes the height the to-dos leave, on the wall only', () => {
@@ -14917,6 +14918,33 @@ test('calendar box: takes the height the to-dos leave, on the wall only', () => 
   assert.equal(small.el.style.maxHeight, '1680px', 'a shrunk wall measures small and is set in its own pixels');
 });
 
+test('calendar box: opens up as soon as every day fits, pill room and all', () => {
+  const { sandbox, el, cls } = calBoxHub({ daysH: 650 });
+  sandbox.fitCalendar();
+  assert.ok(cls.has('is-boxed'));
+  // boxed, the days measure 56 taller; now two to-dos are ticked off
+  el.firstElementChild.getBoundingClientRect = () => ({ height: 706 });
+  sandbox.document.getElementById('todo-slot').getBoundingClientRect = () => ({ height: 240 });
+  sandbox.fitCalendar();
+  assert.ok(!cls.has('is-boxed'), '650 of days in 677 of room');
+  assert.equal(el.style.maxHeight, '');
+});
+
+test('calendar box: refits at once on a look, columns, layout or feature change', () => {
+  const { document, sandbox } = newHub();
+  const seen = [];
+  let fits = 0;
+  sandbox.fitCalendar = () => { fits += 1; };
+  sandbox.MutationObserver = class { constructor(fn) { this.fn = fn; } observe(target, o) { seen.push({ target, o, fn: this.fn }); } };
+  sandbox.watchCalendarRoom();
+  assert.equal(seen[0].target, document.documentElement);
+  for (const a of ['data-look', 'data-layout', 'data-theme', 'data-cols']) assert.ok(seen[0].o.attributeFilter.includes(a), a);
+  seen[0].fn();
+  assert.equal(fits, 1);
+  sandbox.renderIntegrations({ integrations: [{ id: 'cameras', enabled: true }] });
+  assert.equal(fits, 2);
+});
+
 test('calendar box: the pill names the days below, moves on, then leads back', () => {
   const { sandbox, el, btn, went } = calBoxHub();
   sandbox.fitCalendar();
@@ -14937,6 +14965,66 @@ test('calendar box: a day taller than the box still moves on', () => {
   cards[0].getBoundingClientRect = () => ({ top: 123 - el.scrollTop, bottom: 1100 - el.scrollTop });
   sandbox.calMoreTap();
   assert.ok(went[0] > 300, `moved ${went[0]}`);
+});
+
+test('calendar box: on a shrunk wall the pill still lands on the right day', () => {
+  const { sandbox, el, went } = calBoxHub({ shown: 0.7 });
+  el.style.maxHeight = '597px';
+  sandbox.calMoreTap();
+  assert.ok(Math.abs(went[0] - 490) < 1, `went to ${went[0]}`);
+});
+
+test('calendar box: glides, or jumps when motion is turned down', () => {
+  for (const still of [false, true]) {
+    const { sandbox, how } = calBoxHub();
+    sandbox.window.matchMedia = () => ({ matches: still });
+    sandbox.calScrollTo(100);
+    assert.deepEqual(how, [still ? 'auto' : 'smooth']);
+  }
+});
+
+test('calendar box: each scroll starts the minute again, and today needs no timer', () => {
+  const { sandbox, el } = calBoxHub();
+  const live = new Map();
+  let id = 0;
+  sandbox.setTimeout = (fn) => { live.set(++id, fn); return id; };
+  sandbox.clearTimeout = (n) => live.delete(n);
+  sandbox.idleReturnEnabled = () => true;
+  el.scrollTop = 200; sandbox.calScrolled();
+  el.scrollTop = 260; sandbox.calScrolled();
+  assert.deepEqual([...live.keys()], [2], 'still reading: only the last one counts');
+  el.scrollTop = 0; sandbox.calScrolled();
+  assert.equal(live.size, 0);
+});
+
+test('calendar box: the real page has the box, the pill and a date on every day', () => {
+  const { document, sandbox } = newHub();
+  sandbox.renderCalendar({ date: '2026-12-22', calendar: { status: { ok: true }, events: [] } }, new Date(2026, 11, 22, 12).getTime());
+  const html = document.getElementById('cal').innerHTML;
+  assert.match(html, /<div class="cal-box"><div class="cal-scroll"><div class="cal-days"><div class="card cal-day/);
+  assert.match(html, /<\/div><\/div><button class="cal-more" type="button" hidden><\/button><\/div>$/);
+  assert.equal((html.match(/data-day="2026-12-2[23]"/g) || []).length, (html.match(/class="card cal-day/g) || []).length);
+});
+
+test('calendar box: listens to its own scroll, refits with the to-dos, and the pill takes a tap', () => {
+  const { document, sandbox, fire } = newHub();
+  const heard = [];
+  let fits = 0, taps = 0;
+  sandbox.calScroller = () => ({ scrollTop: 0, addEventListener: (t, fn) => heard.push([t, fn === sandbox.calScrolled]) });
+  sandbox.fitCalendar = () => { fits += 1; };
+  sandbox.calMoreTap = () => { taps += 1; };
+  const day = { date: '2026-12-22', calendar: { status: { ok: true }, events: [] } }, noon = new Date(2026, 11, 22, 12).getTime();
+  sandbox.renderCalendar(day, noon);
+  assert.deepEqual(heard, [['scroll', true]]);
+  const count = (run) => { fits = 0; run(); return fits; };
+  assert.ok(count(() => sandbox.renderCalendar(day, noon)) > 0, 'a refresh that changes nothing still refits');
+  assert.ok(count(() => sandbox.renderTodoSlot({ todos: { now: [], soon: [], later: [] } })) > 0);
+  assert.ok(count(() => sandbox.renderTodoSlot({ todo_source: 'icloud', integrations: [{ id: 'icloud_caldav', enabled: true }],
+    reminders: { overdue: [], today: [], upcoming: [], no_date: [] } })) > 0, 'iCloud too');
+  const pill = document.createElement('button');
+  pill.closest = (s) => (s === '.cal-more' ? pill : null);
+  fire('click', { target: pill });
+  assert.equal(taps, 1);
 });
 
 test('calendar box: goes back to today after a minute, unless this screen stays put', () => {
