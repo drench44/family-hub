@@ -91,6 +91,7 @@ function tickClock() {
   }
   if (typeof farTick === 'function') renderStep('farTick', () => farTick());
   if (typeof nyTick === 'function') renderStep('nyTick', () => nyTick());
+  if (typeof xmasTick === 'function') renderStep('xmasTick', () => xmasTick());
 }
 let lookCheckedDay = null;
 
@@ -5199,6 +5200,7 @@ const RENDER_STEPS = {
   renderNow: { label: 'Right now line', panel: false },
   farTick: { label: 'Far view clock', panel: false },
   nyTick: { label: 'New Year countdown', panel: false },
+  xmasTick: { label: 'Christmas countdown', panel: false },
   farView: { label: 'Far view', panel: false },
   renderIntegrations: { label: 'Cards on and off', panel: false },
   renderSettings: { label: 'Settings', panel: false },
@@ -6478,7 +6480,7 @@ function seasonFxHtml(depth = 'front') {
   return seasonLeavesHtml(depth) + seasonHauntHtml(depth) + seasonFlockHtml(depth)
     + seasonSnowHtml(depth) + (depth === 'back' ? seasonSnowHtml('pane') : '') + seasonFoilHtml(depth) + seasonLightsHtml(depth)
     + (depth === 'back' ? '<canvas class="sn-burst"></canvas>'   // newyear.js draws in these two
-      : depth === 'front' ? '<span class="sn-burst-glow"></span>' : '');
+      : depth === 'front' ? '<span class="sn-burst-glow"></span><span class="sn-sleigh"></span>' : '');   // xmas.js flies the sleigh
 }
 
 /* ---- The photo's own lights glow (Christmas, New Year's, winter) ----

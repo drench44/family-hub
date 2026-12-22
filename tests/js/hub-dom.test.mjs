@@ -31,6 +31,7 @@ const hubSrc = readFileSync(join(staticDir, 'hub.js'), 'utf8');
 const settingsSrc = readFileSync(join(staticDir, 'settings.js'), 'utf8');
 const farSrc = readFileSync(join(staticDir, 'far.js'), 'utf8');
 const nySrc = readFileSync(join(staticDir, 'newyear.js'), 'utf8');
+const xmasSrc = readFileSync(join(staticDir, 'xmas.js'), 'utf8');
 const camZoomSrc = readFileSync(join(staticDir, 'camzoom.js'), 'utf8');
 
 // The elements that genuinely exist in index.html. getElementById returns null
@@ -525,6 +526,7 @@ function newHub(opts = {}) {
   vm.runInContext(commonSrc, sandbox);
   vm.runInContext(settingsSrc, sandbox);
   vm.runInContext(nySrc, sandbox);
+  vm.runInContext(xmasSrc, sandbox);
   vm.runInContext(farSrc, sandbox);
   vm.runInContext(camZoomSrc, sandbox);
   vm.runInContext(hubSrc, sandbox);
@@ -2016,6 +2018,7 @@ function mountChoresFull(people, adminState = SAMPLE_ADMIN) {
   vm.runInContext(commonSrc, sandbox);
   vm.runInContext(settingsSrc, sandbox);
   vm.runInContext(nySrc, sandbox);
+  vm.runInContext(xmasSrc, sandbox);
   vm.runInContext(farSrc, sandbox);
   vm.runInContext(camZoomSrc, sandbox);
   vm.runInContext(hubSrc, sandbox);
@@ -3620,6 +3623,7 @@ function mountReminders({ surface = 'full', writable = true, lists = [],
   vm.runInContext(commonSrc, sandbox);
   vm.runInContext(settingsSrc, sandbox);
   vm.runInContext(nySrc, sandbox);
+  vm.runInContext(xmasSrc, sandbox);
   vm.runInContext(farSrc, sandbox);
   vm.runInContext(camZoomSrc, sandbox);
   vm.runInContext(hubSrc, sandbox);
@@ -12547,6 +12551,16 @@ const atClock = (sandbox, h, m = 0) => vm.runInContext(
   sandbox);
 const setHub = (sandbox, data) => vm.runInContext(
   `hubData = ${JSON.stringify(data)}; hubDataAt = new Date().getTime();`, sandbox);
+
+test('tickClock runs the Christmas step, and the clock survives it failing', () => {
+  const { document, sandbox } = newHub();
+  let ticks = 0;
+  sandbox.xmasTick = () => { ticks += 1; throw new Error('boom'); };
+  document.getElementById('clock-time').textContent = '';
+  sandbox.tickClock();
+  assert.equal(ticks, 1);
+  assert.match(document.getElementById('clock-time').textContent, /\d:\d\d:\d\d[ap]m/);
+});
 
 test('tickClock dims by the household dim hours, not a fixed 10pm', () => {
   const { document, sandbox } = newHub();
