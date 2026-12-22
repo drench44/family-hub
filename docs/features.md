@@ -194,7 +194,9 @@ each photo's colors and a skein of birds crosses the sky now and then.
 **Christmas** runs to December 26 with twenty looks, from festive scenes like
 **Santa and the Moon** (the default), North Pole, Christmas Morning, a
 gingerbread house and a snow globe to quiet cabins and firesides: windows and
-string lights twinkle and snow drifts past. **New Year's** (Dec 27 to Jan 2)
+string lights twinkle and snow drifts past. The clock counts the sleeps until
+Christmas, and Santa's sleigh crosses under the top bar at 6 and 8 in the
+evening, and every half hour from 5 on Christmas Eve. **New Year's** (Dec 27 to Jan 2)
 lights fireworks over a **Mountain Village** (the default), a harbor, a castle,
 a city and more, eight looks in all, with gold lights under the top bar, glitter
 on the cards and foil confetti drifting down. A soft firework opens in the sky

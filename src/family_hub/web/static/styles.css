@@ -289,6 +289,9 @@ button, input, select, textarea { font-family: inherit; }
   letter-spacing: 0; isolation: isolate; white-space: nowrap;
 }
 .clock .clock-date { color: var(--dim); margin-right: 14px; font-size: 20px; font-weight: 500; }
+/* "3 sleeps" until Christmas (xmas.js) */
+.clock .clock-sleeps { color: var(--accent-text); margin-right: 14px; font-size: 20px; font-weight: 650; }
+.clock .clock-sleeps[hidden] { display: none; }
 
 /* ============================ layout ========================== */
 .hub-grid {
@@ -3187,6 +3190,17 @@ body.integ-off-todos .todo-slot { display: none; }
   :root:not([data-layout="desktop"]) .topbar { padding: 14px 2px 12px; }
   :root:not([data-layout="desktop"]) .clock .clock-date { display: none; }
   :root:not([data-layout="desktop"]) .clock { font-size: 18px; }
+  /* the sleeps count takes the word "live"'s place; the dot still says it, and
+     any trouble brings the word back */
+  :root:not([data-layout="desktop"]) .clock .clock-sleeps { font-size: 14px; margin-right: 8px; }
+  :root:not([data-layout="desktop"]) [data-conn="up"]:not([data-render="partial"]) .topbar:has(.clock-sleeps:not([hidden])) .conn { display: none; }
+  /* on the day the greeting stands in for the name: there is no room for both */
+  :root:not([data-layout="desktop"]) .topbar:has(.clock-sleeps.day:not([hidden])) .wordmark { display: none; }
+}
+@media (max-width: 380px) {
+  :root:not([data-layout="desktop"]) .topbar:has(.clock-sleeps:not([hidden])) .wordmark { display: none; }
+}
+@media (max-width: 1000px) {
   :root:not([data-layout="desktop"]) .topbar { gap: 8px; }
   :root:not([data-layout="desktop"]) .wordmark { font-size: 13px; letter-spacing: .04em; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   :root:not([data-layout="desktop"]) .conn { font-size: 12px; letter-spacing: .06em; }
@@ -4610,6 +4624,20 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 .sn-burst-glow { display: none; position: absolute; border-radius: 50%; opacity: 0; }
 :root[data-look^="newyear-"] body > .season-fx .sn-burst-glow { display: block; }
 
+/* Santa's sleigh, crossing the strip between the top bar and the cards
+   (sleighFly in xmas.js places it; parked off the left edge otherwise). The
+   picture is only its outline. This layer is already gone when the wall is dim
+   and for reduced motion. */
+.sn-sleigh { display: none; position: absolute; left: 0; top: 0; width: 250px; height: 60px; transform: translate3d(-120%, 0, 0);
+  filter: drop-shadow(0 1px 1px rgba(40,16,0,.75)) drop-shadow(0 0 7px rgba(255,206,120,.6)); }
+.sn-sleigh::before { content: ""; display: block; width: 100%; height: 100%; background: #FFE3A6;
+  -webkit-mask: url("seasons/sleigh.webp") center / contain no-repeat; mask: url("seasons/sleigh.webp") center / contain no-repeat; }
+:root[data-look^="christmas-"] body > .season-fx .sn-sleigh { display: block; }
+/* gold is lost on pale glass */
+:root:is([data-theme="light"], [data-theme="soft"]) .sn-sleigh { filter: drop-shadow(0 0 1px #FFF6E6) drop-shadow(0 0 5px rgba(255,246,230,.9)); }
+:root:is([data-theme="light"], [data-theme="soft"]) .sn-sleigh::before { background: #8E1D1A; }
+@media (max-width: 1000px) { :root:not([data-layout="desktop"]) .sn-sleigh { width: 170px; height: 42px; } }
+
 /* ---- New Year's on the interface: gold glitter and confetti ----
    A light dusting of separate glitter specks in two corners of each card,
    and foil confetti lying in loose drifts along its top edge. Both were made
@@ -5134,6 +5162,7 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 .far-clock small { margin-left: 12px; font-size: 52px; font-weight: 600; letter-spacing: 0; color: var(--dim); }
 .far-date { margin-top: 10px; font-size: 42px; color: var(--dim); }
 .far-ny { margin-top: 8px; font-size: 42px; font-weight: 700; color: var(--accent-text); }
+.far-xmas { font-size: 34px; font-weight: 650; }
 .far-alert { font-size: 30px; line-height: 1.25; color: var(--crit); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* a warning is up: everything still fits */
 .far-tight .far-clock { font-size: 116px; }
