@@ -586,3 +586,12 @@ def test_demo_cameras_show_a_still_photo(demo_client):
         assert (static / "demo-cams" / f"{still}.webp").is_file()
         assert f"`{still}.webp`" in credits
         assert f'.cam-demo-photo[data-still="{still}"]' in css
+
+
+@pytest.mark.parametrize("day,year", [("2027-04-02", 2026), ("2026-12-21", 2026)])
+def test_demo_year_in_review_is_open_any_day_and_adds_up(demo_app, demo_client, monkeypatch, day, year):
+    monkeypatch.setattr(demo_app, "_today", lambda: dt.date.fromisoformat(day))
+    d = demo_client.get("/api/year").json()
+    assert demo_client.get("/api/hub").json()["year"] == d["year"] == year
+    assert d["total"] == sum(p["total"] for p in d["people"]) == sum(m["n"] for m in d["months"])
+    assert [(p["name"], p["color"]) for p in d["people"]] == list(demo._PEOPLE)

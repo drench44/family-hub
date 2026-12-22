@@ -107,6 +107,8 @@ def available_integrations(cfg, env: dict | None = None,
     # turns it on in Settings, so the wall is unchanged until then.
     add("rewards", "rewards", "Chore wallet", True, group="feature")
     add("todos", "todos", "To-Dos", True, group="feature")
+    # Story pages about the year, open December 15 to January 2 (yearreview.py).
+    add("year_review", "year", "Year in review", True, group="feature")
     # The hub's own hourly backup (backups.py). Listed everywhere so its
     # switch always shows; it only runs once a backup folder is mounted, and
     # Settings > Backups says why when it can't.

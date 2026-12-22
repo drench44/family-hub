@@ -551,3 +551,32 @@ def demo_backups() -> dict:
                          "last_pass_at": (now - dt.timedelta(days=12)).isoformat()},
         "restore_test_overdue": False,
     }
+
+
+def demo_year(today: dt.date) -> dict:
+    """A full, made-up year for the year in review. The demo's own history is
+    a week long, so the real maths would have nothing to say. Open all year
+    here, so anyone trying the demo can see it."""
+    year = today.year if today.month >= 7 else today.year - 1
+    months = [231, 244, 262, 255, 281, 268, 249, 240, 276, 312, 291, 275]
+
+    def person(i, total, best, top):
+        name, color = _PEOPLE[i - 1]
+        return {"id": i, "name": name, "color": color, "total": total, "best": best,
+                "top": [{"icon": ic, "title": t, "n": n} for ic, t, n in top]}
+    return {
+        "year": year, "total": sum(months), "since": None,
+        "months": [{"m": i + 1, "n": n} for i, n in enumerate(months)],
+        "busiest": {"day": f"{year}-10-10", "n": 19}, "washed": 214, "dried": 207,
+        "laundry_since": None,
+        "people": [
+            person(1, 1208, 100,
+                   [("\U0001F9FA", "Laundry", 301), ("\U0001F430", "Clean rabbit cage", 288),
+                    ("\U0001F436", "Brush the dog", 274)]),
+            person(2, 1012, 64,
+                   [("\U0001F41F", "Feed the fish", 322), ("\U0001F4DA", "Reading", 247),
+                    ("\U0001F9F9", "Sweep the kitchen", 180)]),
+            person(3, 964, 100,
+                   [("\U0001F331", "Water plants", 296), ("\U0001F37D\uFE0F", "Dishes", 251),
+                    ("\U0001F5D1\uFE0F", "Trash out", 160)]),
+        ]}

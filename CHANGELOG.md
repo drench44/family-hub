@@ -12,6 +12,12 @@ fragments, and anything under `## [Unreleased]`, into a dated version via
 
 ## [Unreleased]
 
+## [1.36.0] — 2026-12-21
+
+### Added
+
+- Year in review. From December 15 to January 2 a button on the wall and on phones opens a few pages about the family's year, with the chores done together, the busiest day, the biggest month, the laundry, and a page for each person with their total, best streak and top three chores. It never opens by itself, nobody is ranked, and it has its own switch in Settings.
+
 ## [1.35.0] — 2026-12-21
 
 ### Added
