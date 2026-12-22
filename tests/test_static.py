@@ -3234,3 +3234,20 @@ def test_idle_cards_shrink_on_the_wall_only():
     assert ".pr-rest .pr-ring, .pr-rest .pr-temps, .pr-rest .pr-ams { display: none; }" in block
     assert '.ln-rest .ln-sub:empty::before { content: "idle"; }' in block, "no last load: the line would say nothing"
     assert CSS.count(".ln-rest") == block.count(".ln-rest") and CSS.count(".pr-rest") == block.count(".pr-rest")
+
+
+def test_a_done_chore_on_two_lines_is_struck_on_both():
+    """First evening on the real wall (2026-12-21): one bar across a two-line
+    name ran between the lines. The strike belongs to the inline text."""
+    assert ".chore-row.done .chore-title::after" not in CSS
+    rule = re.search(r"\.chore-row\.done \.chore-title > span \{([^}]*)\}", CSS).group(1)
+    assert "no-repeat 0 58% / 100% 2px" in rule and "display" not in rule
+    assert '<span class="chore-title"><span>${escapeHtml(ch.title)}</span></span>' in HUB
+    still = CSS[CSS.index("= reduced motion ="):]
+    assert ".chore-row.done .chore-title > span," in still[:900]
+
+
+def test_the_printer_line_wraps_instead_of_losing_its_end():
+    line = _css_rule(".pr-line")
+    assert "nowrap" not in line and "ellipsis" not in line, "the time left was cut off"
+    assert "font-size: 12px" in _css_rule(".g-num.wide"), "100% touches its ring at 14px"
