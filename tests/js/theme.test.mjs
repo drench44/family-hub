@@ -855,3 +855,18 @@ test('house looks: a pale light accent warns', () => {
   const { win } = loadTheme({ houseLooks: [HOUSE({ accent: ['#F2C46B', '#2A1C00', '#F2E6C0'] })] });
   assert.match((win.warned || []).join(), /pale for white text/);
 });
+
+test('the far view is off until this screen turns it on, and Start over forgets it', () => {
+  const fresh = loadTheme();
+  assert.equal(fresh.root.getAttribute('data-far-view'), 'off');
+  assert.equal(fresh.localStorage.getItem('fh.farView'), null);
+  fresh.win.setFarView('maybe');
+  assert.equal(fresh.root.getAttribute('data-far-view'), 'off');
+  fresh.win.setFarView('on');
+  assert.equal(fresh.root.getAttribute('data-far-view'), 'on');
+  assert.equal(fresh.localStorage.getItem('fh.farView'), 'on');
+  fresh.win.startScreenOver();
+  assert.equal(fresh.root.getAttribute('data-far-view'), 'off');
+  assert.equal(fresh.localStorage.getItem('fh.farView'), null);
+  assert.equal(loadTheme({ storage: { 'fh.farView': 'on' } }).root.getAttribute('data-far-view'), 'on');
+});

@@ -89,6 +89,7 @@ function tickClock() {
     lookCheckedDay = dayKey;
     if (typeof refreshLook === 'function') refreshLook(d);
   }
+  if (typeof farTick === 'function') renderStep('farTick', () => farTick());
 }
 let lookCheckedDay = null;
 
@@ -4506,8 +4507,13 @@ function laundryTick(now = Date.now()) {
   if (!ln || !ln.available || !host) return;
   // machines render in payload order, so the .ln-m blocks align by index —
   // renderLaundry repaints on every poll, keeping the two lists in step
+  laundryTickIn(host, ln.machines, now);
+}
+
+/* The same for any list of machines on the page (the far view has its own). */
+function laundryTickIn(host, machines, now) {
   const els = host.querySelectorAll('.ln-m');
-  (ln.machines || []).forEach((m, i) => {
+  (machines || []).forEach((m, i) => {
     const el = els[i];
     if (!el) return;
     const lines = lnLines(m, now);
@@ -5186,6 +5192,8 @@ const RENDER_STEPS = {
   renderTodoSlot: { label: 'To-dos', panel: true },
   renderYear: { label: 'Year in review', panel: false },
   renderNow: { label: 'Right now line', panel: false },
+  farTick: { label: 'Far view clock', panel: false },
+  farView: { label: 'Far view', panel: false },
   renderIntegrations: { label: 'Cards on and off', panel: false },
   renderSettings: { label: 'Settings', panel: false },
   renderBackup: { label: 'Backup badge', panel: false },

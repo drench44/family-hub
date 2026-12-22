@@ -2661,6 +2661,7 @@ function helpTopics(ctx) {
       ...(on('evening') ? ['After 5pm the main page turns to what is left. Finished chores and events fold into one line, and tomorrow is highlighted once today is over. Tap a folded line to open it.'] : []),
       ...dimHelpParas(c.dim),
       `If nobody taps for a while, the screen goes back to the main page on its own. That takes ${helpIdleWords()}. Each screen can turn this off in Settings, under Screen.`,
+      'The far view is for a big screen on a wall. After two minutes without a tap, the clock, the next event, the weather, laundry and two cameras get big enough to read across the room. The chores stay where they are and one tap still checks one off. A tap anywhere else brings the full page back. Turn it on in Settings, under Screen.',
       'The ⚙ button opens Settings. Look and Screen change only the screen you are on, so a phone can be light while the wall stays dark. Everything under Whole family changes every screen.',
     ],
   });

@@ -33,7 +33,8 @@ UI_FILES = ("src/family_hub/web/static/styles.css",
             "src/family_hub/web/static/hub.js",
             "src/family_hub/web/static/common.js",
             "src/family_hub/web/static/now.js",
-            "src/family_hub/web/static/settings.js")
+            "src/family_hub/web/static/settings.js",
+            "src/family_hub/web/static/far.js")
 
 # Registry id -> words the README may use for it (any one is enough, case
 # does not matter). A new registry id with no entry here fails the test, so
