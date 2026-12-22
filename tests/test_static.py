@@ -25,6 +25,7 @@ HUB = (STATIC / "hub.js").read_text()
 APP_PY = (STATIC.parents[1] / "app.py").read_text()
 CONFIG_PY = (STATIC.parents[1] / "config.py").read_text()
 COMMON = (STATIC / "common.js").read_text()
+SETTINGS = (STATIC / "settings.js").read_text()
 
 # The NEW load-bearing theme tokens (Task 10 finished the migration off the
 # legacy dark-only names). Every one must be defined so the whole wall chrome
@@ -37,7 +38,8 @@ _CLASS_TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9_-]*$")
 # `f-*` are query hooks for common.js's reusable chore form — they exist to be
 # selected in JS, never to be styled (the visible styling rides sibling classes
 # like .segmented / .day-chips / .txt-input). Listed here on purpose.
-UNSTYLED_OK = {"f-title", "f-icon", "f-repeat", "f-days", "f-assign",
+UNSTYLED_OK = {"disabled",   # the attribute, not a class
+               "f-title", "f-icon", "f-repeat", "f-days", "f-assign",
                "f-person", "f-rotadd", "f-rotation", "f-rothint", "f-error",
                # routine-type + reminder-times hooks (styling rides sibling
                # classes: .segmented / .interval-row / .txt-input / .time-list)
@@ -52,6 +54,12 @@ UNSTYLED_OK = {"f-title", "f-icon", "f-repeat", "f-days", "f-assign",
                # house chore or personal goal (chore wallet): rides .field
                # and .segmented
                "f-kindfield", "f-kind"}
+
+
+def _js_block(src, start):
+    """One top-level function, from its first line to its closing brace."""
+    src = src[src.index(start):]
+    return src[:src.index("\n}\n") + 2]
 
 
 def _css_rule(selector):
@@ -917,62 +925,33 @@ def test_each_tab_hides_every_other_surface():
 
 
 def test_layout_mode_control_present_and_wired():
-    """The Auto/Desktop layout control lives in the display popover, is wired to
-    setLayout in hub.js, and setLayout/stampLayout + the data-layout stamp exist
-    in theme.js. The click wiring uses a descendant-combinator selector the
-    fake-DOM harness can't exercise (gap 1 in hub-dom.test.mjs), so this static
-    guard covers it; the reflection branch is DOM-tested there. Desktop is the
-    escape hatch for a TV that mis-reports a phone width, so it must not silently
-    disappear."""
-    index = (STATIC / "index.html").read_text()
+    """Fit this screen / Always the big wall lives in Settings > Screen and
+    reaches theme.js. The big wall is the escape hatch for a TV that
+    mis-reports a phone width, so it must not silently disappear."""
     theme = (STATIC / "theme.js").read_text()
-    hub = (STATIC / "hub.js").read_text()
-    for v in ("auto", "desktop"):
-        assert f'data-layout-set="{v}"' in index, \
-            f"display popover missing the {v} layout button"
-    # "mobile" was removed as a layout value (Auto/Desktop only) — no dead button
-    assert 'data-layout-set="mobile"' not in index, \
-        "the mobile layout button was intentionally dropped (Auto/Desktop only)"
-    # theme.js: persisted setter + stamp-only applier + the attribute stamp
+    page = _js_block(SETTINGS, "function stScreenHtml(")
+    assert "'auto'" in page and "'desktop'" in page and "data-layout-set" in page
+    assert "'mobile'" not in page, "the mobile layout was dropped on purpose"
     assert "window.setLayout" in theme, "theme.js must expose setLayout"
     assert "window.stampLayout" in theme, "theme.js must expose stampLayout"
     assert 'setAttribute("data-layout"' in theme, \
         "theme.js must stamp the data-layout choice attribute"
-    # hub.js: a [data-layout-set] tap forwards to setLayout, and the control is
-    # reflected (reflectThemeControls reads the data-layout-set buttons)
-    assert re.search(r"data-layout-set\]'\)[\s\S]{0,80}setLayout\(", hub), \
-        "hub.js must wire a [data-layout-set] tap to setLayout()"
-    assert "data-layout-set" in hub, \
-        "reflectThemeControls must reflect the [data-layout-set] buttons"
+    assert re.search(r"data-layout-set\]'\)[\s\S]{0,80}setLayout\(", SETTINGS), \
+        "a [data-layout-set] tap must reach setLayout()"
 
 
 def test_idle_return_control_present_and_wired():
-    """The Auto-return On/Off control lives in the display popover + full Settings,
-    is wired to setIdleReturn in hub.js, and setIdleReturn/stampIdleReturn + the
-    data-idle-return stamp exist in theme.js. The click wiring uses a
-    descendant-combinator selector the fake-DOM harness can't exercise, so this
-    static guard covers it; the reflection + armIdle branches are DOM-tested. This
-    is the escape hatch so a personal phone/TV isn't yanked back to the home wall
-    while someone is reading a full-screen view, so it must not silently vanish."""
-    index = (STATIC / "index.html").read_text()
+    """Go back to the main page lives in Settings > Screen. It is the escape
+    hatch so a phone isn't sent home while someone reads a full-screen view."""
     theme = (STATIC / "theme.js").read_text()
-    hub = (STATIC / "hub.js").read_text()
-    for v in ("on", "off"):
-        assert f'data-idle-set="{v}"' in index, \
-            f"display popover missing the {v} auto-return button"
-    # theme.js: persisted setter + stamp-only applier + the attribute stamp
+    assert "data-st-idle" in _js_block(SETTINGS, "function stScreenHtml(")
     assert "window.setIdleReturn" in theme, "theme.js must expose setIdleReturn"
     assert "window.stampIdleReturn" in theme, "theme.js must expose stampIdleReturn"
     assert 'setAttribute("data-idle-return"' in theme, \
         "theme.js must stamp the data-idle-return choice attribute"
-    # hub.js: a [data-idle-set] tap forwards to setIdleReturn, the control is
-    # reflected, and armIdle honors the choice (skips arming when opted out)
-    assert re.search(r"data-idle-set\]'\)[\s\S]{0,120}setIdleReturn\(", hub), \
-        "hub.js must wire a [data-idle-set] tap to setIdleReturn()"
-    assert "data-idle-set" in hub, \
-        "reflectThemeControls must reflect the [data-idle-set] buttons"
-    assert 'data-idle-return' in hub, \
-        "armIdle must read the data-idle-return choice"
+    assert re.search(r"data-st-idle\]'\)[\s\S]{0,120}setIdleReturn\([\s\S]{0,60}armIdle\(", SETTINGS), \
+        "the switch must save the choice and re-arm the timer"
+    assert "data-idle-return" in HUB, "armIdle must read the choice"
 
 
 def test_camera_page_shows_four_per_screen_and_scrolls():
@@ -1062,7 +1041,8 @@ def _override_tokens():
     mentions data-theme or data-accent, incl. the @media dark wrapper)."""
     toks = set()
     for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", CSS):
-        if "data-theme" in m.group(1) or "data-accent" in m.group(1):
+        # [data-theme-set] is a picker's picture of a theme, not an override
+        if re.search(r"data-(theme|accent)(?!-set)", m.group(1)):
             toks |= set(_TOKEN_DEF.findall(m.group(2)))
     return toks
 
@@ -1078,21 +1058,19 @@ def test_theme_tokens_base_on_root_no_override_orphans():
         f"tokens defined only in a dark/accent override, not on :root: {orphans}"
 
 
-def test_display_controls_present_on_the_wall_gear():
-    """The persisted theme picker ships in the wall's gear popover (the only
-    display-control surface now that the admin page is retired): the five theme
-    modes (Light/Soft/Blue=dark/Grey/Black), the four accents, and
-    None/Wells/Lines columns. The blue-navy dark keeps its stored value "dark"
-    (labelled "Blue") so no prefs migrate."""
+def test_display_controls_are_in_settings_and_the_gear_opens_it():
+    """Settings > Look has the five themes, the four accents and the three
+    column styles. The blue-navy dark keeps its stored value "dark" (called
+    Blue) so nobody's saved choice changes. The wall must be re-themable
+    without a phone, so the gear is on the page and opens Settings."""
     index = (STATIC / "index.html").read_text()
-    for mode in ("light", "soft", "dark", "grey", "black"):
-        assert f'data-theme-set="{mode}"' in index, f"missing the {mode} theme button"
-    for accent in ("cyan", "violet", "amber", "green"):
-        assert f'data-c="{accent}"' in index, f"missing the {accent} accent swatch"
-    assert 'data-cols-set="none"' in index and 'data-cols-set="wells"' in index \
-        and 'data-cols-set="lines"' in index
-    # the wall must be re-themable without a phone: the gear + its popover
-    assert 'id="wall-gear"' in index and 'id="theme-pop"' in index
+    look = SETTINGS[SETTINGS.index("/* ---- This screen > Look"):SETTINGS.index("/* ---- Whole family > What's on the wall")]
+    for word in ("light", "soft", "dark", "grey", "black", "cyan", "violet", "amber", "green", "none", "wells", "lines"):
+        assert f"'{word}'" in look or f"{word}:" in look, f"Settings > Look lost {word}"
+    for attr in ("data-theme-set", "data-c=", "data-cols-set"):
+        assert attr in look, attr
+    assert 'id="wall-gear"' in index
+    assert "theme-pop" not in index + HUB + SETTINGS + CSS, "the gear popover is gone"
 
 
 def test_five_theme_token_blocks_defined_in_css():
@@ -1117,16 +1095,11 @@ def test_non_light_modes_have_working_accent_overrides():
 
 
 def test_columns_control_offers_none_wells_and_lines():
-    """All three mockup separation options ship (Lines was added back on request):
-    each has a button on both surfaces AND consuming CSS so it visibly does
-    something (no dead option)."""
-    assert 'data-cols-set="lines"' in ALL_HTML, "the Lines column button must ship"
-    assert ">Lines<" in ALL_HTML, "the Lines label must be present"
-    assert 'data-cols="lines"' in CSS, "the Lines option must have consuming CSS"
-    # the offered options are exactly none + wells + lines
-    offered = set(re.findall(r'data-cols-set="([^"]+)"', ALL_HTML))
-    assert offered == {"none", "wells", "lines"}, \
-        f"columns offered {offered}, expected none+wells+lines"
+    """Every column style offered visibly does something."""
+    offered = re.search(r"const ST_COLS = \[(.*?)\];", SETTINGS, re.S).group(1)
+    assert re.findall(r"\['(\w+)'", offered) == ["none", "wells", "lines"]
+    for v in ("wells", "lines"):
+        assert f'data-cols="{v}"' in CSS, f"{v} must have consuming CSS"
 
 
 def test_wells_column_separation_is_styled():
@@ -1210,13 +1183,6 @@ def test_theme_js_is_first_script(html_path):
             assert word not in code, f"house looks.js must be data only (found {word!r})"
     assert scripts and scripts[0] == "theme.js", \
         f"{html_path.name}: theme.js must be the first script (got {scripts[:1]})"
-
-
-def test_settings_has_a_features_group():
-    assert ".integ-group-title" in CSS, "features/integrations sub-headers unstyled"
-    hub = (STATIC / "hub.js").read_text()
-    assert "'Features'" in hub or '"Features"' in hub, \
-        "renderIntegrations must render a Features group"
 
 
 def test_off_features_hide_their_wall_surface():
@@ -2055,19 +2021,11 @@ def test_season_motion_stops_for_reduced_motion_and_pauses_at_night():
     assert not re.search(r"\.sn-leaf[^{]*\{[^}]*filter:[^;}]*\bblur\(", CSS)
 
 
-def test_season_controls_are_wired_in_the_popover_and_config():
+def test_season_controls_are_wired_in_settings_and_config():
     index = (STATIC / "index.html").read_text()
-    assert 'data-season-set="off"' in index and 'data-season-set="on"' in index
     assert 'class="season-mark"' in index, "the wordmark's seasonal mark"
-    assert 'class="look-accent-note"' in index, "the swatches say why they stepped back"
-    assert 'class="theme-pop-sep"' in index, "look settings and screen settings are split"
-    # inside the popover's .theme-ctl (the click route is scoped to it), with
-    # the look controls, above the divider
-    pop = index[index.index('id="theme-pop"'):]
-    ctl = pop[pop.index('class="theme-ctl"'):pop.index("data-open-settings")]
-    assert 'data-season-set="on"' in ctl, "the Season row must sit inside the popover .theme-ctl"
-    assert index.index('data-season-set="on"') < index.index('class="theme-pop-sep"') \
-        < index.index('data-layout-set="auto"')
+    for hook in ("data-season-set", "data-season-mode", "data-look-pick", "look-accent-note"):
+        assert hook in SETTINGS, f"Settings > Look lost {hook}"
     config = (ROOT / "src" / "family_hub" / "config.py").read_text()
     assert re.search(r'"season":\s*\{"on", "off"\}', config), "config.py must accept theme.season"
 
@@ -2660,10 +2618,10 @@ def test_no_first_child_rules_inside_glass_surfaces():
     """Every glass surface's FIRST child is its pane (an <i>), so a
     :first-child rule on a card's own children never matches again: the
     To-Do card's first group lost its top padding and the card grew 4px.
-    Use :first-of-type (the pane is the only <i>). The one :first-child
-    left is in the Settings overlay, which has no glass."""
+    Use :first-of-type (the pane is the only <i>). The ones left are in
+    Settings, which has no glass."""
     rules = re.findall(r"([^{}]*:first-child[^{}]*)\{", CSS)
-    assert [r.strip() for r in rules] == [".integ-group-title:first-child"], rules
+    assert [r.strip() for r in rules if ".st-" not in r] == [], rules
 
 
 def test_every_glass_surface_gets_its_pane():
@@ -2909,31 +2867,72 @@ def test_refresh_glyph_sits_inside_the_refresh_button():
                      ALL_HTML)
 
 
-def test_help_is_wired_from_the_gear_and_settings():
-    """How it works: the gear popover links to it, the click listener routes
-    that link BEFORE the generic open-settings handler (both close the popover,
-    but only openHelp scrolls to the card), and Settings renders the card from
-    the shared helpTopics/helpHtml."""
-    assert "data-open-help" in ALL_HTML, "the gear popover lost its How it works link"
-    i_help = HUB.index("closest('[data-open-help]')")
-    i_settings = HUB.index("closest('[data-open-settings]')")
-    assert i_help < i_settings, "the help link must be routed before open-settings"
-    assert 'id="help-card"' in HUB and 'id="help-list"' in HUB
-    assert "helpHtml(helpTopics(ctx), openIds)" in HUB
-    # the list repaints with the data, not once: every poll/switch and a source switch
-    ri = HUB[HUB.index("function renderIntegrations("):]
-    assert "renderHelpList();" in ri[:ri.index("\n}\n")], "renderIntegrations must repaint the help"
-    sts = HUB[HUB.index("async function setTodoSource("):]
-    assert "renderHelpList();" in sts[:sts.index("\n}\n")], "a To-Do source switch must repaint the help"
+def test_help_is_built_from_the_shared_topics():
+    """How it works is a group of its own in Settings, built from the shared
+    helpTopics/helpHtml, so it follows the switches and the to-do source."""
+    assert "helpHtml(helpTopics(" in SETTINGS
+    hc = _js_block(SETTINGS, "function helpContext(")
     # chores/to-dos fail open in the help, the same as everywhere else
-    hc = HUB[HUB.index("function helpContext("):]
-    assert "featureEnabled(id)" in hc[:hc.index("\n}\n")]
-    assert "todoSourceOf(hubData)" in hc[:hc.index("\n}\n")]
+    assert "featureEnabled(id)" in hc and "todoSourceOf(hubData)" in hc
     assert "function helpTopics" in COMMON and "function helpHtml" in COMMON
-    # the link's scroll target clears the overlay's Home pill
-    assert re.search(r"#help-card \{[^}]*scroll-margin-top", CSS)
     # a disclosure title is a full-size tap target
     assert re.search(r"\.help-item > summary \{[^}]*min-height: 44px", CSS)
+
+
+def test_settings_repaints_with_the_hub_data():
+    """A poll, a feature switch and a hub that can't be reached all reach the
+    open Settings page. Both calls go through stPaint, which waits out typing."""
+    assert "renderStep('renderSettings', () => stPaint(false));" in HUB
+    assert "stRefresh();" in HUB, "an unreachable hub must reach the open page"
+
+
+def test_settings_frame_never_floats_over_what_scrolls():
+    """The bar, the list and the page are grid rows. iOS drops taps on a
+    fixed or sticky bar over a scrolling part, and on one with a blur."""
+    st = [(sel, body) for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", CSS) if re.search(r"\.st[-\s.:]|\.st$", sel)]
+    assert len(st) > 100
+    for sel, body in st:
+        assert "backdrop-filter" not in body and "position: fixed" not in body and "position: sticky" not in body, sel
+    assert re.search(r"\.st-rail \{ overflow-y: auto", CSS) and re.search(r"\.st-pane \{ overflow-y: auto", CSS)
+    # Settings brings its own Home and Done, so the overlay's pill steps aside
+    assert re.search(r"\.overlay\.in-settings > \.overlay-home \{ display: none", CSS)
+    assert "in-settings" in HUB
+
+
+def test_settings_controls_are_full_size_taps_and_never_zoom_a_phone():
+    for sel, least in ((".st-back", 44), (".st-done", 44), (".st-nav", 60), (".st-go", 48), (".st-chip", 44), (".st-seg button", 44)):
+        sizes = [int(n) for n in re.findall(r"min-height: (\d+)px", _css_rule(sel))]
+        assert sizes and min(sizes) >= 44, (sel, sizes)
+    assert "height: 48px" in _css_rule(".st-sw") and "width: 60px" in _css_rule(".st-sw")
+    # iOS zooms the page when a field's text is under 16px
+    for sel in (".st-in", ".st-num"):
+        sizes = [int(n) for n in re.findall(r"font-size: (\d+)px", _css_rule(sel))]
+        assert sizes and min(sizes) >= 16, (sel, sizes)
+    # every word in Settings is readable from arm's length
+    small = [(sel.strip(), n) for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", CSS) if ".st" in sel and re.search(r"\.st[-\s]", sel)
+             for n in re.findall(r"font-size: ([\d.]+)px", body) if float(n) < 14]
+    assert small == []
+
+
+def test_every_card_in_the_registry_is_explained_in_settings():
+    """A new integration shows up in What's on the wall by itself. It needs a
+    line there (or a page of its own), or its switch explains nothing."""
+    reg = (STATIC.parents[1] / "integrations.py").read_text()
+    ids = re.findall(r'^\s+add\("([a-z0-9_]+)"', reg, re.M)
+    assert len(ids) >= 14, ids
+    cards = SETTINGS[SETTINGS.index("const ST_CARDS = {"):]
+    known = set(re.findall(r"^  (\w+): \['", cards[:cards.index("\n};\n")], re.M))
+    known |= set(re.findall(r"'(\w+)'", re.search(r"const ST_ELSEWHERE = new Set\(\[(.*?)\]", SETTINGS).group(1)))
+    assert sorted(set(ids) - known) == [], "cards with no line in Settings"
+    assert sorted(known - set(ids)) == [], "lines for cards that no longer exist"
+
+
+def test_every_settings_group_is_in_the_list_once():
+    bands = SETTINGS[SETTINGS.index("const ST_BANDS = ["):SETTINGS.index("];\n", SETTINGS.index("const ST_BANDS = ["))]
+    listed = [i for part in re.findall(r"pages: \[(.*?)\]", bands) for i in re.findall(r"'(\w+)'", part)]
+    pages = SETTINGS[SETTINGS.index("const ST_PAGES = {"):]
+    built = re.findall(r"^  (\w+): \{ ic:", pages[:pages.index("\n};\n")], re.M)
+    assert sorted(listed) == sorted(built) and len(set(listed)) == len(listed)
 
 
 def test_parent_pin_is_never_stored_in_the_browser():
@@ -2948,52 +2947,6 @@ def test_money_float_stops_under_reduced_motion():
     assert "animation: money-float" in _css_rule(".money-float")
     reduce = CSS[CSS.index("==================== reduced motion"):]
     assert re.search(r"\.money-float\s*\{\s*display:\s*none", reduce)
-
-
-def test_settings_menu_sticks_and_stays_tappable():
-    """Settings menu (2026-11-26): a sticky row of section buttons inside the
-    Settings scroller, solid (no blur, which drops taps on iOS), 44px tap
-    targets, and every card's scroll target clears the menu."""
-    nav = _css_rule(".settings-nav")
-    assert "position: sticky" in nav and "margin: 0 -24px 0 88px" in nav
-    assert "backdrop-filter" not in nav
-    assert "background" in nav
-    assert re.search(r"\.settings-nav button \{[^}]*min-height: 44px", CSS)
-    assert re.search(r"\.settings-card \{[^}]*scroll-margin-top", CSS)
-    assert "function settingsNavActive(" in HUB
-    assert "closest('[data-settings-go]')" in HUB
-
-
-def test_settings_menu_on_a_phone_keeps_home_beside_the_strip():
-    """Phone Settings (2026-11-27): the Home pill shrinks to a 44px icon beside
-    the strip instead of overlapping it, the chips are sentence case, and the
-    strip snaps and fades at an edge that has more beyond it."""
-    strip = _css_rule(".settings-strip")
-    assert "overflow-x: auto" in strip and "scroll-snap-type: x" in strip
-    assert re.search(r"\.settings-nav button \{[^}]*scroll-snap-align", CSS)
-    assert re.search(r"\.overlay:has\(\.settings-panel\) > \.overlay-home \{[^}]*width: 44px; height: 44px", CSS)
-    assert re.search(r"\.settings-nav \{\s*margin: 0 -12px 0 64px", CSS)
-    assert re.search(r"\.settings-nav button \{\s*padding: 0 12px;[^}]*text-transform: none", CSS)
-    assert ".settings-strip.fade-r" in CSS and ".settings-strip.fade-l" in CSS
-    assert "function settingsNavScrollTarget(" in HUB and "function settingsNavFades(" in HUB
-
-
-def test_settings_menu_survives_a_repaint_and_needs_no_negative_offsets():
-    """Review, 2026-11-26: renderSettingsFull replaces the menu on every
-    repaint, so the scroll painter must find the live menu each time, not a
-    copy captured once. And the menu sits at top: 0 in a Settings panel with
-    a small top padding, instead of negative offsets whose meaning may differ
-    in iOS Safari."""
-    w = HUB[HUB.index("function wireSettingsNav("):]
-    w = w[:w.index("\n}\n")]
-    paint = w[w.index("const paint = () => {"):]
-    assert "document.getElementById('settings-full')" in paint
-    assert "querySelector('.settings-nav')" in paint
-    assert "settingsGoAt = { id: '', t: 0 }" in w, "a tap from an earlier visit must not linger"
-    nav = _css_rule(".settings-nav")
-    assert "top: 0" in nav and "-60px" not in nav and "-56px" not in CSS
-    assert re.search(r"\.overlay-panel\.settings-panel \{[^}]*padding-top", CSS)
-    assert 'class="overlay-panel settings-panel"' in HUB
 
 
 def test_away_dimming_reuses_the_night_state():
@@ -3014,92 +2967,7 @@ def test_away_dimming_reuses_the_night_state():
     assert "AWAY_FRESH_MS" in body
 
 
-def test_dim_hours_live_in_the_display_card_not_this_screen():
-    """Dim hours are one household setting, so they belong with Display (the
-    house-default theme), not under This screen (per-device choices)."""
-    i_disp = HUB.index('id="settings-display"')
-    i_looks = HUB.index('id="settings-looks"')
-    i_dim = HUB.index('id="dim-ctl"')
-    assert i_disp < i_dim < i_looks
-
-
 # --- Settings info tips -----------------------------------------------------
-
-def test_every_settings_label_goes_through_the_info_tip_helper():
-    """Every Settings label carries a tap-to-explain button (common.js
-    tipLabelHtml). A label written by hand would ship without one, so the raw
-    class may only appear inside the helper itself."""
-    raw = [line for line in ALL_JS.splitlines()
-           if 'class="settings-k"' in line or "class='settings-k'" in line]
-    assert len(raw) == 1, ("a settings label written without tipLabelHtml: "
-                           f"{raw}")
-    helper = COMMON[COMMON.index("function tipLabelHtml"):]
-    helper = helper[:helper.index("\n}\n")]
-    assert 'class="settings-k"' in helper
-
-
-def test_every_integration_switch_has_an_info_tip():
-    """A new integration in the registry needs its own tip text, or its
-    switch in Settings would have nothing to explain it."""
-    reg = (STATIC.parents[1] / "integrations.py").read_text()
-    ids = re.findall(r'^\s+add\("([a-z0-9_]+)"', reg, re.M)
-    assert len(ids) >= 14, ids
-    tips = COMMON[COMMON.index("const SETTING_TIPS = {"):]
-    tips = tips[:tips.index("\n};\n")]
-    missing = [i for i in ids if f"'integ:{i}':" not in tips]
-    assert not missing, f"integrations with no info tip: {missing}"
-
-
-def test_info_tip_button_is_a_44px_target_without_a_taller_row():
-    btn = _css_rule(".tip-btn")
-    assert "width: 18px" in btn and "height: 18px" in btn
-    # the button takes no height in the label row: 18px drawn, -4px each side
-    assert "margin: -4px 0" in btn
-    before = _css_rule(".tip-btn::before")
-    m = re.search(r"inset:\s*-(\d+)px\s+-(\d+)px\s+-(\d+)px", before)
-    assert m, before
-    top, side, bottom = map(int, m.groups())
-    assert 18 + top + bottom >= 44 and 18 + 2 * side >= 44, "tap area under 44px"
-    assert "var(--accent)" in _css_rule('.tip-btn[aria-expanded="true"]'), \
-        "the open tip shows it is open"
-    # in the flow, never a hover popover that can run off-screen
-    body = _css_rule(".tip-body")
-    assert "position: absolute" not in body and "position: fixed" not in body
-    assert ".tip-btn:hover" not in CSS
-    assert "display: none" in _css_rule(".tip-body[hidden]")
-
-
-def _setting_tip_keys():
-    block = COMMON[COMMON.index("const SETTING_TIPS = {"):]
-    block = block[:block.index("\n};\n")]
-    return block, set(re.findall(r"^\s+'([^']+)':", block, re.M))
-
-
-def test_every_info_tip_key_in_the_js_has_text():
-    """A label drawn with tipLabelHtml('X') or tipHeadHtml('X', ...) whose X
-    is missing from SETTING_TIPS draws no button at all, silently. So every
-    literal key in the JS must be in the map. The Backups card passes its
-    row labels through row('X', ...) into tipLabelHtml, so those count too."""
-    block, keys = _setting_tip_keys()
-    js = ALL_JS.replace(block, "")
-    used = set(re.findall(r"\btip(?:Label|Head)Html\('([^']+)'", js))
-    bk = COMMON[COMMON.index("function backupsCardHtml"):]
-    bk = bk[:bk.index("\n}\n")]
-    used |= set(re.findall(r"\brow\('([^']+)'", bk))
-    assert len(used) >= 25, sorted(used)
-    missing = sorted(used - keys)
-    assert not missing, f"labels with no tip text in SETTING_TIPS: {missing}"
-
-
-def test_every_info_tip_text_is_used_by_a_label():
-    """A tip whose label is gone (renamed or removed) is dead text that will
-    drift from the code. Every non-integration key must appear as a quoted
-    literal somewhere in the JS outside the map."""
-    block, keys = _setting_tip_keys()
-    js = ALL_JS.replace(block, "")
-    unused = sorted(k for k in keys if not k.startswith("integ:") and f"'{k}'" not in js)
-    assert not unused, f"tips no label uses: {unused}"
-
 
 def test_wallet_box_gives_the_shared_shell_its_event_name_back():
     """The Pay box borrows #ev-modal and renames it; every close (✕, Not now,
@@ -3209,8 +3077,7 @@ def test_one_type_family_form_controls_included():
         for prop, val in re.findall(r"(?<![-\w])(font|font-family)\s*:\s*([^;]+)", body):
             if "var(--sans" not in val and val.strip() != "inherit":
                 other.append((sel.strip().splitlines()[-1].strip(), val.strip().split(",")[0]))
-    # a folder path, and the round "i" of an info button
-    assert sorted(other) == [(".bk-dir", "ui-monospace"), (".tip-btn", "italic 700 13px/1 Georgia")], other
+    assert other == []
 
 
 def test_quiet_text_still_reads_on_every_theme():

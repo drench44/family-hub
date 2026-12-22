@@ -8611,7 +8611,7 @@ def test_settings_hears_what_is_not_set_up_and_which_calendars_there_are(client,
     missing = {i["id"] for i in d["not_set_up"]}
     assert missing and not (here & missing)
     assert here | missing == {i["id"] for i in app_mod.fintegrations.available_integrations(app_mod.cfg, {})}
-    assert {"id": "icloud_caldav", "name": "iCloud (CalDAV)"} in d["not_set_up"]
+    assert {"id": "icloud_caldav", "name": "iCloud calendars"} in d["not_set_up"]
     # names and colors only: a calendar's id or address is private
     assert d["calendars"] and all(set(k) == {"name", "color", "kind"} for k in d["calendars"])
     assert d["calendars"][0] == {"name": "Fam", "color": "#5BC9F0", "kind": "google"}

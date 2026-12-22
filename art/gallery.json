@@ -33,5 +33,9 @@
   "about": "docs/year.jpg: the year in review, a person's page on the wall and the family's page on a phone.",
   "wall": [1920, 1080], "phone": [390, 844], "height": 860, "gap": 12
  },
+ "settings": {
+  "about": "docs/settings.jpg: Settings on the wall (one group open) and on a phone (the list).",
+  "group": "cards", "wall": [1920, 1080], "phone": [390, 844], "height": 860, "gap": 12
+ },
  "phone": {"name": "phone", "label": "Phone", "theme": "dark", "look": null, "width": 390, "height": 844, "scale": 3}
 }

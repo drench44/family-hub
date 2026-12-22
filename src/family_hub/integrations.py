@@ -106,7 +106,7 @@ def available_integrations(cfg, env: dict | None = None,
     # seeded on) everywhere, but it stays off until a parent sets a PIN and
     # turns it on in Settings, so the wall is unchanged until then.
     add("rewards", "rewards", "Chore wallet", True, group="feature")
-    add("todos", "todos", "To-Dos", True, group="feature")
+    add("todos", "todos", "To-dos", True, group="feature")
     # Story pages about the year, open December 15 to January 2 (yearreview.py).
     add("year_review", "year", "Year in review", True, group="feature")
     # One line in the header with what matters this minute (now.js).
@@ -117,18 +117,18 @@ def available_integrations(cfg, env: dict | None = None,
     # switch always shows; it only runs once a backup folder is mounted, and
     # Settings > Backups says why when it can't.
     add("backups", "backups", "Backups", True, group="feature")
-    add("google_calendar", "calendar", "Google Calendar",
+    add("google_calendar", "calendar", "Google calendars",
         any(c.get("kind", "google") == "google" for c in cals))
-    add("ics_calendar", "calendar", "Shared / ICS calendars",
+    add("ics_calendar", "calendar", "Shared calendars",
         any(c.get("kind") == "ics" for c in cals))
-    add("icloud_caldav", "caldav", "iCloud (CalDAV)",
+    add("icloud_caldav", "caldav", "iCloud calendars",
         caldav_ok if caldav_ok is not None else caldav_configured(env))
     add("cameras", "cameras", "Cameras",
         bool(getattr(cfg, "go2rtc_base", "")
              or (getattr(cfg, "cameras", []) or [])))
     add("weather", "weather", "Weather",
         bool(getattr(cfg, "weather_base", "")))
-    add("climate", "climate", "Climate",
+    add("climate", "climate", "House climate",
         bool(getattr(cfg, "climate_base", "")))
     add("laundry", "laundry", "Laundry", laundry_configured(cfg, env))
     # Dim the wall while nobody is home (dimming.py). Listed wherever a Home
@@ -136,7 +136,7 @@ def available_integrations(cfg, env: dict | None = None,
     # stays listed without a token and reports needs_auth instead.
     add("away_dim", "presence", "Dim when nobody is home",
         bool(presence_base(cfg)), default_on=False)
-    add("fleet", "fleet", "Fleet status", bool(getattr(cfg, "fleet", None)))
+    add("fleet", "fleet", "Home servers", bool(getattr(cfg, "fleet", None)))
     # The printer card reads the same fleet rollup, so it exists exactly when
     # fleet is configured, with its own switch (keep one card, drop the other).
     add("printer", "printer", "3D printer", bool(getattr(cfg, "fleet", None)))
