@@ -14702,10 +14702,12 @@ test('evening: today folds what is over, and tomorrow is lit only when today has
   assert.match(cal.innerHTML, /is-over[\s\S]*Fair[\s\S]*is-next/, 'one day, no end saved');
   sandbox.renderCalendar(data([], [ev('Stay', iso(12, 0, 21), iso(12, 0, 24))]), at(20));
   assert.match(cal.innerHTML, /is-over[\s\S]*Stay[\s\S]*is-next/);
-  // tonight's late shift has not started: today still leads
-  sandbox.renderCalendar(data([], [ev('Shift', iso(22), iso(6, 0, 23))]), at(20));
-  assert.match(cal.innerHTML, /is-today[\s\S]*Shift/);
-  assert.doesNotMatch(cal.innerHTML, /is-next/);
+  // tonight's own late event leads before it starts and while it is on
+  for (const [end, t] of [[iso(6, 0, 23), at(20)], [iso(1, 0, 23), at(23)], [iso(0, 0, 23), at(23)]]) {
+    sandbox.renderCalendar(data([], [ev('Party', iso(22), end)]), t);
+    assert.match(cal.innerHTML, /is-today[\s\S]*Party/);
+    assert.doesNotMatch(cal.innerHTML, /is-next/);
+  }
 });
 
 test('evening: off in Settings, on an old answer, and in the full views, nothing folds', () => {
@@ -14775,10 +14777,30 @@ test('evening: a chore row keeps its day and its tags, and the folded icons are 
   assert.doesNotMatch(people.innerHTML, /fold-icons/, 'open: the rows say it');
 });
 
-test('evening: only the home feed is drawn the evening way', () => {
-  const { sandbox } = eveningHub();
-  const src = readFileSync(join(staticDir, 'hub.js'), 'utf8');
-  assert.equal(src.match(/eveningNow: /g).length, 1);
-  assert.equal(src.match(/\{ now, sure \}/g).length, 2, 'the note and the one caller');
-  assert.equal(typeof sandbox.renderCalendar, 'function');
+test('evening: the full calendar and the All chores page never fold', async () => {
+  const { sandbox, document, at, people, ev, iso, data, ch } = eveningHub();
+  Object.assign(sandbox, { testNow: () => at(18) });
+  vm.runInContext('Date.now = () => testNow()', sandbox);
+  sandbox.testHub = data([ch(1, 'a', true), ch(2, 'b', false)], [ev('Dentist', iso(9), iso(10))]);
+  vm.runInContext(`hubData = testHub; data_date = testHub.date;
+    calWin = { status: { ok: true }, events: testHub.calendar.events, window: testHub.calendar.window };
+    choreState.day = testHub.date; choreState.editing = false;
+    calState.mode = 'day'; calState.day = testHub.date; calState.weekStart = testHub.date`, sandbox);
+  sandbox.renderPeople(sandbox.testHub);
+  assert.match(people.innerHTML, /fold-row/, 'the home feed does, right now');
+  const spot = (id) => document.getElementById(id)
+    || (() => { const e = document.createElement('div'); e.id = id; document.body.appendChild(e); return e; })();
+  const seen = [];
+  const paint = async (id, fn, has) => {
+    const host = spot(id);
+    await fn();
+    assert.match(host.innerHTML, has, `${id} was drawn`);
+    assert.doesNotMatch(host.innerHTML, /fold-row|is-over|is-next/, id);
+    seen.push(id);
+  };
+  await paint('cal-full', () => sandbox.renderCalFull(), /Dentist/);
+  vm.runInContext("calState.mode = 'agenda'", sandbox);
+  await paint('cal-full', () => sandbox.renderCalFull(), /Dentist/);
+  await paint('chores-full', () => sandbox.renderChoresFull(sandbox.testHub.people), /data-chore="1"/);
+  assert.equal(seen.length, 3);
 });

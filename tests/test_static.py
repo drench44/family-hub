@@ -3256,22 +3256,38 @@ def test_the_printer_line_wraps_instead_of_losing_its_end():
 def test_right_now_line_static_guards():
     index = (STATIC / "index.html").read_text()
     assert index.index("common.js?v=") < index.index("now.js?v=") < index.index("hub.js?v=")
-    assert re.search(r'<div class="now" id="now" role="group" aria-label="Right now" hidden>', index)
+    assert re.search(r'<div class="now-line" id="now" role="group" aria-label="Right now" hidden>', index)
     # off or empty, it is gone and the clock keeps its place at the right
-    assert ".now[hidden], body.integ-off-right_now .now { display: none; }" in CSS
-    assert "body.integ-off-right_now .now + .spacer { display: block; }" in CSS
+    assert ".now-line[hidden], body.integ-off-right_now .now-line { display: none; }" in CSS
+    assert "body.integ-off-right_now .now-line + .spacer { display: block; }" in CSS
     assert "min-height: 44px" in _css_rule(".now-item")
     # a phone shows it on the Chores tab only, two entries at most
     phone = CSS[CSS.index(".now-crit .now-text"):CSS.index(".year-review {")]
     assert re.search(r'\.now-item:nth-child\(n\+3\),\s*:root:not\(\[data-layout="desktop"\]\) '
-                     r'body:not\(\[data-tab="chores"\]\) \.now \{ display: none; \}', phone)
+                     r'body:not\(\[data-tab="chores"\]\) \.now-line \{ display: none; \}', phone)
     assert ".topbar .wordmark { flex: 1000 1 0; max-width: max-content; }" in phone, "the gear drops a row"
     # only a long event title may shrink, and Thanksgiving's wheat makes room
     assert '.now-item:not([data-now="event"]) { flex-shrink: 0; }' in CSS
-    assert re.search(r'body:not\(\.integ-off-right_now\) \.topbar:has\(> \.now:not\(\[hidden\]\)\)::after '
+    assert re.search(r'body:not\(\.integ-off-right_now\) \.topbar:has\(> \.now-line:not\(\[hidden\]\)\)::after '
                      r'\{ display: none; \}', CSS)
     # it counts down between polls
     assert "setInterval(nowBeat, 30000)" in HUB and "renderStep('renderNow'" in HUB
+
+
+def test_year_row_is_readable_over_a_holiday_photo():
+    """On a phone the row sits right on the scene; a see-through tint left its
+    words lost in the Christmas picture."""
+    assert ".yr-row { background: color-mix(in srgb, var(--warn) 14%, var(--surface)); }" in CSS
+
+
+def test_header_line_styles_stay_off_the_trip_banner():
+    """The line's class was a bare `now`, which the trip banner and the backup
+    chips also wear for "on right now": on a phone the banner fell below every
+    card and stretched. The bare word may only narrow another class."""
+    bare = re.findall(r"(?<![\w-])\.now(?![\w-])", re.sub(r"/\*.*?\*/", "", CSS, flags=re.S))
+    assert bare == [], "a bare .now rule hits the trip banner too"
+    assert ".trip-banner.now {" in CSS and ".chip.now {" in CSS
+    assert '<div class="now-line" id="now"' in (STATIC / "index.html").read_text()
 
 
 def test_evening_fold_row_is_a_full_tap_target_on_phones():

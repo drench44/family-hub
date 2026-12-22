@@ -258,10 +258,11 @@ function eveningOver(ev, now) {
 function eveningTodayRows(evs, day, now) {
   const over = evs.filter((ev) => eveningOver(ev, now));
   const left = evs.filter((ev) => !eveningOver(ev, now));
-  // an all-day event, or a stay that runs past tonight, still shows but does not
-  // keep the highlight here: a week of "PTO" would never let tomorrow have it
+  // an all-day event, or a stay that began before today and runs past tonight,
+  // still shows but does not keep the highlight here: a week of "PTO" would
+  // never let tomorrow have it. Tonight's party ending at 1am does keep it.
   const holds = left.filter((ev) => !ev.all_day
-    && !(Date.parse(ev.start_ts) <= now && String(ev.end_ts || '').slice(0, 10) > day)).length;
+    && !(String(ev.start_ts).slice(0, 10) < day && String(ev.end_ts || '').slice(0, 10) > day)).length;
   const row = (ev) => eventRow(ev, day);
   if (!over.length) return { html: left.map(row).join(''), left: holds };
   const open = foldIsOpen('events', now);

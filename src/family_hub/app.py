@@ -480,9 +480,15 @@ def _calendar_status_agg(c) -> dict:
     statuses = []
     if cfg.calendars and (_integration_on(c, "google_calendar")
                           or _integration_on(c, "ics_calendar")):
-        statuses.append(_google_status_for_wall(
+        google = _google_status_for_wall(
             fdb.kv_get(c, "calendar_status") or {"ok": False, "error": "not configured"},
-            _now_local()))
+            _now_local())
+        # It worked once and has now failed past the grace hour: stuck, like
+        # iCloud's own `sustained`. One that never synced is not counted, or an
+        # unused Google config would nag beside a healthy iCloud.
+        if not google.get("ok") and google.get("last_sync") and google.get("error_since"):
+            google = {**google, "sustained": True}
+        statuses.append(google)
     if _integration_on(c, "icloud_caldav"):
         statuses.append(fdb.kv_get(c, "caldav_status") or {"ok": False})
     if not statuses:
