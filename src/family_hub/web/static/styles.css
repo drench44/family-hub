@@ -23,7 +23,6 @@
    ---------------------------------------------------------------------- */
 :root {
   /* font tokens are theme-agnostic (no color) so they live on the bare root */
-  --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
   --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
 
   /* ---- theme system: light base (dark + accent overrides follow) ---- */
@@ -34,7 +33,7 @@
   --edge-soft: #E4E9F0;
   --ink:       #171C26;
   --dim:       #58627A;
-  --faint:     #8A93A6;
+  --faint:     #606981;
   --good:      #17A672;
   --warn:      #D98A15;
   --crit:      #E05656;
@@ -74,7 +73,7 @@
     --edge-soft: #202836;
     --ink:       #E9EDF5;
     --dim:       #98A3B6;
-    --faint:     #616D82;
+    --faint:     #7F8B9F;
     --good:      #5FD3A0; --warn:#F0B45C; --crit:#EB7373;
     --shadow:    0 1px 2px rgba(0,0,0,.4), 0 10px 30px rgba(0,0,0,.35);
     --p2:#5FB0EE; --p3:#F0B24E;
@@ -86,7 +85,7 @@
 }
 :root[data-theme="dark"] {
   --ground:#0B0E15; --surface:#141A26; --surface-2:#1B2231; --edge:#29313F; --edge-soft:#202836;
-  --ink:#E9EDF5; --dim:#98A3B6; --faint:#616D82;
+  --ink:#E9EDF5; --dim:#98A3B6; --faint:#7F8B9F;
   --good:#5FD3A0; --warn:#F0B45C; --crit:#EB7373;
   --shadow:0 1px 2px rgba(0,0,0,.4), 0 10px 30px rgba(0,0,0,.35);
   --p2:#5FB0EE; --p3:#F0B24E;
@@ -96,7 +95,7 @@
    so the base :root[data-accent] rules already apply (no extra accent rules). */
 :root[data-theme="soft"] {
   --ground:#E8E3D7; --surface:#F7F3EB; --surface-2:#DFD9CC; --edge:#D2CABA; --edge-soft:#E0D9CA;
-  --ink:#2B271F; --dim:#6D6557; --faint:#9B9485;
+  --ink:#2B271F; --dim:#5A5346; --faint:#645C4F;
   --good:#178A63; --warn:#C07C15; --crit:#CE5050;
   --shadow:0 1px 2px rgba(60,50,30,.05), 0 8px 24px rgba(60,50,30,.06);
   --p2:#3E9BE8; --p3:#E39A2A;
@@ -114,7 +113,7 @@
    accent-override lists below). */
 :root[data-theme="grey"] {
   --ground:#141415; --surface:#1F1F21; --surface-2:#272729; --edge:#38383B; --edge-soft:#2C2C2E;
-  --ink:#ECECEE; --dim:#A1A1A7; --faint:#6B6B71;
+  --ink:#ECECEE; --dim:#A1A1A7; --faint:#8F8F95;
   --good:#5FD3A0; --warn:#F0B45C; --crit:#EB7373;
   --shadow:0 1px 2px rgba(0,0,0,.4), 0 10px 30px rgba(0,0,0,.35);
   --p2:#5FB0EE; --p3:#F0B24E;
@@ -124,7 +123,7 @@
    accents (see the shared accent-override lists below). */
 :root[data-theme="black"] {
   --ground:#000000; --surface:#0C0C0E; --surface-2:#151517; --edge:#28282B; --edge-soft:#1A1A1C;
-  --ink:#ECECEE; --dim:#9A9AA0; --faint:#5E5E64;
+  --ink:#ECECEE; --dim:#9A9AA0; --faint:#808086;
   --good:#5FD3A0; --warn:#F0B45C; --crit:#EB7373;
   --shadow:0 1px 2px rgba(0,0,0,.6), 0 12px 34px rgba(0,0,0,.55);
   --p2:#5FB0EE; --p3:#F0B24E;
@@ -161,6 +160,8 @@ body {
   overflow-x: hidden;
 }
 
+/* one type family everywhere: a browser gives form controls Arial of their own */
+button, input, select, textarea { font-family: inherit; }
 .num { font-variant-numeric: tabular-nums; }
 
 /* Night: the whole page dims inside the household dim hours (Settings,
@@ -187,10 +188,10 @@ body {
 /* section header — one system everywhere */
 .shead { display: flex; align-items: center; gap: 10px; padding: 2px 2px 0; }
 .shead .tick { width: 3px; height: 15px; border-radius: 3px; background: var(--accent); }
-.shead h2 { margin: 0; font-size: 12.5px; font-weight: 700; letter-spacing: .18em;
+.shead h2 { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: .18em;
             text-transform: uppercase; color: var(--dim); }
 .shead .act { margin-left: auto; }
-.expand { appearance: none; cursor: pointer; font: inherit; font-size: 11px; font-weight: 600;
+.expand { appearance: none; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600;
   letter-spacing: .04em; color: var(--dim); background: var(--surface); border: 1px solid var(--edge);
   padding: 6px 12px; border-radius: 9px; display: inline-flex; align-items: center; gap: 6px; }
 .expand:hover { color: var(--ink); border-color: var(--accent); }
@@ -238,13 +239,13 @@ body {
   50% { transform: scale(1.35); opacity: 1; }
 }
 .wordmark {
-  font-family: var(--mono);
-  font-size: 13px; font-weight: 700;
+  font-family: var(--sans); font-variant-numeric: tabular-nums;
+  font-size: 14px; font-weight: 700;
   letter-spacing: 0.22em; text-transform: uppercase;
   color: var(--ink); white-space: nowrap;
 }
 .conn {
-  font-family: var(--mono); font-size: 10.5px; font-weight: 600;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
   letter-spacing: 0.16em; text-transform: uppercase;
   color: var(--good);
 }
@@ -254,7 +255,7 @@ body {
 /* Backup-health badge: absent (hidden attr) when healthy or still unknown;
    amber pill once a known backup goes stale. */
 .backup-badge {
-  font-family: var(--mono); font-size: 11px; font-weight: 600;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
   padding: 3px 10px; border-radius: 999px; white-space: nowrap;
 }
 .backup-badge[hidden] { display: none; }
@@ -265,10 +266,10 @@ body {
 }
 .spacer { flex: 1; }
 .clock {
-  font-family: var(--mono); font-size: 15px; color: var(--ink);
-  letter-spacing: 0.04em; isolation: isolate;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 30px; font-weight: 600; line-height: 1; color: var(--ink);
+  letter-spacing: 0; isolation: isolate; white-space: nowrap;
 }
-.clock .clock-date { color: var(--dim); margin-right: 12px; }
+.clock .clock-date { color: var(--dim); margin-right: 14px; font-size: 20px; font-weight: 500; }
 
 /* ============================ layout ========================== */
 .hub-grid {
@@ -506,12 +507,12 @@ body {
 /* reserve the H/L readout's corner: a long conditions string ("Thunderstorms
    and heavy rain · feels 102° · stale") must ellipsize short of it, never
    run underneath it (both sit on the sky's bottom line) */
-.sky-txt .cond { font-size: 12.5px; margin-top: 3px; opacity: .95;
+.sky-txt .cond { font-size: 14px; margin-top: 3px; opacity: .95;
   padding-right: 88px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   text-shadow: 0 1px 6px rgba(10,15,30,.6); }
-.sky-txt .hilo { position: absolute; right: 0; bottom: 2px; font-size: 12.5px;
+.sky-txt .hilo { position: absolute; right: 0; bottom: 2px; font-size: 14px;
   font-weight: 600; text-shadow: 0 1px 6px rgba(10,15,30,.6); }
-.sky-txt .hl-k { font-size: 10px; font-weight: 700; opacity: .7; }
+.sky-txt .hl-k { font-size: 13px; font-weight: 700; opacity: .7; }
 
 /* Status text tints, shared by the weather instruments and the climate room
    cells. 'ok' is intentionally undefined — an in-range reading keeps the
@@ -536,8 +537,8 @@ body {
   animation: halo-pulse 2.8s ease-in-out infinite; }
 @keyframes halo-pulse { 0%, 100% { transform: scale(.5); opacity: .3; }
                         50% { transform: scale(1.1); opacity: .06; } }
-.spark .sp-hilo { fill: var(--dim); font-size: 9.5px; font-weight: 650; }
-.spark .sp-tick { fill: var(--faint); font-size: 8.5px; letter-spacing: .05em; }
+.spark .sp-hilo { fill: var(--dim); font-size: 12px; font-weight: 650; }
+.spark .sp-tick { fill: var(--faint); font-size: 12px; letter-spacing: .05em; }
 .spark .sp-tick.sp-now { fill: var(--accent); font-weight: 700; text-transform: uppercase; }
 
 /* ---------------- instrument row: UV / AQI / Humidity rings + dew ---------- */
@@ -557,7 +558,7 @@ body {
 .g-fill.st-warn { stroke: var(--warn); }
 .g-fill.st-crit { stroke: var(--crit); }
 .g-num { position: absolute; inset: 0; display: flex; align-items: center;
-  justify-content: center; font-size: 12.5px; font-weight: 650; color: var(--ink); }
+  justify-content: center; font-size: 14px; font-weight: 650; color: var(--ink); }
 .g-num.st-good { color: var(--good); }
 .g-num.st-warn { color: var(--warn); }
 .g-num.st-crit { color: var(--crit); }
@@ -565,10 +566,9 @@ body {
    anything) + its comfort word */
 .wx-dew .dew-big { display: flex; align-items: center; justify-content: center;
   height: 46px; font-size: 19px; font-weight: 350; color: var(--ink); }
-.wx .stat .k { font-size: 9px; letter-spacing: .1em; text-transform: uppercase;
+.wx .stat .k { font-size: 12.5px; white-space: nowrap;
   color: var(--faint); }
-.wx .wx-band { font-size: 9.5px; font-weight: 700; letter-spacing: .07em;
-  text-transform: uppercase; color: var(--dim); }
+.wx .wx-band { font-size: 12.5px; font-weight: 700; color: var(--dim); }
 /* a tinted label (when the number is missing, or the dew comfort word) must
    out-rank the base grey above, so it's written at label specificity */
 .wx .wx-band.st-good { color: var(--good); }
@@ -587,7 +587,7 @@ body {
   margin-top: 8px; padding-top: 9px; border-top: 1px solid var(--edge-soft); }
 .wf-day { display: flex; flex-direction: column; align-items: center; gap: 4px;
   text-align: center; min-width: 0; }
-.wf-lbl { font-size: 9px; letter-spacing: .1em; text-transform: uppercase;
+.wf-lbl { font-size: 12px; letter-spacing: .1em; text-transform: uppercase;
   color: var(--faint); }
 .wf-today .wf-lbl { color: var(--accent); font-weight: 700; }
 .wx-glyph { width: 22px; height: 22px; display: block; color: var(--dim); }
@@ -600,19 +600,19 @@ body {
 .wg-flake { fill: currentColor; }
 .wg-fog { stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; opacity: .7; }
 .wf-temps { display: flex; align-items: baseline; justify-content: center; gap: 5px;
-  font-size: 13px; line-height: 1; }
+  font-size: 14px; line-height: 1; }
 .wf-hi { color: var(--ink); font-weight: 650; }
 .wf-lo { color: var(--faint); font-weight: 500; }
 
 /* the "stale reading" mark: a quiet pill pinned to the sky's top-left, so a
    long (ellipsized) conditions line can never swallow it */
 .sky .wx-stale { position: absolute; z-index: 6; top: 10px; left: 12px;
-  font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
   color: rgba(255,255,255,.85); background: rgba(10,15,30,.4);
   border: 1px solid rgba(255,255,255,.28); border-radius: 5px; padding: 1px 5px; }
 /* fail-soft stand-in when the weather OR climate feed is unavailable — never a
    blank column (shared by both native cards) */
-.wx-offline { padding: 14px 16px; color: var(--faint); font-size: 13px; font-style: italic; }
+.wx-offline { padding: 14px 16px; color: var(--faint); font-size: 14px; font-style: italic; }
 /* neutral placeholder shown ONLY before the first fetch resolves, so the card
    never flashes the "unavailable" note on boot (T7). A quiet empty card that
    reserves roughly the card's height, no alarming copy. */
@@ -649,9 +649,9 @@ body {
 .rmain { flex: 1; min-width: 0; display: flex; flex-direction: column;
   justify-content: center; gap: 2px; }
 .room .rv { font-size: 21px; font-weight: 350; line-height: 1; letter-spacing: -.01em; }
-.room .rk { font-size: 9.5px; letter-spacing: .09em; text-transform: uppercase;
+.room .rk { font-size: 12px; letter-spacing: .09em; text-transform: uppercase;
   color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.room .rh { font-size: 11.5px; color: var(--dim); display: flex; align-items: center; gap: 4px; }
+.room .rh { font-size: 13px; color: var(--dim); display: flex; align-items: center; gap: 4px; }
 .room .drop { width: 9px; height: 11px; flex: none; fill: currentColor; opacity: .75; }
 /* Out-of-range temp/humidity cells tint to their band. These need to out-rank
    `.room .rh`'s own color, so they're written at cell specificity (not the bare
@@ -660,7 +660,7 @@ body {
 .room .rv.st-crit, .room .rh.st-crit { color: var(--crit); }
 /* a stale sensor announces itself on the tile — on the temp line, never
    inside the ellipsizing .rk where a long room name would clip it away */
-.rstale { margin-left: 6px; font-size: 8px; font-weight: 700; letter-spacing: .08em;
+.rstale { margin-left: 6px; font-size: 12px; font-weight: 700; letter-spacing: .08em;
   color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent);
   border-radius: 4px; padding: 0 3px; vertical-align: 4px; }
 /* whole-house indoor aggregate (RH + dew) — a labeled footer under the rooms,
@@ -668,9 +668,9 @@ body {
    ok range, 30–55%) */
 .rfoot { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--edge-soft); }
 .rfoot-line { display: flex; align-items: baseline; gap: 12px; }
-.rfoot .rk { flex: 1; font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+.rfoot .rk { flex: 1; font-size: 13px; letter-spacing: .1em; text-transform: uppercase;
   color: var(--faint); }
-.rfoot-v { font-size: 12.5px; color: var(--dim); }
+.rfoot-v { font-size: 14px; color: var(--dim); }
 .rfoot-v .num { color: var(--ink); font-weight: 650; }
 .htrack { position: relative; height: 6px; border-radius: 999px;
   background: var(--edge-soft); margin-top: 9px; }
@@ -934,7 +934,7 @@ body {
    the wall panel (operator feedback 2026-08-17) */
 .ln-ph-idle .ln-door, .ln-ph-offline .ln-door { opacity: .78; }
 /* text sized for across-the-kitchen reading (operator: "hard to see") */
-.ln-label { margin-top: 7px; font-size: 10.5px; letter-spacing: .13em;
+.ln-label { margin-top: 7px; font-size: 13px; letter-spacing: .13em;
   text-transform: uppercase; color: var(--dim); font-weight: 600; }
 .ln-big { margin-top: 2px; font-size: 27px; font-weight: 650; color: var(--ink);
   line-height: 1.15; }
@@ -965,13 +965,13 @@ body {
 .fleet-dot.st-unknown { background: var(--faint); }
 .fleet-hosts { font-size: 13.5px; font-weight: 600; color: var(--ink); }
 /* small open-alerts badge next to the hosts line */
-.fleet-alerts { font-size: 10px; font-weight: 700; letter-spacing: .03em;
+.fleet-alerts { font-size: 13px; font-weight: 700; letter-spacing: .03em;
   color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
   border-radius: 4px; padding: 1px 5px; flex: none; }
 /* the worst-problem line: prominent (this is what a fleet admin reads first),
    coloured by the fleet's own severity tier; crit reads red, not a flat warn.
    Never-fabricate: an unknown tier is muted, not green. */
-.fleet-problem { font-size: 13px; font-weight: 600; line-height: 1.3;
+.fleet-problem { font-size: 14px; font-weight: 600; line-height: 1.3;
   color: var(--warn); }
 .fleet-problem.st-warn { color: var(--warn); }
 .fleet-problem.st-crit { color: var(--crit); }
@@ -980,20 +980,19 @@ body {
 .fleet-vitals { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
 .fleet-vit { display: flex; align-items: baseline; justify-content: space-between;
   gap: 6px; }
-.fleet-vit-k { font-size: 10.5px; font-weight: 700; letter-spacing: .04em;
-  text-transform: uppercase; color: var(--faint); }
-.fleet-vit-v { font-size: 12.5px; font-weight: 600; color: var(--ink);
+.fleet-vit-k { font-size: 13px; font-weight: 600; color: var(--faint); }
+.fleet-vit-v { font-size: 14px; font-weight: 600; color: var(--ink);
   white-space: nowrap; }
 /* the internet line: up (with link capacity) or a red DOWN */
 .fleet-net { display: flex; align-items: baseline; justify-content: space-between;
   gap: 8px; }
-.fleet-net-k { font-size: 12.5px; font-weight: 600; color: var(--dim); }
+.fleet-net-k { font-size: 14px; font-weight: 600; color: var(--dim); }
 .fleet-net.st-good .fleet-net-k { color: var(--good); }
 .fleet-net.st-crit .fleet-net-k { color: var(--crit); font-weight: 700; }
-.fleet-net-v { font-size: 12px; color: var(--dim); white-space: nowrap; }
+.fleet-net-v { font-size: 14px; color: var(--dim); white-space: nowrap; }
 /* the stale-card badge (fetchFleet/renderFleet): a quiet pill next to the
    hosts line, same visual family as .wx-stale/.rstale elsewhere on the wall */
-.fleet-stale { margin-left: auto; font-size: 9px; font-weight: 700;
+.fleet-stale { margin-left: auto; font-size: 12px; font-weight: 700;
   letter-spacing: .08em; text-transform: uppercase; color: var(--warn);
   border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent);
   border-radius: 4px; padding: 1px 4px; flex: none; }
@@ -1020,7 +1019,7 @@ body {
 .pr-ring.tone-idle .pr-ring-arc { stroke: var(--faint); }
 .pr-ring-pct { position: absolute; inset: 0; display: grid; place-items: center;
   font-size: 23px; font-weight: 700; color: var(--ink); letter-spacing: -.02em; }
-.pr-ring-pct small { font-size: 12px; font-weight: 600; color: var(--dim); margin-left: 1px; }
+.pr-ring-pct small { font-size: 14px; font-weight: 600; color: var(--dim); margin-left: 1px; }
 .pr-ring-none { color: var(--faint); font-weight: 500; }
 .pr-hero-txt { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .pr-state { font-size: 19px; font-weight: 650; color: var(--ink);
@@ -1030,38 +1029,38 @@ body {
 .printer.tone-good .pr-state { color: var(--good); }
 .printer.tone-idle .pr-state { color: var(--dim); }
 .pr-state .fleet-stale { margin-left: 0; }
-.pr-line { font-size: 13px; color: var(--dim); white-space: nowrap;
+.pr-line { font-size: 14px; color: var(--dim); white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; }
 /* what the printer is busy with right now (changing filament, leveling...) */
-.pr-stage { align-self: flex-start; font-size: 12px; font-weight: 650;
+.pr-stage { align-self: flex-start; font-size: 14px; font-weight: 650;
   color: var(--accent); background: var(--accent-soft);
   border-radius: 999px; padding: 3px 10px; }
-.pr-error { font-size: 13px; font-weight: 650; color: var(--crit); }
+.pr-error { font-size: 14px; font-weight: 650; color: var(--crit); }
 /* slicer file names are long and often one unbroken word: two lines, wrap
    anywhere, never widen the column (the #120 phone lesson) */
-.pr-job { font-size: 13px; line-height: 1.35; color: var(--ink); min-width: 0;
+.pr-job { font-size: 14px; line-height: 1.35; color: var(--ink); min-width: 0;
   overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2;
   -webkit-box-orient: vertical; overflow: hidden; }
 .pr-job span { color: var(--faint); }
 .pr-temps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .pr-temp { background: var(--surface-2); border-radius: 10px; padding: 7px 9px;
   display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.pr-temp-k { font-size: 10px; font-weight: 700; letter-spacing: .05em;
+.pr-temp-k { font-size: 13px; font-weight: 700; letter-spacing: .05em;
   text-transform: uppercase; color: var(--faint); }
 .pr-temp-v { font-size: 17px; font-weight: 650; color: var(--ink); white-space: nowrap; }
-.pr-temp-v small { font-size: 11px; font-weight: 600; color: var(--dim); margin-left: 1px; }
-.pr-temp-sub { font-size: 10.5px; color: var(--warn); white-space: nowrap;
+.pr-temp-v small { font-size: 13px; font-weight: 600; color: var(--dim); margin-left: 1px; }
+.pr-temp-sub { font-size: 13px; color: var(--warn); white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; }
 /* AMS: one row per unit, spools seen from above in their filament colors */
 .pr-ams { display: flex; flex-direction: column; gap: 8px;
   border-top: 1px solid var(--edge-soft); padding-top: 10px; }
-.pr-ams-row { display: grid; grid-template-columns: 50px minmax(0, 1fr) auto;
+.pr-ams-row { display: grid; grid-template-columns: minmax(50px, auto) minmax(0, 1fr) auto;
   align-items: center; gap: 8px; }
-.pr-ams-k { font-size: 10.5px; font-weight: 700; letter-spacing: .05em;
+.pr-ams-k { font-size: 13px; font-weight: 700; letter-spacing: .05em;
   text-transform: uppercase; color: var(--faint); white-space: nowrap; }
-.pr-ams-rh { font-size: 11px; color: var(--dim); white-space: nowrap; }
-.pr-spools { display: flex; gap: 6px; min-width: 0; }
-.pr-spool { width: 40px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+.pr-ams-rh { font-size: 13px; color: var(--dim); white-space: nowrap; }
+.pr-spools { display: flex; gap: 4px; min-width: 0; }
+.pr-spool { flex: 0 1 46px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px;
   padding-top: 3px; }
 .pr-spool svg { display: block; width: 34px; height: 34px; border-radius: 50%; }
 /* a firm edge so a black spool on a dark theme (and white on light) stays a spool */
@@ -1071,8 +1070,10 @@ body {
   stroke-width: 1; }
 .pr-spool-left { fill: none; stroke: var(--dim); stroke-width: 2; stroke-linecap: round; }
 .pr-spool-empty { fill: none; stroke: var(--faint); stroke-width: 1.5; stroke-dasharray: 3 3; }
-.pr-spool-k { font-size: 10px; font-weight: 650; color: var(--dim); white-space: nowrap; }
-.pr-spool-k b { font-weight: 600; color: var(--faint); }
+/* a long material (PETG-CF) wraps inside its own column, never into the next */
+.pr-spool-k { font-size: 13px; font-weight: 650; color: var(--dim); max-width: 100%;
+  text-align: center; line-height: 1.25; overflow-wrap: anywhere; }
+.pr-spool-k b { display: block; font-weight: 600; color: var(--faint); }
 .pr-spool.is-empty .pr-spool-k { color: var(--faint); font-weight: 500; }
 /* a loaded spool whose color didn't come through: neutral fill, never a guess */
 .pr-spool.no-color .pr-spool-body { fill: var(--surface-2); }
@@ -1080,7 +1081,7 @@ body {
 .pr-spool.is-active svg { outline: 2px solid var(--accent); outline-offset: 2px;
   box-shadow: 0 0 14px 3px var(--accent-soft); }
 .pr-spool.is-active .pr-spool-k { color: var(--accent); }
-.pr-foot { font-size: 12.5px; color: var(--dim); }
+.pr-foot { font-size: 14px; color: var(--dim); }
 
 
 /* ========================== calendar ========================= */
@@ -1103,8 +1104,8 @@ body {
 .cal-day.is-today { padding: 10px 14px 10px; }
 .cal-dayhead {
   display: flex; align-items: baseline; gap: 9px;
-  font-family: var(--mono);
-  font-size: 10.5px; font-weight: 600;
+  font-family: var(--sans); font-variant-numeric: tabular-nums;
+  font-size: 13px; font-weight: 600;
   letter-spacing: 0.18em; text-transform: uppercase;
   color: var(--dim);
   padding-bottom: 7px;
@@ -1119,7 +1120,7 @@ body {
   flex: none; align-self: center;
   min-width: 26px; height: 26px; padding: 0 6px;
   display: inline-flex; align-items: center; justify-content: center;
-  font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: 0;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 700; letter-spacing: 0;
   color: var(--ink); background: var(--edge); border-radius: 8px;
 }
 .cal-day.is-today .cal-dayhead {
@@ -1146,7 +1147,7 @@ body {
 }
 .cal-time {
   flex: none; width: 64px; text-align: right;
-  font-family: var(--mono); font-size: 12px; color: var(--dim);
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; color: var(--dim);
 }
 /* All-day (and mid-run multi-day) events are a filled bar in the calendar
    color — the same bar the month grid draws — so a stay or a fair reads as
@@ -1171,7 +1172,7 @@ body {
 .cal-ev-allday + .cal-ev:not(.cal-ev-allday) { border-top: 0; }
 .cal-spantag {
   flex: none; margin-left: auto;
-  font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; letter-spacing: 0.08em;
   text-transform: uppercase; color: var(--dim);
 }
 /* min-width: 0 lets a flex child shrink below its longest word, and
@@ -1201,7 +1202,7 @@ body {
 .person-head .chip-streak, .person-head .shields { flex: none; }
 .person-name { font-size: 20px; font-weight: 600; }
 .chip-streak {
-  font-family: var(--mono); font-size: 11px; font-weight: 600;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
   color: var(--warn);
   background: color-mix(in srgb, var(--warn) 15%, transparent);
   border: 1px solid color-mix(in srgb, var(--warn) 25%, transparent);
@@ -1233,10 +1234,10 @@ body {
 .shield-off path { fill: none; stroke: color-mix(in srgb, var(--warn) 55%, transparent); }
 .chore-money {
   margin-left: auto; padding-left: 10px;
-  font-size: 13px; font-weight: 600; color: var(--good);
+  font-size: 14px; font-weight: 600; color: var(--good);
   white-space: nowrap;
 }
-.allch-goal { margin-left: 8px; font-size: 13px; font-style: italic; color: var(--dim); }
+.allch-goal { margin-left: 8px; font-size: 14px; font-style: italic; color: var(--dim); }
 .chore-money.chore-goal { font-weight: 500; color: var(--dim); font-style: italic; }
 .chore-row.done .chore-money { opacity: 0.75; }
 .wallet-line {
@@ -1538,12 +1539,10 @@ body.integ-off-year_review .yr-pill, body.integ-off-year_review .yr-row { displa
 /* ---- chores overlay edit mode (today only; the Edit/Done toggle) ---- */
 /* The toggle sits at the right of the day-nav; active = you're editing. */
 .ch-edit-toggle {
-  font-family: var(--mono); font-size: 13px; letter-spacing: 0.08em;
-  text-transform: uppercase; padding: 0 18px;
+  letter-spacing: 0.08em; text-transform: uppercase; padding: 0 18px;
 }
 .ch-new {
-  font-family: var(--mono); font-size: 13px; letter-spacing: 0.08em;
-  text-transform: uppercase; padding: 0 16px; margin-right: 8px; color: var(--accent);
+  letter-spacing: 0.08em; text-transform: uppercase; padding: 0 16px; margin-right: 8px; color: var(--accent);
 }
 .ch-edit-toggle.active {
   background: var(--accent-soft);
@@ -1578,9 +1577,9 @@ body.integ-off-year_review .yr-pill, body.integ-off-year_review .yr-row { displa
   color: var(--accent);
   font-size: 22px; font-weight: 600;
 }
-.cal-nav-date { font-family: var(--mono); font-size: 12.5px; color: var(--faint); margin-left: 10px; }
+.cal-nav-date { font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; color: var(--faint); margin-left: 10px; }
 .chore-rot {
-  font-family: var(--mono); font-size: 10px;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px;
   letter-spacing: 0.04em; color: var(--faint);
 }
 /* Away card (wall, read-only): replaces the chore list entirely while the
@@ -1593,10 +1592,10 @@ body.integ-off-year_review .yr-pill, body.integ-off-year_review .yr-row { displa
   color: var(--dim);
 }
 /* Backup's card: a small static tag on the chore row that's covering for
-   someone away (chores.js covering_for). Echoes .chore-rot's quiet mono
+   someone away (chores.js covering_for). Echoes .chore-rot's quiet
    treatment so it reads as metadata, not a second title. */
 .chore-covering {
-  font-family: var(--mono); font-size: 10px;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px;
   letter-spacing: 0.02em; color: var(--faint);
 }
 
@@ -1619,7 +1618,7 @@ body.integ-off-year_review .yr-pill, body.integ-off-year_review .yr-row { displa
    open count, then its rows, then an optional "+N more" tap-through. */
 .todo-grp-head {
   display: flex; align-items: baseline; gap: 8px;
-  font-family: var(--mono); font-size: 10px; font-weight: 600;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
   letter-spacing: 0.16em; text-transform: uppercase;
   color: var(--faint);
   padding: 12px 2px 2px;
@@ -1631,7 +1630,7 @@ body.integ-off-year_review .yr-pill, body.integ-off-year_review .yr-row { displa
 .todo-more {
   display: block; width: 100%; text-align: left;
   background: none; border: 0; cursor: pointer;
-  font-family: var(--mono); font-size: 12px; color: var(--dim);
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; color: var(--dim);
   padding: 4px 2px; min-height: 44px;
 }
 .todo-more:hover { color: var(--ink); }
@@ -1639,7 +1638,7 @@ body.integ-off-year_review .yr-pill, body.integ-off-year_review .yr-row { displa
 /* .foot/.chip are retained for the iCloud reminders card (reminderCardHtml),
    which still renders a count-chip footer. */
 .todo .foot { display: flex; gap: 6px; padding-top: 10px; }
-.chip { font-size: 11px; font-weight: 600; letter-spacing: .04em; padding: 3px 9px; border-radius: 999px;
+.chip { font-size: 13px; font-weight: 600; letter-spacing: .04em; padding: 3px 9px; border-radius: 999px;
   background: var(--surface-2); color: var(--dim); }
 .chip.now { background: var(--accent-soft); color: var(--accent); }
 .todo-row, .todo-row-full {
@@ -1694,7 +1693,7 @@ body.integ-off-year_review .yr-pill, body.integ-off-year_review .yr-row { displa
    delete affordance), so they clear the ~44px minimum via min-height + centered
    content — the small type/pill look is unchanged, only the hit area grows. */
 .todo-act {
-  font-family: var(--mono); font-size: 11px;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px;
   color: var(--dim);
   background: none;
   border: 1px solid var(--edge); border-radius: 999px;
@@ -1706,7 +1705,7 @@ body.integ-off-year_review .yr-pill, body.integ-off-year_review .yr-row { displa
 .todo-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; align-items: start; margin-top: 16px; }
 .todo-section { width: 100%; }
 .todo-sec-head {
-  font-family: var(--mono); font-size: 10px; font-weight: 600;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
   letter-spacing: 0.16em; text-transform: uppercase;
   color: var(--faint);
   margin: 20px 0 4px;
@@ -1725,10 +1724,10 @@ body.integ-off-year_review .yr-pill, body.integ-off-year_review .yr-row { displa
    it; tapping an item opens its controls (rename, move, delete) under it. */
 .todo-section .todo-sec-head {
   display: flex; align-items: center; gap: 8px;
-  margin: 0 0 6px; font-size: 11px; color: var(--dim);
+  margin: 0 0 6px; font-size: 13px; color: var(--dim);
 }
 .todo-sec-count {
-  font-family: var(--mono); font-size: 11px; letter-spacing: 0; color: var(--ink);
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; letter-spacing: 0; color: var(--ink);
   background: var(--surface-2); border-radius: 999px; padding: 1px 8px;
 }
 .todo-section { transition: border-color 120ms ease, box-shadow 120ms ease; }
@@ -1763,11 +1762,11 @@ body.todo-dragging, body.todo-dragging * { cursor: grabbing !important; user-sel
 .todo-panel { flex: 1 1 100%; display: flex; flex-direction: column; gap: 10px; padding: 6px 4px 12px 56px; }
 .todo-panel-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .todo-panel-row .todo-rename { flex: 1 1 220px; }
-.todo-panel-label { font-size: 13px; color: var(--dim); margin-right: 2px; }
-.todo-act { font-size: 12px; }
+.todo-panel-label { font-size: 14px; color: var(--dim); margin-right: 2px; }
+.todo-act { font-size: 14px; }
 .todo-act-save { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 .todo-act-here { color: var(--ink); background: var(--accent-soft); border-color: transparent; cursor: default; }
-.todo-howto { margin: 10px 0 0; font-size: 13px; color: var(--dim); }
+.todo-howto { margin: 10px 0 0; font-size: 14px; color: var(--dim); }
 .grip-svg { fill: currentColor; display: block; }
 .todo-howto-grip { display: inline-block; vertical-align: -3px; color: var(--ink); margin: 0 2px; }
 .todo-empty { padding: 14px 0; }
@@ -1775,7 +1774,7 @@ body.todo-dragging, body.todo-dragging * { cursor: grabbing !important; user-sel
 .todo-recent { margin-top: 24px; }
 .todo-recent summary {
   cursor: pointer;
-  font-family: var(--mono); font-size: 10px; font-weight: 600;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
   letter-spacing: 0.16em; text-transform: uppercase;
   color: var(--faint);
 }
@@ -1787,7 +1786,7 @@ body.todo-dragging, body.todo-dragging * { cursor: grabbing !important; user-sel
 /* Quiet source pill next to the "To-Do" header (and atop the full view) so it's
    clear the list is iCloud-backed. */
 .shead-chip {
-  font-family: var(--mono); font-size: 10px; font-weight: 600;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
   letter-spacing: 0.1em; text-transform: uppercase;
   color: var(--faint); background: var(--surface-2);
   padding: 2px 8px; border-radius: 999px;
@@ -1799,10 +1798,10 @@ body.todo-dragging, body.todo-dragging * { cursor: grabbing !important; user-sel
 /* The exact due date on overdue/upcoming rows, and a single "!" for a
    high-priority reminder — both quiet, both inline after the title. */
 .rem-due {
-  font-family: var(--mono); font-size: 11px; letter-spacing: 0.02em;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; letter-spacing: 0.02em;
   color: var(--faint); margin-left: 8px;
 }
-.rem-pri { font-family: var(--mono); font-weight: 700; font-size: 13px; color: var(--warn); margin-left: 8px; }
+.rem-pri { font-family: var(--sans); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 14px; color: var(--warn); margin-left: 8px; }
 /* The list picker in the reminders add row (only when more than one list is
    enabled). 16px font keeps iOS from zoom-on-focus; 44px min height stays a
    comfortable tap target. Matches .todo-add input's box. */
@@ -1838,10 +1837,10 @@ body.todo-dragging, body.todo-dragging * { cursor: grabbing !important; user-sel
 
 .empty-hub {
   text-align: center; color: var(--dim);
-  font-family: var(--mono); font-size: 14px; line-height: 2;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; line-height: 2;
   padding: 40px 16px;
 }
-.empty-hub .empty-sub { color: var(--faint); font-size: 12px; }
+.empty-hub .empty-sub { color: var(--faint); font-size: 14px; }
 
 /* All-off empty state (body.hub-empty, stamped by updateTabVisibility when no
    tab has an enabled backing feature): the wall/phone would otherwise render
@@ -1853,13 +1852,13 @@ body.todo-dragging, body.todo-dragging * { cursor: grabbing !important; user-sel
 body.hub-empty .hub-empty-state {
   display: flex; flex-direction: column; align-items: center; gap: 16px;
   padding: 80px 20px; text-align: center;
-  color: var(--dim); font-family: var(--mono); font-size: 15px;
+  color: var(--dim); font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 15px;
 }
 body.hub-empty .hub-grid,
 body.hub-empty .tabbar { display: none; }
 .hub-empty-state .btn {
   min-height: 44px; padding: 0 20px;
-  font-family: var(--mono); font-size: 13px; font-weight: 600;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600;
   letter-spacing: 0.04em; color: var(--ink); background: var(--surface-2);
   border: 1px solid var(--edge); border-radius: 10px; cursor: pointer;
 }
@@ -1886,14 +1885,14 @@ body.hub-empty .tabbar { display: none; }
 .camgrid { display: none; grid-template-columns: 1fr 1fr; gap: 12px; }
 .camgrid .tile-camera { grid-column: auto; }
 .tile-label {
-  font-family: var(--mono); font-size: 10px; font-weight: 600;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
   letter-spacing: 0.16em; text-transform: uppercase;
   color: var(--faint);
   margin-bottom: 8px;
 }
 /* Section headers are the shared .shead system now (see top of file); the
    camera tile's own label keeps its small-caps .tile-label style above. */
-.tile-offline { font-family: var(--mono); font-size: 13px; color: var(--faint); }
+.tile-offline { font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; color: var(--faint); }
 .cam-frame {
   display: block; width: 100%; aspect-ratio: 16 / 9;
   border: 0; border-radius: 8px; background: #05070B;
@@ -1902,7 +1901,7 @@ body.hub-empty .tabbar { display: none; }
 .tile-live {
   /* bottom-right: go2rtc's player paints its own mode label top-right */
   position: absolute; bottom: 22px; right: 22px;
-  font-family: var(--mono); font-size: 9px; font-weight: 600;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 600;
   letter-spacing: 0.1em;
   color: var(--good);
   background: rgba(10, 13, 20, 0.7);
@@ -1932,13 +1931,13 @@ body.hub-empty .tabbar { display: none; }
 .cam-demo-photo[data-still="mailbox"] { background-image: url("demo-cams/mailbox.webp"); }
 .cam-demo-photo[data-still="side-gate"] { background-image: url("demo-cams/side-gate.webp"); }
 .cam-demo-mark {
-  font-family: var(--mono); font-size: 9px; font-weight: 600;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 600;
   letter-spacing: 0.16em; text-transform: uppercase;
   color: rgba(255, 255, 255, 0.86);
   background: rgba(10, 13, 20, 0.34);
   border-radius: 999px; padding: 2px 8px;
 }
-.cam-demo-full .cam-demo-mark { font-size: 12px; }
+.cam-demo-full .cam-demo-mark { font-size: 14px; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .cam-demo-cool {
     background: linear-gradient(160deg, #9dc0e0 0%, #6d93b8 50%, #46698f 100%);
@@ -1998,7 +1997,7 @@ body.overlay-open { overflow: hidden; }
 .camera-page-empty {
   display: flex; align-items: center; justify-content: center;
   grid-template-columns: none; grid-template-rows: none;
-  color: var(--faint); font-family: var(--mono); font-size: 14px;
+  color: var(--faint); font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px;
 }
 /* Progressive full-screen camera: the warm medium stream shows instantly as the
    in-flow base; its HD twin loads in front (absolute, transparent) and fades in
@@ -2020,12 +2019,13 @@ body.overlay-open { overflow: hidden; }
 #chores-full { display: flex; flex-direction: column; gap: 12px; }
 .overlay-home {
   position: absolute; top: 16px; left: 16px; z-index: 10;
-  font-family: var(--mono); font-size: 11px; font-weight: 600;
-  letter-spacing: 0.12em; text-transform: uppercase;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
+  /* the settings bar starts 88px in, just clear of this pill */
+  letter-spacing: 0.02em; text-transform: uppercase;
   color: var(--ink);
   background: var(--surface);
   border: 1px solid var(--edge);
-  border-radius: 999px; padding: 8px 14px;
+  border-radius: 999px; padding: 8px 12px;
   cursor: pointer;
   /* A "fit" panel (weather/climate) scales its iframe with a CSS transform;
      iOS Safari routes taps over that scaled iframe INTO the frame, so the home
@@ -2038,7 +2038,7 @@ body.overlay-open { overflow: hidden; }
 /* big overlay versions of calendar / chores reuse the hub DOM */
 .overlay-panel .cal-day.is-today .cal-title { font-size: 19px; }
 .overlay-title {
-  font-family: var(--mono); font-size: 12px; font-weight: 600;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600;
   letter-spacing: 0.18em; text-transform: uppercase;
   color: var(--dim); margin: 8px 0 18px 0;
 }
@@ -2052,7 +2052,7 @@ body.overlay-open { overflow: hidden; }
   gap: 8px; margin-bottom: 10px;
 }
 .padmin-head-label {
-  font-family: var(--mono); font-size: 12px; font-weight: 600;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600;
   letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--dim);
 }
@@ -2070,7 +2070,7 @@ body.overlay-open { overflow: hidden; }
    a control (no tap target). Accent pill from tokens so it reads in every
    theme. */
 .padmin-badge {
-  font-family: var(--mono); font-size: 10px; font-weight: 600;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
   letter-spacing: 0.06em; white-space: nowrap;
   color: var(--accent); background: var(--accent-soft);
   border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
@@ -2083,7 +2083,7 @@ body.overlay-open { overflow: hidden; }
   border-color: color-mix(in srgb, var(--warn) 32%, transparent);
 }
 .padmin-btn {
-  font-family: var(--mono); font-size: 12px; font-weight: 600;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--dim); background: var(--surface-2);
   border: 1px solid var(--edge); border-radius: 8px;
@@ -2109,12 +2109,12 @@ body.overlay-open { overflow: hidden; }
   background: var(--surface-2); border: 1px solid var(--edge); border-radius: 10px;
 }
 .padmin-away-now-label {
-  font-family: var(--mono); font-size: 11px; font-weight: 600;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
   letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--dim); margin-bottom: 6px;
 }
 .padmin-away-item { font-size: 15px; color: var(--ink); padding: 2px 0; }
-.padmin-away-backup-name { color: var(--dim); font-size: 13px; }
+.padmin-away-backup-name { color: var(--dim); font-size: 14px; }
 
 /* Trips (out of town). The ✈ Trip button rides in the Chores header next to
    All chores (it wears .expand for the look); the banner sits over the person
@@ -2133,11 +2133,10 @@ body.overlay-open { overflow: hidden; }
    rather than squeeze it into a narrow wrapped column (phone width) */
 .trip-banner-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 240px; min-width: 0; }
 .trip-banner-line { font-size: 16px; font-weight: 700; color: var(--ink); }
-.trip-banner-who { font-size: 13px; color: var(--dim); }
+.trip-banner-who { font-size: 14px; color: var(--dim); }
 .trip-banner-acts { display: flex; gap: 8px; flex-wrap: wrap; }
 .ch-trip {
-  font-family: var(--mono); font-size: 13px; letter-spacing: 0.08em;
-  text-transform: uppercase; padding: 0 16px; margin-right: 8px;
+  letter-spacing: 0.08em; text-transform: uppercase; padding: 0 16px; margin-right: 8px;
 }
 /* the trip sheet, in the shared editor shell */
 .trip-title { font-size: 20px; font-weight: 700; color: var(--ink); }
@@ -2165,11 +2164,13 @@ body.overlay-open { overflow: hidden; }
   border: 1px solid var(--edge);
   border-radius: 10px; cursor: pointer;
 }
+/* 20px is for the arrows; a button with a word on it reads like the rest */
+.todo-add .cal-nav-btn, .ch-trip, .ch-new, .ch-edit-toggle { font-size: 14px; font-weight: 600; }
 .cal-nav-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.cal-nav-today { font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; padding: 0 14px; }
+.cal-nav-today { font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; padding: 0 14px; }
 .cal-nav-title { font-size: 22px; font-weight: 600; margin-left: 10px; }
 .cal-back {
-  font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; letter-spacing: 0.08em;
   text-transform: uppercase; color: var(--dim);
   background: none; border: 0; cursor: pointer;
   padding: 4px 2px 14px;
@@ -2197,7 +2198,7 @@ body.overlay-open { overflow: hidden; }
   border-bottom: 1px solid var(--edge);
 }
 .mg-head {
-  font-family: var(--mono); font-size: 11px; font-weight: 600;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
   letter-spacing: 0.16em; text-transform: uppercase;
   color: var(--faint); text-align: center; padding: 10px 0 8px;
 }
@@ -2222,7 +2223,7 @@ body.overlay-open { overflow: hidden; }
 .mg-num {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 24px; height: 24px; padding: 0 5px; border-radius: 12px;
-  font-family: var(--mono); font-size: 13px; color: var(--dim);
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; color: var(--dim);
 }
 .mg-today .mg-num { color: var(--accent-ink); background: var(--accent); font-weight: 700; }
 /* events float in the lane rows, over the day cells */
@@ -2231,7 +2232,7 @@ body.overlay-open { overflow: hidden; }
   display: flex; align-items: center;
   padding: 0 9px; border-radius: 6px;
   background: var(--evc); color: var(--evi);
-  font-size: 12.5px; font-weight: 500; line-height: var(--mg-lane);
+  font-size: 14px; font-weight: 500; line-height: var(--mg-lane);
   cursor: pointer; overflow: hidden;
 }
 .mg-bar-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2246,16 +2247,16 @@ body.overlay-open { overflow: hidden; }
 .mg-ev {
   display: flex; align-items: center; gap: 6px;
   padding: 0 5px; border-radius: 6px;
-  font-size: 12.5px; color: var(--ink); line-height: var(--mg-lane);
+  font-size: 14px; color: var(--ink); line-height: var(--mg-lane);
   cursor: pointer;
 }
-.mg-ev-time { flex: none; font-family: var(--mono); font-size: 11px; color: var(--dim); }
+.mg-ev-time { flex: none; font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; color: var(--dim); }
 .mg-ev.ended .mg-ev-title { color: var(--faint); text-decoration: line-through; }
 .mg-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
 .mg-ev-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mg-more {
   align-self: start; padding: 0 5px; cursor: pointer;
-  font-family: var(--mono); font-size: 10.5px; line-height: 18px; color: var(--dim);
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; line-height: 18px; color: var(--dim);
 }
 .mg-bar:focus-visible, .mg-ev:focus-visible, .mg-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* A day past the calendar sync window (issue #37): the month view can page
@@ -2269,7 +2270,7 @@ body.overlay-open { overflow: hidden; }
 }
 .mg-unsynced-mark {
   display: block; margin-top: 4px;
-  font-family: var(--mono); font-size: 9.5px; font-weight: 600;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 600;
   letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--faint);
 }
@@ -2392,10 +2393,10 @@ body.overlay-open { overflow: hidden; }
 }
 .ev-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ev-title { font-size: 26px; font-weight: 600; line-height: 1.25; padding-right: 48px; overflow-wrap: anywhere; }
-.ev-when { font-family: var(--mono); font-size: 14px; color: var(--dim); margin-top: 8px; }
+.ev-when { font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; color: var(--dim); margin-top: 8px; }
 .ev-chip {
   display: inline-block; margin-top: 12px;
-  font-family: var(--mono); font-size: 10.5px; font-weight: 600;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
   letter-spacing: 0.1em; text-transform: uppercase;
   border: 1px solid; border-radius: 999px; padding: 3px 10px;
 }
@@ -2501,8 +2502,8 @@ body.kiosk-cursor-hidden, body.kiosk-cursor-hidden * { cursor: none !important; 
 }
 .tab-btn {
   flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
-  font-family: var(--mono); font-size: 10px; font-weight: 600;
-  letter-spacing: 0.14em; text-transform: uppercase;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
+  white-space: nowrap;
   color: var(--faint);
   background: none; border: 0; border-radius: 10px;
   padding: 6px 4px; cursor: pointer;
@@ -2528,7 +2529,7 @@ body.kiosk-cursor-hidden, body.kiosk-cursor-hidden * { cursor: none !important; 
 .theme-ctl .seg { display: inline-flex; background: var(--surface-2); border: 1px solid var(--edge);
        border-radius: 999px; padding: 3px; gap: 2px; }
 .theme-ctl .seg button { appearance: none; border: 0; background: none; cursor: pointer;
-  font: inherit; font-size: 12px; font-weight: 600; letter-spacing: .04em;
+  font: inherit; font-size: 14px; font-weight: 600; letter-spacing: .04em;
   color: var(--dim); padding: 8px 16px; border-radius: 999px; line-height: 1;
   min-height: 40px; }
 /* The Theme seg carries five modes (Light / Soft / Blue / Grey / Black), too
@@ -2581,7 +2582,7 @@ body.kiosk-cursor-hidden, body.kiosk-cursor-hidden * { cursor: none !important; 
 .theme-pop .theme-pop-row { display: flex; flex-direction: column; gap: 8px; }
 .theme-pop .theme-pop-row + .theme-pop-row { margin-top: 14px; }
 .theme-pop .theme-pop-k {
-  font-family: var(--mono); font-size: 10px; font-weight: 600;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
   letter-spacing: 0.16em; text-transform: uppercase; color: var(--faint);
 }
 /* stack the three groups vertically inside the popover (the admin page keeps
@@ -2596,7 +2597,7 @@ body.kiosk-cursor-hidden, body.kiosk-cursor-hidden * { cursor: none !important; 
    button doesn't want (it needs to close the popover first, then open the
    overlay) and has no data-overlay to give it anyway. */
 .theme-pop-settings-link {
-  appearance: none; cursor: pointer; font: inherit; font-size: 11px; font-weight: 600;
+  appearance: none; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600;
   letter-spacing: .04em; color: var(--dim); background: var(--surface); border: 1px solid var(--edge);
   padding: 8px 12px; border-radius: 9px; min-height: 44px;
   display: flex; width: 100%; align-items: center; justify-content: center; gap: 6px;
@@ -2611,7 +2612,7 @@ body.kiosk-cursor-hidden, body.kiosk-cursor-hidden * { cursor: none !important; 
    /api/version by hub.js paintVersion(). */
 .settings-version {
   margin-top: 14px; padding: 4px 2px;
-  font-family: var(--mono); font-size: 11px; letter-spacing: 0.04em;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; letter-spacing: 0.04em;
   color: var(--faint);
 }
 
@@ -2629,13 +2630,13 @@ body.kiosk-cursor-hidden, body.kiosk-cursor-hidden * { cursor: none !important; 
 }
 .integ-row + .integ-row { border-top: 1px solid var(--edge-soft); }
 .integ-group-title {
-  font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; letter-spacing: 0.12em;
   text-transform: uppercase; color: var(--faint);
   margin: 14px 2px 6px; }
 .integ-group-title:first-child { margin-top: 2px; }
 .integ-name { font-size: 14px; color: var(--ink); }
 .integ-warn {
-  margin-left: 8px; font-family: var(--mono); font-size: 10px;
+  margin-left: 8px; font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px;
   letter-spacing: 0.08em; text-transform: uppercase; color: var(--warn);
 }
 .integ-switch {
@@ -2655,7 +2656,7 @@ body.kiosk-cursor-hidden, body.kiosk-cursor-hidden * { cursor: none !important; 
 .integ-row:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px;
 }
-.integ-empty { font-size: 13px; color: var(--faint); padding: 6px 2px; }
+.integ-empty { font-size: 14px; color: var(--faint); padding: 6px 2px; }
 /* A switch row with its ⓘ tip (hub.js renderIntegrations): the name and the
    tip sit outside the switch button, which fills the rest of the row, so a
    tap on the name or the empty middle still flips it. */
@@ -2680,7 +2681,7 @@ body.kiosk-cursor-hidden, body.kiosk-cursor-hidden * { cursor: none !important; 
   width: 18px; height: 18px; margin: -4px 0; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
   border-radius: 50%; border: 1px solid var(--edge); background: var(--surface-2);
-  color: var(--dim); font: italic 700 11px/1 Georgia, "Times New Roman", serif;
+  color: var(--dim); font: italic 700 13px/1 Georgia, "Times New Roman", serif;
   letter-spacing: 0; text-transform: none; cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -2707,7 +2708,7 @@ body.kiosk-cursor-hidden, body.kiosk-cursor-hidden * { cursor: none !important; 
    (.theme-pop .theme-ctl above). */
 .settings-row { display: flex; flex-direction: column; gap: 8px; }
 .settings-k {
-  font-family: var(--mono); font-size: 10px; font-weight: 600;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
   letter-spacing: 0.16em; text-transform: uppercase; color: var(--faint);
 }
 /* To-Do source picker (local vs iCloud), between the integrations switch list
@@ -2718,7 +2719,7 @@ body.kiosk-cursor-hidden, body.kiosk-cursor-hidden * { cursor: none !important; 
    time pickers side by side, wrapping on a phone. 44px pickers for a
    fingertip; locked (not hidden) while Off, so On brings back the same times. */
 .dim-times { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
-.dim-times label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--dim); }
+.dim-times label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--dim); }
 .dim-times .txt-input { width: auto; min-width: 120px; min-height: 44px; }
 .dim-times .txt-input:disabled { opacity: .5; cursor: not-allowed; }
 .dim-ctl > .settings-row { flex: 1 1 100%; }
@@ -2735,13 +2736,13 @@ body.kiosk-cursor-hidden, body.kiosk-cursor-hidden * { cursor: none !important; 
 }
 .caldav-account { font-size: 15px; color: var(--ink); }
 .caldav-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-.caldav-test-result { font-size: 13px; color: var(--dim); }
+.caldav-test-result { font-size: 14px; color: var(--dim); }
 .caldav-test-result.ok { color: var(--good); }
 .caldav-test-result.err { color: var(--crit); }
 /* Outbox backlog note: wall edits still queued for the next push. Quiet (--dim,
    not an alarm colour) — a transient, self-clearing state, not an error. */
-.caldav-pending, .caldav-parked { font-size: 13px; color: var(--dim); }
-.caldav-gone { font-size: 13px; color: var(--warn); }
+.caldav-pending, .caldav-parked { font-size: 14px; color: var(--dim); }
+.caldav-gone { font-size: 14px; color: var(--warn); }
 /* The Calendars picker: same heading/caption pair as the Display rows above
    (.settings-k / .hint), then a plain list of .integ-row toggles - gap:0 so
    only the shared .integ-row + .integ-row border-top separates them, same as
@@ -2753,7 +2754,7 @@ body.kiosk-cursor-hidden, body.kiosk-cursor-hidden * { cursor: none !important; 
   margin-right: 8px; vertical-align: middle;
 }
 .caldav-cal-kind {
-  margin-left: 8px; font-family: var(--mono); font-size: 10px;
+  margin-left: 8px; font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px;
   letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint);
 }
 
@@ -2851,6 +2852,25 @@ body.integ-off-todos .todo-slot { display: none; }
   .todo-row, .todo-row-full { min-height: 42px; }
 }
 
+/* Nothing running: on the wall the laundry and the printer each shrink to a
+   line or two, so the column gives its room to what is happening. A phone's
+   Laundry tab has nothing else on it and keeps the full doors. */
+@media (min-width: 1001px) {
+  .ln-rest { padding: 6px 12px; }
+  .ln-rest .ln-grid { grid-template-columns: 1fr; gap: 0; }
+  .ln-rest .ln-m { display: grid; grid-template-columns: 28px auto minmax(0, 1fr); column-gap: 10px; align-items: center;
+    text-align: left; padding: 3px 0; }
+  .ln-rest .ln-door { width: 28px; height: 28px; }
+  .ln-rest .ln-label { margin: 0; letter-spacing: .04em; }
+  .ln-rest .ln-big { display: none; }
+  .ln-rest .ln-sub { margin: 0; text-align: right; white-space: nowrap; }
+  .ln-rest .ln-sub:empty::before { content: "idle"; }
+  .pr-rest { padding: 10px 14px; flex-direction: row; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .pr-rest .pr-ring, .pr-rest .pr-temps, .pr-rest .pr-ams { display: none; }
+  .pr-rest .pr-state { font-size: 15px; }
+  .pr-rest .pr-job { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
 /* ============================ mobile ========================== */
 /* Under 1000px the fixed 1920 canvas would mean endless sideways scrolling,
    so the SAME page reflows to one column: chores first, then calendar
@@ -2904,6 +2924,10 @@ body.integ-off-todos .todo-slot { display: none; }
   :root:not([data-layout="desktop"]) body.overlay-open .wrap { overflow: hidden; }
   :root:not([data-layout="desktop"]) .topbar { padding: 14px 2px 12px; }
   :root:not([data-layout="desktop"]) .clock .clock-date { display: none; }
+  :root:not([data-layout="desktop"]) .clock { font-size: 18px; }
+  :root:not([data-layout="desktop"]) .topbar { gap: 8px; }
+  :root:not([data-layout="desktop"]) .wordmark { font-size: 13px; letter-spacing: .04em; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  :root:not([data-layout="desktop"]) .conn { font-size: 12px; letter-spacing: .06em; }
   /* the refresh button is a wall/kiosk affordance (no keyboard there); phones
      reload natively, and keeping it would overflow the narrow topbar and clip
      the gear off-screen. Hide it on the phone reflow. */
@@ -2996,13 +3020,13 @@ body.integ-off-todos .todo-slot { display: none; }
   :root:not([data-layout="desktop"]) .mgrid { --mg-lane: 14px; }
   :root:not([data-layout="desktop"]) .mg-week { grid-template-rows: 24px repeat(4, var(--mg-lane)) minmax(12px, auto); }
   :root:not([data-layout="desktop"]) .mg-day { min-height: 88px; padding: 2px 3px; }
-  :root:not([data-layout="desktop"]) .mg-num { min-width: 20px; height: 20px; font-size: 11px; }
+  :root:not([data-layout="desktop"]) .mg-num { min-width: 20px; height: 20px; font-size: 13px; }
   :root:not([data-layout="desktop"]) .mg-bar { padding: 0 4px; margin: 0 1px; border-radius: 4px; }
   :root:not([data-layout="desktop"]) .mg-dot { width: 7px; height: 7px; }
   :root:not([data-layout="desktop"]) .mg-bar-title, :root:not([data-layout="desktop"]) .mg-ev-time,
   :root:not([data-layout="desktop"]) .mg-ev-title { display: none; }
   :root:not([data-layout="desktop"]) .mg-ev { padding: 0 2px; margin: 0 1px; }
-  :root:not([data-layout="desktop"]) .mg-more { font-size: 8px; line-height: 12px; padding: 0 2px; }
+  :root:not([data-layout="desktop"]) .mg-more { font-size: 12px; line-height: 12px; padding: 0 2px; }
   :root:not([data-layout="desktop"]) .mg-unsynced-mark { display: none; }   /* hatch alone at this size; tap the day for the note */
   :root:not([data-layout="desktop"]) .ev-card { padding: 20px 18px 22px 24px; }
   :root:not([data-layout="desktop"]) .ev-title { font-size: 21px; }
@@ -3013,13 +3037,13 @@ body.integ-off-todos .todo-slot { display: none; }
 }
 
 /* SIX tabs (laundry joined 2026-08-17) need to fit with no horizontal
-   scroll: at 390px (iPhone 12–16 logical width) CALENDAR's mono label
-   overruns a sixth of the bar at the base type size, so the smaller type
+   scroll: at 390px (iPhone 12–16 logical width) Calendar's label
+   overruns a sixth of the bar at the base 13px, so the smaller type
    applies up to 440px. Sibling media query (not nested — older engines),
    same not-desktop guard so a forced-desktop TV never picks up the smaller
    phone type. */
 @media (max-width: 440px) {
-  :root:not([data-layout="desktop"]) .tab-btn { font-size: 9px; letter-spacing: 0.08em; padding: 6px 2px; }
+  :root:not([data-layout="desktop"]) .tab-btn { font-size: 11px; padding: 6px 1px; }
 }
 /* <<< phone shell (max-width:1000px unless forced desktop) <<< */
 
@@ -3049,14 +3073,14 @@ body.integ-off-todos .todo-slot { display: none; }
 .rw-steps { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .rw-step { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .rw-projection { margin-top: 6px; }
-.rw-proj-head { margin-top: 10px; font-size: 13px; color: var(--dim); }
+.rw-proj-head { margin-top: 10px; font-size: 14px; color: var(--dim); }
 .rw-proj { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 14px; }
 .rw-proj th, .rw-proj td { padding: 4px 8px; text-align: right; border-bottom: 1px solid var(--edge); }
 .rw-proj th[scope="row"] { text-align: left; font-weight: 500; }
 .rw-total th, .rw-total td { font-weight: 700; color: var(--ink); }
 .rw-unsaved {
   margin-left: 8px; padding: 1px 8px; border-radius: 999px;
-  font-size: 12px; font-weight: 600; color: var(--warn);
+  font-size: 14px; font-weight: 600; color: var(--warn);
   background: color-mix(in srgb, var(--warn) 15%, transparent);
 }
 .rw-people { margin-top: 8px; }
@@ -3068,7 +3092,7 @@ body.integ-off-todos .todo-slot { display: none; }
 .rw-earns { flex-basis: 100%; gap: 10px; }
 .rw-earns-k { font-size: 14px; color: var(--dim); }
 .rw-tag { font-size: 14px; font-weight: 600; color: var(--dim); }
-.rw-hist { flex-basis: 100%; font-size: 13px; color: var(--dim); }
+.rw-hist { flex-basis: 100%; font-size: 14px; color: var(--dim); }
 .rw-hist ul { margin: 4px 0 0 18px; padding: 0; }
 
 /* ==================== reduced motion ========================= */
@@ -3101,7 +3125,7 @@ body.integ-off-todos .todo-slot { display: none; }
    opened from the all-chores overlay's edit mode. */
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field > label, .field > .tip-head > label {
-  font-family: var(--mono); font-size: 12px;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px;
   letter-spacing: 0.06em; color: var(--dim);
 }
 .txt-input {
@@ -3125,7 +3149,7 @@ body.integ-off-todos .todo-slot { display: none; }
    the 2-button controls that also use .segmented never reach the wrap width. */
 .segmented { display: inline-flex; flex-wrap: wrap; gap: 3px; background: var(--surface-2); border-radius: 10px; padding: 3px; }
 .seg-btn {
-  font-family: var(--mono); font-size: 12px; font-weight: 600;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600;
   letter-spacing: 0.06em; text-transform: uppercase;
   color: var(--dim); background: none; border: 0;
   padding: 8px 14px; border-radius: 8px; cursor: pointer;
@@ -3164,14 +3188,14 @@ body.integ-off-todos .todo-slot { display: none; }
 .time-list { display: flex; gap: 6px; flex-wrap: wrap; }
 .time-chip {
   display: inline-flex; align-items: center; gap: 6px; min-height: 44px;
-  font-family: var(--mono); font-size: 13px; color: var(--ink);
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; color: var(--ink);
   background: var(--accent-soft);
   border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
   border-radius: 8px; padding: 8px 12px; cursor: pointer;
 }
 .time-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .day-chip {
-  font-family: var(--mono); font-size: 12px;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px;
   color: var(--dim); background: var(--surface-2);
   border: 1px solid var(--edge); border-radius: 8px;
   padding: 8px 10px; cursor: pointer;
@@ -3181,7 +3205,7 @@ body.integ-off-todos .todo-slot { display: none; }
 .rot-list { display: flex; flex-direction: column; gap: 6px; }
 .rot-item {
   display: flex; align-items: center; gap: 8px; width: 100%;
-  font-family: var(--mono); font-size: 13px; color: var(--ink);
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; color: var(--ink);
   background: var(--accent-soft);
   border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
   border-radius: 8px; padding: 8px 10px;
@@ -3196,8 +3220,8 @@ body.integ-off-todos .todo-slot { display: none; }
   border-radius: 10px; cursor: pointer;
 }
 .btn-primary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.form-error { color: var(--crit); font-size: 13px; }
-.hint { color: var(--faint); font-size: 12px; }
+.form-error { color: var(--crit); font-size: 14px; }
+.hint { color: var(--faint); font-size: 14px; }
 .hidden { display: none; }
 
 /* ---- chore form, plain-words edition (2026-10-19 UX pass) ----
@@ -3245,7 +3269,7 @@ body.integ-off-todos .todo-slot { display: none; }
   background: var(--surface-2); border: 1px solid var(--edge);
   border-left: 4px solid var(--pc, var(--accent)); font-family: inherit; font-size: 15px;
 }
-.rot-num { font-family: var(--mono); font-size: 12px; color: var(--faint); width: 14px; }
+.rot-num { font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; color: var(--faint); width: 14px; }
 .rot-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rot-btn {
   width: 44px; height: 44px; flex: 0 0 auto; font-size: 17px; color: var(--dim);
@@ -3261,7 +3285,7 @@ body.integ-off-todos .todo-slot { display: none; }
   background: var(--surface-2); border: 1px solid var(--edge); border-radius: 12px; padding: 12px 14px;
 }
 .preview-head {
-  font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; letter-spacing: .08em; text-transform: uppercase;
   color: var(--dim); margin-bottom: 10px;
 }
 .preview-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
@@ -3269,7 +3293,7 @@ body.integ-off-todos .todo-slot { display: none; }
   display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
   background: var(--surface); border-radius: 8px; border-top: 3px solid var(--pc, var(--faint));
 }
-.preview-when { font-family: var(--mono); font-size: 11px; color: var(--dim); }
+.preview-when { font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; color: var(--dim); }
 .preview-who { display: flex; align-items: center; gap: 6px; font-size: 15px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .preview-first { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .first-label { font-size: 14px; color: var(--dim); margin-right: 2px; }
@@ -3284,7 +3308,7 @@ body.integ-off-todos .todo-slot { display: none; }
 }
 .remind > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .remind[open] > summary { margin-bottom: 8px; }
-.remind-count { color: var(--faint); font-family: var(--mono); font-size: 12px; }
+.remind-count { color: var(--faint); font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; }
 .remind .time-list { margin-top: 8px; }
 .remind .hint { margin-top: 8px; }
 .chore-summary {
@@ -3296,7 +3320,7 @@ body.integ-off-todos .todo-slot { display: none; }
 .allch-row { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--edge); }
 .allch-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .allch-title { font-size: 15px; color: var(--ink); }
-.allch-when { font-size: 13px; color: var(--dim); }
+.allch-when { font-size: 14px; color: var(--dim); }
 .padmin-add { color: var(--accent); }
 
 /* Transient failure toast (e.g. a chore check-off that couldn't be saved).
@@ -4794,7 +4818,7 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 .look-swatch[data-look^="halloween-"] .look-mark { --mark: url("seasons/bat.svg"); }
 
 /* While a look paints, it owns the accent: the swatches step back and say why. */
-.look-accent-note { display: none; font-size: 12px; color: var(--faint); }
+.look-accent-note { display: none; font-size: 14px; color: var(--faint); }
 :root[data-look]:not([data-look="none"]) .theme-ctl .swatches { opacity: .35; pointer-events: none; }
 :root[data-look]:not([data-look="none"]) .look-accent-note { display: block; }
 
@@ -4817,14 +4841,14 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 .look-season-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .look-season-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
 .look-season-meta { display: flex; align-items: baseline; gap: 10px; margin-left: auto; min-width: 0; text-align: right; }
-.look-season-picked { font-size: 12.5px; color: var(--dim); min-width: 0;
+.look-season-picked { font-size: 14px; color: var(--dim); min-width: 0;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
 .look-season-picked:empty { display: none; }
-.look-season-count { flex: none; font-size: 12px; color: var(--faint); }
+.look-season-count { flex: none; font-size: 14px; color: var(--faint); }
 .look-season[open] > .look-tiles { padding: 4px 0 18px; }
 .look-season-name { font-size: 15px; font-weight: 650; color: var(--ink); }
-.look-season-when { font-size: 12.5px; color: var(--faint); }
-.look-season-now { font-size: 11.5px; font-weight: 600; color: var(--accent);
+.look-season-when { font-size: 14px; color: var(--faint); }
+.look-season-now { font-size: 13px; font-weight: 600; color: var(--accent);
   background: var(--accent-soft); padding: 2px 8px; border-radius: 999px; }
 /* Phones: the heading stacks its two halves, so a long look name never
    crowds the season's name, and the tiles go two across at a shorter height
@@ -4839,8 +4863,8 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
   :root:not([data-layout="desktop"]) .look-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   :root:not([data-layout="desktop"]) .look-swatch { height: 96px; }
   :root:not([data-layout="desktop"]) .look-label { padding: 8px 10px 10px; }
-  :root:not([data-layout="desktop"]) .look-name { font-size: 13px; }
-  :root:not([data-layout="desktop"]) .look-blurb { font-size: 11.5px; }
+  :root:not([data-layout="desktop"]) .look-name { font-size: 14px; }
+  :root:not([data-layout="desktop"]) .look-blurb { font-size: 13px; }
 }
 .look-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; max-width: 900px; }
 .look-tile {
@@ -4868,10 +4892,10 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 .look-card-line.short { flex: .5; background: var(--accent); opacity: 1; }
 .look-label { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 2px; }
 .look-name { font-size: 14px; font-weight: 650; color: var(--ink); }
-.look-blurb { font-size: 12px; color: var(--dim); }
+.look-blurb { font-size: 14px; color: var(--dim); }
 /* who made the photo or artwork (full attribution in static/seasons/CREDITS.md) */
-.look-credit { font-size: 11px; color: var(--faint); margin-top: 2px; }
-.settings-sub { font-size: 12.5px; color: var(--faint); margin-top: -4px; }
+.look-credit { font-size: 13px; color: var(--faint); margin-top: 2px; }
+.settings-sub { font-size: 14px; color: var(--faint); margin-top: -4px; }
 
 /* How it works: native disclosure rows (tap a title to open it). Static, no
    transition, so there is nothing for reduced motion to guard. Each title is
@@ -4887,7 +4911,7 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 .settings-nav {
   position: sticky; top: 0; z-index: 5;
   /* it starts beside the Home pill, so its sideways scroll never slides under it */
-  margin: 0 -24px 0 80px; padding: 8px 24px 10px 0;
+  margin: 0 -24px 0 88px; padding: 8px 24px 10px 0;
   background: var(--ground); border-bottom: 1px solid var(--edge);
   /* paint the 8px strip above it too, so scrolled cards never peek over it */
   box-shadow: 0 -8px 0 var(--ground), -120px 0 0 var(--ground), -120px -8px 0 var(--ground);
@@ -4918,7 +4942,7 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 .settings-nav button {
   flex: none; min-height: 44px; padding: 0 16px; border-radius: 999px;
   border: 1px solid var(--edge); background: var(--surface); color: var(--dim);
-  font-family: var(--mono); font-size: 12px; font-weight: 600;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600;
   letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer;
   scroll-snap-align: start;
 }
@@ -4942,7 +4966,7 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 .help-body p { margin: 0 0 8px; font-size: 15px; line-height: 1.5; color: var(--dim); }
 .help-body p:last-child { margin-bottom: 0; }
 /* "Nothing is in season today. Fall starts Sep 1." (Season on, out of season) */
-.season-idle-note { font-size: 12px; color: var(--faint); max-width: 240px; }
+.season-idle-note { font-size: 14px; color: var(--faint); max-width: 240px; }
 /* a row's switch keeps its own width when a note beside it is wider */
 .theme-pop .theme-pop-row > .seg { align-self: flex-start; }
 /* nowrap matters: a WRAPPING column flex box sizes its height as if the tile

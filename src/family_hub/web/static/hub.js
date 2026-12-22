@@ -3940,7 +3940,7 @@ const LN_ERRORS = {
 
 /* What the two text lines under a porthole say, per phase. Returns
    {big, unit, sub}: `big` is the glanceable line (a minute count while
-   running — .num mono, like every numeral on the wall), `sub` the quiet
+   running, in .num like every numeral on the wall), `sub` the quiet
    detail. All inputs escaped by the caller's builder (lnMachineHtml). */
 function lnLines(m, now = Date.now()) {
   const mins = lnMinutesLeft(m.finishes_at, now);
@@ -4167,7 +4167,8 @@ function lnMachineHtml(m, now) {
 function laundryCardHtml(ln, now = Date.now()) {
   const machines = Array.isArray(ln.machines) ? ln.machines : [];
   if (!machines.length) return `<div class="wx-offline">no machines configured</div>`;
-  return `<article class="card ln"><div class="ln-grid">`
+  const rest = machines.every((m) => m.phase === 'idle');
+  return `<article class="card ln${rest ? ' ln-rest' : ''}"><div class="ln-grid">`
     + machines.map((m) => lnMachineHtml(m, now)).join('')
     + `</div></article>`;
 }
@@ -4748,7 +4749,7 @@ function printerCardHtml(fl, stale = false, now = Date.now()) {
   }
   const job = printerJobName(p.job);
   const jobHtml = job
-    ? `<div class="pr-job">${st.phase === 'done' ? '<span>Last print · </span>' : ''}${escapeHtml(job)}</div>`
+    ? `<div class="pr-job">${st.phase === 'done' || st.phase === 'idle' ? '<span>Last print · </span>' : ''}${escapeHtml(job)}</div>`
     : '';
   const stage = (typeof p.stage === 'string' && p.stage && st.phase !== 'idle')
     ? `<div class="pr-stage">${escapeHtml(p.stage)}</div>` : '';
@@ -4770,7 +4771,12 @@ function printerCardHtml(fl, stale = false, now = Date.now()) {
     (typeof p.speed === 'string' && p.speed && underway) ? `${escapeHtml(p.speed)} speed` : '',
   ].filter(Boolean).join(' · ');
   const staleTag = stale ? '<span class="fleet-stale">stale</span>' : '';
-  return `<article class="card printer tone-${st.tone}${stale ? ' is-stale' : ''}">`
+  // only a truly idle printer rests on one line: an error keeps the full card,
+  // and so does heat (someone preheating or loading filament at the printer,
+  // which still reports idle)
+  const hot = p.nozzleF > 120 || p.bedF > 110;
+  const rest = st.phase === 'idle' && !p.errorCode && !hot;
+  return `<article class="card printer tone-${st.tone}${stale ? ' is-stale' : ''}${rest ? ' pr-rest' : ''}">`
     + `<div class="pr-hero">${printerRingHtml(pct, st.tone)}`
     + `<div class="pr-hero-txt"><div class="pr-state">${escapeHtml(st.word)}${staleTag}</div>`
     + lines.map((l) => `<div class="pr-line num">${escapeHtml(l)}</div>`).join('')
