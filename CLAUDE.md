@@ -147,5 +147,6 @@ would cost more than it catches here.
 
 ## After cloning
 
-After cloning, run `scripts/install-hooks.sh`; it installs the pre-push
-privacy guard (inert without the operator's private scanner).
+After cloning, run `scripts/install-hooks.sh`; it installs the pre-commit
+changelog check. The privacy scan of a push is the operator's own global git
+hook, not part of this repo.

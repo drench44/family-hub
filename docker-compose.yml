@@ -36,7 +36,7 @@ services:
       # (optional; see .env). Empty = both off. This allowlist is the only way env vars
       # reach the container — a var missing here is invisible inside.
       - HA_TOKEN=${HA_TOKEN:-}
-      # The hub's own hourly backup (see README, Backup). BACKUP_DIR here is
+      # The hub's own hourly backup (see docs/backup-and-restore.md). BACKUP_DIR here is
       # only the label Settings shows; the folder itself is the mount below.
       - BACKUP_DIR=${BACKUP_DIR:-./backups}
       # .env, mounted read-only below, for the settings backup.
