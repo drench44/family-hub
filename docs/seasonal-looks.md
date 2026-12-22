@@ -16,9 +16,10 @@ before adding Halloween, Christmas, winter, spring, or anything else.
 
 **Shipped so far:** fall (Sep 1 to Nov 30, nine looks), Halloween (Oct 1
 to Oct 31, five looks), Thanksgiving (Nov 1 to Nov 30, seven looks),
-Christmas (Dec 1 to Dec 26, twenty looks: eight real photos and paintings, and twelve AI-made pictures, see section 5)
-and New Year's (Dec 27 to Jan 2, eight AI-made looks).
-**What's next:** nothing is scheduled; a winter or spring season would
+Christmas (Dec 1 to Dec 26, twenty looks: eight real photos and paintings, and twelve AI-made pictures, see section 5),
+New Year's (Dec 27 to Jan 2, eight AI-made looks) and winter (Jan 3 to the end
+of February, eight AI-made looks, Christmas's snow and frost with no lights).
+**What's next:** nothing is scheduled; a spring season would
 follow the checklist at the end of section 2. A holiday that sits inside
 a broad season (Halloween and Thanksgiving inside fall) is listed in
 `SEASONS` before it, since the first matching window wins.
@@ -27,10 +28,10 @@ locked by date"). Settings has Off / Calendar / Pick one: tapping any tile
 pins that look every day of the year (`fh.lookPin`), and Calendar goes
 back to following the windows.
 Windows are month/day and inclusive; a window ending [2, 28] leaves out
-Feb 29, so a winter look should end on [2, 29].
+Feb 29, so winter ends on [2, 29].
 Each gets its own photos, its own moving things (leaves for fall, bats and
 spiders for Halloween, leaves and a skein of geese for Thanksgiving, snow
-and glowing lights for Christmas, never cartoon props), a matching accent,
+and glowing lights for Christmas, snow alone for winter, never cartoon props), a matching accent,
 and decorations on the wall itself (section 2, the Christmas lessons).
 
 ---
@@ -503,7 +504,7 @@ This repo is public and MIT licensed, so every file must be redistributable.
   (CC-BY 3.0) is fine too. OpenGameArt has CC0 sprite sheets, but most are
   pixel art and read as cheap on a 1920px wall.
 
-**AI-made pictures from a permissively licensed model (Christmas and New Year's so far)**
+**AI-made pictures from a permissively licensed model (Christmas, New Year's and winter so far)**
 - Allowed since 2026-11-26, made on the owner's request, because the
   public-domain Christmas photos were not festive enough. The twelve looks
   that begin `christmas-santa-moon` were made with FLUX.2 klein 4B (Black
@@ -643,8 +644,9 @@ accent carries white text, so pick one dark enough (a pale one warns).
   near leaves, the near bats and the two spiders) as the last. It builds the
   Settings tiles from the same markup. `spiderWalk` and `spiderDrop` walk
   the two spiders through `snMotion`, which also decides when they stand
-  down (no look, night, reduced motion, a background tab). Christmas adds
-  the snow (`seasonSnowHtml`, both layers) and `placeSeasonLights`, which
+  down (no look, night, reduced motion, a background tab). Christmas and
+  winter add the snow (`seasonSnowHtml`, both layers). `placeSeasonLights`
+  (Christmas, New Year's and any winter look with a `light` entry)
   fills `.season-fx .sn-lights` with glows over the photo's own lights and
   keeps an indoor look's snow outside; it re-runs when the look, the layout
   or the window size changes.
@@ -658,8 +660,8 @@ accent carries white text, so pick one dark enough (a pale one warns).
   | `--sn-leaf-1`…`4` | the leaf colours (fall) | look |
   | `--sn-bat`, `--sn-spider`, `--sn-web`, their glows | the creature colours (Halloween) | season block |
   | `--sn-haze` | coloured light over the photo, under the wash | look or season block |
-  | `--sn-snow`, `--sn-snow-shade` | the snowflakes and their faint edge (Christmas) | season block |
-  | `--sn-frost`, `--sn-drift`, `--sn-drift-shade` | frost in the card corners, snow on the card tops (Christmas) | season block, per light/dark theme |
+  | `--sn-snow`, `--sn-snow-shade` | the snowflakes and their faint edge (Christmas and winter) | season block |
+  | `--sn-frost`, `--sn-drift`, `--sn-drift-shade` | frost in the card corners, snow on the card tops (Christmas and winter) | season block, per light/dark theme |
   | `--sn-card-web` | the cobwebs in card corners (Halloween) | season block, per light/dark theme |
   | `--sn-strand`, `--sn-strand-glow` | the strand of lights under the top bar and its bloom | season block |
   | `--sn-k` | one scale for every creature (the phone halves it) | theme-wide, per breakpoint |

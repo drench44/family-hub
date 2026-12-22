@@ -12098,13 +12098,15 @@ test('New Year\'s foil: seeded, near pieces in three shapes, and only its own ti
   assert.doesNotMatch(sandbox.seasonSceneHtml('christmas-tree'), /sn-foil/);
 });
 
-test('Settings tiles carry a still dusting of snow only on Christmas looks', () => {
+test('Settings tiles carry a still dusting of snow only on Christmas and winter looks', () => {
   const { sandbox } = newHub();
   const xmas = sandbox.seasonSceneHtml('christmas-glowing-cabin');
   assert.equal((xmas.match(/class="sn-flake"/g) || []).length, 24);
   assert.match(xmas, /<span class="sn-snow still">/);
   assert.doesNotMatch(sandbox.seasonSceneHtml('fall-aspen-grove'), /sn-snow/, 'no hidden flakes in other tiles');
   assert.doesNotMatch(sandbox.seasonSceneHtml(), /sn-snow/);
+  assert.match(sandbox.seasonSceneHtml('winter-birch-lane'), /sn-snow still/);
+  assert.doesNotMatch(sandbox.seasonSceneHtml('winterish'), /sn-snow/);
 });
 
 test('placeSeasonLights: a look change during the debounce makes an older placement stale', async () => {

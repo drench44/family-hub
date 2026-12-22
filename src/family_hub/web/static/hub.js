@@ -6077,7 +6077,7 @@ function seasonFlockHtml(depth = 'front') {
     + '</span>';
 }
 
-// Christmas snow. Real snow is not leaves: flakes fall slowly and nearly
+// Snow (Christmas and winter). Real snow is not leaves: flakes fall slowly and nearly
 // straight, drift a little, never spin, and the far ones are smaller and
 // slower. Each flake is two boxes, like a leaf: the outer span falls at a
 // constant speed, the inner <b> drifts side to side. Far: 64 small flakes in
@@ -6158,7 +6158,7 @@ function seasonFoilHtml(depth = 'front') {
   return out + '</span>';
 }
 
-// Christmas light that belongs to the photo: an empty box in the layer over
+// Light that belongs to the photo: an empty box in the layer over
 // the cards, filled by placeSeasonLights() for the look being painted.
 function seasonLightsHtml(depth = 'front') {
   return depth === 'front' ? '<span class="sn-lights"></span>' : '';
@@ -6171,7 +6171,7 @@ function seasonFxHtml(depth = 'front') {
     + seasonSnowHtml(depth) + (depth === 'back' ? seasonSnowHtml('pane') : '') + seasonFoilHtml(depth) + seasonLightsHtml(depth);
 }
 
-/* ---- Christmas: the photo's own lights glow ----
+/* ---- The photo's own lights glow (Christmas, New Year's, winter) ----
    A look's `light` (theme.js) says where its lit windows, fire and string
    lights are, as fractions of the photo. The photo layer paints the photo at
    cover size anchored at --sn-pos, so a point maps through that same crop:
@@ -6341,7 +6341,7 @@ function watchSeasonLights() {
 // A Settings preview: the look's photo (the .season background, the look's
 // --sn-scene) with its leaves (or webs and bats) resting on it.
 function seasonSceneHtml(lookId = '') {
-  const snow = String(lookId).startsWith('christmas-') ? seasonSnowHtml('tile')
+  const snow = /^(christmas|winter)-/.test(String(lookId)) ? seasonSnowHtml('tile')
     : String(lookId).startsWith('newyear-') ? seasonFoilHtml('tile') : '';
   return `<span class="season" aria-hidden="true">${seasonLeavesHtml()}${seasonHauntHtml('back')}${seasonFlockHtml('back')}${snow}</span>`;
 }

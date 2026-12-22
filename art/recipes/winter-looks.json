@@ -1,0 +1,52 @@
+{
+ "what": "winter-looks",
+ "generator": {
+  "model": "FLUX.2 klein 4B (gen.py klein)",
+  "width": 1536,
+  "height": 864,
+  "upscale": "SeedVR2 7B (gen.py upscale), seed 1"
+ },
+ "finish": "Seasonal look backgrounds. Finish: scripts/prep-season-photo.py (webp plus glass copy).",
+ "pictures": [
+  {
+   "output": "winter-moonlit-forest",
+   "seed": 5052,
+   "prompt": "A full moon over a silent snowy forest at midnight, moonlight sparkling on fresh powder, a winding untouched path between snow-heavy pines, deep blue sky with stars. Peaceful midwinter after the holidays, no Christmas decorations, crisp clean air, natural photographic light, deep blues and soft whites with a little warm light, quietly magical, cinematic photograph, rich real detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no letters, no logos."
+  },
+  {
+   "output": "winter-northern-lights",
+   "seed": 5021,
+   "prompt": "Green and violet northern lights glowing over a frozen lake at night, snowy mountains and dark pines on the far shore, the aurora reflected in clear blue ice. Peaceful midwinter after the holidays, no Christmas decorations, crisp clean air, natural photographic light, deep blues and soft whites with a little warm light, quietly magical, cinematic photograph, rich real detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no letters, no logos."
+  },
+  {
+   "output": "winter-blue-dusk",
+   "seed": 5012,
+   "prompt": "Tall snow-covered pine trees around an open snowy meadow at blue dusk, a thin band of pink light on the horizon, the first stars, untouched powder snow with soft blue shadows. Peaceful midwinter after the holidays, no Christmas decorations, crisp clean air, natural photographic light, deep blues and soft whites with a little warm light, quietly magical, cinematic photograph, rich real detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no letters, no logos."
+  },
+  {
+   "output": "winter-cozy-cabin",
+   "seed": 5061,
+   "prompt": "A small log cabin in deep snow on a winter evening, warm golden light in the windows, smoke rising from the stone chimney, snowy pines and a dark blue sky, no decorations. Peaceful midwinter after the holidays, no Christmas decorations, crisp clean air, natural photographic light, deep blues and soft whites with a little warm light, quietly magical, cinematic photograph, rich real detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no letters, no logos."
+  },
+  {
+   "output": "winter-frozen-falls",
+   "seed": 5101,
+   "prompt": "A tall frozen waterfall of blue ice in a snowy canyon, icicles glowing from soft daylight, snow-covered rocks and pines, fine sparkling frost in the air. Peaceful midwinter after the holidays, no Christmas decorations, crisp clean air, natural photographic light, deep blues and soft whites with a little warm light, quietly magical, cinematic photograph, rich real detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no letters, no logos."
+  },
+  {
+   "output": "winter-starry-ice",
+   "seed": 5072,
+   "prompt": "The Milky Way over a wide frozen lake, turquoise ice with white cracks in the foreground, a dark line of snowy pines and low mountains on the horizon. Peaceful midwinter after the holidays, no Christmas decorations, crisp clean air, natural photographic light, deep blues and soft whites with a little warm light, quietly magical, cinematic photograph, rich real detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no letters, no logos."
+  },
+  {
+   "output": "winter-birch-lane",
+   "seed": 5092,
+   "prompt": "A quiet lane through white birch trees after heavy snow, every branch lined with frost, pale golden winter sun low behind the trees, glittering snow in the air. Peaceful midwinter after the holidays, no Christmas decorations, crisp clean air, natural photographic light, deep blues and soft whites with a little warm light, quietly magical, cinematic photograph, rich real detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no letters, no logos."
+  },
+  {
+   "output": "winter-sunrise-peaks",
+   "seed": 5032,
+   "prompt": "Snowy mountain peaks catching the first golden pink light of sunrise, a valley of frosted trees below filled with low mist, long soft blue shadows on the snow. Peaceful midwinter after the holidays, no Christmas decorations, crisp clean air, natural photographic light, deep blues and soft whites with a little warm light, quietly magical, cinematic photograph, rich real detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no letters, no logos."
+  }
+ ]
+}
