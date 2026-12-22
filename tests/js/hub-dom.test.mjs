@@ -14431,3 +14431,376 @@ test('backups: a repaint while a job runs keeps both buttons off', () => {
   assert.deepEqual(off(sandbox.backupsPageHtml(st, '', at, false, 'bk_test')), [['run', 'Back up now', true], ['test', 'Testing…', true]]);
   assert.deepEqual(off(sandbox.backupsPageHtml(st, '', at, false, 'bk_run')), [['run', 'Backing up…', true], ['test', 'Test now', true]]);
 });
+
+// ---- payouts that go wrong ----
+
+const PAY = '/api/rewards/payout/1?expect=1850';
+
+test('payout: Try again after a failure only looks at the wallet again, and never pays by itself', async () => {
+  const s = await walletPage(WALLET(), { [`POST ${PAY}`]: refuse(500, 'The hub could not write.') });
+  await s.press('[data-rw-pay="1"]');
+  await settleReload();
+  const loads = s.sent('GET', '/api/rewards').length;
+  await s.tap('[data-st-retry]');
+  assert.equal(s.sent('POST', PAY).length, 1, 'still the one payout');
+  assert.equal(s.sent('GET', '/api/rewards').length, loads + 1);
+  assert.equal(s.fail(), null);
+});
+
+test('payout: a changed amount says what the wallet holds now, or that it is already paid', async () => {
+  for (const [cents, words] of [[1880, /holds \$18\.80 now, so nothing was paid/], [0, /already paid/]]) {
+    const s = await walletPage(WALLET(), {
+      [`POST ${PAY}`]: refuse(409, { balance_changed: true, balance_cents: cents }) });
+    await s.press('[data-rw-pay="1"]');
+    assert.match(s.fail().innerHTML, words, `${cents} cents`);
+  }
+});
+
+// ---- every write the hub may guard with the parent PIN ----
+
+const PIN_WRITES = [
+  { name: 'payout', method: 'POST', url: PAY,
+    open: (r) => walletPage(WALLET(), r), act: (s) => s.press('[data-rw-pay="1"]') },
+  { name: 'earns money', method: 'PUT', url: '/api/rewards/people/1/earns',
+    open: (r) => openPerson(WALLET(), r), act: (s) => s.press('[data-rw-earns="1"]') },
+  { name: 'backup password', method: 'POST', url: '/api/backups/password',
+    open: (r) => typedPassword(r), act: (s) => s.press('[data-bk-savepw]') },
+  { name: 'use this backup folder', method: 'POST', url: '/api/backups/adopt',
+    open: (r) => backupsPage(BACKUPS({ enabled: false, why_off: 'marker_missing' }), r),
+    act: (s) => s.press('[data-bk-adopt]') },
+  { name: 'iCloud sign out', method: 'DELETE', url: '/api/integrations/icloud_caldav/credentials',
+    open: (r) => calPage(calHub(), r), act: (s) => s.press('[data-caldav-disconnect]') },
+  // the hub asks when a sign-in would replace the account it already holds
+  { name: 'replacing the iCloud account', method: 'POST', url: '/api/integrations/icloud_caldav/credentials',
+    open: (r) => signIn('bot@example.com', 'app-specific-pw', r), act: (s) => s.press('[data-caldav-connect]') },
+  { name: 'deleting a person', method: 'DELETE', url: '/api/admin/people/1',
+    open: (r) => openPerson(WALLET(), r),
+    act: async (s) => { await s.tap('[data-pdel="1"]'); await s.sandbox.confirmDelete(); } },
+  { name: 'turning a card off', method: 'PATCH', url: '/api/integrations/weather',
+    open: (r) => mountSettings({ page: 'cards', hub: cardsHub(), routes: r }),
+    act: (s) => s.press('[data-integ-toggle="weather"]') },
+];
+
+for (const w of PIN_WRITES) {
+  test(`parent PIN: ${w.name} asks once, sends the PIN, and saves`, async () => {
+    const s = await w.open({ [`${w.method} ${w.url}`]: (call) => (call.headers['X-Parent-Pin']
+      ? {} : refuse(403, { pin: 'required' })) });
+    const asked = pinAsks(s);
+    await w.act(s);
+    await settleReload();
+    const sent = s.sent(w.method, w.url);
+    assert.equal(asked.length, 1);
+    assert.deepEqual(sent.map((c) => c.headers['X-Parent-Pin']), [undefined, '2468']);
+    assert.deepEqual(sent[1].body, sent[0].body, 'the same change the second time');
+    assert.equal(s.fail(), null);
+    assert.doesNotMatch(s.toast(), /needs a parent|Couldn’t|HTTP/);
+  });
+}
+
+// ---- people, changed from Settings ----
+
+const PERSON = (id, name, active = 1) => ({ id, name, color: '#4a8', active });
+
+async function peoplePage() {
+  const roster = { people: [PERSON(1, 'Ava'), PERSON(2, 'Milo')], chores: [], away_periods: [] };
+  const s = await mountSettings({ page: 'people', routes: {
+    'GET /api/rewards': WALLET(), 'GET /api/admin/state': () => ({ ...roster, people: [...roster.people] }) } });
+  await s.tap('[data-st-person="1"]');
+  return { s, roster };
+}
+
+test('people: the On the wall switch sends the change and the row follows', async () => {
+  const { s, roster } = await peoplePage();
+  s.routes['PATCH /api/admin/people/1'] = () => { roster.people[0] = PERSON(1, 'Ava', 0); return {}; };
+  assert.doesNotMatch(s.html(), /Not on the wall/);
+  await s.tap('[data-ptoggle="1"]');
+  assert.deepEqual(s.sent('PATCH', '/api/admin/people/1')[0].body, { active: 0 });
+  assert.match(s.html(), /Not on the wall/);
+  assert.equal(s.need('[data-ptoggle="1"]').getAttribute('aria-checked'), 'false');
+});
+
+test('people: Delete removes the row from the Settings page', async () => {
+  const { s, roster } = await peoplePage();
+  s.routes['DELETE /api/admin/people/1'] = () => { roster.people.shift(); return {}; };
+  await s.tap('[data-pdel="1"]');
+  assert.equal(s.sent('DELETE', '/api/admin/people/1').length, 0, 'only after the confirm');
+  await s.sandbox.confirmDelete();
+  await settleReload();
+  assert.equal(s.el('[data-st-person="1"]'), null);
+  s.need('[data-st-person="2"]');
+});
+
+test('people: a reload that fails keeps the list and says it may be out of date', async () => {
+  const { s } = await peoplePage();
+  assert.doesNotMatch(s.html(), /may be out of date/);
+  s.routes['GET /api/admin/state'] = refuse(500, 'busy');
+  await s.sandbox.ensurePeopleThenRerender();
+  assert.match(s.html(), /This list may be out of date/);
+  s.need('[data-st-person="2"]');
+  s.need('[data-st-people]');
+});
+
+// ---- wallet rules ----
+
+const RULES = '/api/rewards/settings';
+
+async function rulesPage(settings = {}) {
+  const state = WALLET();
+  Object.assign(state.settings, settings);
+  const s = await walletPage(() => ({ ...state, settings: { ...state.settings } }), {
+    [`PUT ${RULES}`]: (call) => { Object.assign(state.settings, call.body); return {}; } });
+  return { s, state };
+}
+const bodies = (s) => s.sent('PUT', RULES).map((c) => c.body);
+const settleSave = async (s) => { s.runTimers((t) => t.ms === 700); await settleReload(); };
+
+test('wallet rules: a pay step is sent in cents as typed, and only that list goes', async () => {
+  const { s } = await rulesPage({ levels_on: true, levels: [[10, 35], [25, 50]] });
+  await s.tap('[data-st-step="lv:new"]');
+  s.need('[name="st_days"]').value = '40';
+  s.need('[name="st_amt"]').value = '60';
+  await s.press('[data-st-step-save="lv:new"]');
+  assert.deepEqual(bodies(s), [{ levels: [[10, 35], [25, 50], [40, 60]] }]);
+});
+
+test('wallet rules: Remove drops only that step', async () => {
+  const { s } = await rulesPage({ levels_on: true, levels: [[10, 35], [25, 50], [40, 60]] });
+  await s.tap('[data-st-step="lv:1"]');
+  await s.press('[data-st-step-del="lv:1"]');
+  assert.deepEqual(bodies(s), [{ levels: [[10, 35], [40, 60]] }]);
+});
+
+test('wallet rules: the cutoff time and a typed amount each send only themselves', async () => {
+  const { s } = await rulesPage();
+  const time = s.need('[name="fix_cutoff"]');
+  time.value = '08:30';
+  s.sandbox.stChange(time);
+  await settleSave(s);
+  const cents = s.need('[name="cents_per_chore"]');
+  cents.value = '45';
+  await s.sandbox.stChange(cents);
+  assert.deepEqual(bodies(s), [{ fix_cutoff: '08:30' }, { cents_per_chore: 45 }]);
+});
+
+test('wallet rules: a second + while the first is still saving ends on the newest amount', async () => {
+  const { s, state } = await rulesPage();
+  let release;
+  const save = s.routes[`PUT ${RULES}`];
+  s.routes[`PUT ${RULES}`] = (call) => new Promise((r) => { release = () => r(save(call)); });
+  await s.press('[data-rw-step="5"]');
+  await settleSave(s);
+  await s.press('[data-rw-step="5"]');
+  await settleSave(s);
+  assert.equal(bodies(s).length, 1, 'one save at a time');
+  s.routes[`PUT ${RULES}`] = save;
+  release();
+  await settleReload();
+  s.runTimers((t) => t.ms === 300);
+  await settleReload();
+  assert.deepEqual(bodies(s), [{ cents_per_chore: 35 }, { cents_per_chore: 40 }]);
+  assert.equal(state.settings.cents_per_chore, 40);
+  assert.match(s.html(), /name="cents_per_chore" value="40"/);
+});
+
+test('wallet rules: Try again keeps a change made since the failure', async () => {
+  for (const [first, then, want] of [
+    ['[data-rw-toggle="shields_on"]', ['[data-rw-step="5"]'], { shields_on: false, cents_per_chore: 35 }],
+    // the same rule twice: the newer amount wins over the refused one
+    ['[data-rw-step="5"]', ['[data-rw-step="5"]', '[data-rw-step="5"]'], { cents_per_chore: 40 }],
+  ]) {
+    const { s } = await rulesPage();
+    const save = s.routes[`PUT ${RULES}`];
+    s.routes[`PUT ${RULES}`] = refuse(500, 'Busy.');
+    await s.press(first);
+    await settleSave(s);
+    s.routes[`PUT ${RULES}`] = save;
+    for (const sel of then) await s.press(sel);
+    await s.tap('[data-st-retry]');
+    await settleReload();
+    assert.deepEqual(bodies(s).at(-1), want);
+  }
+});
+
+test('wallet: the switch turns it off with one card change and starts nothing', async () => {
+  const s = await mountSettings({ page: 'wallet', hub: HUB({ integrations: [INTEG('rewards')] }), routes: {
+    'GET /api/rewards': WALLET(), 'PATCH /api/integrations/rewards': {} } });
+  await s.press('[data-st-wallet]');
+  assert.deepEqual(s.sent('PATCH', '/api/integrations/rewards').map((c) => c.body), [{ enabled: false }]);
+  assert.equal(s.sent('POST', '/api/rewards/enable').length, 0);
+});
+
+// ---- answers that leave the outcome unsure ----
+
+test('save: a hub that took too long is never reported as saved or unchanged', async () => {
+  const s = await mountSettings({ page: 'dim', routes: { 'PUT /api/dim-hours': () => {
+    const e = new Error('This operation was aborted'); e.name = 'AbortError'; throw e; } } });
+  await s.press('[data-st-dim]');
+  assert.match(s.fail().innerHTML, /may or may not have saved/);
+  assert.doesNotMatch(s.fail().innerHTML, /nothing changed|aborted/);
+});
+
+test('save: saved but the screen could not refresh says exactly that', async () => {
+  const s = await mountSettings({ page: 'dim', routes: { 'PUT /api/dim-hours': {} } });
+  s.routes['GET /api/hub'] = refuse(500, 'down');
+  await s.press('[data-st-dim]');
+  assert.match(s.status(), /Saved, but this screen couldn’t refresh/);
+  assert.match(s.toast(), /Saved, but this screen couldn’t refresh/);
+  assert.equal(s.fail(), null);
+});
+
+// ---- a half-typed bonus ----
+
+async function typingBonus(open, settings = {}) {
+  const state = WALLET({ pin_set: true });
+  Object.assign(state.settings, settings);
+  const s = await walletPage(() => ({ ...state, people: state.people.map((p) => ({ ...p })) }));
+  s.run("parentPinCache = { pin: '2468', until: Date.now() + 90000 };");
+  s.sandbox.stPaint(true);
+  await s.tap(`[data-st-step="${open}"]`);
+  const type = (days, amt) => {
+    s.need('[name="st_days"]').value = days;
+    s.need('[name="st_amt"]').value = amt;
+  };
+  const shown = () => ['st_days', 'st_amt'].map((n) => s.need(`[name="${n}"]`).value);
+  return { s, state, type, shown };
+}
+
+test('bonus typing survives leaving the field, a poll and the unlock clock', async () => {
+  const { s, state, type, shown } = await typingBonus('ms:new');
+  type('33', '4.5');
+  s.fire('focusout', { target: s.need('[name="st_amt"]') });
+  s.runTimers((t) => t.ms === 0);
+  assert.deepEqual(shown(), ['33', '4.5'], 'after leaving the field');
+  state.people[0].balance_cents = 1900;     // something to redraw
+  await s.sandbox.poll();
+  await settleReload();
+  assert.match(s.html(), /\$19\.00/, 'the poll did redraw');
+  assert.deepEqual(shown(), ['33', '4.5'], 'after a poll');
+  s.run('parentPinCache.until -= 30000;');
+  s.sandbox.stTick();
+  assert.deepEqual(shown(), ['33', '4.5'], 'after the clock moved');
+});
+
+test('bonus typing: opening another bonus shows that bonus’s own numbers', async () => {
+  const { s, type, shown } = await typingBonus('ms:0', { milestones: [[25, 500], [100, 500]] });
+  type('30', '7');
+  await s.tap('[data-st-step="ms:1"]');
+  assert.deepEqual(shown(), ['100', '5']);
+});
+
+// ---- the gear, the cards list and the poll ----
+
+test('the gear opens Settings on Look, and Done closes it', async () => {
+  const s = await mountSettings({ open: false });
+  const gear = { closest: (sel) => (sel === '#wall-gear' ? gear : null) };
+  s.fire('click', { target: gear });
+  await settleReload();
+  assert.equal(s.run('openView'), 'settings');
+  assert.equal(s.need('[data-st-go="look"]').getAttribute('aria-current'), 'page');
+  await s.tap('.st-done');
+  assert.equal(s.run('openView'), null);
+});
+
+test('cards: a set-up list that did not load offers Try again, which loads it', async () => {
+  const s = await mountSettings({ page: 'cards', hub: cardsHub(), routes: {
+    'GET /api/integrations': refuse(500, 'busy') } });
+  assert.match(s.html(), /Couldn’t load what is left to set up/);
+  s.routes['GET /api/integrations'] = { not_set_up: [{ id: 'printer', name: 'Printer' }], calendars: [] };
+  await s.tap('[data-st-reload="setup"]');
+  assert.doesNotMatch(s.html(), /Couldn’t load what is left/);
+  assert.match(s.html(), /Not set up yet[\s\S]*Printer/);
+});
+
+test('a poll asks for the wallet again only on the pages that show it', async () => {
+  const s = await mountSettings({ routes: { 'GET /api/rewards': WALLET() } });
+  const ids = JSON.parse(s.run('JSON.stringify(Object.keys(ST_PAGES))'));
+  const asked = [];
+  for (const id of ids) {
+    s.sandbox.stGo(id);
+    await settleReload();
+    const before = s.sent('GET', '/api/rewards').length;
+    await s.sandbox.poll();
+    await settleReload();
+    if (s.sent('GET', '/api/rewards').length > before) asked.push(id);
+  }
+  assert.deepEqual(asked.sort(), ['people', 'pin', 'wallet']);
+});
+
+test('a poll leaves the wallet alone while a rule is waiting or saving', async () => {
+  const { s } = await rulesPage();
+  const loads = () => s.sent('GET', '/api/rewards').length;
+  let release;
+  s.routes[`PUT ${RULES}`] = () => new Promise((r) => { release = r; });
+  await s.press('[data-rw-step="5"]');
+  let before = loads();
+  await s.sandbox.poll();
+  await settleReload();
+  assert.equal(loads(), before, 'still settling');
+  await settleSave(s);
+  before = loads();
+  await s.sandbox.poll();
+  await settleReload();
+  assert.equal(loads(), before, 'still saving');
+  release({});
+  await settleReload();
+});
+
+// ---- this screen's keyboard, Edit chores, a locked-out PIN ----
+
+async function keyboardPage({ hubUp = true, store, refuseStore = false } = {}) {
+  const env = newHub({ mobile: false, store });
+  const addresses = [];
+  env.sandbox.URL = URL;
+  env.sandbox.history = { replaceState: (a, b, url) => addresses.push(url) };
+  env.sandbox.location.href = 'http://hub.example/?kiosk=1&x=2';
+  if (refuseStore) env.sandbox.localStorage.setItem = () => { throw new Error('full'); };
+  const s = await mountSettings({ env, page: 'screen', routes: hubUp ? { 'GET /api/version': { version: '1' } } : {} });
+  s.sandbox.console = { ...console, warn: () => {} };
+  return { ...s, addresses };
+}
+
+test('keyboard switch: on is remembered, the address is tidied and the page reloads', async () => {
+  const s = await keyboardPage();
+  assert.equal(s.need('[data-st-kb]').getAttribute('aria-checked'), 'false');
+  await s.press('[data-st-kb]');
+  assert.equal(s.sandbox.localStorage.getItem('oskKiosk'), '1');
+  assert.deepEqual(s.addresses, ['http://hub.example/?x=2']);
+  assert.equal(s.reloadCalls.length, 1);
+});
+
+test('keyboard switch: off forgets it; with the hub away nothing reloads and it says when it starts', async () => {
+  const s = await keyboardPage({ hubUp: false, store: { oskKiosk: '1' } });
+  assert.equal(s.need('[data-st-kb]').getAttribute('aria-checked'), 'true');
+  await s.press('[data-st-kb]');
+  assert.equal(s.sandbox.localStorage.getItem('oskKiosk'), null);
+  assert.equal(s.reloadCalls.length, 0);
+  assert.match(s.toast(), /starts the next time this page loads/);
+});
+
+test('keyboard switch: a browser that will not remember it says so and does not reload', async () => {
+  const s = await keyboardPage({ refuseStore: true });
+  await s.press('[data-st-kb]');
+  assert.match(s.fail().innerHTML, /won’t remember that/);
+  assert.equal(s.reloadCalls.length, 0);
+});
+
+test('Edit chores opens the editor, and with chores off says where to turn them on', async () => {
+  const off = await mountSettings({ page: 'people', hub: HUB({ integrations: [INTEG('chores', { enabled: false })] }) });
+  await off.press('[data-st-chores]');
+  assert.match(off.toast(), /Chores are off\. Turn them on under What’s on the wall\./);
+  assert.equal(off.run('openView'), 'settings');
+  assert.equal(off.run('choreState.editing'), false);
+  const on = await mountSettings({ page: 'people', hub: HUB({ integrations: [INTEG('chores')] }) });
+  await on.press('[data-st-chores]');
+  assert.equal(on.run('openView'), 'chores');
+  assert.equal(on.run('choreState.editing'), true);
+});
+
+test('Unlock while locked out shows the wait and stays locked', async () => {
+  const s = await walletPage(WALLET({ pin_set: true }), {
+    'POST /api/rewards/pin/check': refuse(429, { pin: 'locked', wait_s: 120 }) });
+  pinAsks(s);
+  await s.press('[data-st-unlock]');
+  assert.match(s.html(), /Too many wrong tries\. Try again in 2 minutes\./);
+  assert.ok(s.need('[data-rw-pay="1"]').disabled);
+});

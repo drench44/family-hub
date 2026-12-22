@@ -8605,6 +8605,30 @@ def test_with_a_pin_set_icloud_sign_out_needs_a_parent(client, app_mod, monkeypa
     assert client.delete(url, headers={"X-Parent-Pin": "2468"}).status_code == 200 and cleared
 
 
+def test_with_a_pin_set_only_replacing_an_icloud_account_needs_a_parent(client, app_mod, monkeypatch):
+    # replacing it signs the old one out, so it is guarded the same way
+    stored = []
+    monkeypatch.setattr(app_mod.caldav_service, "env_credentials_set", lambda env: False)
+    monkeypatch.setattr(app_mod.caldav_service, "caldav_credentials",
+                        lambda env=None: stored[-1] if stored else (None, None))
+    monkeypatch.setattr(app_mod.caldav_service, "store_credentials", lambda u, p: stored.append((u, p)))
+    url = "/api/integrations/icloud_caldav/credentials"
+    assert client.post("/api/rewards/pin", json={"pin": "2468"}).status_code == 204
+    new = {"user": "ava@example.com", "app_password": "abcd"}
+    assert client.post(url, json=new).status_code == 200 and len(stored) == 1, "a first sign in is free"
+    assert client.post(url, json=new).status_code == 403 and len(stored) == 1
+    assert client.post(url, json=new, headers={"X-Parent-Pin": "2468"}).status_code == 200 and len(stored) == 2
+
+
+def test_with_a_pin_set_the_away_dim_switch_stays_free(client, app_mod, monkeypatch):
+    real = app_mod.fintegrations.available_integrations
+    monkeypatch.setattr(app_mod.fintegrations, "available_integrations",
+                        lambda *a, **k: [dict(i, available=True) if i["id"] == "away_dim" else i for i in real(*a, **k)])
+    assert client.post("/api/rewards/pin", json={"pin": "2468"}).status_code == 204
+    r = client.patch("/api/integrations/away_dim", json={"enabled": False})
+    assert r.status_code == 200, r.text
+
+
 def test_settings_hears_what_is_not_set_up_and_which_calendars_there_are(client, app_mod):
     d = client.get("/api/integrations").json()
     here = {i["id"] for i in d["integrations"]}

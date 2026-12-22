@@ -3371,7 +3371,7 @@ class CalDavCreds(BaseModel):
 
 
 @app.post("/api/integrations/icloud_caldav/credentials")
-def caldav_set_credentials(body: CalDavCreds):
+def caldav_set_credentials(body: CalDavCreds, request: Request):
     """Store the iCloud bot credentials the operator types in settings. The
     app-specific password is written to a server-side file (mode 0600) and is
     NEVER returned by any endpoint; only its presence is ever reported."""
@@ -3383,6 +3383,8 @@ def caldav_set_credentials(body: CalDavCreds):
     # ok while the env account stayed in use. Refuse it and say why.
     if caldav_service.env_credentials_set(os.environ):
         raise HTTPException(409, _CALDAV_ENV_CREDS_MSG)
+    if caldav_service.caldav_credentials(os.environ)[0]:
+        require_parent(request)      # replacing the account signs the family out of the old one
     caldav_service.store_credentials(user, pw)
     global _caldav_client_built
     _caldav_client_built = False          # next sync/test rebuilds with new creds

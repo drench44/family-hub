@@ -9,3 +9,7 @@
   of iCloud ask for it. Turning a card back on never does.
 - A payout that is refused says what the wallet holds now, and a time or a
   button the hub refused goes back to how it was.
+- Settings keeps up with other screens. A wallet change sends only what
+  changed, so it can no longer undo one made on a phone at the same time.
+- A hub that answers too slowly is reported as "may or may not have saved",
+  and replacing the iCloud account asks for the parent PIN when one is set.

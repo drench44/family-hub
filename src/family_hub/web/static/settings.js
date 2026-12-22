@@ -116,7 +116,8 @@ let stLockWhy = '';       // why the last Unlock did not work
 
 let rwState = null;       // the last /api/rewards answer
 let rwError = '';
-let rwDraft = null;       // wallet rules changed here and not confirmed yet
+let rwSeq = 0;            // only the newest /api/rewards answer may paint
+let rwDraft = null;       // just the wallet rules changed here and not confirmed yet
 let rwSaveTimer = null;
 let rwSaving = false;
 let rwProj = null;        // {for, data} or {for, error}: what the rules cost
@@ -151,7 +152,10 @@ async function stSave(key, write, more) {
     console.warn(`settings: ${key} was not saved`, e);
     // a browser's own words for "no answer" (a TypeError) mean nothing to a family
     const said = e && e.name !== 'TypeError' && e.message;
-    stFeedback = { key, ok: false, text: said || 'Couldn’t reach the hub, so nothing changed.',
+    // a hub that took too long may still have done it: never claim either way
+    const slow = e && (e.name === 'AbortError' || e.name === 'TimeoutError');
+    stFeedback = { key, ok: false, text: slow ? 'The hub took too long to answer, so this may or may not have saved. Check before you try again.'
+      : (said || 'Couldn’t reach the hub, so nothing changed.'),
       retry: o.retry || (() => stSave(key, write, o)) };
     if (!o.local) await poll();     // put the control back to what the hub holds
     stPaint(true);
@@ -159,10 +163,12 @@ async function stSave(key, write, more) {
     if (o.after) await o.after(false);
     return false;
   }
-  if (!o.local) await poll();
-  stFeedback = { key, ok: true, text: o.words || (o.local ? 'Saved on this screen' : 'Saved for the whole family'),
+  // saved, but with no fresh answer the control beside it may show the old value
+  const stale = !o.local && (await poll()) === false;
+  stFeedback = { key, ok: true, text: stale ? 'Saved, but this screen couldn’t refresh' : o.words || (o.local ? 'Saved on this screen' : 'Saved for the whole family'),
     until: Date.now() + 2500 };
   stPaint(true);
+  if (stale) showToast(`${stFeedback.text}.`);
   const mine = stFeedback;
   setTimeout(() => {
     if (stFeedback !== mine) return;
@@ -303,7 +309,15 @@ function stWrite(el, html) {
   const had = active && el.contains && el.contains(active) ? stSig(active) : '';
   const folds = new Set(Array.from(el.querySelectorAll('details')).filter((d) => d.open).map(stFoldId));
   const top = el.scrollTop;
+  // a half-typed bonus lives only in its fields: carry it into the new ones
+  const typed = Array.from(el.querySelectorAll('[name="st_days"], [name="st_amt"]')).filter((i) => i.value !== i.getAttribute('value'))
+    .map((i) => ({ name: i.getAttribute('name'), of: i.dataset.stFor, was: i.getAttribute('value'), now: i.value }));
   el.innerHTML = html;
+  typed.forEach((t) => {
+    const field = el.querySelector(`[name="${t.name}"]`);
+    // only the same bonus, still holding what it held: never another one's
+    if (field && field.dataset.stFor === t.of && field.getAttribute('value') === t.was) field.value = t.now;
+  });
   el._stHtml = html;
   el.querySelectorAll('details').forEach((d) => { if (folds.has(stFoldId(d))) d.open = true; });
   if (top) el.scrollTop = top;
@@ -340,6 +354,9 @@ function stPaint(force) {
       paintViewportDiag();
     }
   }
+  // filled in after, never part of the markup: a page that changes every second
+  // would be rebuilt under someone's finger
+  stPaintLeft();
   stPaintFeedback();
 }
 
@@ -376,6 +393,13 @@ function renderSettingsFull(page) {
   stClock = setInterval(stTick, 1000);
 }
 
+/* With every answer from the hub: another screen may have changed the wallet
+   or the PIN since this page opened. */
+function stPolled() {
+  stPaint(false);
+  if (document.getElementById('settings-full') && ['people', 'wallet', 'pin'].includes(stPage) && !rwSaving && !rwDraft) stLoadRewards();
+}
+
 /* Once a second while Settings is up: count the unlock down, and lock the
    page again when it runs out. Stops itself once Settings is gone. */
 function stTick() {
@@ -383,6 +407,10 @@ function stTick() {
   const locked = stLocked();
   if (locked && !stWasLocked) stPaint(false);
   stWasLocked = locked;
+  stPaintLeft();
+}
+
+function stPaintLeft() {
   const left = stPart('left');
   if (left) left.textContent = stLeftWords();
 }
@@ -412,13 +440,13 @@ function openSettings(page) {
 /* ---- fresh answers ---- */
 
 async function stLoadRewards() {
-  try {
-    rwState = await j('/api/rewards');
-    rwError = '';
-  } catch (e) {
-    rwState = null;             // nothing may act on a stale copy
-    rwError = `Couldn’t load the chore wallet. ${(e && e.message) || ''}`;
-  }
+  const seq = ++rwSeq;
+  let got = null;
+  let err = '';
+  try { got = await j('/api/rewards'); } catch (e) { err = `Couldn’t load the chore wallet. ${(e && e.message) || ''}`; }
+  if (seq !== rwSeq) return;    // a newer answer, or a save, is ahead of this one
+  rwState = got;                // null when it failed: nothing may act on a stale copy
+  rwError = err;
   stRefresh();
   stLoadCost();
 }
@@ -695,7 +723,8 @@ function stCardsHtml() {
       (list.some((i) => ST_EXTRAS.has(i.id)) ? stCard('', list.filter((i) => ST_EXTRAS.has(i.id)).map(stCardRow).join('')) : '')
       + (missing.length ? stCard('Not set up yet', missing.map((m) => stRow({ ic: (ST_CARDS[m.id] || ['moon'])[0], k: escapeHtml(m.name),
         s: escapeHtml(ST_NEEDS[m.id] || 'Set up on the hub’s computer.'),
-        ctl: m.id === 'icloud_caldav' ? stBtn('Connect', 'data-st-go="cal"', 'pri') : '' })).join('')) : ''));
+        ctl: m.id === 'icloud_caldav' ? stBtn('Connect', 'data-st-go="cal"', 'pri') : '' })).join('')) : '')
+      + (!stSetup && stSetupError ? stCard('Not set up yet', stNote('Couldn’t load what is left to set up.') + stBtn('Try again', 'data-st-reload="setup"')) : ''));
 }
 
 /* A card on or off. The hub asks for the PIN when one is set and this turns
@@ -736,7 +765,8 @@ function stPeopleHtml() {
   } else {
     const today = data_date || todayISO();
     const away = stAwayByPerson(today);
-    people = choreAdminPeople.map((p) => stPersonHtml(p, away.get(p.id), today)).join('')
+    people = (choreAdminError ? stNote('This list may be out of date. The hub did not answer the last time.', 'warn') + stBtn('Try again', 'data-st-people="1"') : '')
+      + choreAdminPeople.map((p) => stPersonHtml(p, away.get(p.id), today)).join('')
       + stRow({ k: '', cls: 'st-add', ctl: stBtn('+ Add a person', 'data-padd="1"') });
   }
   return `<div class="st-cols even">${stCard('People', people, 'Tap a name to change it')}${open}</div>`;
@@ -807,7 +837,7 @@ function stLockBar(what) {
   return stLocked()
     ? `<div class="st-lock" data-st-key="lock">${ST_IC.lock}<div class="tx"><b>Locked.</b> <span>${what} needs the parent PIN.</span>`
       + (stLockWhy ? `<div class="st-why" role="alert">${escapeHtml(stLockWhy)}</div>` : '') + `</div>${stBtn('Unlock', 'data-st-unlock="1"', 'pri')}</div>`
-    : `<div class="st-lock open" data-st-key="lock">${ST_IC.lock}<div class="tx"><b>Unlocked for a parent.</b> <span>Locks again in <span class="num" data-st="left">${stLeftWords()}</span>.</span></div>${stBtn('Lock now', 'data-st-relock="1"')}</div>`;
+    : `<div class="st-lock open" data-st-key="lock">${ST_IC.lock}<div class="tx"><b>Unlocked for a parent.</b> <span>Locks again in <span class="num" data-st="left"></span>.</span></div>${stBtn('Lock now', 'data-st-relock="1"')}</div>`;
 }
 
 async function stUnlock() {
@@ -840,7 +870,7 @@ function rwBody(s) {
    of taps on + settle into one save. */
 function rwChange(key, patch, wait) {
   if (!rwState) return Promise.resolve(false);
-  rwDraft = { ...rwRules(), ...patch };
+  rwDraft = { ...(rwDraft || {}), ...patch };
   stPaint(true);
   stLoadCost();
   clearTimeout(rwSaveTimer);
@@ -859,12 +889,16 @@ async function rwSave(key) {
   try {
     ok = await stSave(key, async () => {
       try {
-        await jParent('/api/rewards/settings', stJson('PUT', rwBody(sent)), 'Changing the wallet needs a parent.');
+        // only what changed: another screen may have changed the rest
+        const all = rwBody({ ...rwRules(), ...sent });
+        const body = Object.fromEntries(Object.keys(sent).map((k) => [k, all[k]]));
+        await jParent('/api/rewards/settings', stJson('PUT', body), 'Changing the wallet needs a parent.');
+        rwSeq++;                                // an answer asked for before this is old now
         if (rwState) rwState = { ...rwState, settings: { ...rwState.settings, ...sent } };
       } finally {
         if (rwDraft === sent) rwDraft = null;   // a refusal shows what is really saved
       }
-    }, { retry: () => { rwDraft = sent; return rwSave(key); } });
+    }, { retry: () => { rwDraft = { ...sent, ...(rwDraft || {}) }; return rwSave(key); } });
   } finally { rwSaving = false; }
   if (!rwDraft) await stLoadRewards();
   return ok;
@@ -918,9 +952,9 @@ function stPayRow(k, today, locked) {
 function stStepsHtml(kind, steps, locked) {
   const ms = kind === 'ms';
   const edit = (i, days, amt) => `<div class="st-row sub" data-st-key="${kind}"><div class="tx"><div class="st-fields">`
-    + `<label>${ms ? 'Days in a row' : 'From this many days'}<input class="st-in" type="number" min="1" max="1000" inputmode="numeric" name="st_days" value="${days}"></label>`
-    + (ms ? `<label>Pays, in dollars<input class="st-in" type="number" min="0" step="0.01" inputmode="decimal" name="st_amt" value="${amt}"></label>`
-      : `<label>Cents a chore<input class="st-in" type="number" min="0" max="500" inputmode="numeric" name="st_amt" value="${amt}"></label>`)
+    + `<label>${ms ? 'Days in a row' : 'From this many days'}<input class="st-in" type="number" min="1" max="1000" inputmode="numeric" name="st_days" data-st-for="${kind}:${i}" value="${days}"></label>`
+    + (ms ? `<label>Pays, in dollars<input class="st-in" type="number" min="0" step="0.01" inputmode="decimal" name="st_amt" data-st-for="${kind}:${i}" value="${amt}"></label>`
+      : `<label>Cents a chore<input class="st-in" type="number" min="0" max="500" inputmode="numeric" name="st_amt" data-st-for="${kind}:${i}" value="${amt}"></label>`)
     + `</div><div class="st-btns">${stBtn('Save', `data-st-step-save="${kind}:${i}"`, 'pri', locked)}${stBtn('Cancel', 'data-st-step="none"')}`
     + (i === 'new' ? '' : stBtn('Remove', `data-st-step-del="${kind}:${i}"`, 'bad', locked)) + `</div></div></div>`;
   const last = steps.length ? steps[steps.length - 1] : null;
@@ -1165,7 +1199,7 @@ async function connectCaldav() {
   caldavUi.connecting = true;
   stPaint(true);
   try {
-    await j('/api/integrations/icloud_caldav/credentials', stJson('POST', { user, app_password: pw }));
+    await jParent('/api/integrations/icloud_caldav/credentials', stJson('POST', { user, app_password: pw }), 'Changing the iCloud account needs a parent.');
   } catch (e) {
     caldavUi.connecting = false;
     caldavUi.formError = e.message || 'Couldn’t connect. Check the Apple ID and password.';

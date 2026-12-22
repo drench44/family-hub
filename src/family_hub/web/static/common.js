@@ -2576,7 +2576,7 @@ function helpTopics(ctx) {
         'Open All chores and tap Edit chores. This only works on today.',
         'Tap + New chore to add one, the pencil to change one, or the trash can to delete one. The form asks how often and who does it, and shows who has it on the next few days before you save.',
         'Changes only affect today and later. Past days stay the way they were, so nobody’s streak changes.',
-        'People are in Settings, under People and chores, and at the foot of that page. Add someone, rename or recolor them, or set them away. Deactivate takes someone off the chores but keeps them, and Delete removes them for good.',
+        'People are in Settings, under People and chores, and at the foot of that page. Add someone, rename or recolor them, or set them away. Turn off On the wall (the chores page calls it Deactivate) to take someone off but keep them. Delete removes them for good.',
       ],
     });
   }
