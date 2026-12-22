@@ -12,6 +12,14 @@ fragments, and anything under `## [Unreleased]`, into a dated version via
 
 ## [Unreleased]
 
+## [1.46.1] — 2026-12-22
+
+### Fixed
+
+- You can zoom in on a full screen camera again. Pinch or double tap to zoom,
+  drag to look around, and tap Full view to go back. It works on the wall too,
+  even with the browser's own pinch zoom turned off.
+
 ## [1.46.0] — 2026-12-21
 
 ### Added
