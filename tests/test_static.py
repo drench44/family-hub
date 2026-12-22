@@ -1418,7 +1418,7 @@ def test_printer_card_static_guards():
     hub = (STATIC / "hub.js").read_text()
     assert re.search(r"body\.integ-off-printer[^\{]*#printer-slot[^\{]*\{[^}]*display:\s*none",
                      CSS), "printer-off must hide the printer slot"
-    assert "laundrySlotHtml() + printerSlotHtml() + fleetSlotHtml()" in hub, \
+    assert "}).join('') + printerSlotHtml() + fleetSlotHtml();" in hub, \
         "the printer slot must be built unconditionally, right above fleet (owner's order)"
     fetch = hub[hub.index("async function fetchFleet()"):]
     fetch = fetch[:fetch.index("\n}\n")]
@@ -3234,6 +3234,29 @@ def test_idle_cards_shrink_on_the_wall_only():
     assert ".pr-rest .pr-ring, .pr-rest .pr-temps, .pr-rest .pr-ams { display: none; }" in block
     assert '.ln-rest .ln-sub:empty::before { content: "idle"; }' in block, "no last load: the line would say nothing"
     assert CSS.count(".ln-rest") == block.count(".ln-rest") and CSS.count(".pr-rest") == block.count(".pr-rest")
+
+
+def test_the_wall_calendar_box_holds_its_glass_and_leaves_phones_alone():
+    """A seasonal look paints each card's glass as a fixed picture, which
+    overflow does not cut: without the clip-path the days below the box's edge
+    painted over the to-dos. A transform or filter would slide the picture."""
+    rule = _css_rule(".cal-box.is-boxed .cal-scroll")
+    assert "clip-path: inset(" in rule and "overflow-y: auto" in rule and "overscroll-behavior: contain" in rule
+    for sel in (".cal-box", ".cal-box.is-boxed .cal-scroll", ".cal-box.is-boxed .cal-days"):
+        assert not re.search(r"(?<!-)\b(transform|filter|backdrop-filter|contain|will-change)\s*:", _css_rule(sel)), sel
+    # only hub.js fitCalendar boxes it, never on the phone layout
+    assert ".cal-more { display: none; }" in CSS
+    assert "const boxed = !phoneLayoutActive() &&" in HUB
+    assert "min-height: 44px" in _css_rule(".cal-box.is-boxed .cal-more:not([hidden])")
+
+
+def test_the_wall_columns_agree_in_css_and_js():
+    """hub.js rebuilds the columns the stylesheet starts with; two sets of
+    widths would make the wall jump on its first poll. Chores stay 360px."""
+    want = re.search(r"\.hub-grid \{.*?grid-template-columns: ([^;]+);", CSS, re.S).group(1)
+    body = HUB[HUB.index("function applyWallLayout"):]
+    assert " ".join(re.findall(r"cols\.push\(\{ w: '([^']+)'", body)[:4]) == want
+    assert want.startswith("360px ")
 
 
 def test_a_done_chore_on_two_lines_is_struck_on_both():

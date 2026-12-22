@@ -311,7 +311,7 @@ function agendaHtml(events, startStr, todayStr, maxDays, skipEmptyAfter, win, ev
     if (evening && isToday) todayOver = evening.sure && !isDayOutsideWindow(d, win) && !(tonight && tonight.left);
     const mark = isToday ? (todayOver ? ' is-over' : ' is-today')
       : todayOver && d === addDays(todayStr, 1) ? ' is-next' : '';
-    html += `<div class="card cal-day${mark}${unsynced ? ' cal-day-unsynced' : ''}">`
+    html += `<div class="card cal-day${mark}${unsynced ? ' cal-day-unsynced' : ''}" data-day="${d}">`
       + dayHeadHtml(d, todayStr)
       + (tonight ? tonight.html : evs.length ? evs.map((ev) => eventRow(ev, d)).join('')
         : unsynced
@@ -349,11 +349,111 @@ function renderCalendar(data, now = Date.now()) {
   const st = data.calendar.status || {};
   const sure = st.ok !== false && !st.degraded && !st.needs_auth;
   indexEvents(data.calendar.events);
-  document.getElementById('cal').innerHTML =
-    sectionHead('Calendar', { overlay: 'calendar', expandLabel: 'Month view' })
+  const host = document.getElementById('cal');
+  const html = sectionHead('Calendar', { overlay: 'calendar', expandLabel: 'Month view' })
     + calStatusNote(data.calendar)
+    + '<div class="cal-box"><div class="cal-scroll"><div class="cal-days">'
     + agendaHtml(data.calendar.events, data.date, data.date, 5, 2, data.calendar.window,
-      isEvening(data.date, now) ? { now, sure } : undefined);
+      isEvening(data.date, now) ? { now, sure } : undefined)
+    + '</div></div><button class="cal-more" type="button" hidden></button></div>';
+  // Repaint only when something changed: a refresh must not take the list out
+  // from under a finger that is scrolling it. A new day starts at the top.
+  if (html !== calShown.html) {
+    const was = calScroller();
+    const keep = was && calShown.date === data.date ? was.scrollTop : 0;
+    host.innerHTML = html;
+    calShown = { html, date: data.date };
+    const el = calScroller();
+    if (el) {
+      if (el.addEventListener) el.addEventListener('scroll', calScrolled, { passive: true });
+      fitCalendar();
+      if (keep) el.scrollTop = keep;
+    }
+  }
+  fitCalendar();
+}
+
+/* The wall's calendar is a box that scrolls inside, so the to-dos under it are
+   always on the screen. It takes whatever height the to-dos leave. A pill names
+   the days below its edge, and turns into the way back once they are read. On
+   a phone the page itself scrolls and none of this applies. */
+const CAL_BOX_MIN = 260;       // px: today stays readable however long the to-dos get
+const CAL_BOX_EDGE = 16;       // px left under the to-dos
+const CAL_PILL_ZONE = 56;      // px at the foot of the box the pill covers
+const CAL_BACK_MS = 60 * 1000; // left alone this long, it goes back to today
+let calShown = { html: null, date: '' };
+let calBackTimer = null;
+
+function calScroller() {
+  const host = document.getElementById('cal');
+  return host && host.querySelector ? host.querySelector('.cal-scroll') : null;
+}
+
+/* Heights are measured on the page and set in the wall's own pixels, which
+   differ when a laptop shows the wall shrunk to fit (fitWall). */
+function fitCalendar() {
+  const el = calScroller(), days = el && el.firstElementChild;
+  if (!days || !el.getBoundingClientRect) return;
+  const box = el.parentElement;
+  const wrap = document.querySelector('.wrap'), scale = Number(wrap && wrap.style.zoom) || 1;
+  const todo = document.getElementById('todo-slot');
+  const todoH = todo ? todo.getBoundingClientRect().height : 0;
+  const top = el.getBoundingClientRect().top + (window.scrollY || 0);
+  const room = Math.floor((window.innerHeight - top - todoH) / scale) - (todoH ? 24 : 0) - CAL_BOX_EDGE;
+  const boxed = !phoneLayoutActive() && days.getBoundingClientRect().height / scale > Math.max(room, CAL_BOX_MIN);
+  box.classList.toggle('is-boxed', boxed);
+  el.style.maxHeight = boxed ? `${Math.max(room, CAL_BOX_MIN)}px` : '';
+  paintCalMore();
+}
+
+function paintCalMore() {
+  const el = calScroller(), box = el && el.parentElement, btn = box && box.querySelector('.cal-more');
+  if (!btn) return;
+  const boxed = box.classList.contains('is-boxed');
+  const atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 4;
+  let text = '';
+  if (boxed && atEnd) text = '▲ Back to today';
+  else if (boxed) {
+    const edge = el.getBoundingClientRect().bottom - CAL_PILL_ZONE;
+    const below = [...el.querySelectorAll('.cal-day')].filter((c) => c.getBoundingClientRect().bottom > edge)
+      .map((c) => new Date(`${c.dataset.day}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' }));
+    text = `▼ More below${below.length ? `: ${below.join(', ')}` : ''}`;
+  }
+  box.classList.toggle('is-end', boxed && atEnd);
+  btn.hidden = !text;
+  if (btn.textContent !== text) btn.textContent = text;
+}
+
+function calScrollTo(top) {
+  const el = calScroller();
+  if (!el) return;
+  let still = false;
+  try { still = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* glide */ }
+  if (el.scrollTo) el.scrollTo({ top, behavior: still ? 'auto' : 'smooth' });
+  else el.scrollTop = top;
+}
+
+function calScrolled() {
+  paintCalMore();
+  clearTimeout(calBackTimer);
+  calBackTimer = null;
+  const el = calScroller();
+  // a screen set to stay where it was left (Settings, Display) stays here too
+  if (!el || el.scrollTop <= 0 || !idleReturnEnabled()) return;
+  calBackTimer = setTimeout(() => { calBackTimer = null; calScrollTo(0); }, CAL_BACK_MS);
+}
+
+/* The pill: on to the first day that is not fully showing, or back to today. */
+function calMoreTap() {
+  const el = calScroller();
+  if (!el) return;
+  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 4) { calScrollTo(0); return; }
+  const box = el.getBoundingClientRect(), scale = box.height / el.clientHeight || 1;
+  const next = [...el.querySelectorAll('.cal-day')].map((c) => c.getBoundingClientRect())
+    .find((r) => r.bottom > box.bottom - CAL_PILL_ZONE);
+  const by = next ? (next.top - box.top) / scale - 10 : 0;
+  // a day taller than the box is already at the top: move on by a screenful
+  calScrollTo(el.scrollTop + (by > 4 ? by : el.clientHeight - CAL_PILL_ZONE - 40));
 }
 
 /* ---------------------------------------------------- full calendar view */
@@ -1112,12 +1212,14 @@ function renderTodoSlot(data) {
   // out-of-band) so it never strands on a reassuring-but-empty iCloud card.
   if (todoSourceOf(data) === 'icloud') {
     host.innerHTML = reminderCardHtml(data.reminders, !!data.reminders_writable);
+    fitCalendar();
     return;
   }
   // todos_ok===false means the server's todos read/group threw and it shipped
   // empty buckets as a fail-soft. Render a "couldn't load" note, NOT a
   // reassuring empty card the family would read as "all caught up".
   host.innerHTML = todoCardHtml(data.todos, data.todos_ok !== false);
+  fitCalendar();   // the calendar box takes the height the to-dos leave
 }
 
 /* ---------------------------------------------------------------- to-dos */
@@ -1188,10 +1290,10 @@ const GRIP_SVG = '<svg class="grip-svg" viewBox="0 0 10 16" width="10" height="1
   + [3, 8, 13].map((y) => `<circle cx="2" cy="${y}" r="1.6"/><circle cx="8" cy="${y}" r="1.6"/>`).join('')
   + '</svg>';
 
-/* How many rows the wall card shows across all three tiers before it starts
+/* How many rows the wall card shows across Now and Soon before it starts
    folding items behind "+N more". Chosen so the card stays a bounded digest,
    never an infinite list (CLAUDE.md: the wall is a fixed-height surface). */
-const TODO_CARD_BUDGET = 9;
+const TODO_CARD_BUDGET = 6;
 
 /* Allocate the row budget across the Now/Soon/Later tiers for the wall card.
    Returns one group per NON-EMPTY tier: { bucket, openCount, rows, moreOpen }.
@@ -1242,14 +1344,17 @@ function todoDigest(buckets, budget) {
 }
 
 function todoCardHtml(todos, ok = true) {
-  let body;
+  let body, later = 0;
   if (!ok) {
     // NOT "is the hub reachable?" — /api/hub just answered, so it demonstrably
     // is; this is an internal read error (logged server-side at ERROR). Don't
     // send the family to power-cycle a router that's fine.
     body = `<div class="cal-empty">couldn’t load the list — something went wrong</div>`;
   } else {
-    const groups = todoDigest(todos, TODO_CARD_BUDGET);
+    // Later waits in the full list, so the calendar above keeps its height. The
+    // header still says how many there are: an empty card must not read as done.
+    later = ((todos && todos.later) || []).filter((t) => !t.done_at).length;
+    const groups = todoDigest({ now: todos && todos.now, soon: todos && todos.soon }, TODO_CARD_BUDGET);
     body = groups.length
       ? groups.map((g) => {
         const label = g.bucket[0].toUpperCase() + g.bucket.slice(1);
@@ -1269,11 +1374,11 @@ function todoCardHtml(todos, ok = true) {
           + more
           + `</div>`;
       }).join('')
-      : `<div class="cal-empty">nothing on the list</div>`;
+      : `<div class="cal-empty">${later ? 'nothing for now or soon' : 'nothing on the list'}</div>`;
   }
   // Header stays OUTSIDE the box (sectionHead); the tier groups are the boxed
   // unit, matching .cal-day/.person-card.
-  return sectionHead('To-Do', { overlay: 'todos', expandLabel: 'Full list' })
+  return sectionHead('To-Do', { overlay: 'todos', expandLabel: 'Full list', chip: later ? `${later} later` : '' })
     + `<div class="card todo">`
     + body
     + `</div>`;
@@ -2908,8 +3013,8 @@ function applyWallLayout(list) {
   if (chores) cols.push({ w: '360px', a1: 'people', a2: 'people' });
   if (calAny || todos) cols.push({ w: 'minmax(0, 1fr)',
     a1: calAny ? 'cal' : 'todo', a2: todos ? 'todo' : 'cal' });
-  if (cameras) cols.push({ w: '540px', a1: 'tiles', a2: 'tiles' });
-  if (dash) cols.push({ w: '340px', a1: 'panels', a2: 'panels' });
+  if (cameras) cols.push({ w: '620px', a1: 'tiles', a2: 'tiles' });
+  if (dash) cols.push({ w: '420px', a1: 'panels', a2: 'panels' });
   grid.style.gridTemplateColumns = cols.map((c) => c.w).join(' ');
   grid.style.gridTemplateAreas = cols.length
     ? `"${cols.map((c) => c.a1).join(' ')}" "${cols.map((c) => c.a2).join(' ')}"`
@@ -3361,9 +3466,12 @@ function fleetSlotHtml() {
 
 function buildPanels() {
   if (panelsBuilt || !links.panels) return;
-  document.getElementById('panels').innerHTML =
-    (links.panels || []).map((p) => {
-      if (p.id === 'weather') return weatherSlotHtml();
+  // laundry sits right under the weather (owner, 2026-12-21): it is looked at
+  // more than the house climate, and there it always shows whole
+  const weather = links.panels.some((p) => p.id === 'weather');
+  document.getElementById('panels').innerHTML = (weather ? '' : laundrySlotHtml())
+    + (links.panels || []).map((p) => {
+      if (p.id === 'weather') return weatherSlotHtml() + laundrySlotHtml();
       if (p.id === 'climate') return climateSlotHtml();
       // fleet's panels entry (if any) is full-screen-only: it never gets an
       // always-on iframe embed in the column — fleetSlotHtml below already
@@ -3372,7 +3480,7 @@ function buildPanels() {
       return panelHtml(p);
     // the printer sits ABOVE fleet (owner, 2026-11-15): it's the card the
     // family reads; fleet is the admin's
-    }).join('') + laundrySlotHtml() + printerSlotHtml() + fleetSlotHtml();
+    }).join('') + printerSlotHtml() + fleetSlotHtml();
   panelsBuilt = true;
   renderWeather();   // fill the just-built weather slot from cached data (if any)
   renderClimate();   // fill the just-built climate slot from cached data (if any)
@@ -5005,7 +5113,7 @@ window.addEventListener('resize', () => {
   clearTimeout(fitDebounce);
   // wirePanels too: growing past the mobile breakpoint reveals panels that
   // were hidden (and so unwired) at load — don't leave them dark until poll
-  fitDebounce = setTimeout(() => { wirePanels(); fitPanels(); }, 150);
+  fitDebounce = setTimeout(() => { wirePanels(); fitPanels(); fitCalendar(); }, 150);
 });
 
 /* Watchdog: the embedded dashboards poll their own data continuously, but if
@@ -6054,6 +6162,7 @@ document.addEventListener('click', (e) => {
   // the header's Full-list expand — it just carries its own compact styling.
   const tmore = e.target.closest('.todo-more');
   if (tmore) { openOverlay(tmore.dataset.overlay); return; }
+  if (e.target.closest('.cal-more')) { calMoreTap(); return; }
   const expand = e.target.closest('.expand');
   if (expand) { openOverlay(expand.dataset.overlay); return; }
   const tile = e.target.closest('.tile');
