@@ -2955,7 +2955,7 @@ def test_settings_menu_sticks_and_stays_tappable():
     Settings scroller, solid (no blur, which drops taps on iOS), 44px tap
     targets, and every card's scroll target clears the menu."""
     nav = _css_rule(".settings-nav")
-    assert "position: sticky" in nav and "margin: 0 -24px 0 80px" in nav
+    assert "position: sticky" in nav and "margin: 0 -24px 0 88px" in nav
     assert "backdrop-filter" not in nav
     assert "background" in nav
     assert re.search(r"\.settings-nav button \{[^}]*min-height: 44px", CSS)
@@ -3184,3 +3184,53 @@ def test_winter_gets_the_snow_and_frost_of_christmas_and_none_of_its_lights():
     assert re.search(r'\[data-look\^="winter-"\] \.season-mark,[^{]*\{ --mark: url\("seasons/snowflake\.svg"\)', CSS)
     clipped = re.search(r":where\(:root:is\(([^)]*)\) \.wrap\) \.card\.wx::before \{ display: none; \}", CSS).group(1)
     assert "winter-" in clipped, "the weather card clips, so a drift on it would be cut in half"
+
+
+def test_no_text_is_smaller_than_twelve_pixels():
+    """The wall is read from across a kitchen. The exceptions are the numbers
+    struck on the 26px gold seal (a drawing) and the phone's tab labels, where
+    six words share 360px."""
+    small = []
+    for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)):
+        for px in re.findall(r"font(?:-size)?\s*:[^;]*?([\d.]+)px", body):
+            if float(px) < 12:
+                small.append((sel.strip().splitlines()[-1].strip(), float(px)))
+    assert sorted(small) == [(".badge", 9.5), (".badge i", 8.5), (".badge.long", 7.5),
+                             (':root:not([data-layout="desktop"]) .tab-btn', 11.0)]
+
+
+def test_one_type_family_form_controls_included():
+    """Browsers give buttons and inputs Arial of their own, and half the wall's
+    labels were set in a typewriter face: three families on one screen."""
+    assert "button, input, select, textarea { font-family: inherit; }" in CSS
+    assert "--mono" not in CSS
+    other = []
+    for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)):
+        for prop, val in re.findall(r"(?<![-\w])(font|font-family)\s*:\s*([^;]+)", body):
+            if "var(--sans" not in val and val.strip() != "inherit":
+                other.append((sel.strip().splitlines()[-1].strip(), val.strip().split(",")[0]))
+    # a folder path, and the round "i" of an info button
+    assert sorted(other) == [(".bk-dir", "ui-monospace"), (".tip-btn", "italic 700 13px/1 Georgia")], other
+
+
+def test_quiet_text_still_reads_on_every_theme():
+    """--dim and --faint label nearly everything. Both meet 4.5:1 on the card
+    and on the tiles inside it, in every theme's own block."""
+    blocks = [b for b in re.findall(r"\{([^{}]*)\}", CSS) if re.search(r"--surface:", b)]
+    assert len(blocks) == 6, "light, dark (chosen, and by the system), soft, grey, black"
+    for b in blocks:
+        t = {k: re.search(rf"{k}:\s*(#[0-9A-Fa-f]{{6}});", b).group(1)
+             for k in ("--surface", "--surface-2", "--dim", "--faint")}
+        for ink in ("--dim", "--faint"):
+            for bg in ("--surface", "--surface-2"):
+                assert _contrast_ratio(t[ink], t[bg]) >= 4.5, (ink, bg, t)
+
+
+def test_idle_cards_shrink_on_the_wall_only():
+    """Nothing running needs a line, not a card. A phone's Laundry tab has
+    nothing else on it, so the short form stays inside the wall's block."""
+    wall = [CSS[m.start():CSS.index("\n}\n", m.start())] for m in re.finditer(r"@media \(min-width: 1001px\) \{", CSS)]
+    block = next(b for b in wall if ".ln-rest" in b)
+    assert ".pr-rest .pr-ring, .pr-rest .pr-temps, .pr-rest .pr-ams { display: none; }" in block
+    assert '.ln-rest .ln-sub:empty::before { content: "idle"; }' in block, "no last load: the line would say nothing"
+    assert CSS.count(".ln-rest") == block.count(".ln-rest") and CSS.count(".pr-rest") == block.count(".pr-rest")

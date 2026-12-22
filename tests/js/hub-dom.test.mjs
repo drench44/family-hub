@@ -14388,3 +14388,22 @@ test('year in review: the big number counts up and lands exactly on its value', 
   assert.equal(el.textContent, '2,400');
   assert.equal(cleared, 1);
 });
+
+test('laundry and printer shrink only when nothing is running', () => {
+  const { sandbox } = newHub();
+  const pair = (a, b) => sandbox.laundryCardHtml({ machines: [
+    { id: 'w', kind: 'washer', label: 'Washer', phase: a }, { id: 'd', kind: 'dryer', label: 'Dryer', phase: b }] });
+  assert.match(pair('idle', 'idle'), /class="card ln ln-rest"/);
+  for (const busy of ['running', 'done', 'waiting', 'error', 'offline', 'paused']) {
+    assert.doesNotMatch(pair('idle', busy), /ln-rest/, `${busy} keeps the full card`);
+    assert.doesNotMatch(pair(busy, 'idle'), /ln-rest/, `${busy} keeps the full card`);
+  }
+  const pr = (over) => sandbox.printerCardHtml({ printer: { online: true, state: 'idle', job: 'boat.3mf', ...over } });
+  assert.match(pr({}), /pr-rest/);
+  assert.match(pr({ nozzleF: 78, bedF: 75 }), /pr-rest/, 'cold');
+  assert.match(pr({}), /Last print · <\/span>boat/);
+  for (const over of [{ state: 'printing' }, { state: 'finish' }, { state: 'failed' }, { state: 'mystery' }, { errorCode: '0300_0D00' }, { nozzleF: 428 }, { bedF: 140 }]) {
+    assert.doesNotMatch(pr(over), /pr-rest/, JSON.stringify(over));
+  }
+  assert.doesNotMatch(pr({ state: 'printing' }), /Last print/);
+});
