@@ -19,8 +19,8 @@ and remembered per device.
 *The same page, with tabs along the bottom.*
 
 The same page reflows to bottom tabs: Chores / To-Dos / Calendar / Cameras /
-Weather / Laundry. On iPhone, open the hub in **Safari** and use Share → **Add
-to Home Screen** for a full-screen app with no browser toolbar (and no browser
+Weather / Laundry. On iPhone, open the hub in **Safari** and use Share →
+**Add to Home Screen** for a full-screen app with no browser toolbar (and no browser
 quirks); a normal browser tab also self-heals the occasional stuck-height reload
 on its own.
 
@@ -60,8 +60,8 @@ paid (the parent PIN still applies). Each person has an **Earns money** switch
 paid. Their card shows the streak and shields with no wallet, their chores add
 nothing, no streak bonus pays, and they drop out of the projected cost. An
 optional parent PIN guards the money settings, payouts, the Earns money switch
-and fixes to old days. Off until a parent turns it on in Settings. **Hitting a
-milestone takes over the whole screen.** Bulbs spell the number and light one at
+and fixes to old days. Off until a parent turns it on in Settings.
+**Hitting a milestone takes over the whole screen.** Bulbs spell the number and light one at
 a time in that person's color, then their name and the money land with
 fireworks. Every phone in the house plays it once too, a dark wall saves it for
 the next touch, and the card stays gold through the next day with a button to
@@ -71,6 +71,9 @@ more each one.
 ## Calendar
 
 *Everyone's calendars, by day, week and month.*
+
+Google Calendar, iCloud and any ICS feed (school, sports, holidays) together, each
+in its own color. [How to connect them](configuration.md#calendars-google).
 
 Next-5-days home feed that scrolls in its own box on the wall (a button names
 the days still below, and it returns to today by itself), full-screen month grid
@@ -174,14 +177,14 @@ Tap the gear, open **Look** and pick **Follow the calendar**: a real photograph
 fills the screen and the dashboard floats on it as frosted glass in your theme's
 colors, leaves fall at two depths (over the cards and softly behind them), and a
 matching accent and a small mark sit beside the wordmark. Fall (Sep 1 to Nov 30)
-offers **Aspen Grove** (the default), **Misty Road**, **Maple Sky**, **Golden
-Light**, **Aspen Sky**, **Autumn Road**, and paintings by Cropsey, Inness and
+offers **Aspen Grove** (the default), **Misty Road**, **Maple Sky**,
+**Golden Light**, **Aspen Sky**, **Autumn Road**, and paintings by Cropsey, Inness and
 Monet, and **Halloween** takes October with **Lantern Night** (the default),
 **Witching Hour**, **Haunted Pines**, **Moonrise** and **Bare Branches**. Bats
 cross the sky, a spider lets itself down on its thread, another lives on the
 glass, and webs hang in the corners. **Thanksgiving** takes November with
-**Pumpkin Patch** (the default), **Golden Hour**, **Cranberry Bog**, **Cranberry
-Harvest**, **Corn Shocks**, **Vine Rows** and **Hudson Autumn**: leaves fall in
+**Pumpkin Patch** (the default), **Golden Hour**, **Cranberry Bog**,
+**Cranberry Harvest**, **Corn Shocks**, **Vine Rows** and **Hudson Autumn**: leaves fall in
 each photo's colors and a skein of birds crosses the sky now and then.
 **Christmas** runs to December 26 with twenty looks, from festive scenes like
 **Santa and the Moon** (the default), North Pole, Christmas Morning, a
@@ -194,8 +197,8 @@ February) keeps the falling snow and frosted cards and puts the lights away,
 with **Moonlit Forest** (the default), Northern Lights, Blue Dusk, Cozy Cabin,
 Frozen Falls, Starry Ice, Birch Lane and Sunrise Peaks. Each look is picked per
 device in Settings, under **Look**, from live preview tiles, and none is locked
-to its dates: **Follow the calendar** changes them with the season, while **Keep
-one look** holds a favorite all year. Each of the five themes keeps its own
+to its dates: **Follow the calendar** changes them with the season, while
+**Keep one look** holds a favorite all year. Each of the five themes keeps its own
 glass: Light and Soft show the photo bright and airy, Blue, Gray and Black at
 dusk. Nothing moves at night or for reduced motion, and the art (public domain,
 CC0, CC-BY and MIT) ships inside the app. Adding a season or holiday follows
@@ -277,9 +280,9 @@ first, then the group), and each one says who it changes. **Look** and
 **Screen** are only for the device you are holding: theme, accent color, column
 style, seasonal look, going home when idle, the far view, and the big-wall
 layout. The rest are for the whole family: **What's on the wall** (a switch for
-every card), **People and chores**, the **Chore wallet**, **Calendars and
-lists**, **Dimming** and an optional **Parent PIN**. **Backups**, **How it
-works** and **About and health** look after the hub itself. Every setting has
+every card), **People and chores**, the **Chore wallet**,
+**Calendars and lists**, **Dimming** and an optional **Parent PIN**. **Backups**,
+**How it works** and **About and health** look after the hub itself. Every setting has
 one plain line that says what it does, saves the moment you change it, and says
 so when it could not. With a parent PIN set, money, turning a card off, deleting
 a person and signing out of iCloud ask for it.
