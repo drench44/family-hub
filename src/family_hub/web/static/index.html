@@ -12,7 +12,7 @@
        there is no toolbar whose stale inset could be applied. The self-heal
        reload in hub.js still covers the case of opening the hub in a normal
        browser tab. -->
-  <link rel="manifest" href="manifest.webmanifest?v=1.44.0">
+  <link rel="manifest" href="manifest.webmanifest?v=1.45.0">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <!-- "black": the status-bar area gets a solid dark bar and the web content
@@ -23,14 +23,14 @@
   <meta name="apple-mobile-web-app-title" content="Family Hub">
   <meta name="theme-color" content="#0A0D14">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=1.44.0">
+  <link rel="stylesheet" href="styles.css?v=1.45.0">
   <!-- A house's own seasonal looks (sets window.FH_HOUSE_LOOKS; the
        engine's copy is empty, a private deploy overlay ships the real one).
        Data only, so it can run before theme.js, which reads it. -->
-  <script src="seasons/house/looks.js?v=1.44.0"></script>
+  <script src="seasons/house/looks.js?v=1.45.0"></script>
   <!-- Stamps data-theme/data-accent/data-cols on <html> before first paint
        (no theme flash). The first script that touches the page. -->
-  <script src="theme.js?v=1.44.0"></script>
+  <script src="theme.js?v=1.45.0"></script>
 </head>
 <body class="wall" data-conn="up" data-tab="chores">
   <div class="wrap">
@@ -51,98 +51,8 @@
            (also picks up a new deploy or unsticks a stale page) without needing
            a keyboard or a phone. -->
       <button class="wall-refresh" id="wall-refresh" type="button" aria-label="Refresh" title="Refresh"><span class="wall-refresh-glyph" aria-hidden="true">↻</span></button>
-      <!-- Display gear: re-theme the wall touchscreen without a phone. Opens the
-           quick popover below (theme, accent, columns); its "All settings" row
-           opens the full-screen Settings overlay (hub.js openOverlay('settings'))
-           for Integrations and the richer iCloud (CalDAV) connect/test panel,
-           the same full-screen pattern the Chores/To-Dos/Calendar cards use. -->
-      <button class="wall-gear" id="wall-gear" type="button" aria-label="Display settings" aria-haspopup="dialog" aria-expanded="false">⚙</button>
-      <div class="theme-pop" id="theme-pop" role="dialog" aria-label="Display settings">
-        <div class="theme-ctl">
-          <div class="theme-pop-row">
-            <span class="theme-pop-k">Theme</span>
-            <div class="seg seg-theme" role="group" aria-label="Theme">
-              <button type="button" data-theme-set="light">Light</button>
-              <button type="button" data-theme-set="soft">Soft</button>
-              <button type="button" data-theme-set="dark">Blue</button>
-              <button type="button" data-theme-set="grey">Grey</button>
-              <button type="button" data-theme-set="black">Black</button>
-            </div>
-          </div>
-          <div class="theme-pop-row">
-            <span class="theme-pop-k">Accent</span>
-            <div class="swatches" role="group" aria-label="Accent color">
-              <button class="swatch" type="button" data-c="cyan"   aria-label="Cyan accent"></button>
-              <button class="swatch" type="button" data-c="violet" aria-label="Violet accent"></button>
-              <button class="swatch" type="button" data-c="amber"  aria-label="Amber accent"></button>
-              <button class="swatch" type="button" data-c="green"  aria-label="Green accent"></button>
-            </div>
-            <div class="look-accent-note">The seasonal look sets the color while it shows</div>
-          </div>
-          <!-- Seasonal looks: On follows the calendar (fall runs Sep 1 to Nov 30).
-               Which look each season paints is picked in All settings, where
-               the preview tiles have room. -->
-          <div class="theme-pop-row">
-            <span class="theme-pop-k">Season</span>
-            <div class="seg" role="group" aria-label="Seasonal looks">
-              <button type="button" data-season-set="off">Off</button>
-              <button type="button" data-season-set="on">On</button>
-            </div>
-            <!-- filled by hub.js when Season is on but nothing is in season -->
-            <div class="season-idle-note" hidden></div>
-          </div>
-          <div class="theme-pop-row">
-            <span class="theme-pop-k">Columns</span>
-            <div class="seg" role="group" aria-label="Column separation">
-              <button type="button" data-cols-set="none">None</button>
-              <button type="button" data-cols-set="wells">Wells</button>
-              <button type="button" data-cols-set="lines">Lines</button>
-            </div>
-          </div>
-          <!-- above: how the hub looks; below: how THIS screen behaves -->
-          <div class="theme-pop-sep" role="separator"></div>
-          <!-- Layout: Auto follows the screen width (a phone gets the phone
-               layout, the wall gets the full wall). Desktop forces the full wall
-               at any width — the escape hatch for a TV browser that mis-reports a
-               phone-narrow width (e.g. a Fire TV) and so gets stuck in the phone
-               layout. -->
-          <div class="theme-pop-row">
-            <span class="theme-pop-k">Layout</span>
-            <div class="seg" role="group" aria-label="Layout mode">
-              <button type="button" data-layout-set="auto">Auto</button>
-              <button type="button" data-layout-set="desktop">Desktop</button>
-            </div>
-          </div>
-          <!-- Auto-return: On (default) drifts back to the home wall after an
-               idle timeout — right for the shared wall. Off keeps a personal
-               phone/TV on the full-screen view it opened. -->
-          <div class="theme-pop-row">
-            <span class="theme-pop-k">Auto-return</span>
-            <div class="seg" role="group" aria-label="Return to home when idle">
-              <button type="button" data-idle-set="on">On</button>
-              <button type="button" data-idle-set="off">Off</button>
-            </div>
-          </div>
-          <!-- Integrations + iCloud CalDAV moved to the full Settings overlay
-               (hub.js renderSettingsFull / openOverlay('settings')), which
-               has more room than this quick popover.
-               NOT class="expand": that class carries an implicit contract
-               with the big delegated click listener's generic .expand
-               handler (openOverlay(el.dataset.overlay)): any .expand tap
-               with no data-overlay crashes it (view.indexOf on undefined).
-               This button needs different behavior (close the popover, THEN
-               open the settings overlay), so it gets its own look instead of
-               opting into that shared class. -->
-          <div class="theme-pop-row">
-            <button class="theme-pop-settings-link" type="button" data-open-settings>All settings →</button>
-          </div>
-          <!-- How it works: opens the same Settings overlay, scrolled to its
-               help card (hub.js openHelp). -->
-          <div class="theme-pop-row">
-            <button class="theme-pop-settings-link" type="button" data-open-help>How it works →</button>
-          </div>
-        </div>
-      </div>
+      <!-- The gear opens Settings full screen (settings.js). -->
+      <button class="wall-gear" id="wall-gear" type="button" aria-label="Settings" title="Settings">⚙</button>
     </header>
 
     <div class="hub-grid">
@@ -252,15 +162,16 @@
     </div>
   </div>
 
-  <script src="common.js?v=1.44.0"></script>
+  <script src="common.js?v=1.45.0"></script>
   <!-- On-screen keyboard for the no-physical-keyboard touchscreen wall. Loads
        after common.js (oskApplyKey) and before hub.js. It turns itself on
        only after the wall opens the page once with ?kiosk=1 (never on touch:
        a phone is a touch device too). -->
-  <script src="osk.js?v=1.44.0"></script>
-  <script src="streak.js?v=1.44.0"></script>
-  <script src="year.js?v=1.44.0"></script>
-  <script src="now.js?v=1.44.0"></script>
-  <script src="hub.js?v=1.44.0"></script>
+  <script src="osk.js?v=1.45.0"></script>
+  <script src="streak.js?v=1.45.0"></script>
+  <script src="year.js?v=1.45.0"></script>
+  <script src="now.js?v=1.45.0"></script>
+  <script src="settings.js?v=1.45.0"></script>
+  <script src="hub.js?v=1.45.0"></script>
 </body>
 </html>

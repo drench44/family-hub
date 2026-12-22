@@ -2963,7 +2963,7 @@ _backup_last_skip = None         # the last reason an hourly run was skipped (lo
 
 _BACKUP_WHY = {
     "demo": "Backups are off in the demo.",
-    "switched_off": "Backups are switched off in Features & integrations.",
+    "switched_off": "Backups are switched off. Settings, under Backups, turns them on.",
     "no_folder": "No backup folder is set up.",
     "not_mounted": "No backup folder is mounted into the hub.",
     "not_writable": "The hub can't write to the backup folder.",
@@ -3308,8 +3308,18 @@ class IntegrationPatch(BaseModel):
 
 @app.get("/api/integrations")
 def integrations_list():
-    """Every available integration with its on/off state, for the settings menu."""
-    return {"integrations": _integrations_state(_db())["list"]}
+    """Every available integration with its on/off state, for the settings menu,
+    plus what this hub could show but has not been set up for, and the names and
+    colors of the calendars in config.json (never their ids or addresses)."""
+    on = {i["id"] for i in _available_only()}
+    every = fintegrations.available_integrations(cfg, os.environ)
+    return {"integrations": _integrations_state(_db())["list"],
+            "not_set_up": [{"id": i["id"], "name": i["name"]}
+                           for i in every if i["id"] not in on],
+            "calendars": [{"name": str(k.get("label") or "Calendar"),
+                           "color": str(k.get("color") or ""),
+                           "kind": "ics" if k.get("kind") == "ics" else "google"}
+                          for k in cfg.calendars or [] if isinstance(k, dict)]}
 
 
 @app.patch("/api/integrations/{iid}")
@@ -3323,6 +3333,12 @@ def integrations_patch(iid: str, body: IntegrationPatch, request: Request):
     if (iid == "rewards" and body.enabled is not None
             and fdb.kv_get(c, wallet.LAUNCH_KEY)
             and body.enabled != fdb.integration_enabled(c, iid)):
+        require_parent(request)
+    # Taking something off every screen is a parent action too when a PIN is
+    # set (owner, 2026-12-21). Bringing it back is not, nor is dimming.
+    elif (body.enabled is False and iid != "away_dim"
+            and fdb.integration_enabled(
+                c, iid, default=avail[iid].get("default_on", True))):
         require_parent(request)
     # ensure a row exists (a never-toggled integration has none yet), then set it
     fdb.seed_integration(c, iid, avail[iid]["kind"],
@@ -3355,7 +3371,7 @@ class CalDavCreds(BaseModel):
 
 
 @app.post("/api/integrations/icloud_caldav/credentials")
-def caldav_set_credentials(body: CalDavCreds):
+def caldav_set_credentials(body: CalDavCreds, request: Request):
     """Store the iCloud bot credentials the operator types in settings. The
     app-specific password is written to a server-side file (mode 0600) and is
     NEVER returned by any endpoint; only its presence is ever reported."""
@@ -3367,6 +3383,8 @@ def caldav_set_credentials(body: CalDavCreds):
     # ok while the env account stayed in use. Refuse it and say why.
     if caldav_service.env_credentials_set(os.environ):
         raise HTTPException(409, _CALDAV_ENV_CREDS_MSG)
+    if caldav_service.caldav_credentials(os.environ)[0]:
+        require_parent(request)      # replacing the account signs the family out of the old one
     caldav_service.store_credentials(user, pw)
     global _caldav_client_built
     _caldav_client_built = False          # next sync/test rebuilds with new creds
@@ -3375,8 +3393,9 @@ def caldav_set_credentials(body: CalDavCreds):
 
 
 @app.delete("/api/integrations/icloud_caldav/credentials")
-def caldav_clear_credentials():
+def caldav_clear_credentials(request: Request):
     c = _db()
+    require_parent(request)      # signing out drops every iCloud card and list
     # Disconnect only removes the settings file; with env credentials set the
     # hub would stay connected behind an ok reply.
     if caldav_service.env_credentials_set(os.environ):
@@ -3836,12 +3855,9 @@ def admin_delete_person(pid: int, request: Request):
     """Hard-delete a person (history-safe — see db.delete_person). Distinct from
     the deactivate path (PATCH active=0), which keeps the row for reactivation."""
     c = _db()
-    launch = fdb.kv_get(c, wallet.LAUNCH_KEY)
-    if (launch and rewards_active(c)
-            and wallet.balance_cents(c, pid, launch["day"]) != 0):
-        # Deleting drops their earnings for good: with money still owed (or
-        # owing), that needs the parent PIN (audit, 2026-11-26).
-        require_parent(request)
+    # Gone for good, with any money still owed: a parent action when a PIN is
+    # set (audit, 2026-11-26; every delete since owner, 2026-12-21).
+    require_parent(request)
     if not fdb.delete_person(c, pid):
         raise HTTPException(404, "unknown person")
     return {"ok": True}

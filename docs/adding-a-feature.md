@@ -18,7 +18,9 @@ document; human contributors should treat it the same way.
       `"integration"` for external services.
 - [ ] That one descriptor gives you the Settings switch, seeding, and
       `body.integ-off-<id>` stamping for free — do **not** build a parallel
-      toggle mechanism.
+      toggle mechanism. Give the card an icon and one plain line in
+      `ST_CARDS` (settings.js), and a word in `ST_NEEDS` if it can be missing
+      its setup; a test fails until the line is there.
 - [ ] Add the CSS hook that hides the feature's wall surface:
       `body.integ-off-<id> #<your-slot> { display: none; }`.
 - [ ] Wire the wall column logic in `applyWallLayout` (hub.js) so a disabled
@@ -61,8 +63,8 @@ can never be turned off and don't degrade gracefully.*
       and an escalation for "credential rejected", which never heals itself.
       **The exception is a credential the operator can supply from the wall
       itself**: `icloud_caldav` drops out of the registry with no credentials
-      on purpose, because the Settings overlay renders its connect panel
-      regardless (`caldavPanelHtml`), so "absent" there means "not set up
+      on purpose, because Settings offers Connect regardless (Calendars and
+      lists), so "absent" there means "not set up
       yet" and has a visible way to fix it. Laundry's token can only arrive
       out of band, in the box's `.env`, so its absence has to be reported.
       If a new integration gains an in-app connect flow, it may follow
@@ -208,8 +210,8 @@ gate below. A feature absent from demo is invisible everywhere that matters.*
       `backdrop-filter`, so check glass in Chromium, and look at the wall
       itself for anything Firefox-specific.
 - [ ] **Open every menu over the new UI.** A new layer (backdrop-filter,
-      transform, opacity) makes a stacking context, and the gear popover
-      once opened underneath the cards.
+      transform, opacity) makes a stacking context, and the old
+      gear menu once opened underneath the cards.
 - [ ] **Asked "have you looked at all of them?"**, the answer must be yes,
       at full size. A thumbnail grid is not a review.
 

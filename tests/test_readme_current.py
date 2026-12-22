@@ -32,7 +32,8 @@ MAX_UI_CHANGES = 40
 UI_FILES = ("src/family_hub/web/static/styles.css",
             "src/family_hub/web/static/hub.js",
             "src/family_hub/web/static/common.js",
-            "src/family_hub/web/static/now.js")
+            "src/family_hub/web/static/now.js",
+            "src/family_hub/web/static/settings.js")
 
 # Registry id -> words the README may use for it (any one is enough, case
 # does not matter). A new registry id with no entry here fails the test, so
@@ -91,15 +92,18 @@ def integrations_missing(readme: str, ids, names=README_NAMES, exempt=README_EXE
 
 
 def settings_sections(js: str) -> list[str]:
-    block = re.search(r"const SETTINGS_SECTIONS = \[(.*?)\];", js, re.S)
-    assert block, "SETTINGS_SECTIONS not found in hub.js"
-    return re.findall(r"\['[\w-]+',\s*'([^']+)'\]", block.group(1))
+    """The groups down the side of Settings, by the name a person sees."""
+    block = re.search(r"const ST_PAGES = \{(.*?)\n\};", js, re.S)
+    assert block, "ST_PAGES not found in settings.js"
+    return re.findall(r"^  \w+: \{ ic: '\w+', name: '([^']+)'", block.group(1), re.M)
 
 
 def sections_missing(readme: str, labels):
     """A label counts only in its bold form (**Display**), which the README's
-    Settings bullet uses; plain words like "display" or "looks" appear everywhere."""
-    return [s for s in labels if f"**{s}**" not in readme]
+    Settings bullet uses; plain words like "display" or "looks" appear everywhere.
+    The app writes curly apostrophes and the README straight ones."""
+    plain = readme.replace("\u2019", "'")
+    return [s for s in labels if f"**{s.replace(chr(0x2019), chr(39))}**" not in plain]
 
 
 def linked_pictures(readme: str) -> set[str]:
@@ -145,6 +149,7 @@ def test_missing_integration_is_caught():
 def test_missing_settings_section_is_caught():
     assert sections_missing("**Display** only", ["Display", "Backups"]) == ["Backups"]
     assert sections_missing("the display modes and looks", ["Display", "Looks"]) == ["Display", "Looks"]
+    assert sections_missing("**What's on**", ["What\u2019s on", "What\u2019s off"]) == ["What\u2019s off"]
 
 
 def test_heuristics_is_not_ics():
@@ -179,8 +184,8 @@ def test_every_integration_is_in_the_readme():
 
 @pytest.mark.engine_checkout
 def test_every_settings_section_is_in_the_readme():
-    labels = settings_sections((STATIC / "hub.js").read_text())
-    assert len(labels) >= 5, labels
+    labels = settings_sections((STATIC / "settings.js").read_text())
+    assert len(labels) >= 11, labels
     missing = sections_missing(README.read_text(), labels)
     assert not missing, "The README never names these Settings sections: " + ", ".join(missing)
 

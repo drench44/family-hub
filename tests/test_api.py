@@ -8570,9 +8570,75 @@ def test_deleting_a_person_who_is_owed_money_needs_the_pin(client, app_mod, monk
     assert any(p["id"] == pid for p in fdb.list_people(c, include_inactive=True))
     assert client.delete(f"/api/admin/people/{pid}",
                          headers={"X-Parent-Pin": "2468"}).status_code == 200
-    # someone with nothing owed deletes as before
+    # someone with nothing owed too (owner, 2026-12-21)
     other = _mk_person(client, "Bo")
-    assert client.delete(f"/api/admin/people/{other}").status_code == 200
+    assert client.delete(f"/api/admin/people/{other}").status_code == 403
+    assert client.delete(f"/api/admin/people/{other}",
+                         headers={"X-Parent-Pin": "2468"}).status_code == 200
+
+
+def test_with_a_pin_set_turning_a_card_off_needs_a_parent(client, app_mod):
+    url = "/api/integrations/todos"
+    # no PIN: the switch is free, as it always was
+    assert client.patch(url, json={"enabled": False}).status_code == 200
+    assert client.patch(url, json={"enabled": True}).status_code == 200
+    assert client.post("/api/rewards/pin", json={"pin": "2468"}).status_code == 204
+    r = client.patch(url, json={"enabled": False})
+    assert r.status_code == 403 and r.json()["detail"] == {"pin": "required"}
+    on = lambda: {i["id"]: i["enabled"] for i in client.get("/api/integrations").json()["integrations"]}["todos"]
+    assert on() is True, "a refusal changes nothing"
+    pin = {"X-Parent-Pin": "2468"}
+    assert client.patch(url, json={"enabled": False}, headers=pin).status_code == 200
+    assert on() is False
+    # already off: nothing changes, nothing is asked. Back on is free.
+    assert client.patch(url, json={"enabled": False}).status_code == 200
+    assert client.patch(url, json={"enabled": True}).status_code == 200
+
+
+def test_with_a_pin_set_icloud_sign_out_needs_a_parent(client, app_mod, monkeypatch):
+    monkeypatch.setattr(app_mod.caldav_service, "env_credentials_set", lambda env: False)
+    cleared = []
+    monkeypatch.setattr(app_mod.caldav_service, "clear_credentials", lambda: cleared.append(1))
+    url = "/api/integrations/icloud_caldav/credentials"
+    assert client.post("/api/rewards/pin", json={"pin": "2468"}).status_code == 204
+    assert client.delete(url).status_code == 403 and not cleared
+    assert client.delete(url, headers={"X-Parent-Pin": "2468"}).status_code == 200 and cleared
+
+
+def test_with_a_pin_set_only_replacing_an_icloud_account_needs_a_parent(client, app_mod, monkeypatch):
+    # replacing it signs the old one out, so it is guarded the same way
+    stored = []
+    monkeypatch.setattr(app_mod.caldav_service, "env_credentials_set", lambda env: False)
+    monkeypatch.setattr(app_mod.caldav_service, "caldav_credentials",
+                        lambda env=None: stored[-1] if stored else (None, None))
+    monkeypatch.setattr(app_mod.caldav_service, "store_credentials", lambda u, p: stored.append((u, p)))
+    url = "/api/integrations/icloud_caldav/credentials"
+    assert client.post("/api/rewards/pin", json={"pin": "2468"}).status_code == 204
+    new = {"user": "ava@example.com", "app_password": "abcd"}
+    assert client.post(url, json=new).status_code == 200 and len(stored) == 1, "a first sign in is free"
+    assert client.post(url, json=new).status_code == 403 and len(stored) == 1
+    assert client.post(url, json=new, headers={"X-Parent-Pin": "2468"}).status_code == 200 and len(stored) == 2
+
+
+def test_with_a_pin_set_the_away_dim_switch_stays_free(client, app_mod, monkeypatch):
+    real = app_mod.fintegrations.available_integrations
+    monkeypatch.setattr(app_mod.fintegrations, "available_integrations",
+                        lambda *a, **k: [dict(i, available=True) if i["id"] == "away_dim" else i for i in real(*a, **k)])
+    assert client.post("/api/rewards/pin", json={"pin": "2468"}).status_code == 204
+    r = client.patch("/api/integrations/away_dim", json={"enabled": False})
+    assert r.status_code == 200, r.text
+
+
+def test_settings_hears_what_is_not_set_up_and_which_calendars_there_are(client, app_mod):
+    d = client.get("/api/integrations").json()
+    here = {i["id"] for i in d["integrations"]}
+    missing = {i["id"] for i in d["not_set_up"]}
+    assert missing and not (here & missing)
+    assert here | missing == {i["id"] for i in app_mod.fintegrations.available_integrations(app_mod.cfg, {})}
+    assert {"id": "icloud_caldav", "name": "iCloud calendars"} in d["not_set_up"]
+    # names and colors only: a calendar's id or address is private
+    assert d["calendars"] and all(set(k) == {"name", "color", "kind"} for k in d["calendars"])
+    assert d["calendars"][0] == {"name": "Fam", "color": "#5BC9F0", "kind": "google"}
 
 
 def test_past_days_show_no_old_streak_with_the_wallet_on(client, app_mod, monkeypatch):

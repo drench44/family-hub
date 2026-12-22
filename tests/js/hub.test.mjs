@@ -3,7 +3,8 @@
 // a disposable node:20-alpine container.
 //
 // common.js is a classic script (no exports): load it into a vm sandbox with
-// no `document`, and pull the functions out of the sandbox globals.
+// no `document`, and pull the functions out of the sandbox globals. The pure
+// renderers that moved to settings.js are loaded on top of it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -16,6 +17,10 @@ const staticDir = join(dirname(fileURLToPath(import.meta.url)),
 const sandbox = { document: undefined };
 vm.createContext(sandbox);
 vm.runInContext(readFileSync(join(staticDir, 'common.js'), 'utf8'), sandbox);
+// settings.js only hangs its page listeners on `document` as it loads
+sandbox.document = { addEventListener() {} };
+vm.runInContext(readFileSync(join(staticDir, 'settings.js'), 'utf8'), sandbox);
+sandbox.document = undefined;
 const {
   escapeHtml, fmtTime, dayLabel,
   idleReturnMs, nightClass,
@@ -328,7 +333,7 @@ test('dimHoursWords says the window in plain clock words', () => {
 test('dimAwayLine: one plain sentence per state', () => {
   const l = sandbox.dimAwayLine;
   assert.equal(l(null), '', 'no Home Assistant: nothing to say');
-  assert.match(l({ enabled: false, state: 'off' }), /Dim when nobody is home/);
+  assert.match(l({ enabled: false, state: 'off' }), /Settings, under Dimming, turns it on/);
   assert.match(l({ enabled: true, state: 'checking' }), /Asking Home Assistant/);
   assert.match(l({ enabled: true, state: 'away', home: 0, dim: true }), /nobody is home/);
   assert.match(l({ enabled: true, state: 'home', home: 1 }), /1 person is home/);
@@ -355,24 +360,6 @@ test('dimTimeOptions: every half hour, the saved time selected, an off-grid one 
   const odd = o('21:45');
   assert.equal((odd.match(/<option /g) || []).length, 49);
   assert.match(odd, /<option value="21:30">9:30pm<\/option><option value="21:45" selected>9:45pm<\/option><option value="22:00">/);
-});
-
-test('dimCardHtml: the On/Off switch, both times, and the away line only with Home Assistant', () => {
-  const html = sandbox.dimCardHtml(hub({ hours: night, away: null }));
-  assert.match(html, /data-dim-set="on" class="on"/);
-  assert.match(html, /data-dim-set="off"/);
-  assert.match(html, /data-dim-start/);
-  assert.match(html, /data-dim-end/);
-  assert.match(html, /Every screen in the house dims from 10pm to 6am/);
-  assert.doesNotMatch(html, /dim-away/, 'no Home Assistant: no away line');
-  const offHtml = sandbox.dimCardHtml(hub({ hours: { ...night, on: false }, away: null }));
-  assert.match(offHtml, /data-dim-set="off" class="on"/);
-  assert.match(offHtml, /<select[^>]*data-dim-start[^>]*disabled/, 'times are kept but locked while Off');
-  assert.match(offHtml, /No screen dims for the time of day/);
-  const withHa = sandbox.dimCardHtml(hub({ hours: night,
-    away: { enabled: true, state: 'unreadable', home: null, dim: false } }));
-  assert.match(withHa, /class="settings-sub dim-away"/);
-  assert.match(withHa, /couldn&#39;t be read|couldn’t be read/);
 });
 
 // --- admin chore payload serialization (extracted into common.js so the
@@ -783,29 +770,27 @@ test('caldavTestMessage: a failure with no error text falls back to a generic me
   assert.match(caldavTestMessage(null), /Couldn.t connect/);
 });
 
+const CALDAV = (extra = {}) => ({ id: 'icloud_caldav', account: 'a@example.com', enabled: true, ...extra });
+const buttonWith = (html, attr) => (html.match(/<button[^>]*>/g) || []).find((b) => b.includes(attr)) || '';
+
 test('caldavPanelHtml: not connected shows a credential form with a MASKED password field', () => {
   const html = caldavPanelHtml(null, {});
-  assert.match(html, /id="caldav-user-input"/);
-  assert.match(html, /id="caldav-pw-input"/);
-  assert.match(html, /type="password"/);   // the hard security requirement: masked input
-  assert.match(html, /data-caldav-connect/);
-  assert.match(html, />Connect</);
+  assert.match(html, /id="caldav-user-input"[^>]*type="text"/);
+  assert.match(html, /id="caldav-pw-input"[^>]*type="password"/);   // the hard security requirement: masked input
+  assert.match(html, /data-caldav-connect[^>]*>Connect</);
   assert.match(html, /app-specific password/);
-  assert.match(html, /Stored on this device only, never shared/);
-  // never a plaintext password field
-  assert.doesNotMatch(html, /type="text"[^>]*id="caldav-pw-input"/);
+  assert.match(html, /kept on the hub and never shown again/);
 });
 
 test('caldavPanelHtml: not connected + connecting disables the inputs and shows progress text', () => {
   const html = caldavPanelHtml(null, { connecting: true });
-  assert.match(html, />Connecting…</);
+  assert.match(html, /data-caldav-connect[^>]*disabled>Connecting…</);
   assert.match(html, /id="caldav-user-input"[^>]*disabled/);
   assert.match(html, /id="caldav-pw-input"[^>]*disabled/);
-  assert.match(html, /data-caldav-connect[^>]*disabled/);
 });
 
 test('caldavPanelHtml: not connected puts the Apple ID draft back, escaped', () => {
-  // A redraw (the "enter both" error, a failed connect) used to wipe the typed
+  // A redraw (the "both" error, a failed connect) used to wipe the typed
   // Apple ID. The draft rides in ui.user; it is escaped like every other sink.
   const html = caldavPanelHtml(null, { user: 'me"><img src=x>@example.com' });
   assert.match(html, /id="caldav-user-input"[^>]*value="me&quot;&gt;&lt;img src=x&gt;@example\.com"/);
@@ -815,187 +800,135 @@ test('caldavPanelHtml: not connected puts the Apple ID draft back, escaped', () 
   assert.doesNotMatch(caldavPanelHtml(null, { user: 'x' }), /id="caldav-pw-input"[^>]*value=/);
 });
 
-test('caldavPanelHtml: not connected + a form error shows it inline', () => {
-  const html = caldavPanelHtml(null, { formError: 'Enter both fields.' });
-  assert.match(html, /form-error">Enter both fields\.</);
+test('caldavPanelHtml: not connected + a form error shows it inline, escaped', () => {
+  const html = caldavPanelHtml(null, { formError: 'Type <both>.' });
+  assert.match(html, /role="alert">Type &lt;both&gt;\.</);
 });
 
 test('caldavPanelHtml: never renders a password value anywhere, on any branch', () => {
-  // caldavPanelHtml's signature has no password parameter at all — this pins
-  // that a hypothetical caller mistake (e.g. stashing it on `ui`) still can't
-  // leak it into the DOM, since the function only ever emits its own fixed
-  // strings plus `integ`/`ui` fields it actually reads (id, account, status,
-  // etc — never anything password-shaped).
+  // no password parameter at all: a hypothetical caller mistake (stashing it
+  // on `ui`) still can't leak it into the DOM
   const ui = { formError: '', connecting: false, testing: false, testResult: null,
     password: 'hunter2', app_password: 'hunter2' };
   assert.doesNotMatch(caldavPanelHtml(null, ui), /hunter2/);
-  assert.doesNotMatch(
-    caldavPanelHtml({ id: 'icloud_caldav', account: 'a@example.com', enabled: true }, ui),
-    /hunter2/);
+  assert.doesNotMatch(caldavPanelHtml(CALDAV(), ui), /hunter2/);
 });
 
 test('caldavPanelHtml: connected shows the account, NO password field, and no SECOND enable switch', () => {
-  // The enable switch for icloud_caldav already lives one section up, in the
-  // generic Integrations list (#integrations-ctl, renderIntegrations), wired
-  // straight through poll(), which this panel deliberately is not (see
-  // renderCaldavPanel's comment). A second switch HERE would go stale after
-  // a tap (nothing repaints #caldav-panel on its own) and could disagree with
-  // the first one: two controls for one boolean, silently able to drift out
-  // of sync. Pins that this panel carries none of that switch's markup.
-  const html = caldavPanelHtml(
-    { id: 'icloud_caldav', account: 'bot@example.com', enabled: true, readonly: true },
-    {});
-  assert.match(html, /Connected as <strong>bot@example\.com<\/strong>/);
-  assert.doesNotMatch(html, /data-caldav-enable-toggle/);
-  assert.doesNotMatch(html, /integ-switch/);
-  assert.doesNotMatch(html, /id="caldav-pw-input"/);
-  assert.doesNotMatch(html, /type="password"/);
+  // The card's own switch lives under What's on the wall; a second one here
+  // could disagree with it.
+  const html = caldavPanelHtml(CALDAV({ account: 'bot@example.com', readonly: true }), {});
+  assert.match(html, /bot@example\.com/);
+  assert.match(html, /Signed in/);
+  assert.match(html, /data-caldav-disconnect/);
+  assert.doesNotMatch(html, /data-integ-toggle/);
+  assert.doesNotMatch(html, /id="caldav-pw-input"|type="password"/);
 });
 
 test('caldavPanelHtml: connected escapes the account (XSS-safe interpolation)', () => {
-  const html = caldavPanelHtml(
-    { id: 'icloud_caldav', account: '<img src=x onerror=alert(1)>', enabled: true }, {});
+  const html = caldavPanelHtml(CALDAV({ account: '<img src=x onerror=alert(1)>' }), {});
   assert.doesNotMatch(html, /<img/);
   assert.match(html, /&lt;img/);
 });
 
-test('caldavPanelHtml: readonly defaults to 1-way and the seg-btn reflects it', () => {
-  const oneWay = caldavPanelHtml({ id: 'icloud_caldav', account: 'a@b.com', enabled: true, readonly: true }, {});
-  assert.match(oneWay, /seg-btn active" type="button" data-caldav-readonly="1"/);
-  const twoWay = caldavPanelHtml({ id: 'icloud_caldav', account: 'a@b.com', enabled: true, readonly: false }, {});
-  assert.match(twoWay, /seg-btn active" type="button" data-caldav-readonly="0"/);
-  assert.match(twoWay, /2-way \(write back\)/);   // two-way is live now, not "coming soon"
+test('caldavPanelHtml: readonly is the default, and the switch carries what a tap will send', () => {
+  for (const integ of [CALDAV(), CALDAV({ readonly: true })]) {
+    const sw = buttonWith(caldavPanelHtml(integ, {}), 'data-caldav-readonly');
+    assert.match(sw, /aria-checked="false"/, 'checking off is off');
+    assert.match(sw, /data-caldav-readonly="0"/, 'a tap sends readonly false');
+  }
+  const two = buttonWith(caldavPanelHtml(CALDAV({ readonly: false }), {}), 'data-caldav-readonly');
+  assert.match(two, /aria-checked="true"/);
+  assert.match(two, /data-caldav-readonly="1"/);
 });
 
 test('caldavPanelHtml: connected + needs_auth/error status shows the reconnect/error warning', () => {
-  const reconnect = caldavPanelHtml(
-    { id: 'icloud_caldav', account: 'a@b.com', enabled: true, status: 'needs_auth' }, {});
-  assert.match(reconnect, /integ-warn">reconnect</);
-  const errored = caldavPanelHtml(
-    { id: 'icloud_caldav', account: 'a@b.com', enabled: true, status: 'error' }, {});
-  assert.match(errored, /integ-warn">error</);
+  assert.match(caldavPanelHtml(CALDAV({ status: 'needs_auth' }), {}), /class="s warn">The sign-in has stopped working/);
+  assert.match(caldavPanelHtml(CALDAV({ status: 'error' }), {}), /class="s warn">iCloud is reporting a problem/);
+  assert.doesNotMatch(caldavPanelHtml(CALDAV(), {}), /class="s warn"/);
 });
 
-test('caldavPanelHtml: an outbox backlog shows a quiet "not yet synced" note; 0/absent shows nothing', () => {
-  const none = caldavPanelHtml({ id: 'icloud_caldav', account: 'a@b.com', enabled: true }, {});
-  assert.doesNotMatch(none, /not yet synced/, 'no note when pending is absent');
-  const zero = caldavPanelHtml({ id: 'icloud_caldav', account: 'a@b.com', enabled: true, pending: 0 }, {});
-  assert.doesNotMatch(zero, /not yet synced/, 'no note when pending is 0');
-  const one = caldavPanelHtml({ id: 'icloud_caldav', account: 'a@b.com', enabled: true, pending: 1 }, {});
-  assert.match(one, /caldav-pending">1 change not yet synced/, 'singular copy');
-  const many = caldavPanelHtml({ id: 'icloud_caldav', account: 'a@b.com', enabled: true, pending: 3 }, {});
-  assert.match(many, /caldav-pending">3 changes not yet synced/, 'plural copy');
+test('caldavPanelHtml: an outbox backlog shows a quiet "not sent yet" note; 0/absent shows nothing', () => {
+  assert.doesNotMatch(caldavPanelHtml(CALDAV(), {}), /not sent to iCloud yet/);
+  assert.doesNotMatch(caldavPanelHtml(CALDAV({ pending: 0 }), {}), /not sent to iCloud yet/);
+  assert.match(caldavPanelHtml(CALDAV({ pending: 1 }), {}), />1 change not sent to iCloud yet/);
+  assert.match(caldavPanelHtml(CALDAV({ pending: 3 }), {}), />3 changes not sent to iCloud yet/);
 });
 
 test('caldavPanelHtml: parked wall changes get their own note; 0/absent shows nothing', () => {
-  const none = caldavPanelHtml({ id: 'icloud_caldav', account: 'a@b.com', enabled: true }, {});
-  assert.doesNotMatch(none, /caldav-parked/, 'no note when parked is absent');
-  const zero = caldavPanelHtml({ id: 'icloud_caldav', account: 'a@b.com', enabled: true, parked: 0 }, {});
-  assert.doesNotMatch(zero, /caldav-parked/, 'no note when parked is 0');
-  const one = caldavPanelHtml({ id: 'icloud_caldav', account: 'a@b.com', enabled: true, parked: 1 }, {});
-  assert.match(one, /caldav-parked">1 change iCloud would not take/, 'singular copy');
-  const many = caldavPanelHtml({ id: 'icloud_caldav', account: 'a@b.com', enabled: true, parked: 2 }, {});
-  assert.match(many, /caldav-parked">2 changes iCloud would not take/, 'plural copy');
+  assert.doesNotMatch(caldavPanelHtml(CALDAV(), {}), /would not take/);
+  assert.doesNotMatch(caldavPanelHtml(CALDAV({ parked: 0 }), {}), /would not take/);
+  const one = caldavPanelHtml(CALDAV({ parked: 1 }), {});
+  assert.match(caldavPanelHtml(CALDAV({ parked: 2 }), {}), />2 changes iCloud would not take/);
   // A change parked because its list is gone is hidden from the wall, so the
   // note must not promise it is "on the wall".
-  const note = one.match(/caldav-parked">([^<]*)</)[1];
-  assert.match(note, /kept but not sent/, 'says it is kept and not sent');
-  assert.doesNotMatch(note, /on the wall/, 'never claims it shows on the wall');
+  const note = one.match(/>(1 change iCloud would not take[^<]*)</)[1];
+  assert.match(note, /Kept here, not sent/);
+  assert.doesNotMatch(note, /on the wall/);
 });
 
 test('caldavPanelHtml: a person whose chore list is gone gets a plain line; none shows nothing', () => {
-  const none = caldavPanelHtml({ id: 'icloud_caldav', account: 'a@b.com', enabled: true }, {});
-  assert.doesNotMatch(none, /caldav-gone/, 'no line when lists_gone is absent');
-  const empty = caldavPanelHtml({ id: 'icloud_caldav', account: 'a@b.com', enabled: true, lists_gone: [] }, {});
-  assert.doesNotMatch(empty, /caldav-gone/, 'no line when nobody is affected');
-  const two = caldavPanelHtml({ id: 'icloud_caldav', account: 'a@b.com', enabled: true,
-    lists_gone: ['Sam', '<b>Bo</b>'] }, {});
-  assert.match(two, /caldav-gone">Sam’s iCloud chore list is gone; pick a new one\.</, 'one line per person');
-  assert.match(two, /caldav-gone">&lt;b&gt;Bo&lt;\/b&gt;’s iCloud chore list/, 'names are escaped');
+  assert.doesNotMatch(caldavPanelHtml(CALDAV(), {}), /chore list is gone/);
+  assert.doesNotMatch(caldavPanelHtml(CALDAV({ lists_gone: [] }), {}), /chore list is gone/);
+  const two = caldavPanelHtml(CALDAV({ lists_gone: ['Ava', '<b>Milo</b>'] }), {});
+  assert.match(two, />Ava’s iCloud chore list is gone\./, 'one line per person');
+  assert.match(two, />&lt;b&gt;Milo&lt;\/b&gt;’s iCloud chore list/, 'names are escaped');
 });
 
 test('caldavPanelHtml: connected + testing shows progress text and disables the Test button', () => {
-  const html = caldavPanelHtml(
-    { id: 'icloud_caldav', account: 'a@b.com', enabled: true }, { testing: true });
-  assert.match(html, /data-caldav-test[^>]*disabled/);
-  assert.match(html, />Testing…</);
+  assert.match(caldavPanelHtml(CALDAV(), { testing: true }), /data-caldav-test="1" disabled>Testing…</);
 });
 
-test('caldavPanelHtml: connected + a test result shows the formatted message with an ok/err class', () => {
-  const ok = caldavPanelHtml({ id: 'icloud_caldav', account: 'a@b.com', enabled: true },
-    { testResult: { ok: true, events: 4, reminders: 2 } });
-  assert.match(ok, /caldav-test-result ok">Connected - 4 events, 2 reminders\./);
-  const err = caldavPanelHtml({ id: 'icloud_caldav', account: 'a@b.com', enabled: true },
-    { testResult: { ok: false, error: 'boom' } });
-  assert.match(err, /caldav-test-result err">boom</);
+test('caldavPanelHtml: connected + a test result shows the formatted message as good or a warning', () => {
+  const ok = caldavPanelHtml(CALDAV(), { testResult: { ok: true, events: 4, reminders: 2 } });
+  assert.match(ok, /class="st-note good">Connected - 4 events, 2 reminders\./);
+  const err = caldavPanelHtml(CALDAV(), { testResult: { ok: false, error: '<boom>' } });
+  assert.match(err, /class="st-note warn">&lt;boom&gt;</);
 });
 
-test('caldavCollectionsHtml: empty/null/undefined all show the same "try Test connection" empty state', () => {
-  assert.match(caldavCollectionsHtml([]), /integ-empty">No calendars found yet - try Test connection</);
-  assert.match(caldavCollectionsHtml(null), /integ-empty/);
-  assert.match(caldavCollectionsHtml(undefined), /integ-empty/);
+const COLL = (extra = {}) => ({ id: 'caldav:ab12', name: 'Family', color: null, comp_type: 'VEVENT', enabled: true, ...extra });
+
+test('caldavCollectionsHtml: empty/null/undefined all show the same "tap Test" empty state', () => {
+  for (const v of [[], null, undefined]) assert.match(caldavCollectionsHtml(v), /No calendars found yet\. Tap Test\./);
+});
+
+test('caldavCollectionsHtml: a failed load never reads as an empty account, and flags a kept list', () => {
+  const none = caldavCollectionsHtml([], { error: true });
+  assert.match(none, /Couldn’t load the calendars/);
+  assert.doesNotMatch(none, /No calendars found yet/);
+  const kept = caldavCollectionsHtml([COLL()], { error: true });
+  assert.match(kept, /may be out of date/);
+  assert.match(kept, /data-caldav-collection-toggle="caldav:ab12"/);
 });
 
 test('caldavCollectionsHtml: a VEVENT row labels "Calendar", a VTODO row labels "Reminders"', () => {
-  const html = caldavCollectionsHtml([
-    { id: 'caldav:ev1', name: 'Family', color: null, comp_type: 'VEVENT', enabled: true },
-    { id: 'caldav:rm1', name: 'Groceries', color: null, comp_type: 'VTODO', enabled: true },
-  ]);
-  assert.match(html, /Family<span class="caldav-cal-kind">Calendar<\/span>/);
-  assert.match(html, /Groceries<span class="caldav-cal-kind">Reminders<\/span>/);
+  assert.match(caldavCollectionsHtml([COLL()]), />Calendar<\/span>/);
+  assert.match(caldavCollectionsHtml([COLL({ comp_type: 'VTODO' })]), />Reminders<\/span>/);
 });
 
-test('caldavCollectionsHtml: the switch reflects each row\'s own enabled state', () => {
-  const html = caldavCollectionsHtml([
-    { id: 'a', name: 'On', color: null, comp_type: 'VEVENT', enabled: true },
-    { id: 'b', name: 'Off', color: null, comp_type: 'VEVENT', enabled: false },
-  ]);
-  assert.match(html, /aria-checked="true"[^>]*data-caldav-collection-toggle="a"/s);
-  assert.match(html, /On<span class="caldav-cal-kind">Calendar<\/span><\/span>\s*<span class="integ-switch on"/);
-  assert.match(html, /aria-checked="false"[^>]*data-caldav-collection-toggle="b"/s);
-  assert.match(html, /Off<span class="caldav-cal-kind">Calendar<\/span><\/span>\s*<span class="integ-switch" aria-hidden/,
-    'no " on" class when disabled');
+test('caldavCollectionsHtml: each switch reflects its own row and carries its id', () => {
+  const html = caldavCollectionsHtml([COLL({ id: 'a' }), COLL({ id: 'b', enabled: false })]);
+  assert.match(buttonWith(html, 'data-caldav-collection-toggle="a"'), /aria-checked="true"/);
+  assert.match(buttonWith(html, 'data-caldav-collection-toggle="b"'), /aria-checked="false"/);
 });
 
-test('caldavCollectionsHtml: each row carries its id for the click handler', () => {
-  const html = caldavCollectionsHtml([
-    { id: 'caldav:ab12', name: 'Family', color: null, comp_type: 'VEVENT', enabled: true },
-  ]);
-  assert.match(html, /data-caldav-collection-toggle="caldav:ab12"/);
-});
-
-test('caldavCollectionsHtml: a non-null hex color renders a swatch dot; a null color omits it', () => {
-  const withColor = caldavCollectionsHtml([
-    { id: 'a', name: 'Family', color: '#ff8800', comp_type: 'VEVENT', enabled: true },
-  ]);
-  assert.match(withColor, /caldav-cal-dot" style="background:#ff8800"/);
-  const noColor = caldavCollectionsHtml([
-    { id: 'b', name: 'Family', color: null, comp_type: 'VEVENT', enabled: true },
-  ]);
-  assert.doesNotMatch(noColor, /caldav-cal-dot/);
+test('caldavCollectionsHtml: a hex color paints the dot; no color falls back to the faint one', () => {
+  assert.match(caldavCollectionsHtml([COLL({ color: '#ff8800' })]), /--pc:#ff8800"/);
+  assert.match(caldavCollectionsHtml([COLL()]), /--pc:var\(--faint\)"/);
 });
 
 test('caldavCollectionsHtml: a name with an emoji and a `<` is escaped (XSS-safe)', () => {
-  const html = caldavCollectionsHtml([
-    { id: 'a', name: 'Reminders ⚠️ <script>alert(1)</script>', color: null, comp_type: 'VTODO', enabled: true },
-  ]);
+  const html = caldavCollectionsHtml([COLL({ name: 'Reminders ⚠️ <script>alert(1)</script>' })]);
   assert.match(html, /Reminders ⚠️ &lt;script&gt;alert\(1\)&lt;\/script&gt;/);
   assert.doesNotMatch(html, /<script>/);
 });
 
-test('caldavPanelHtml: connected embeds the Calendars section with its caption and the collections list', () => {
-  const html = caldavPanelHtml(
-    { id: 'icloud_caldav', account: 'a@b.com', enabled: true },
-    { collections: [{ id: 'caldav:ab12', name: 'Family', color: null, comp_type: 'VEVENT', enabled: true }] });
-  assert.match(html, /<span class="settings-k">Calendars<\/span><button class="tip-btn"/);
-  assert.match(html, /Pick which iCloud calendars and reminder lists show on the wall\./);
-  assert.match(html, /data-caldav-collection-toggle="caldav:ab12"/);
-});
-
-test('caldavPanelHtml: not connected never renders the Calendars section', () => {
-  const html = caldavPanelHtml(null, { collections: [{ id: 'a', name: 'X', comp_type: 'VEVENT', enabled: true }] });
-  assert.doesNotMatch(html, /caldav-collections/);
-  assert.doesNotMatch(html, /Calendars</);
+test('caldavPanelHtml: connected lists the calendars; not connected never does', () => {
+  const on = caldavPanelHtml(CALDAV(), { collections: [COLL()] });
+  assert.match(on, /Shown on the wall/);
+  assert.match(on, /data-caldav-collection-toggle="caldav:ab12"/);
+  const off = caldavPanelHtml(null, { collections: [COLL()] });
+  assert.doesNotMatch(off, /Shown on the wall|data-caldav-collection-toggle/);
 });
 
 test('chore round-trips: choreToModel -> buildChorePayload preserves schedule/assign', () => {
@@ -1057,7 +990,7 @@ test('todoFailMessage: distinguishes a concurrent-edit 404 from a generic failur
 
 test('reminderFailMessage: read-only / not-connected / dead-list / already-changed / generic each get their own copy', () => {
   assert.match(sandbox.reminderFailMessage('iCloud reminders are read-only (enable two-way in settings)'),
-    /2-way in Settings/);
+    /Settings, under Calendars and lists, turns that on/);
   assert.match(sandbox.reminderFailMessage('iCloud is not connected'), /isn’t connected/);
   // A dead-list add 404 ('unknown reminder list') must NOT fall into the
   // 'unknown reminder' edit-collision branch (the former contains the latter).
@@ -1638,7 +1571,7 @@ test('helpTopics: the To-Do topic matches the list and whether it can be changed
   const ro = topic(ctxOf(['todos'], { todoSource: 'icloud', todoReadonly: true }), 'todos').paras.join(' ');
   assert.match(ro, /iCloud Reminders/);
   assert.match(ro, /view-only/);
-  assert.match(ro, /Sync direction to 2-way/);
+  assert.match(ro, /turn on Reminders can be checked off here/);
   assert.match(ro, /overdue or due today, up to five\. Full list shows everything/);
   const rw = topic(ctxOf(['todos'], { todoSource: 'icloud', todoReadonly: false }), 'todos').paras.join(' ');
   assert.match(rw, /Tap an item to check it off/);
@@ -1705,7 +1638,7 @@ test('helpTopics: the screen topic says this hub\'s dim hours and whether an emp
     /From 9:30pm to 7am every screen dims/);
   const off = screen({ hours: { on: false, start: '22:00', end: '06:00' }, away: null });
   assert.match(off, /don.t dim for the time of day/);
-  assert.match(off, /Settings, under Display/);
+  assert.match(off, /Settings, under Dimming/);
   assert.doesNotMatch(off, /nobody is home/, 'no Home Assistant: no away line');
   const on = screen({ hours: { on: true, start: '22:00', end: '06:00' },
     away: { enabled: true, state: 'home', home: 2, dim: false } });
@@ -1743,7 +1676,7 @@ test('help text: no em or en dashes, and no names, in every string the help can 
   // word that is not ordinary sentence text, a feature or a UI label would be
   // a name, and this repo is public.
   const allowed = new Set(['A', 'Add', 'After', 'All', 'Anyone', 'Assistant', 'Auto-return', 'Away', 'Back', 'Backups',
-    'Dim', 'Display', 'Phones', 'Turn',
+    'Dim', 'Display', 'Phones', 'Turn', 'About', 'Calendars', 'Dimming', 'Everything', 'Look', 'Whole',
     'Calendar', 'Camera', 'Cameras', 'Changes', 'Changing', 'Check', 'Chores', 'D', 'Deactivate', 'Delete',
     'Each', 'Edit', 'Everyone', 'Everyone’s', 'Features', 'Finish', 'Fix', 'Fleet', 'From', 'Full', 'Going',
     'Green', 'Home', 'House', 'How', 'If', 'In', 'Items', 'It', 'Last', 'Later', 'Laundry', 'Loading', 'Month',
@@ -1951,46 +1884,6 @@ const RW_STATE = (over) => ({
   ...over,
 });
 
-test('rewardsCardHtml: no PIN is fine: it can turn on, and offers a PIN as optional', () => {
-  // the owner, 2026-11-27: "I don't even need the pin. Could we make that optional?"
-  const h = sandbox.rewardsCardHtml(RW_STATE({ pin_set: false, launch: null, active: false }));
-  assert.match(h, /data-rw-enable/);
-  assert.match(h, /data-rw-setpin/);
-  assert.match(h, /optional/i);
-  assert.doesNotMatch(h, /data-rw-clearpin/);
-});
-
-test('rewardsCardHtml: the running wallet shows the PIN choice both ways', () => {
-  const off = sandbox.rewardsCardHtml(RW_STATE({ pin_set: false }));
-  assert.match(off, /data-rw-save/);
-  assert.match(off, /data-rw-setpin/);
-  assert.match(off, /anyone/i);
-  const on = sandbox.rewardsCardHtml(RW_STATE({ pin_set: true }));
-  assert.match(on, /data-rw-clearpin/);
-  assert.doesNotMatch(on, /data-rw-setpin/);
-});
-
-test('rewardsCardHtml: PIN set, not on yet, offers to turn it on and says what happens', () => {
-  const h = sandbox.rewardsCardHtml(RW_STATE({ launch: null, active: false }));
-  assert.match(h, /data-rw-enable/);
-  assert.match(h, /keeps the streak/);
-  assert.doesNotMatch(h, /data-rw-pay/);
-});
-
-test('rewardsCardHtml: on, shows the amounts, the projection host and each wallet', () => {
-  const h = sandbox.rewardsCardHtml(RW_STATE());
-  assert.match(h, /name="cents_per_chore" value="30"/);
-  assert.match(h, /data-rw-ms-days="0" value="100"/);
-  assert.match(h, /data-rw-ms-dollars="0" value="100"/);    // $100, shown in dollars
-  assert.match(h, /name="fix_cutoff" value="09:00"/);
-  assert.match(h, /id="rw-projection"/);
-  assert.match(h, /data-rw-pay="1"/);
-  assert.match(h, /\$18\.50/);
-  // a person who has gone but still has money is listed under Inactive
-  assert.match(h, /Inactive[\s\S]*Ben[\s\S]*90¢/);
-  assert.match(h, /data-rw-save/);
-});
-
 /* the wallet summary (owner, 2026-11-27: a summary per kid, and "an easy way
    to reset after payout"; Paid zeroes the wallet, so it starts over itself) */
 const SUM = (over) => ({ since: '2026-11-26', paid_before: false, chores: 12,
@@ -2059,32 +1952,14 @@ test('payoutToastText: says what was paid for', () => {
     'Paid for 12 chores since Nov 26. The wallet is back to $0.');
 });
 
-test('rewardsCardHtml: each wallet line has its summary under it', () => {
-  const st = RW_STATE({ today: '2026-12-03' });
-  st.people[0].summary = SUM({ total_cents: 1850, chore_cents: 1850, chores: 62, since: '2026-12-02' });
-  const h = sandbox.rewardsCardHtml(st);
-  assert.match(h, /\$18\.50[\s\S]*data-rw-pay="1"[\s\S]*class="rw-sum"[^>]*>Since Dec 2: 62 chores, \$18\.50\. Streak 47 days\.</);
-  // Ben has no summary (an older answer): no empty line for him
-  assert.equal((h.match(/class="rw-sum"/g) || []).length, 1);
-});
-
-test('rewardsCardHtml: the switch off in Features says so', () => {
-  const h = sandbox.rewardsCardHtml(RW_STATE({ feature_on: false, active: false }));
-  assert.match(h, /switched off/);
-});
-
-test('rewardsDraft: reads dollars as cents and keeps steps in order', () => {
-  const d = sandbox.rewardsDraft({
-    cents_per_chore: '35', bonus_on: true, restart_on: true, levels_on: false, shields_on: true,
-    fix_cutoff: '08:30',
-    milestones: [{ days: '100', dollars: '100' }, { days: '25', dollars: '7.50' }, { days: '', dollars: '5' }],
-    levels: [{ days: '50', cents: '40' }],
+test('rwBody: whole numbers in cents, steps sorted by days, only what the hub takes', () => {
+  const d = sandbox.rwBody({
+    cents_per_chore: '35', bonus_on: 1, restart_on: true, levels_on: 0, shields_on: true,
+    fix_cutoff: '08:30', milestones: [['100', '10000'], [25, 750.4]], levels: [[50, 40]], shield_every: 20,
   });
   assert.deepEqual(JSON.parse(JSON.stringify(d)), {
     cents_per_chore: 35, bonus_on: true, restart_on: true, levels_on: false, shields_on: true,
-    fix_cutoff: '08:30',
-    milestones: [[25, 750], [100, 10000]],
-    levels: [[50, 40]],
+    fix_cutoff: '08:30', milestones: [[25, 750], [100, 10000]], levels: [[50, 40]],
   });
 });
 
@@ -2095,15 +1970,15 @@ test('projectionHtml: per child and family, week month year, both rows', () => {
     total: { perfect: { week: 1780, month: 7713, year: 92560 },
       usual: { week: 900, month: 3900, year: 46800 } },
   };
-  const h = sandbox.projectionHtml(proj, RW_STATE().people, true);
+  const h = sandbox.projectionHtml(proj, RW_STATE().people);
   assert.match(h, /Ava/);
   assert.match(h, /\$17\.80/);
   assert.match(h, /\$925\.60/);
   assert.match(h, /Perfect streak/);
   assert.match(h, /Usual pace, about/);
   assert.match(h, /Family/);
-  assert.match(h, /not saved yet/);
-  assert.doesNotMatch(sandbox.projectionHtml(proj, RW_STATE().people, false), /not saved yet/);
+  // the page saves as it changes, so there is no unsaved state to flag
+  assert.doesNotMatch(h, /not saved yet/);
 });
 
 test('helpTopics: the chore wallet topic only when its switch is on', () => {
@@ -2131,40 +2006,6 @@ test('walletLineHtml / rewardHeadHtml: streak only shows the streak and shields,
   assert.match(sandbox.walletLineHtml(R), /\$18\.50/);
 });
 
-test('rewardsCardHtml: each wallet has an Earns money switch, with its tip once', () => {
-  const st = RW_STATE({ today: '2026-12-03' });
-  st.people[0].earns = true;
-  st.people[0].summary = SUM({ total_cents: 1850, chore_cents: 1850, chores: 62 });
-  st.people[1] = { ...st.people[1], active: true, earns: false, balance_cents: 0 };
-  const h = sandbox.rewardsCardHtml(st);
-  assert.equal((h.match(/data-tip="Earns money"/g) || []).length, 1);
-  assert.equal((h.match(/id="tip-earns-money"/g) || []).length, 1);
-  assert.match(h, /data-rw-earns="1" data-rw-val="1" class="on" aria-pressed="true">On/);
-  assert.match(h, /data-rw-earns="2" data-rw-val="0" class="on" aria-pressed="true">Off/);
-  assert.match(h, /aria-label="Earns money for Ben"/);
-  // the streak-only wallet: no amount, no Paid, no summary
-  assert.match(h, /rw-streak-only[\s\S]*Streak only</);
-  assert.doesNotMatch(h, /data-rw-pay="2"/);
-  assert.match(h, /data-rw-pay="1"/);
-  assert.equal((h.match(/class="rw-sum"/g) || []).length, 1);
-});
-
-test('rewardsCardHtml: streak only with money left from before keeps it and Paid', () => {
-  const st = RW_STATE();
-  st.people[1] = { ...st.people[1], active: true, earns: false, balance_cents: 90,
-    summary: SUM({ total_cents: 90, chore_cents: 90, chores: 3 }) };
-  const h = sandbox.rewardsCardHtml(st);
-  assert.match(h, /\$0\.90|90¢/);
-  assert.match(h, /data-rw-pay="2">Paid/);
-  assert.match(h, /Streak only now\. The 90¢ earned before stays in the wallet until you tap Paid\./);
-  assert.doesNotMatch(h, /Since [^<]*3 chores/);       // no summary for them
-  const neg = RW_STATE();
-  neg.people[1] = { ...neg.people[1], active: true, earns: false, balance_cents: -30 };
-  const n = sandbox.rewardsCardHtml(neg);
-  assert.match(n, /data-rw-pay="2" disabled/);
-  assert.match(n, /The wallet still shows -\$0\.30 from before\./);
-});
-
 test('walletHelpParas: says badges stay, only when a bonus is on', () => {
   const w = { cents_per_chore: 30, bonus_on: true, milestones: [[100, 10000]], levels_on: false,
     levels: [], shields_on: true, shield_every: 20, shield_max: 2, fix_cutoff: '09:00' };
@@ -2177,7 +2018,7 @@ test('walletHelpParas: says badges stay, only when a bonus is on', () => {
 test('walletHelpParas: says how streak only works', () => {
   const w = { cents_per_chore: 30, bonus_on: true, milestones: [[100, 10000]], levels_on: false,
     levels: [], shields_on: true, shield_every: 20, shield_max: 2, fix_cutoff: '09:00' };
-  assert.match(sandbox.walletHelpParas(w).join(' '), /streak only, with Earns money under Wallets/);
+  assert.match(sandbox.walletHelpParas(w).join(' '), /streak only, with Earns money in Settings, under People and chores/);
 });
 
 test('walletLineHtml / rewardHeadHtml: a broken wallet says so', () => {
@@ -2188,7 +2029,7 @@ test('walletLineHtml / rewardHeadHtml: a broken wallet says so', () => {
 test('projectionHtml: names anyone it could not count', () => {
   const proj = { children: [], total: { perfect: { week: 0, month: 0, year: 0 },
     usual: { week: 0, month: 0, year: 0 } }, partial: [1] };
-  assert.match(sandbox.projectionHtml(proj, RW_STATE().people, false), /Not counted: Ava/);
+  assert.match(sandbox.projectionHtml(proj, RW_STATE().people), /Not counted: Ava/);
 });
 
 
@@ -2233,12 +2074,6 @@ test('allChoresHtml: personal goals are tagged so the paid ones are easy to scan
   assert.match(h, /Vitamins<\/span><span class="allch-goal">personal goal/);
 });
 
-test('rewardsCardHtml: a lost PIN key says how to fix it and offers no money controls', () => {
-  const h = sandbox.rewardsCardHtml(RW_STATE({ pin_set: true, pin_key_missing: true }));
-  assert.match(h, /can’t be checked on this hub/);
-  assert.doesNotMatch(h, /data-rw-pay|data-rw-save|data-rw-setpin/);
-});
-
 test('pinRefusal: reads a lost-key refusal', () => {
   assert.deepEqual({ ...sandbox.pinRefusal({ status: 403, detail: { pin: 'key_missing' } }) },
     { pin: 'key_missing', wait_s: 0 });
@@ -2273,107 +2108,109 @@ test('backupAgo: plain words, and a bad or future time never claims an age', () 
   assert.equal(sandbox.backupAgo('garbage', NOW_MS), 'at a time the hub could not read');
 });
 
-test('backupsCardHtml: loading, then the working state with every row', () => {
-  assert.match(sandbox.backupsCardHtml(null, NOW_MS), /Loading/);
-  const html = sandbox.backupsCardHtml(BK(), NOW_MS);
+// the Backups page as one string
+const bkPage = (st, now = NOW_MS, open = false, err = '') => sandbox.backupsPageHtml(st, err, now, open);
+const bkButton = (html, attr) => (html.match(/<button[^>]*>/g) || []).find((b) => b.includes(attr)) || '';
+const bkBalanced = (html) => assert.equal((html.match(/<div\b/g) || []).length, (html.match(/<\/div>/g) || []).length, 'balanced divs');
+
+test('backupsPageHtml: loading, a failed load with Try again, then the working state', () => {
+  assert.match(bkPage(null), /Loading/);
+  const failed = bkPage(null, NOW_MS, false, 'Couldn’t load the backup status. <down>');
+  assert.match(failed, /&lt;down&gt;/);
+  assert.match(failed, /data-st-reload="backups"/);
+  const html = bkPage(BK());
   assert.match(html, /On\. A copy every hour\./);
   assert.match(html, /\/mnt\/nas\/family-hub/);
-  assert.match(html, /Last good backup<\/span><button class="tip-btn"[^]*?<\/div><span class="hint">20 minutes ago/);
-  assert.match(html, /12 hourly, 1 daily, 1 weekly and 1 monthly\. It keeps up to 48, 14, 8 and 12\./);
-  assert.match(html, /<button class="btn-primary" type="button" data-bk-run="1">Back up now<\/button>/);
-  assert.match(html, /Set a backup password/);
-  assert.match(html, /Write this down\. You need it to restore the settings files on a new box\./);
+  assert.match(html, /Last good copy<\/div><div class="s">20 minutes ago</);
+  assert.match(html, /12 hourly, 1 daily, 1 weekly and 1 monthly\. The most it keeps is 48, 14, 8 and 12\./);
+  assert.ok(!/disabled/.test(bkButton(html, 'data-bk-run')));
+  assert.match(bkButton(html, 'data-integ-toggle="backups"'), /aria-checked="true"/);
   assert.match(html, /type="password" name="bk_pw"/);
   assert.match(html, /type="password" name="bk_pw2"/);
+  assert.match(html, /Write it down\. You need it to restore the setup files on a new computer\./);
   assert.ok(!/old password/.test(html), 'nothing about an old password before one is set');
-  assert.equal((html.match(/<div/g) || []).length, (html.match(/<\/div>/g) || []).length, 'balanced divs');
+  bkBalanced(html);
 });
 
-test('backupsCardHtml: no copy yet, and paused hourly runs', () => {
-  const html = sandbox.backupsCardHtml(BK({ last_ok: null, scheduled: false }), NOW_MS);
+test('backupsPageHtml: no copy yet, and paused hourly runs', () => {
+  const html = bkPage(BK({ last_ok: null, scheduled: false }));
   assert.match(html, /None yet/);
   assert.match(html, /Hourly copies are paused on this hub\. Back up now still works\./);
 });
 
-test('backupsCardHtml: each reason it is off, with Back up now disabled', () => {
+test('backupsPageHtml: each reason it is off, with Back up now disabled', () => {
   const cases = {
-    switched_off: /Switched off\. Turn it on under Features &amp; integrations above\./,
+    switched_off: /Off\. Nothing new is being saved\./,
     no_folder: /No backup folder is set up\. Set BACKUP_DIR on the hub box \(see Backup in the README\)\./,
     not_mounted: /No backup folder is mounted into the hub\. Set BACKUP_DIR on the hub box \(see Backup in the README\)\./,
     not_writable: /The hub can’t write to the backup folder\. It must belong to the hub’s user on the box \(see Backup in the README\)\./,
     demo: /Off in the demo\./,
   };
   for (const [why, re] of Object.entries(cases)) {
-    const html = sandbox.backupsCardHtml(BK({ enabled: false, why_off: why, counts: null }), NOW_MS);
+    const html = bkPage(BK({ enabled: false, why_off: why, counts: null }));
     assert.match(html, re, why);
-    assert.match(html, /data-bk-run="1" disabled>Back up now/, `${why}: button disabled`);
+    assert.match(bkButton(html, 'data-bk-run'), /disabled/, `${why}: button disabled`);
+    assert.match(bkButton(html, 'data-integ-toggle="backups"'),
+      new RegExp(`aria-checked="${why === 'switched_off' ? 'false' : 'true'}"`), why);
   }
 });
 
-test('backupsCardHtml: a failure newer than the last good copy is shown; an old one is not', () => {
-  const fresh = sandbox.backupsCardHtml(BK({ last_error: { at: agoIso(5 * 60),
-    message: 'The backup folder is full <b>x</b>.' } }), NOW_MS);
+test('backupsPageHtml: a failure newer than the last good copy is shown; an old one is not', () => {
+  const fresh = bkPage(BK({ last_error: { at: agoIso(5 * 60), message: 'The backup folder is full <b>x</b>.' } }));
   assert.match(fresh, /The last try failed 5 minutes ago\. The backup folder is full &lt;b&gt;x&lt;\/b&gt;\./);
   assert.ok(!fresh.includes('<b>x'), 'the message is escaped');
-  const old = sandbox.backupsCardHtml(BK({ last_error: { at: agoIso(3 * 3600), message: 'old' } }), NOW_MS);
-  assert.ok(!/The last try failed/.test(old));
-  const never = sandbox.backupsCardHtml(BK({ last_ok: null, last_error: { at: agoIso(60), message: 'nope' } }), NOW_MS);
+  assert.ok(!/The last try failed/.test(bkPage(BK({ last_error: { at: agoIso(3 * 3600), message: 'old' } }))));
+  const never = bkPage(BK({ last_ok: null, last_error: { at: agoIso(60), message: 'nope' } }));
   assert.match(never, /The last try failed 1 minute ago\. nope/);
 });
 
-test('backupsCardHtml: the settings files row for each password state', () => {
-  const unset = sandbox.backupsCardHtml(BK(), NOW_MS);
-  assert.match(unset, /Not saved\. Set a backup password below to save them too\./);
-  const waiting = sandbox.backupsCardHtml(BK({ password_set: true }), NOW_MS);
+test('backupsPageHtml: the setup files row for each password state', () => {
+  assert.match(bkPage(BK()), /Not saved\. Set a password and they are saved too\./);
+  const waiting = bkPage(BK({ password_set: true }));
   assert.match(waiting, /Saved with the next backup\./);
-  assert.match(waiting, /Change the backup password/);
-  assert.match(waiting, /Copies saved before a change still need the old password\./);
-  const saved = sandbox.backupsCardHtml(BK({ password_set: true,
-    settings: { at: agoIso(2 * 3600), file: 'settings-20261127-0800.fhb' } }), NOW_MS);
-  assert.match(saved, /Saved with the backup password, 2 hours ago\./);
-  const problem = sandbox.backupsCardHtml(BK({ password_problem: true }), NOW_MS);
-  assert.match(problem, /Not saved\. Set the backup password again, because its key file on the hub can’t be used\./);
-  const err = sandbox.backupsCardHtml(BK({ password_set: true, settings_error: 'Couldn’t read .env <x>.' }), NOW_MS);
+  const saved = bkPage(BK({ password_set: true, settings: { at: agoIso(2 * 3600), file: 'settings-x.fhb' } }));
+  assert.match(saved, /Saved 2 hours ago\./);
+  const problem = bkPage(BK({ password_problem: true }));
+  assert.match(problem, /Not saved\. Set the backup password again, because its key on the hub can’t be used\./);
+  const err = bkPage(BK({ password_set: true, settings_error: 'Couldn’t read .env <x>.' }));
   assert.match(err, /Couldn’t read \.env &lt;x&gt;\./);
 });
 
-test('backupsCardHtml: with a password set, a clear status row, what the last copy holds, and the form folded away', () => {
+test('backupsPageHtml: with a password set, the form is folded until Change, and the last copy lists its files', () => {
   const at = agoIso(3 * 86400);
   const copy = agoIso(20 * 60);
-  const html = sandbox.backupsCardHtml(BK({ password_set: true, password_set_at: at,
-    settings: { at: copy, file: 'settings-x.fhb',
-      files: ['config.json', 'env', 'pin.key', 'token.json', 'wyze.env'] } }), NOW_MS);
-  const day = sandbox.restoreTestDate(at, NOW_MS);
-  assert.match(html, new RegExp(`Backup password</span><button class="tip-btn"[^]*?</div><span class="hint">Set ✓ on ${day}\\.`));
+  const st = BK({ password_set: true, password_set_at: at, settings: { at: copy, file: 'settings-x.fhb',
+    files: ['config.json', 'env', 'pin.key', 'token.json', 'wyze.env'] } });
+  const html = bkPage(st);
+  assert.ok(html.includes(`Password set on ${sandbox.restoreTestDate(at, NOW_MS)}`));
   const clock = sandbox.backupClock(copy);
   assert.match(clock, /\d{1,2}:\d{2}/);
-  assert.ok(html.includes(`Settings locked into the ${clock} backup: config.json, env, pin.key, token.json, wyze.env.`));
-  assert.match(html, /<button class="padmin-btn" type="button" data-bk-changepw="1">Change password<\/button>/);
-  assert.match(html, /class="theme-ctl stack bk-pw hidden" id="bk-pw-form"/, 'the form starts folded');
-  assert.match(html, /type="password" name="bk_pw"/, 'still in the page, so the save wiring finds it');
-  assert.equal((html.match(/<div/g) || []).length, (html.match(/<\/div>/g) || []).length, 'balanced divs');
+  assert.ok(html.includes(`Locked into the ${clock} copy: config.json, env, pin.key, token.json, wyze.env.`));
+  assert.match(html, /data-bk-pwform="1"/);
+  assert.doesNotMatch(html, /name="bk_pw"/, 'no password field until asked');
+  const open = bkPage(st, NOW_MS, true);
+  assert.match(open, /type="password" name="bk_pw"/);
+  assert.match(open, /data-bk-pwform="0"/, 'with a way to cancel');
+  assert.match(open, /Older copies still need the old password\./);
+  bkBalanced(open);
 });
 
-test('backupsCardHtml: a set password with no stored date still says Set, and an unset one keeps the open form', () => {
-  const noDate = sandbox.backupsCardHtml(BK({ password_set: true }), NOW_MS);
-  assert.match(noDate, /Backup password<\/span><button class="tip-btn"[^]*?<\/div><span class="hint">Set ✓<\/span>/);
-  const unset = sandbox.backupsCardHtml(BK(), NOW_MS);
-  assert.ok(!/data-bk-changepw/.test(unset) && !/Set ✓/.test(unset));
-  assert.ok(!/bk-pw hidden/.test(unset), 'no folded form when nothing is set');
-  assert.match(unset, /Set a backup password/);
-  const bad = sandbox.backupsCardHtml(BK({ password_problem: true }), NOW_MS);
-  assert.ok(!/Set ✓/.test(bad) && !/bk-pw hidden/.test(bad), 'an unusable key still shows the open form');
+test('backupsPageHtml: a set password with no stored date still says set; an unset one keeps the open form', () => {
+  assert.match(bkPage(BK({ password_set: true })), /Password set<\/div>/);
+  const unset = bkPage(BK());
+  assert.match(unset, /No password yet/);
+  assert.match(unset, /name="bk_pw"/);
+  assert.doesNotMatch(unset, /data-bk-pwform/, 'nothing to open or cancel');
 });
 
-test('backupsCardHtml: a running backup and an unreadable folder', () => {
-  const html = sandbox.backupsCardHtml(BK({ running: true, counts: null,
-    counts_error: 'Couldn’t read the backup folder (gone).' }), NOW_MS);
+test('backupsPageHtml: a running backup and an unreadable folder', () => {
+  const html = bkPage(BK({ running: true, counts: null, counts_error: 'Couldn’t read the backup folder (gone).' }));
   assert.match(html, /data-bk-run="1" disabled>Backing up/);
   assert.match(html, /Couldn’t read the backup folder \(gone\)\./);
 });
 
-test('backupsCardHtml: the folder name is escaped', () => {
-  const html = sandbox.backupsCardHtml(BK({ dir: '/mnt/"x"<y>' }), NOW_MS);
+test('backupsPageHtml: the folder name is escaped', () => {
+  const html = bkPage(BK({ dir: '/mnt/"x"<y>' }));
   assert.ok(html.includes('/mnt/&quot;x&quot;&lt;y&gt;') && !html.includes('<y>'));
 });
 
@@ -2389,26 +2226,26 @@ test('helpTopics: the Backups topic points at Settings and the password', () => 
   assert.match(t, /Settings, under Backups, shows where the copies go/);
   assert.match(t, /backup password/);
   assert.match(t, /Once a month the hub also checks that its newest copy really opens/);
-  assert.match(t, /Test restore now/);
+  assert.match(t, /Test now checks it right away/);
 });
 
-test('backups card text: no em or en dashes in any state', () => {
+test('backups page text: no em or en dashes in any state', () => {
   const states = [null, BK(), BK({ password_set: true, settings: { at: agoIso(60), file: 'x' } }),
     BK({ password_problem: true, last_error: { at: agoIso(1), message: 'm' } })];
   for (const why of ['switched_off', 'no_folder', 'not_mounted', 'not_writable', 'demo']) {
     states.push(BK({ enabled: false, why_off: why }));
   }
-  const text = states.map((s) => sandbox.backupsCardHtml(s, NOW_MS)).join(' ');
+  const text = states.map((st) => bkPage(st)).join(' ');
   assert.ok(!text.includes(String.fromCharCode(0x2014)), 'no em dashes');
   assert.ok(!text.includes(String.fromCharCode(0x2013)), 'no en dashes');
 });
 
-test('backupsCardHtml: a folder that lost its marker asks about the NAS and offers Use this folder', () => {
-  const html = sandbox.backupsCardHtml(BK({ enabled: false, why_off: 'marker_missing' }), NOW_MS);
+test('backupsPageHtml: a folder that lost its marker asks about the NAS and offers Use this folder', () => {
+  const html = bkPage(BK({ enabled: false, why_off: 'marker_missing' }));
   assert.match(html, /The backup folder isn’t the one backups went to before\. Is the NAS mounted\?/);
-  assert.match(html, /<button class="padmin-btn" type="button" data-bk-adopt="1">Use this folder<\/button>/);
-  assert.match(html, /data-bk-run="1" disabled>/);
-  assert.ok(!/data-bk-adopt/.test(sandbox.backupsCardHtml(BK(), NOW_MS)), 'no adopt button when all is well');
+  assert.match(html, /data-bk-adopt="1"/);
+  assert.match(bkButton(html, 'data-bk-run'), /disabled/);
+  assert.ok(!/data-bk-adopt/.test(bkPage(BK())), 'no adopt button when all is well');
 });
 
 /* ------------------------------------------------------ backups: restore test */
@@ -2425,184 +2262,62 @@ test('restoreTestDate: a plain date, the year only when it is not this one', () 
   assert.equal(sandbox.restoreTestDate(null, now), null);
 });
 
-test('backupsCardHtml: no restore test yet says when the first one runs', () => {
-  const html = sandbox.backupsCardHtml(BK({ restore_test: null }), NOW_MS);
-  assert.match(html, /Restore test<\/span><button class="tip-btn"[^]*?<\/div><span class="hint">Not tested yet\. The first test runs a day after the first backup\./);
-  assert.match(html, /<button class="padmin-btn" type="button" data-bk-test="1">Test restore now<\/button>/);
+test('backupsPageHtml: no restore test yet says when the first one runs', () => {
+  const html = bkPage(BK({ restore_test: null }));
+  assert.match(html, /Not tested yet\. The first test runs a day after the first backup\./);
+  assert.ok(!/disabled/.test(bkButton(html, 'data-bk-test')));
 });
 
-test('backupsCardHtml: a passed restore test shows its date', () => {
-  const html = sandbox.backupsCardHtml(BK({ restore_test: { at: localIso(2026, 11, 3), ok: true,
-    snapshot: 'hub-20261103-0930.db', reason: null } }), localMs(2026, 11, 27));
-  assert.match(html, /Restore test<\/span><button class="tip-btn"[^]*?<\/div><span class="hint">Last restore test passed November 3\./);
-  assert.ok(!/bk-test-error/.test(html));
+test('backupsPageHtml: a passed restore test shows its date', () => {
+  const html = bkPage(BK({ restore_test: { at: localIso(2026, 11, 3), ok: true, reason: null } }), localMs(2026, 11, 27));
+  assert.match(html, /Passed on November 3\./);
 });
 
-test('backupsCardHtml: a failed restore test shows the reason, escaped', () => {
-  const html = sandbox.backupsCardHtml(BK({ restore_test: { at: localIso(2026, 11, 26), ok: false,
-    snapshot: 'hub-x.db', reason: 'The newest backup (hub-x.db) has <b>2</b> people.' } }), localMs(2026, 11, 27));
-  assert.match(html, /Last restore test failed November 26\./);
-  assert.match(html, /<div class="hint bk-error bk-test-error" role="status">The newest backup \(hub-x\.db\) has &lt;b&gt;2&lt;\/b&gt; people\.<\/div>/);
+test('backupsPageHtml: a failed restore test is a warning with the reason, escaped', () => {
+  const html = bkPage(BK({ restore_test: { at: localIso(2026, 11, 26), ok: false,
+    reason: 'The newest backup (hub-x.db) has <b>2</b> people.' } }), localMs(2026, 11, 27));
+  assert.match(html, /class="s warn">Failed on November 26\./);
+  assert.match(html, /class="st-note warn">The newest backup \(hub-x\.db\) has &lt;b&gt;2&lt;\/b&gt; people\./);
   assert.ok(!html.includes('<b>2'));
 });
 
-test('backupsCardHtml: Test restore now is off with nothing to test, while busy, or when off', () => {
-  assert.match(sandbox.backupsCardHtml(BK({ last_ok: null }), NOW_MS), /data-bk-test="1" disabled>Test restore now/);
-  assert.match(sandbox.backupsCardHtml(BK({ running: true }), NOW_MS), /data-bk-test="1" disabled>Test restore now/);
-  assert.match(sandbox.backupsCardHtml(BK({ enabled: false, why_off: 'switched_off' }), NOW_MS),
-    /data-bk-test="1" disabled>Test restore now/);
+test('backupsPageHtml: Test now is off with nothing to test, while busy, or when off', () => {
+  for (const st of [BK({ last_ok: null }), BK({ running: true }), BK({ enabled: false, why_off: 'switched_off' })]) {
+    assert.match(bkButton(bkPage(st), 'data-bk-test'), /disabled/);
+  }
 });
 
-test('backupsCardHtml: a restore test time the hub could not read still says pass or fail', () => {
-  const html = sandbox.backupsCardHtml(BK({ restore_test: { at: 'garbage', ok: false, reason: 'r' } }), NOW_MS);
-  assert.match(html, /Last restore test failed on a date the hub could not read\./);
+test('backupsPageHtml: a restore test time the hub could not read still says pass or fail', () => {
+  const html = bkPage(BK({ restore_test: { at: 'garbage', ok: false, reason: 'r' } }));
+  assert.match(html, /Failed on a date the hub could not read\./);
 });
 
-test('backupsCardHtml: a pass that skipped the settings says so, not a full pass', () => {
-  const html = sandbox.backupsCardHtml(BK({ restore_test: { at: localIso(2026, 11, 27), ok: true,
-    reason: null, settings_checked: false, settings_skip: 'no backup password set' } }), localMs(2026, 11, 27, 18));
-  assert.match(html, /Restore test<\/span><button class="tip-btn"[^]*?<\/div><span class="hint">Database restored on November 27\. Settings weren’t checked: no backup password set\./);
-  assert.ok(!/Last restore test passed/.test(html));
-  const full = sandbox.backupsCardHtml(BK({ restore_test: { at: localIso(2026, 11, 27), ok: true,
-    reason: null, settings_checked: true, settings_skip: null } }), localMs(2026, 11, 27, 18));
-  assert.match(full, /Last restore test passed November 27\./);
-  const esc = sandbox.backupsCardHtml(BK({ restore_test: { at: localIso(2026, 11, 27), ok: true,
-    settings_checked: false, settings_skip: '<i>x</i>' } }), localMs(2026, 11, 27, 18));
+test('backupsPageHtml: a pass that skipped the setup files says so, not a full pass', () => {
+  const at = localIso(2026, 11, 27);
+  const now = localMs(2026, 11, 27, 18);
+  const html = bkPage(BK({ restore_test: { at, ok: true, settings_checked: false, settings_skip: 'no backup password set' } }), now);
+  assert.match(html, /The data opened fine on November 27\. The setup files weren’t checked, because no backup password set\./);
+  assert.ok(!/Passed on/.test(html));
+  const full = bkPage(BK({ restore_test: { at, ok: true, settings_checked: true } }), now);
+  assert.match(full, /Passed on November 27\./);
+  const esc = bkPage(BK({ restore_test: { at, ok: true, settings_checked: false, settings_skip: '<i>x</i>' } }), now);
   assert.ok(esc.includes('&lt;i&gt;x&lt;/i&gt;') && !esc.includes('<i>x'));
 });
 
-test('backupsCardHtml: an overdue restore test is flagged', () => {
-  const html = sandbox.backupsCardHtml(BK({ restore_test_overdue: true, restore_test: {
-    at: agoIso(40 * 86400), ok: true, settings_checked: true } }), NOW_MS);
-  assert.match(html, /<div class="hint bk-error" role="status">No restore test has passed in over 35 days\. Check the hub’s log\.<\/div>/);
-  assert.ok(!/over 35 days/.test(sandbox.backupsCardHtml(BK(), NOW_MS)));
+test('backupsPageHtml: an overdue restore test is flagged', () => {
+  const html = bkPage(BK({ restore_test_overdue: true, restore_test: { at: agoIso(40 * 86400), ok: true } }));
+  assert.match(html, /class="st-note warn">No restore test has passed in over 35 days\. Check the hub’s log\./);
+  assert.ok(!/over 35 days/.test(bkPage(BK())));
 });
 
 test('restore test text: no em or en dashes, balanced divs', () => {
-  const now = localMs(2026, 11, 27);
   const states = [BK({ restore_test: null }),
     BK({ restore_test: { at: localIso(2026, 11, 3), ok: true, reason: null } }),
     BK({ restore_test: { at: localIso(2026, 11, 3), ok: false, reason: 'x' } })];
   for (const s of states) {
-    const html = sandbox.backupsCardHtml(s, now);
+    const html = bkPage(s, localMs(2026, 11, 27));
     assert.ok(!html.includes(String.fromCharCode(0x2014)), 'no em dashes');
     assert.ok(!html.includes(String.fromCharCode(0x2013)), 'no en dashes');
-    assert.equal((html.match(/<div/g) || []).length, (html.match(/<\/div>/g) || []).length);
+    bkBalanced(html);
   }
-});
-
-/* ------------------------------------------------ Settings info tips */
-
-const TIP_PROJ = {
-  children: [{ id: 1, perfect: { week: 100, month: 433, year: 5200 }, usual: { week: 50, month: 217, year: 2600 } }],
-  total: { perfect: { week: 100, month: 433, year: 5200 }, usual: { week: 50, month: 217, year: 2600 } },
-};
-
-// Every Settings builder in every state that draws a different set of labels.
-const tipSurfaces = () => [
-  sandbox.dimCardHtml(null),
-  sandbox.dimCardHtml({ dim: { hours: { on: true, start: '22:00', end: '06:00' },
-    away: { enabled: true, state: 'home', home: 2 } } }),
-  sandbox.rewardsCardHtml(RW_STATE()),
-  sandbox.rewardsCardHtml(RW_STATE({ pin_set: false })),
-  sandbox.rewardsCardHtml(RW_STATE({ launch: null, active: false })),
-  sandbox.rewardsCardHtml(RW_STATE({ settings: { ...RW_SET, levels_on: true } })),
-  sandbox.projectionHtml(TIP_PROJ, RW_STATE().people, true),
-  sandbox.backupsCardHtml(BK(), NOW_MS),
-  sandbox.backupsCardHtml(BK({ password_set: true, restore_test: { at: agoIso(86400), ok: true } }), NOW_MS),
-  sandbox.backupsCardHtml(BK({ enabled: false, why_off: 'no_folder', dir: null, last_ok: null, counts: null }), NOW_MS),
-  sandbox.caldavPanelHtml(null, {}),
-  sandbox.caldavPanelHtml({ id: 'icloud_caldav', account: 'bot@example.com', readonly: true }, { collections: [] }),
-];
-
-// Every setting label in the markup: a .settings-k (its badge included), the
-// Wallets head, or a form field's <label>.
-const labelsIn = (html) => {
-  const out = [];
-  const re = /<span class="settings-k">[\s\S]*?<\/span>(?=<button)|<span class="padmin-head-label">Wallets<\/span>|<label for="[^"]+">[^<]*<\/label>|<(div|span) class="settings-k">[^<]*<\/\1>/g;
-  let m;
-  while ((m = re.exec(html))) out.push(m[0]);
-  return out;
-};
-
-test('info tips: the text map is filled in, plain and short', () => {
-  const tips = vm.runInContext('SETTING_TIPS', sandbox);
-  const keys = Object.keys(tips);
-  assert.ok(keys.length >= 40, `a tip for every setting (have ${keys.length})`);
-  for (const k of keys) {
-    const t = tips[k];
-    assert.equal(typeof t, 'string', k);
-    const sentences = t.split(/(?<=[.!?])\s+(?=[A-Z0-9])/).filter(Boolean);
-    assert.ok(sentences.length >= 1 && sentences.length <= 3, `${k}: 1 to 3 sentences, got ${sentences.length}`);
-    assert.ok(t.length <= 320, `${k}: short enough to read at a glance (${t.length} chars)`);
-    assert.ok(!t.includes(String.fromCharCode(0x2014)) && !t.includes(String.fromCharCode(0x2013)), `${k}: no em or en dashes`);
-    assert.doesNotMatch(t, /colour|centre|favourite|licence/i, `${k}: American spelling`);
-    assert.doesNotMatch(t, /\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/, `${k}: no addresses`);
-    assert.doesNotMatch(t, /:\s/, `${k}: no colons inside a sentence`);
-    assert.doesNotMatch(t, /\b(above|below|under it|line under|line below)\b/i, `${k}: no words about where things sit on the page`);
-  }
-});
-
-test('info tips: one ⓘ button per label, wired for a screen reader, closed by default', () => {
-  vm.runInContext("infoTipOpen = ''", sandbox);
-  const h = sandbox.tipLabelHtml('Shields');
-  assert.match(h, /<span class="tip-head"><span class="settings-k">Shields<\/span><button class="tip-btn" type="button"/);
-  assert.match(h, /data-tip="Shields"/);
-  assert.match(h, /aria-expanded="false"/);
-  assert.match(h, /aria-controls="tip-shields"/);
-  assert.match(h, /aria-label="What is Shields\?"/);
-  assert.match(h, /<div class="tip-body" id="tip-shields" data-tip-body="Shields" hidden>/);
-  assert.match(h, /A missed day uses a shield/, 'the explanation is in the markup, so opening it needs no fetch');
-});
-
-test('info tips: the open tip stays open through a repaint, and only that one', () => {
-  vm.runInContext("infoTipOpen = 'Shields'", sandbox);
-  try {
-    const h = sandbox.rewardsCardHtml(RW_STATE());
-    assert.match(h, /data-tip="Shields" aria-expanded="true"/);
-    assert.match(h, /id="tip-shields" data-tip-body="Shields">/, 'not hidden');
-    assert.equal((h.match(/aria-expanded="true"/g) || []).length, 1, 'one open at a time');
-    assert.equal((h.match(/class="tip-body"[^>]* hidden>/g) || []).length,
-      (h.match(/class="tip-body"/g) || []).length - 1);
-  } finally {
-    vm.runInContext("infoTipOpen = ''", sandbox);
-  }
-});
-
-test('info tips: a tap opens, the same tap closes, another tap moves it', () => {
-  assert.equal(sandbox.infoTipNextOpen('', 'Shields'), 'Shields');
-  assert.equal(sandbox.infoTipNextOpen('Shields', 'Shields'), '');
-  assert.equal(sandbox.infoTipNextOpen('Shields', 'Theme'), 'Theme');
-});
-
-test('info tips: ids are safe and unique for every key', () => {
-  const keys = Object.keys(vm.runInContext('SETTING_TIPS', sandbox));
-  const ids = keys.map((k) => sandbox.infoTipId(k));
-  ids.forEach((id) => assert.match(id, /^tip-[a-z0-9-]+$/));
-  assert.equal(new Set(ids).size, ids.length, 'no two tips share an id');
-  assert.equal(sandbox.infoTipId('integ:icloud_caldav'), 'tip-integ-icloud-caldav');
-});
-
-test('info tips: every setting label on every Settings card has its tip', () => {
-  const tips = vm.runInContext('SETTING_TIPS', sandbox);
-  let seen = 0;
-  for (const html of tipSurfaces()) {
-    for (const label of labelsIn(html)) {
-      seen += 1;
-      // the label sits in a tip head with its button right after it
-      const at = html.indexOf(label);
-      assert.ok(html.slice(Math.max(0, at - 40), at).endsWith('<span class="tip-head">'),
-        `label has no tip head: ${label}`);
-      const btn = /^<button class="tip-btn" type="button" data-tip="([^"]+)"/.exec(html.slice(at + label.length));
-      assert.ok(btn, `label has no tip button after it: ${label}`);
-      assert.ok(tips[btn[1].replace(/&amp;/g, '&')], `tip text missing for ${btn[1]}`);
-    }
-  }
-  assert.ok(seen >= 25, `scanned the real labels (${seen})`);
-});
-
-test('info tips: a key with no text still draws the label, with no empty button', () => {
-  const h = sandbox.tipLabelHtml('No such setting');
-  assert.match(h, /<span class="settings-k">No such setting<\/span>/);
-  assert.doesNotMatch(h, /tip-btn/);
 });

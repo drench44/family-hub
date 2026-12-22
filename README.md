@@ -59,6 +59,8 @@ through together with everyone's own numbers.
 - **Change it from the couch.** People, chores and settings are all edited on
   the wall or a phone. No app to install.
 
+![The Settings page: a switch for every card on the wall, and the list of groups on a phone](docs/settings.jpg)
+
 ![Seasonal looks: Christmas (Santa and the Moon, Snow Globe) and Halloween (Lantern Night, Haunted Pines)](docs/seasons.jpg)
 
 ## Is it a good fit?
@@ -155,8 +157,7 @@ separation, set from the wall itself or any phone and remembered per device.
 <details>
 <summary><b>Seasonal looks</b>: 57 looks from fall leaves to northern lights</summary>
 
-turn **Season** on in the gear menu and the wall follows
-the calendar: a real photograph fills the screen and the dashboard floats
+tap the gear, open **Look** and pick **Follow the calendar**: a real photograph fills the screen and the dashboard floats
 on it as frosted glass in your theme's colors, leaves fall at two depths
 (over the cards and softly behind them), and a matching accent and a small
 mark sit beside the wordmark. Fall (Sep 1 to
@@ -179,10 +180,10 @@ top bar, glitter on the cards and foil confetti drifting down. **Winter**
 (Jan 3 to the end of February) keeps the falling snow and frosted cards and
 puts the lights away, with **Moonlit Forest** (the default), Northern Lights,
 Blue Dusk, Cozy Cabin, Frozen Falls, Starry Ice, Birch Lane and Sunrise Peaks.
-Each look is picked per device under **All settings → Seasonal looks**
-from live preview tiles, and none is locked to its dates: **Calendar**
-follows them, while tapping any look (**Pick one**) keeps it all year. Each of the five themes keeps its own glass: Light and
-Soft show the photo bright and airy, Blue, Grey and Black at dusk. Nothing
+Each look is picked per device in Settings, under **Look**, from live
+preview tiles, and none is locked to its dates: **Follow the calendar**
+changes them with the season, while **Keep one look** holds a favorite all year. Each of the five themes keeps its own glass: Light and
+Soft show the photo bright and airy, Blue, Gray and Black at dusk. Nothing
 moves at night or for reduced motion, and the art (public domain, CC0,
 CC-BY and MIT) ships inside the app.
 Adding a season or holiday follows [`docs/seasonal-looks.md`](docs/seasonal-looks.md).
@@ -192,8 +193,8 @@ Adding a season or holiday follows [`docs/seasonal-looks.md`](docs/seasonal-look
 <details>
 <summary><b>Dimming</b>: dims at night, and when nobody is home</summary>
 
-every screen dims from 10pm to 6am, and **All settings →
-Display → Dim hours** changes the hours (a window can cross midnight or sit
+every screen dims from 10pm to 6am, and Settings, under
+**Dimming**, changes the hours (a window can cross midnight or sit
 inside one day) or turns the time-of-day dim off. It is one setting for the
 house, so every wall and phone follows it. With Home Assistant connected, the
 **Dim when nobody is home** switch (off until you turn it on) also dims the
@@ -421,17 +422,19 @@ every chore, including the ones not on today.
 </details>
 
 <details>
-<summary><b>Settings</b>: every switch in one place, each one explained</summary>
+<summary><b>Settings</b>: one page, eleven groups, no junk drawer</summary>
 
-the gear opens one page with a menu along the top that jumps
-to each part: **Display** (theme, accent and column separation), **Looks**
-(the seasonal looks above), **This screen** (what only the device you are
-holding decides: Auto or Desktop layout, and whether it drifts back to the
-home wall when idle), **Features**
-(a switch for every card and calendar source, so a wall can be slimmed down),
-**Chore wallet**, **Backups** and **How it works**. Every setting has a
-small ⓘ beside its name. Tap it for a short plain explanation right under
-the label, with an example, and tap it again to close it.
+tap the gear. Groups sit on the left and open on the right (on a phone, a
+list first, then the group), and each one says who it changes. **Look** and
+**Screen** are only for the device you are holding: theme, accent color, column
+style, seasonal look, going home when idle, and the big-wall layout. The rest
+are for the whole family: **What's on the wall** (a switch for every card),
+**People and chores**, the **Chore wallet**, **Calendars and lists**,
+**Dimming** and an optional **Parent PIN**. **Backups**, **How it works** and
+**About and health** look after the hub itself. Every setting has one plain
+line that says what it does, saves the moment you change it, and says so when
+it could not. With a parent PIN set, money, turning a card off, deleting a
+person and signing out of iCloud ask for it.
 
 </details>
 
@@ -768,8 +771,8 @@ hub writes a checked copy into `./backups` next to `docker-compose.yml`, and
 keeps 48 hourly, 14 daily, 8 weekly and 12 monthly copies. Settings →
 **Backups** shows the folder, the last good copy, how many are kept and the
 last failure, and has a **Back up now** button. The wall's ⚠ backup warning
-shows when the last good copy is more than 36 hours old. The Backups switch
-under Features & integrations turns it off.
+shows when the last good copy is more than 36 hours old. The switch at the
+top of that page turns it off.
 
 **It proves the copies restore.** Once a month the hub opens its newest copy
 in a private temp folder, checks it is sound and holds about as many people,
