@@ -14679,6 +14679,7 @@ test('evening: from 5pm open chores lead and finished ones fold; before 5pm noth
   sandbox.renderPeople(data([ch(1, 'a', true), ch(2, 'b', true)]), at(18));
   sandbox.renderPeople(data([ch(1, 'a', true), ch(2, 'b', true)]), at(18, 1));
   assert.deepEqual(order(), ['All 2 done']);
+  assert.match(people.innerHTML, /fold-row is-all/);
   sandbox.renderPeople(data([ch(7, 'a', false)]), at(18));
   assert.deepEqual(order(), ['7'], 'nothing done, nothing folded');
 });
@@ -14792,6 +14793,23 @@ test('evening: off in Settings, on an old answer, and in the full views, nothing
   vm.runInContext('hubData = null', sandbox);
   assert.doesNotMatch(sandbox.personCardHtml(d.people[0], { readonly: false, editing: true, day: d.date }), /fold-row/);
   assert.doesNotMatch(sandbox.agendaHtml(d.calendar.events, d.date, d.date, 7, null, null), /fold-row/);
+});
+
+test('a person with every chore done stands out: a ring on the card, a banner in the evening', () => {
+  const { sandbox } = eveningHub();
+  const day = '2026-12-22';
+  const chore = (id, done) => ({ id, title: `c${id}`, icon: '', done });
+  const who = (chores, more) => ({ person: { id: 1, name: 'Ava', color: '#ff00aa' }, chores, week: [], streak: 0, ...more });
+  const card = (chores, opts, more) => sandbox.personCardHtml(who(chores, more), { day, ...opts });
+  const done = [chore(1, true), chore(2, true)];
+  assert.match(card(done), /card person-card card-done"/);
+  assert.doesNotMatch(card([chore(1, true), chore(2, false)]), /card-done/, 'one still open');
+  assert.doesNotMatch(card([]), /card-done/, 'nothing due is not an achievement');
+  assert.doesNotMatch(card(done, {}, { away: true }), /card-done/, 'away');
+  assert.doesNotMatch(card(done, { readonly: true }), /card-done/, 'another day');
+  assert.doesNotMatch(card(done, { editing: true }), /card-done/, 'editing');
+  assert.match(sandbox.foldRowHtml('chores:1', 'All 2 done', '', false, true), /class="fold-row is-all"/);
+  assert.match(sandbox.foldRowHtml('events', '1 earlier today', '', false), /class="fold-row"/);
 });
 
 test('evening: a tap opens the line, a second shuts it, and it shuts itself after two minutes', () => {

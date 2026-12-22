@@ -1255,6 +1255,17 @@ button, input, select, textarea { font-family: inherit; }
 .fold-label { flex: none; }
 .fold-icons { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; opacity: .7; }
 .fold-more { flex: none; margin-left: auto; padding-right: 4px; }
+/* everything done for today: a banner in the person's own color */
+.fold-row.is-all {
+  margin-top: 2px; padding: 2px 8px; border-top: 0; border-radius: 10px;
+  background: color-mix(in srgb, var(--pc, var(--good)) 26%, transparent);
+  font-size: 17px; font-weight: 700; color: var(--ink);
+}
+.fold-row.is-all .fold-check {
+  width: 24px; height: 24px; border-radius: 50%; line-height: 24px;
+  background: var(--pc, var(--good)); color: #14161A; font-size: 15px; font-weight: 800;
+}
+.fold-row.is-all .fold-icons { opacity: 1; }
 
 /* ========================= person cards ====================== */
 /* box lives on .card now; .person-card keeps only its padding (the person color
@@ -1340,11 +1351,22 @@ button, input, select, textarea { font-family: inherit; }
   100% { opacity: 0; transform: translateY(-22px); }
 }
 .wallet-near { margin-left: auto; text-align: right; color: var(--warn-text); font-weight: 700; }
+/* every chore done today: a ring and a soft glow in the person's color. The
+   gold of a streak bonus (below) wins over it. A still glow, as below. */
+.person-card.card-done {
+  border-color: var(--pc, var(--good));
+  box-shadow: 0 0 0 1px var(--pc, var(--good)), 0 0 18px color-mix(in srgb, var(--pc, var(--good)) 38%, transparent);
+}
 /* the last week before a streak bonus: --near runs 1 to 7, a stronger edge
    and glow each day. A still glow: nothing here repaints. */
 .person-card.card-near {
   border-color: color-mix(in srgb, var(--warn) calc(var(--near) * 12%), var(--edge));
   box-shadow: 0 0 calc(var(--near) * 5px) color-mix(in srgb, var(--warn) calc(var(--near) * 7%), transparent);
+}
+/* done for today in that last week: the person's ring, the gold glow */
+.person-card.card-near.card-done {
+  border-color: var(--pc, var(--good));
+  box-shadow: 0 0 0 1px var(--pc, var(--good)), 0 0 calc(8px + var(--near) * 5px) color-mix(in srgb, var(--warn) calc(25% + var(--near) * 5%), transparent);
 }
 /* the milestone day and the day after */
 .person-card.card-gold {
