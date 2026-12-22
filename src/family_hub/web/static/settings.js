@@ -123,8 +123,10 @@ let rwProj = null;        // {for, data} or {for, error}: what the rules cost
 let rwProjSeq = 0;
 let bkState = null;       // the last /api/backups answer
 let bkError = '';
+let bkBusy = '';          // the backup job running from this screen ('bk_run', 'bk_test')
 let bkSeq = 0;            // only the newest /api/backups answer may paint
 let stSetup = null;       // {not_set_up, calendars} from /api/integrations
+let stSetupError = false;
 let stHealth = null;      // the last /health/full answer
 let stHealthError = false;
 
@@ -139,7 +141,8 @@ function stPinSet() { return !!(rwState && rwState.pin_set); }
 /* Every change goes through here. `write` does it and throws when it could
    not; a good one shows the tick beside `key` and a word in the top bar, a
    bad one its reason under `key` with Try again (which runs `retry`, or the
-   same write). Resolves true when it was saved. */
+   same write). `after` runs at the end of every try, a second one included.
+   Resolves true when it was saved. */
 async function stSave(key, write, more) {
   const o = more || {};
   try {
@@ -153,6 +156,7 @@ async function stSave(key, write, more) {
     if (!o.local) await poll();     // put the control back to what the hub holds
     stPaint(true);
     if (!stShowing(key)) showToast(stFeedback.text);
+    if (o.after) await o.after(false);
     return false;
   }
   if (!o.local) await poll();
@@ -165,7 +169,15 @@ async function stSave(key, write, more) {
     stFeedback = null;
     stPaintFeedback();
   }, 2600);
+  if (o.after) await o.after(true);
   return true;
+}
+
+/* A control was changed by hand (greyed out, or a new value picked): the next
+   paint must draw it again even when the markup would be the same. */
+function stRedraw() {
+  const pane = stPart('pane');
+  if (pane) pane._stHtml = '';
 }
 
 function stShowing(key) {
@@ -226,7 +238,7 @@ const ST_PAGES = {
     say: 'When the screens go dark. Every screen follows.' },
   pin: { ic: 'lock', name: 'Parent PIN', scope: 'family', lock: true, val: () => (rwState ? (rwState.pin_set ? 'On' : 'Not set') : ''), html: stPinHtml,
     say: 'A code of 4 to 6 digits that only parents know. It is optional.' },
-  backups: { ic: 'backup', name: 'Backups', scope: 'family', lock: true, val: stBackupsVal, html: () => backupsPageHtml(bkState, bkError, Date.now(), stPwOpen),
+  backups: { ic: 'backup', name: 'Backups', scope: 'family', lock: true, val: stBackupsVal, html: () => backupsPageHtml(bkState, bkError, Date.now(), stPwOpen, bkBusy),
     say: 'The hub saves a copy of its data every hour, so nothing is lost if its computer breaks.' },
   help: { ic: 'help', name: 'How it works', scope: '', val: () => '', html: () => `<section class="st-card"><div class="help-list">${stHelpHtml()}</div></section>`,
     say: 'Tap a topic to read about it.' },
@@ -422,7 +434,9 @@ async function stLoadBackups() {
 }
 
 async function stLoadSetup() {
+  stSetupError = false;
   try { stSetup = await j('/api/integrations'); } catch (e) {
+    stSetupError = true;
     console.warn('settings: the not-set-up list did not load', e);
   }
   stRefresh();
@@ -690,11 +704,9 @@ async function toggleIntegration(id) {
   const cur = stIntegrations().find((x) => x.id === id);
   if (!cur) return false;
   const want = !cur.enabled;
-  const ok = await stSave(ST_ELSEWHERE.has(id) ? id : `card:${id}`, () => jParent('/api/integrations/' + encodeURIComponent(id),
-    stJson('PATCH', { enabled: want }), `Turning ${want ? 'on' : 'off'} ${cur.name} needs a parent.`));
-  if (id === 'rewards') await stLoadRewards();
-  if (id === 'backups') await stLoadBackups();
-  return ok;
+  return stSave(ST_ELSEWHERE.has(id) ? id : `card:${id}`, () => jParent('/api/integrations/' + encodeURIComponent(id),
+    stJson('PATCH', { enabled: want }), `Turning ${want ? 'on' : 'off'} ${cur.name} needs a parent.`),
+    { after: () => (id === 'rewards' ? stLoadRewards() : id === 'backups' ? stLoadBackups() : null) });
 }
 
 /* ---- Whole family > People and chores ---- */
@@ -764,10 +776,9 @@ async function stEarns(pid, on) {
   const ok = await stSave(`person:${pid}`, async () => {
     const r = await jParent(`/api/rewards/people/${pid}/earns`, stJson('PUT', { earns: on }), 'Changing who earns money needs a parent.');
     late = !!r && r.repriced === false;     // saved, but today's rows kept their old prices
-  });
+  }, { after: stLoadRewards });
   if (late) showToast('Saved, but today’s prices could not be updated yet. Check again in a minute.');
   else if (ok && w && !on && Number(w.balance_cents) > 0) showToast(`${w.name} is on streak only from now on. Money already earned stays until Paid.`);
-  await stLoadRewards();
 }
 
 /* The chore editor, where chores are added and changed. */
@@ -973,8 +984,7 @@ async function stWalletSwitch() {
   await stSave('rewards', async () => {
     if (!rwState.feature_on) await jParent('/api/integrations/rewards', stJson('PATCH', { enabled: true }), 'Turning on the wallet needs a parent.');
     if (!rwState.launch) await jParent('/api/rewards/enable', { method: 'POST' }, 'Turning on the wallet needs a parent.');
-  });
-  await stLoadRewards();
+  }, { after: stLoadRewards });
 }
 
 async function stPaid(btn) {
@@ -982,14 +992,23 @@ async function stPaid(btn) {
   const k = ((rwState && rwState.people) || []).find((p) => p.id === pid);
   if (btn.disabled || !k) return;
   btn.disabled = true;          // a double tap must not send a second payout
+  stRedraw();
   let paid = null;
   // "expect" is the amount on this page: the hub refuses if it has changed
   const ok = await stSave(`pay:${pid}`, async () => {
-    const r = await jParent(`/api/rewards/payout/${pid}?expect=${Math.round(Number(k.balance_cents) || 0)}`, { method: 'POST' }, 'Marking a wallet paid needs a parent.');
-    paid = r && r.paid;
-  }, { retry: () => stLoadRewards() });
+    try {
+      const r = await jParent(`/api/rewards/payout/${pid}?expect=${Math.round(Number(k.balance_cents) || 0)}`, { method: 'POST' }, 'Marking a wallet paid needs a parent.');
+      paid = r && r.paid;
+    } catch (e) {
+      const d = e && e.status === 409 && e.detail;
+      if (!d || !d.balance_changed) throw e;
+      const holds = Math.round(Number(d.balance_cents) || 0);
+      throw new Error(holds ? `The wallet holds ${formatCents(holds)} now, so nothing was paid. Check the amount and tap Paid again.`
+        : 'This wallet is already paid. It’s back to $0.');
+    }
+    // Try again looks at the amount first: the payout itself is always a new tap
+  }, { retry: () => { stFeedback = null; return stLoadRewards(); }, after: stLoadRewards });
   if (ok) showToast(payoutToastText(paid, rwState && rwState.today));
-  await stLoadRewards();
 }
 
 function stStepSave(id) {
@@ -1039,7 +1058,8 @@ function stCalHtml() {
     stCard('Calendars', (cals.length ? cals.map((c) => stRow({ cls: 'st-slim', k: `<span class="st-person" style="--pc:${safeColor(c.color)}"><i></i>${escapeHtml(c.name)}</span>`,
       ctl: `<span class="st-tag">${c.kind === 'ics' ? 'Shared link' : 'Google'}</span>` })).join('')
       + stNote('These come from the setup file on the hub’s computer. Turn them all on or off under What’s on the wall.')
-      : stNote(stSetup ? 'No Google or shared calendars are set up on the hub’s computer.' : 'Loading.')))
+      : stNote(stSetup ? 'No Google or shared calendars are set up on the hub’s computer.' : stSetupError ? 'Couldn’t load the calendar list.' : 'Loading.')
+        + (!stSetup && stSetupError ? stBtn('Try again', 'data-st-reload="setup"') : '')))
     + stCard('To-do list', icloud
       ? stSeg('Where the to-do list is kept', [['local', 'On this hub'], ['icloud', 'iCloud Reminders']], src, 'data-todo-source')
         + stNote(src === 'icloud' ? (readonly ? 'It shows your Reminders. To check them off here, turn on the switch under iCloud.' : 'It shows your Reminders, the same as on your phone.')
@@ -1179,12 +1199,13 @@ async function testCaldavConnection() {
 }
 
 async function disconnectCaldav() {
-  const ok = await stSave('icloud', () => jParent('/api/integrations/icloud_caldav/credentials', { method: 'DELETE' }, 'Signing out of iCloud needs a parent.'),
-    { words: 'Signed out of iCloud' });
-  if (!ok) return;
-  Object.assign(caldavUi, { testResult: null, formError: '', collections: [], collectionsError: false });
-  stLoadSetup();
-  stPaint(true);
+  await stSave('icloud', () => jParent('/api/integrations/icloud_caldav/credentials', { method: 'DELETE' }, 'Signing out of iCloud needs a parent.'),
+    { words: 'Signed out of iCloud', after: (ok) => {
+      if (!ok) return;
+      Object.assign(caldavUi, { testResult: null, formError: '', collections: [], collectionsError: false });
+      stLoadSetup();
+      stPaint(true);
+    } });
 }
 
 async function setCaldavReadonly(readonly) {
@@ -1216,6 +1237,7 @@ function stDimHtml() {
 }
 
 async function saveDimHours(patch) {
+  stRedraw();     // a refused time must not stay in the picker
   return stSave('dim', () => j('/api/dim-hours', stJson('PUT', patch)));
 }
 
@@ -1266,10 +1288,8 @@ async function stSetPin() {
 }
 
 async function stClearPin() {
-  const ok = await stSave('pin', () => jParent('/api/rewards/pin', { method: 'DELETE' }, 'Removing the PIN needs the PIN.'),
-    { words: 'PIN removed' });
-  if (ok) forgetParentPin();
-  await stLoadRewards();
+  await stSave('pin', () => jParent('/api/rewards/pin', { method: 'DELETE' }, 'Removing the PIN needs the PIN.'),
+    { words: 'PIN removed', after: (ok) => { if (ok) forgetParentPin(); return stLoadRewards(); } });
 }
 
 /* ---- The hub > Backups ---- */
@@ -1287,10 +1307,10 @@ const stBackupTrouble = (st) => !!(st.restore_test_overdue || st.password_proble
   || (st.last_error && (!st.last_ok || Date.parse(st.last_error.at) > Date.parse(st.last_ok.at))));
 
 /* The Backups page for a /api/backups answer. Pure. */
-function backupsPageHtml(st, error, nowMs, pwOpen) {
+function backupsPageHtml(st, error, nowMs, pwOpen, job) {
   if (!st) return stCard('', error ? stNote(escapeHtml(error)) + stBtn('Try again', 'data-st-reload="backups"') : stNote('Loading.'));
   const off = st.why_off === 'switched_off';
-  const busy = !!st.running;
+  const busy = !!st.running || !!job;
   const ok = st.last_ok;
   const failed = st.last_error && (!ok || Date.parse(st.last_error.at) > Date.parse(ok.at)) ? st.last_error : null;
   const status = st.enabled ? (st.scheduled === false ? 'Hourly copies are paused on this hub. Back up now still works.' : 'On. A copy every hour.')
@@ -1303,7 +1323,7 @@ function backupsPageHtml(st, error, nowMs, pwOpen) {
     ctl: stSwitch(!off, 'Hourly backups', 'data-integ-toggle="backups"') })
     + (st.why_off === 'marker_missing' ? stRow({ cls: 'sub st-tm', key: 'bk_adopt', k: 'Moved backups on purpose?', ctl: stBtn('Use this folder', 'data-bk-adopt="1"') }) : '')
     + stRow({ key: 'bk_run', cls: 'st-tm', ic: 'clock', k: 'Last good copy', s: ok ? escapeHtml(backupAgo(ok.at, nowMs)) : 'None yet.',
-      ctl: stBtn(busy ? 'Backing up…' : 'Back up now', 'data-bk-run="1"', 'pri', !st.enabled || busy) })
+      ctl: stBtn(busy && job !== 'bk_test' ? 'Backing up…' : 'Back up now', 'data-bk-run="1"', 'pri', !st.enabled || busy) })
     + bad(failed ? `The last try failed ${backupAgo(failed.at, nowMs)}. ${failed.message || ''}` : ''));
 
   // The monthly restore test: proof the newest copy really opens.
@@ -1316,7 +1336,7 @@ function backupsPageHtml(st, error, nowMs, pwOpen) {
       : `${rt.ok ? 'Passed' : 'Failed'} ${day ? `on ${day}` : 'on a date the hub could not read'}.`;
   }
   html += stCard('', stRow({ key: 'bk_test', cls: 'st-tm', ic: 'cards', k: 'Restore test', s: `${escapeHtml(test)} It runs by itself once a month.`, warn: !!(rt && !rt.ok),
-    ctl: stBtn('Test now', 'data-bk-test="1"', '', !st.enabled || busy || !ok) })
+    ctl: stBtn(job === 'bk_test' ? 'Testing…' : 'Test now', 'data-bk-test="1"', '', !st.enabled || busy || !ok) })
     + bad(rt && !rt.ok ? rt.reason : '')
     + bad(st.restore_test_overdue ? 'No restore test has passed in over 35 days. Check the hub’s log.' : ''));
 
@@ -1348,14 +1368,14 @@ async function stBackupJob(btn, key, url, busy, done, failed) {
   if (btn.disabled) return;
   btn.disabled = true;          // one at a time; the hub holds a lock too
   btn.textContent = busy;
-  const pane = stPart('pane');
-  if (pane) pane._stHtml = '';  // the button was changed by hand: the next paint must redraw it
+  stRedraw();
   await stSave(key, async () => {
-    const r = await j(url, { method: 'POST' });
+    bkBusy = key;               // a repaint while it runs keeps both buttons off
+    let r;
+    try { r = await j(url, { method: 'POST' }); } finally { bkBusy = ''; }
     const res = (r && r.result) || {};
     if (!res.ok) throw new Error(`${failed} ${res.error || res.reason || 'The hub did not say why.'}`);
-  }, { words: done });
-  await stLoadBackups();
+  }, { words: done, after: stLoadBackups });
 }
 
 async function stBackupPassword() {
@@ -1545,13 +1565,14 @@ function stClick(t) {
   if ((el = hit('[data-bk-test]'))) return stBackupJob(el, 'bk_test', '/api/backups/restore-test', 'Testing…', 'The restore test passed', 'The restore test failed.');
   if (hit('[data-bk-adopt]')) {
     return stSave('bk_adopt', () => jParent('/api/backups/adopt', { method: 'POST' }, 'Changing the backup folder needs a parent.'),
-      { words: 'Backups go to this folder from now on' }).then(stLoadBackups);
+      { words: 'Backups go to this folder from now on', after: stLoadBackups });
   }
   if ((el = hit('[data-bk-pwform]'))) { stPwOpen = el.dataset.bkPwform === '1'; stFeedback = null; return stPaint(true); }
   if (hit('[data-bk-savepw]')) return stBackupPassword();
   if ((el = hit('[data-st-reload]'))) {
     const what = el.dataset.stReload;
     if (what === 'health') { stHealth = null; stHealthError = false; stPaint(true); return stLoadHealth(); }
+    if (what === 'setup') return stLoadSetup();
     return what === 'backups' ? stLoadBackups() : stLoadRewards();
   }
   return undefined;
@@ -1578,8 +1599,7 @@ function stChange(t) {
     const n = Math.round(Number(t.value));
     if (t.value === '' || !Number.isFinite(n) || n < 0 || n > 500) {
       stFeedback = { key: 'chore', ok: false, text: 'Type a number of cents from 0 to 500.', retry: () => stPaint(true) };
-      const pane = stPart('pane');
-      if (pane) pane._stHtml = '';     // put the real amount back
+      stRedraw();                      // put the real amount back
       stPaint(true);
       return undefined;
     }
