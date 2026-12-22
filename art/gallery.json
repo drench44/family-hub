@@ -28,5 +28,9 @@
   "about": "docs/streak.jpg: the 100-day celebration on the wall and on a phone, side by side.",
   "wall": [1920, 1080], "phone": [390, 844], "height": 860, "gap": 12
  },
+ "year": {
+  "about": "docs/year.jpg: the year in review, a person's page on the wall and the family's page on a phone.",
+  "wall": [1920, 1080], "phone": [390, 844], "height": 860, "gap": 12
+ },
  "phone": {"name": "phone", "label": "Phone", "theme": "dark", "look": null, "width": 390, "height": 844, "scale": 3}
 }

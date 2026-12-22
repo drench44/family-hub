@@ -40,6 +40,7 @@ README_NAMES = {
     "chores": ("chores",),
     "rewards": ("chore wallet",),
     "todos": ("to-dos",),
+    "year_review": ("year in review",),
     "backups": ("backups",),
     "google_calendar": ("google calendar",),
     "ics_calendar": ("ics feed", "ics/webcal"),
