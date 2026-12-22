@@ -30,6 +30,7 @@ const commonSrc = readFileSync(join(staticDir, 'common.js'), 'utf8');
 const hubSrc = readFileSync(join(staticDir, 'hub.js'), 'utf8');
 const settingsSrc = readFileSync(join(staticDir, 'settings.js'), 'utf8');
 const farSrc = readFileSync(join(staticDir, 'far.js'), 'utf8');
+const nySrc = readFileSync(join(staticDir, 'newyear.js'), 'utf8');
 const camZoomSrc = readFileSync(join(staticDir, 'camzoom.js'), 'utf8');
 
 // The elements that genuinely exist in index.html. getElementById returns null
@@ -523,6 +524,7 @@ function newHub(opts = {}) {
   vm.createContext(sandbox);
   vm.runInContext(commonSrc, sandbox);
   vm.runInContext(settingsSrc, sandbox);
+  vm.runInContext(nySrc, sandbox);
   vm.runInContext(farSrc, sandbox);
   vm.runInContext(camZoomSrc, sandbox);
   vm.runInContext(hubSrc, sandbox);
@@ -2013,6 +2015,7 @@ function mountChoresFull(people, adminState = SAMPLE_ADMIN) {
   vm.createContext(sandbox);
   vm.runInContext(commonSrc, sandbox);
   vm.runInContext(settingsSrc, sandbox);
+  vm.runInContext(nySrc, sandbox);
   vm.runInContext(farSrc, sandbox);
   vm.runInContext(camZoomSrc, sandbox);
   vm.runInContext(hubSrc, sandbox);
@@ -3616,6 +3619,7 @@ function mountReminders({ surface = 'full', writable = true, lists = [],
   vm.createContext(sandbox);
   vm.runInContext(commonSrc, sandbox);
   vm.runInContext(settingsSrc, sandbox);
+  vm.runInContext(nySrc, sandbox);
   vm.runInContext(farSrc, sandbox);
   vm.runInContext(camZoomSrc, sandbox);
   vm.runInContext(hubSrc, sandbox);
@@ -12163,6 +12167,63 @@ test('streak celebration: held behind a full-screen view, it plays when that clo
   assert.equal(h.isOpen(), true);
   h.sandbox.idleReturnHome();
   assert.equal(h.isOpen(), true);
+});
+
+// Midnight through the real clicks, keys and idle timer; `phase` is the clock.
+function newYearHub() {
+  const h = momentHub([]);
+  for (const id of ['ny-moment', 'ny-canvas', 'ny-words']) {
+    const el = h.document.createElement('div');
+    el.id = id;
+    h.document.body.appendChild(el);
+  }
+  const root = h.document.getElementById('ny-moment');
+  root.classList.add('hidden');
+  h.document.documentElement.setAttribute('data-look', 'newyear-castle');
+  h.phase = { kind: 'count', left: 30, year: 2027 };
+  h.sandbox.nyPhase = () => h.phase;
+  h.sandbox.nyScene = () => () => {};
+  h.up = () => !root.classList.contains('hidden');
+  h.settled = () => vm.runInContext('nyOpenedAt = 0', h.sandbox);
+  return h;
+}
+
+test('New Year midnight: a tap or Escape closes it for good, and going idle does not', () => {
+  for (const close of [(h) => h.tap('#ny-moment'), (h) => h.fire('keydown', { key: 'Escape', target: h.document.body })]) {
+    const h = newYearHub();
+    h.sandbox.nyTick();
+    assert.equal(h.up(), true);
+    h.sandbox.idleReturnHome();
+    assert.equal(h.up(), true, 'idle leaves it');
+    h.settled();
+    close(h);
+    assert.equal(h.up(), false);
+    h.sandbox.nyTick();
+    assert.equal(h.up(), false, 'not back a second later');
+  }
+});
+
+test('New Year greeting: it is in the Right now line, and a tap plays the fireworks again', () => {
+  const h = newYearHub();
+  h.phase = { kind: 'greet', year: 2027 };
+  vm.runInContext(readFileSync(join(staticDir, 'now.js'), 'utf8'), h.sandbox);
+  if (!h.document.getElementById('now')) {
+    const el = h.document.createElement('div');
+    el.id = 'now';
+    h.document.body.appendChild(el);
+  }
+  vm.runInContext("hubData = { date: 'D', people: [], calendar: { events: [] } }", h.sandbox);
+  h.sandbox.renderNow();
+  assert.match(h.document.getElementById('now').innerHTML, /data-now="newyear"[^]*Happy New Year[^]*2027/);
+  h.tap('[data-now]', { now: 'newyear' });
+  assert.equal(h.up(), true);
+});
+
+test('seasonFxHtml: the New Year firework is behind the cards and its light in front', () => {
+  const { sandbox } = newHub();
+  const back = sandbox.seasonFxHtml('back'), front = sandbox.seasonFxHtml('front');
+  assert.ok(back.includes('class="sn-burst"') && !front.includes('class="sn-burst"'));
+  assert.ok(front.includes('class="sn-burst-glow"') && !back.includes('sn-burst-glow'));
 });
 
 test('toggleChore asks for the parent PIN when an old day needs it, then retries with it', async () => {
