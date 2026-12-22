@@ -5140,6 +5140,35 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
   font-size: 28px; letter-spacing: 0; text-transform: none; color: #FFF; background: rgba(10, 13, 20, .7); }
 .far .tiles .tile.is-offline { min-height: 220px; }
 .far .tiles .tile-offline { position: absolute; left: 30px; bottom: 22px; font-size: 28px; }
+/* The season stays when the page changes to this view. The room sees it most of
+   the day, and it used to lose the lights and most of the photo.
+   - What hangs from the top bar stays, moved up to the top of the screen now
+     that the bar is out of sight, and a little bigger.
+   - The clock card is clearer glass: its words are large enough for it.
+     Its gray words turn nearly full ink, since they now sit on more photo.
+   - Thanksgiving's wheat shows: the "right now" line it makes room for is gone.
+   - Falling and flying things pass BEHIND the clock card, never over the time
+     or the next event, and only half the near ones fall. */
+.far .topbar::before, .far .topbar::after { visibility: visible; }
+:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .far .topbar::before,
+:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .far .topbar::after {
+  left: 0; right: 0; top: -14px; height: 58px; background-size: auto 58px; }
+.far .far-card { position: relative; z-index: 21; }   /* the falling layer is 20 */
+:root[data-look]:not([data-look="none"]) body.far:not(.is-night) .far-card > .glass-pane { opacity: .82; }
+:root[data-look]:not([data-look="none"]) body.far .far-card :is(.far-clock small, .far-date, .far-when, .far-cond, .ln-label, .ln-unit) {
+  color: color-mix(in srgb, var(--ink) 84%, var(--dim)); }
+:root[data-look]:not([data-look="none"]) body.far .far-card .far-k { color: color-mix(in srgb, var(--accent-text) 38%, var(--ink)); }
+/* a warning keeps its full color and gets a solid plate of its own instead, so
+   it reads on any photo and never passes for one more line of text */
+:root[data-look]:not([data-look="none"]) body.far .far-card :is(.far-alert, .far-old, .ln-ph-waiting, .ln-ph-error) { background: var(--surface); }
+:root[data-look]:not([data-look="none"]) body.far .far-card .far-alert { padding: 8px 14px; border: 2px solid var(--crit); border-radius: 10px; }
+:root[data-look]:not([data-look="none"]) body.far .far-card .far-old { width: fit-content; margin-top: 6px; padding: 2px 10px; border-radius: 8px; font-size: 24px; }
+/* "Done" is good news: the light themes' dark green only needs to be darker */
+:root:is([data-theme="light"], [data-theme="soft"])[data-look]:not([data-look="none"]) body.far .far-card .ln-ph-done .ln-big { color: color-mix(in srgb, var(--good-text) 40%, var(--ink)); }
+:root[data-look^="thanksgiving-"] body.far:not(.integ-off-right_now) .topbar:has(> .now-line:not([hidden]))::before,
+:root[data-look^="thanksgiving-"] body.far:not(.integ-off-right_now) .topbar:has(> .now-line:not([hidden]))::after { display: block; }
+.far > .season-fx :is(.sn-flake, .sn-bit):nth-child(2n),
+.far > .season-fx .sn-leaf:is(:nth-child(2), :nth-child(6)) { display: none; }   /* 1 and 5 are off already; 2 would fall behind the clock */
 @keyframes far-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .far .far-card { animation: none; } }
 
