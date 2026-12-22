@@ -3091,7 +3091,7 @@ function helpTopics(ctx) {
     } else {
       paras = [
         'One shared list for things that are not a set chore. Anyone can add an item and anyone can check it off.',
-        'Items sit under Now, Soon or Later and stay until they are done.',
+        'Items sit under Now, Soon or Later and stay until they are done. The card shows Now and Soon, and says how many wait under Later. Full list has them all.',
         'A checked item stays crossed out for five minutes, so a wrong tap can be undone. After that it moves to recently done for 30 days, where it can be put back.',
         'In the full list, drag an item by its handle to move it, or tap it to rename, move or delete it.',
       ];
@@ -3104,6 +3104,7 @@ function helpTopics(ctx) {
       id: 'calendar', title: 'Calendar',
       paras: withStatus(calIds, [
         'The Calendar card shows the next few days. Tap any event for its details.',
+        'On the wall it scrolls inside its own box, and the button at its foot names the days still below. A minute after you stop scrolling, it goes back to today.',
         'Month view shows the whole month, a week list and single days.',
         'The calendars update every five minutes. The ↻ button at the top updates them right away and reloads the page.',
       ]),

@@ -145,7 +145,7 @@ and brings it back when someone uses a mouse. See
 <summary><b>Wall (1920×1080)</b>: one page, five themes, four accent colors</summary>
 
 chores | calendar + to-dos | cameras | weather +
-climate + laundry + fleet + 3D printer, all in one card system. **Five display modes** (light, soft, blue,
+laundry + climate + fleet + 3D printer, all in one card system. **Five display modes** (light, soft, blue,
 grey, black) **with a pick-your-accent color** (cyan, violet, amber, or green)
 and an optional subtle column
 separation, set from the wall itself or any phone and remembered per device.
@@ -220,7 +220,8 @@ also self-heals the occasional stuck-height reload on its own.
 <details>
 <summary><b>Calendar</b>: everyone's calendars, by day, week and month</summary>
 
-next-5-days home feed, full-screen month grid + week agenda +
+next-5-days home feed that scrolls in its own box on the wall (a button names the days
+still below, and it returns to today by itself), full-screen month grid + week agenda +
 day drill-in, tap-any-event detail cards, your own Google sidebar colors,
 multi-day events drawn as one bar across their span (Google-style), ended
 events struck through. The wall's **↻** button pulls the calendars right
@@ -246,8 +247,8 @@ and a one-shot confetti celebration when someone clears their day.
 
 one line at the top of the wall, and above the chores on a phone. It names an
 event about to start, a load that is done, a washer or printer that needs a
-look, and the chores and personal goals still open after 4pm. If the hub stops
-answering, it says since when. Three things at most, the most pressing first,
+look, and after 4pm a big count of the chores and personal goals still open, with
+each person's own number in their color. If the hub stops answering, it says since when. Three things at most, the most pressing first,
 and a tap goes to it. When nothing needs you the line is not there. Its switch
 is in Settings.
 
@@ -318,7 +319,8 @@ glows a little more each one.
 
 one shared household list for the stuff that isn't a scheduled
 chore. Anyone adds, anyone checks off. Grouped Now / Soon / Later, items
-carry over until done, a checked item stays struck-through for five minutes
+carry over until done. The wall card shows Now and Soon and says how many wait
+under Later. A checked item stays struck-through for five minutes
 (tap it again to undo) and then moves to a 30-day "recently done" list that
 can restore it. In the full list, drag an item by its handle to another
 list or another place in its list (touch, mouse or arrow keys), or tap it
