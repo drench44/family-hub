@@ -30,6 +30,7 @@ const commonSrc = readFileSync(join(staticDir, 'common.js'), 'utf8');
 const hubSrc = readFileSync(join(staticDir, 'hub.js'), 'utf8');
 const settingsSrc = readFileSync(join(staticDir, 'settings.js'), 'utf8');
 const farSrc = readFileSync(join(staticDir, 'far.js'), 'utf8');
+const camZoomSrc = readFileSync(join(staticDir, 'camzoom.js'), 'utf8');
 
 // The elements that genuinely exist in index.html. getElementById returns null
 // for anything else (e.g. 'toast'), so hub.js's create-if-missing branches run
@@ -523,6 +524,7 @@ function newHub(opts = {}) {
   vm.runInContext(commonSrc, sandbox);
   vm.runInContext(settingsSrc, sandbox);
   vm.runInContext(farSrc, sandbox);
+  vm.runInContext(camZoomSrc, sandbox);
   vm.runInContext(hubSrc, sandbox);
   // Dispatch a captured lifecycle event to both window- and document-level
   // listeners (real code registers pageshow/resize/orientationchange on window,
@@ -2012,6 +2014,7 @@ function mountChoresFull(people, adminState = SAMPLE_ADMIN) {
   vm.runInContext(commonSrc, sandbox);
   vm.runInContext(settingsSrc, sandbox);
   vm.runInContext(farSrc, sandbox);
+  vm.runInContext(camZoomSrc, sandbox);
   vm.runInContext(hubSrc, sandbox);
 
   // Seed the module's lexical state to "chores overlay open on today", then
@@ -3614,6 +3617,7 @@ function mountReminders({ surface = 'full', writable = true, lists = [],
   vm.runInContext(commonSrc, sandbox);
   vm.runInContext(settingsSrc, sandbox);
   vm.runInContext(farSrc, sandbox);
+  vm.runInContext(camZoomSrc, sandbox);
   vm.runInContext(hubSrc, sandbox);
 
   const hub = {
@@ -5616,6 +5620,18 @@ test('camera full-screen shows the warm stream first, HD twin stacked in front (
   assert.ok(content.children[1].classList.contains('cam-hd-upgrade'), 'HD is the upgrade layer');
   assert.ok(!content.children[1].classList.contains('ready'),
     'HD is NOT revealed until its stream is probed live');
+});
+
+test('camera full-screen: the warm stream and its HD twin share one zoom, and a touch restarts the idle timer', () => {
+  const { sandbox } = newHub();
+  captureTimers(sandbox);
+  const zooms = [];
+  sandbox.camZoom = (host, onUse) => { const z = { host, onUse, srcs: [], add(f) { this.srcs.push(f.src); return f; } }; zooms.push(z); return z; };
+  vm.runInContext(`links = { cameras: [${JSON.stringify(HD_CAM)}, ${JSON.stringify(NO_HD_CAM)}] };`, sandbox);
+  sandbox.openOverlay('camera:drive');
+  sandbox.openOverlay('camera:yard');
+  assert.deepEqual(zooms.map((z) => z.srcs), [['/wr/drive', '/wr/drive_hd'], ['/wr/yard']]);
+  assert.equal(zooms[0].onUse, sandbox.armIdle);
 });
 
 test('openOverlay("cameras-page") renders the 2x2 grid and probes the streams after open', () => {
