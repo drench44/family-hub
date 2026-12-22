@@ -14,14 +14,15 @@ computer, and there is no account, no subscription and no tracking.
 <p align="center"><a href="docs/gallery/dark.jpg"><img src="docs/gallery/dark.jpg" alt="family-hub on a kitchen all-in-one: chores, calendar, cameras, weather and laundry" width="100%"></a></p>
 
 <p align="center">
-<a href="docs/gallery/dark.jpg"><img src="docs/gallery/dark-thumb.jpg" alt="Blue theme" width="13%"></a>
-<a href="docs/gallery/light.jpg"><img src="docs/gallery/light-thumb.jpg" alt="Light theme" width="13%"></a>
-<a href="docs/gallery/christmas.jpg"><img src="docs/gallery/christmas-thumb.jpg" alt="Christmas look" width="13%"></a>
-<a href="docs/gallery/newyear.jpg"><img src="docs/gallery/newyear-thumb.jpg" alt="New Year's look" width="13%"></a>
-<a href="docs/gallery/halloween.jpg"><img src="docs/gallery/halloween-thumb.jpg" alt="Halloween look" width="13%"></a>
-<a href="docs/gallery/thanksgiving.jpg"><img src="docs/gallery/thanksgiving-thumb.jpg" alt="Thanksgiving look" width="13%"></a>
-<a href="docs/phone.png"><img src="docs/gallery/phone-thumb.jpg" alt="On a phone" width="13%"></a>
-<br><sub><b>Blue</b> · <b>Light</b> · <b>Christmas</b> · <b>New Year's</b> · <b>Halloween</b> · <b>Thanksgiving</b> · <b>Phone</b>. Tap one to see it full size.</sub>
+<a href="docs/gallery/dark.jpg"><img src="docs/gallery/dark-thumb.jpg" alt="Blue theme" width="11%"></a>
+<a href="docs/gallery/light.jpg"><img src="docs/gallery/light-thumb.jpg" alt="Light theme" width="11%"></a>
+<a href="docs/gallery/christmas.jpg"><img src="docs/gallery/christmas-thumb.jpg" alt="Christmas look" width="11%"></a>
+<a href="docs/gallery/newyear.jpg"><img src="docs/gallery/newyear-thumb.jpg" alt="New Year's look" width="11%"></a>
+<a href="docs/gallery/winter.jpg"><img src="docs/gallery/winter-thumb.jpg" alt="Winter look" width="11%"></a>
+<a href="docs/gallery/halloween.jpg"><img src="docs/gallery/halloween-thumb.jpg" alt="Halloween look" width="11%"></a>
+<a href="docs/gallery/thanksgiving.jpg"><img src="docs/gallery/thanksgiving-thumb.jpg" alt="Thanksgiving look" width="11%"></a>
+<a href="docs/phone.png"><img src="docs/gallery/phone-thumb.jpg" alt="On a phone" width="11%"></a>
+<br><sub><b>Blue</b> · <b>Light</b> · <b>Christmas</b> · <b>New Year's</b> · <b>Winter</b> · <b>Halloween</b> · <b>Thanksgiving</b> · <b>Phone</b>. Tap one to see it full size.</sub>
 </p>
 
 **[Try it with a sample family](#try-the-demo)** · **[Set it up](#quick-start)** · **[Put it on a wall](#put-it-on-a-wall)** · **[Everything it does](#everything-it-does)**
@@ -49,8 +50,8 @@ through together with everyone's own numbers.
 
 - **Show only what you use.** Every card has its own switch. Start with just
   chores and a calendar, and add the rest whenever you like.
-- **Pick the look.** Five themes, four accent colors and 49 seasonal looks,
-  from falling leaves to New Year's fireworks. Each screen keeps its own.
+- **Pick the look.** Five themes, four accent colors and 57 seasonal looks,
+  from falling leaves to northern lights. Each screen keeps its own.
 - **Set your own rules.** Choose what a chore pays, how long a streak earns a
   bonus and how big it is, who earns money, and when the screen dims at night.
 - **Use what you already have.** Google Calendar, iCloud, any calendar link,
@@ -152,7 +153,7 @@ separation, set from the wall itself or any phone and remembered per device.
 </details>
 
 <details>
-<summary><b>Seasonal looks</b>: 49 looks from fall leaves to New Year's fireworks</summary>
+<summary><b>Seasonal looks</b>: 57 looks from fall leaves to northern lights</summary>
 
 turn **Season** on in the gear menu and the wall follows
 the calendar: a real photograph fills the screen and the dashboard floats
@@ -174,7 +175,10 @@ gingerbread house and a snow globe to quiet cabins and firesides: windows
 and string lights twinkle and snow drifts past. **New Year's** (Dec 27 to
 Jan 2) lights fireworks over a **Mountain Village** (the default), a harbor,
 a castle, a city and more, eight looks in all, with gold lights under the
-top bar, glitter on the cards and foil confetti drifting down.
+top bar, glitter on the cards and foil confetti drifting down. **Winter**
+(Jan 3 to the end of February) keeps the falling snow and frosted cards and
+puts the lights away, with **Moonlit Forest** (the default), Northern Lights,
+Blue Dusk, Cozy Cabin, Frozen Falls, Starry Ice, Birch Lane and Sunrise Peaks.
 Each look is picked per device under **All settings → Seasonal looks**
 from live preview tiles, and none is locked to its dates: **Calendar**
 follows them, while tapping any look (**Pick one**) keeps it all year. Each of the five themes keeps its own glass: Light and

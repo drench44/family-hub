@@ -246,13 +246,24 @@
     // `credit` is shown on the Settings tile (full attribution lives in
     // static/seasons/CREDITS.md). Ids are storage keys and image file names:
     // renaming a look is free, changing its id resets that choice everywhere.
-    // Christmas looks may carry `light`: where the photo's own lights are,
+    // A look may carry `light`: where the photo's own lights are,
     // as fractions of the photo (x, y from its top left), so hub.js can make
     // them glow in place through the cover crop. `lamps` breathe softly (lit
     // windows, a lantern), `fire` flickers, `twinkle` shimmers (string
     // lights, a tree), `size` is a glow's width as a fraction of the photo.
     // `indoor` looks keep the snow outside: it falls only in `panes` (window
     // glass), or not at all when there is no window.
+    { id: "winter", name: "Winter", from: [1, 3], to: [2, 29], looks: [
+      { id: "winter-moonlit-forest", name: "Moonlit Forest", blurb: "A full moon over a silent snowy forest", credit: "Made with FLUX.2 (AI)", default: true },
+      { id: "winter-northern-lights", name: "Northern Lights", blurb: "Green and violet lights over a frozen lake", credit: "Made with FLUX.2 (AI)" },
+      { id: "winter-blue-dusk", name: "Blue Dusk", blurb: "Snowy pines and a last band of pink sky", credit: "Made with FLUX.2 (AI)" },
+      { id: "winter-cozy-cabin", name: "Cozy Cabin", blurb: "Lit windows and woodsmoke in deep snow", credit: "Made with FLUX.2 (AI)",
+        light: { lamps: [[0.373, 0.62, 0.05], [0.523, 0.645, 0.06]] } },
+      { id: "winter-frozen-falls", name: "Frozen Falls", blurb: "A waterfall turned to blue ice", credit: "Made with FLUX.2 (AI)" },
+      { id: "winter-starry-ice", name: "Starry Ice", blurb: "The Milky Way over cracked turquoise ice", credit: "Made with FLUX.2 (AI)" },
+      { id: "winter-birch-lane", name: "Birch Lane", blurb: "Low gold sun down a lane of frosted birches", credit: "Made with FLUX.2 (AI)" },
+      { id: "winter-sunrise-peaks", name: "Sunrise Peaks", blurb: "First light on the mountains over a misty valley", credit: "Made with FLUX.2 (AI)" },
+    ] },
     { id: "newyear", name: "New Year's", from: [12, 27], to: [1, 2], looks: [
       { id: "newyear-mountain-village", name: "Mountain Village", blurb: "Fireworks over a snowy village in the mountains", credit: "Made with FLUX.2 (AI)", default: true,
         light: { size: 0.012, lamps: [[0.117, 0.676, 0.028], [0.036, 0.806, 0.028], [0.104, 0.792, 0.028], [0.81, 0.852, 0.028], [0.99, 0.819, 0.028], [0.885, 0.676, 0.028], [0.69, 0.866, 0.028], [0.174, 0.815, 0.028], [0.211, 0.819, 0.028], [0.13, 0.833, 0.028]], twinkle: [[0.435, 0.843], [0.253, 0.852], [0.93, 0.796], [0.781, 0.773], [0.862, 0.843], [0.643, 0.856], [0.281, 0.819], [0.318, 0.843], [0.609, 0.866], [0.076, 0.824], [0.359, 0.782], [0.26, 0.759], [0.656, 0.792], [0.896, 0.81], [0.758, 0.889], [0.372, 0.852], [0.732, 0.162], [0.346, 0.245], [0.104, 0.819], [0.211, 0.843], [0.581, 0.856], [0.427, 0.866], [0.799, 0.134], [0.341, 0.412]] } },

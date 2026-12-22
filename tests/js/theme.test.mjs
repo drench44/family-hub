@@ -331,13 +331,13 @@ test('setSeason(on) persists and paints the season\'s default look inside its wi
 
 test('outside every season window the look is none even with seasons on', () => {
   const { root, win } = loadTheme({ storage: { 'fh.season': 'on' } });
-  win.refreshLook(day(1, 15));
+  win.refreshLook(day(4, 15));
   assert.equal(root.getAttribute('data-look'), 'none');
   win.refreshLook(day(7, 4));
   assert.equal(root.getAttribute('data-look'), 'none');
 });
 
-test('windows are inclusive at both ends: Sep 1 to Jan 2 in, Aug 31 and Jan 3 out', () => {
+test('windows are inclusive at both ends: Sep 1 to the end of February in, Aug 31 and Mar 1 out', () => {
   const { win } = loadTheme({ storage: { 'fh.season': 'on' } });
   assert.equal(win.refreshLook(day(8, 31)), 'none');
   assert.equal(win.refreshLook(day(9, 1)), 'fall-aspen-grove');
@@ -349,7 +349,10 @@ test('windows are inclusive at both ends: Sep 1 to Jan 2 in, Aug 31 and Jan 3 ou
   assert.equal(win.refreshLook(day(12, 31)), 'newyear-mountain-village');
   assert.equal(win.refreshLook(new Date(2027, 0, 1, 0, 0, 1)), 'newyear-mountain-village', 'it carries across midnight');
   assert.equal(win.refreshLook(new Date(2027, 0, 2, 23, 59, 0)), 'newyear-mountain-village');
-  assert.equal(win.refreshLook(new Date(2027, 0, 3, 0, 0, 0)), 'none');
+  assert.equal(win.refreshLook(new Date(2027, 0, 3, 0, 0, 0)), 'winter-moonlit-forest', 'New Year\'s hands over to winter');
+  assert.equal(win.refreshLook(new Date(2027, 1, 28, 23, 59, 0)), 'winter-moonlit-forest');
+  assert.equal(win.refreshLook(new Date(2028, 1, 29, 12, 0, 0)), 'winter-moonlit-forest', 'a leap day too');
+  assert.equal(win.refreshLook(new Date(2027, 2, 1, 0, 0, 0)), 'none');
 });
 
 test('setSeason(off) takes the look down immediately', () => {
@@ -411,6 +414,7 @@ test('a window may wrap the new year, and the FIRST matching season wins', () =>
   // Dec->Feb window works, and a short holiday listed before its broad
   // season takes precedence inside it.
   const { win } = loadTheme({ storage: { 'fh.season': 'on' } });
+  win.FH_SEASONS.splice(win.FH_SEASONS.findIndex((s) => s.id === 'winter'), 1);
   win.FH_SEASONS.push({ id: 'winter', name: 'Winter', from: [12, 1], to: [2, 28],
     looks: [{ id: 'winter-snow', name: 'Snow' }] });
   win.FH_SEASONS.unshift({ id: 'harvest', name: 'Harvest', from: [9, 20], to: [9, 27],
@@ -520,8 +524,8 @@ test('nextSeason names the season that opens soonest, wrapping the year', () => 
   const { win } = loadTheme();
   assert.equal(win.nextSeason(day(1, 15)).id, 'fall');
   assert.equal(win.nextSeason(day(12, 20)).id, 'newyear');
-  assert.equal(win.nextSeason(day(12, 28)).id, 'fall', 'after the last season opens, next fall');
-  win.FH_SEASONS.push({ id: 'winter', name: 'Winter', from: [12, 1], to: [2, 28], looks: [{ id: 'winter-snow', name: 'Snow' }] });
+  assert.equal(win.nextSeason(day(12, 28)).id, 'winter');
+  win.FH_SEASONS.push({ id: 'snowy', name: 'Snowy', from: [12, 1], to: [2, 28], looks: [{ id: 'winter-snow', name: 'Snow' }] });
   assert.equal(win.nextSeason(day(11, 30)).id, 'christmas', 'on a tie the season listed first opens');
   assert.equal(win.nextSeason(day(3, 1)).id, 'fall');
 });
@@ -687,9 +691,9 @@ test('on a kiosk that refuses storage a pin and a return to the calendar still a
   win.localStorage.setItem = () => { throw new Error('denied'); };
   win.localStorage.removeItem = () => { throw new Error('denied'); };
   win.setSeasonLook('halloween-branches');
-  assert.equal(win.refreshLook(day(2, 2)), 'halloween-branches');
+  assert.equal(win.refreshLook(day(4, 2)), 'halloween-branches');
   win.followCalendar();
-  assert.equal(win.refreshLook(day(2, 2)), 'none');
+  assert.equal(win.refreshLook(day(4, 2)), 'none');
   assert.equal(root.getAttribute('data-season'), 'on');
 });
 
@@ -702,7 +706,7 @@ test('a house default never clears a pin', () => {
   assert.equal(win.refreshLook(day(7, 4)), 'halloween-moonrise');
 });
 
-test('Christmas and New Year\'s light points are fractions of the photo, and window panes are real boxes', () => {
+test('Christmas, New Year\'s and winter light points are fractions of the photo, and window panes are real boxes', () => {
   const { win } = loadTheme();
   const xmas = win.FH_SEASONS.find((s) => s.id === 'christmas');
   assert.ok(xmas, 'Christmas is registered');
@@ -712,7 +716,11 @@ test('Christmas and New Year\'s light points are fractions of the photo, and win
   const newyear = win.FH_SEASONS.find((s) => s.id === 'newyear');
   assert.equal(newyear.looks.filter((l) => l.default).length, 1);
   assert.ok(newyear.looks.every((l) => l.light), 'every New Year\'s look has lights to glow');
-  for (const look of [...xmas.looks, ...newyear.looks]) {
+  const winter = win.FH_SEASONS.find((s) => s.id === 'winter');
+  assert.equal(JSON.stringify([winter.from, winter.to]), "[[1,3],[2,29]]");
+  assert.equal(winter.looks.filter((l) => l.default).map((l) => l.id).join(), 'winter-moonlit-forest');
+  assert.equal(winter.looks.find((l) => l.id === 'winter-cozy-cabin').light.lamps.length, 2, 'both cabin windows glow');
+  for (const look of [...xmas.looks, ...newyear.looks, ...winter.looks]) {
     const light = look.light;
     if (!light) continue;
     for (const key of ['lamps', 'fire']) {
