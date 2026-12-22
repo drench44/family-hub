@@ -400,10 +400,19 @@ function fitCalendar() {
   const todoH = todo ? todo.getBoundingClientRect().height : 0;
   const top = el.getBoundingClientRect().top + (window.scrollY || 0);
   const room = Math.floor((window.innerHeight - top - todoH) / scale) - (todoH ? 24 : 0) - CAL_BOX_EDGE;
-  const boxed = !phoneLayoutActive() && days.getBoundingClientRect().height / scale > Math.max(room, CAL_BOX_MIN);
+  // boxed, the days carry the pill's room at their foot (styles.css .cal-days)
+  const need = days.getBoundingClientRect().height / scale - (box.classList.contains('is-boxed') ? CAL_PILL_ZONE : 0);
+  const boxed = !phoneLayoutActive() && need > Math.max(room, CAL_BOX_MIN);
   box.classList.toggle('is-boxed', boxed);
   el.style.maxHeight = boxed ? `${Math.max(room, CAL_BOX_MIN)}px` : '';
   paintCalMore();
+}
+
+// A look, columns or layout change moves the room without a poll.
+function watchCalendarRoom() {
+  if (typeof MutationObserver !== 'function') return;
+  new MutationObserver(() => fitCalendar()).observe(document.documentElement,
+    { attributes: true, attributeFilter: ['data-look', 'data-layout', 'data-theme', 'data-cols'] });
 }
 
 function paintCalMore() {
@@ -6975,6 +6984,7 @@ function renderIntegrations(data) {
     document.body.classList.toggle('integ-off-' + it.id, !it.enabled));
   updateTabVisibility(list);
   applyWallLayout(list);
+  fitCalendar();   // a feature turned off or on gives or takes its room
   // A laundry LISTING flip must repaint the laundry slot NOW: fetchLaundry's
   // payload-diff can't see it (the tile can stay byte-identical, e.g.
   // {"available": false} across a token outage), so without this the wall
@@ -8580,6 +8590,7 @@ function watchGlassPanes() {
 watchGlassPanes();
 mountSeasonScene();
 watchSeasonLights();
+watchCalendarRoom();
 // once only: two loops on one element would fight over its transform
 if (!window.__fhSpiders) {
   window.__fhSpiders = true;

@@ -3104,7 +3104,7 @@ function helpTopics(ctx) {
       id: 'calendar', title: 'Calendar',
       paras: withStatus(calIds, [
         'The Calendar card shows the next few days. Tap any event for its details.',
-        'On the wall it scrolls inside its own box, and the button at its foot names the days still below. After a minute without a touch it goes back to today.',
+        'On the wall it scrolls inside its own box, and the button at its foot names the days still below. A minute after you stop scrolling, it goes back to today.',
         'Month view shows the whole month, a week list and single days.',
         'The calendars update every five minutes. The ↻ button at the top updates them right away and reloads the page.',
       ]),
