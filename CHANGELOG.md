@@ -12,6 +12,15 @@ fragments, and anything under `## [Unreleased]`, into a dated version via
 
 ## [Unreleased]
 
+## [1.38.1] — 2026-12-21
+
+### Fixed
+
+- A finished chore whose name takes two lines is crossed out on both lines. The strike used to run between them.
+- The printer card shows the whole "done at" and time left line, on two lines when it needs them.
+- A short tag such as "↻ Ruby" stays on one line beside the chore.
+- 100% humidity no longer touches its ring.
+
 ## [1.38.0] — 2026-12-21
 
 ### Changed
