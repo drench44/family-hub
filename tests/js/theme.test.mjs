@@ -720,9 +720,13 @@ test('Christmas, New Year\'s and winter light points are fractions of the photo,
   assert.equal(JSON.stringify([winter.from, winter.to]), "[[1,3],[2,29]]");
   assert.equal(winter.looks.filter((l) => l.default).map((l) => l.id).join(), 'winter-moonlit-forest');
   assert.equal(winter.looks.find((l) => l.id === 'winter-cozy-cabin').light.lamps.length, 2, 'both cabin windows glow');
+  const frosted = winter.looks.find((l) => l.id === 'winter-frosted-window').light;
+  assert.ok(frosted.indoor && frosted.panes.length === 3 && frosted.lamps.length === 2, 'Frosted Window is a room: snow in the glass around the little tree');
   for (const look of [...xmas.looks, ...newyear.looks, ...winter.looks]) {
     const light = look.light;
+    assert.equal(Object.keys(look).filter((k) => !['id', 'name', 'blurb', 'credit', 'default', 'light'].includes(k)).join(), '', `${look.id}: unknown key`);
     if (!light) continue;
+    assert.equal(Object.keys(light).filter((k) => !['indoor', 'panes', 'lamps', 'fire', 'twinkle', 'size'].includes(k)).join(), '', `${look.id}: unknown light key`);
     for (const key of ['lamps', 'fire']) {
       for (const p of light[key] || []) {
         assert.equal(p.length, 3, `${look.id} ${key}: x, y and a size`);
