@@ -2730,6 +2730,45 @@ def test_wall_decorations_only_paint_while_their_season_does():
     assert found >= 6, "expected the season decorations on cards and the top bar"
 
 
+def test_the_far_view_keeps_the_season():
+    """The room sees the far view most of the day, and it lost the lights and
+    most of the photo (season audit, 2026-12-22)."""
+    on = ':root[data-look]:not([data-look="none"]) body.far'   # seasons off: nothing changes
+    assert ".far .topbar, .far .shead .act { visibility: hidden; }" in CSS, "the bar itself still goes"
+    assert ".far .topbar::before, .far .topbar::after { visibility: visible; }" in CSS, "what hangs from it stays"
+    strand = re.search(r"\.far \.topbar::after \{\s*left: 0; right: 0; top: (-?\d+)px;", CSS)
+    assert strand and int(strand.group(1)) < 0, "and moves up into the space the bar left"
+    wheat = ':root[data-look^="thanksgiving-"] body.far:not(.integ-off-right_now) .topbar:has(> .now-line:not([hidden]))'
+    assert f"{wheat}::before,\n{wheat}::after {{ display: block; }}" in CSS, "Thanksgiving's wheat shows"
+    layer = int(re.search(r"body > \.season-fx \{\s*display: block; position: fixed; inset: 0; z-index: (\d+);", CSS).group(1))
+    card = int(re.search(r"(?m)^\.far \.far-card \{ position: relative; z-index: (\d+); \}", CSS).group(1))
+    assert card > layer, "nothing falls in front of the time or the next event"
+    clear = re.search(re.escape(on) + r":not\(\.is-night\) \.far-card > \.glass-pane \{ opacity: (\.\d+); \}", CSS)
+    assert clear and 0.8 <= float(clear.group(1)) < 1, "at .72 the words fell under 3 to 1 on 44 spots"
+
+
+def test_the_far_view_falls_half_as_much_but_never_just_one_leaf():
+    assert ".far > .season-fx :is(.sn-flake, .sn-bit):nth-child(2n)," in CSS
+    gone = set(re.findall(r":nth-child\((\d)\)", re.search(
+        r"(?m)^(body > \.season-fx \.sn-leaf:nth-child[^{]*) \{ display: none; \}", CSS).group(1)))
+    more = set(re.findall(r":nth-child\((\d)\)", re.search(
+        r"\.far > \.season-fx \.sn-leaf:is\(([^{]*)\) \{ display: none; \}", CSS).group(1)))
+    assert len({"1", "2", "3", "4", "5", "6"} - gone - more) == 2
+
+
+def test_far_view_words_read_on_a_photo():
+    on = ':root[data-look]:not([data-look="none"]) body.far .far-card '
+    small = re.search(re.escape(on) + r":is\(([^)]*)\) \{\s*color: color-mix\(in srgb, var\(--ink\) (\d+)%", CSS)
+    assert small and int(small.group(2)) >= 80, "nearly full ink on clearer glass"
+    assert small.group(1).split(", ") == [".far-clock small", ".far-date", ".far-when", ".far-cond", ".ln-label", ".ln-unit"]
+    assert on + ".far-k { color: color-mix(in srgb, var(--accent-text) 38%, var(--ink)); }" in CSS
+    # a warning keeps its own color, on a plate that hides the photo
+    assert on + ":is(.far-alert, .far-old, .ln-ph-waiting, .ln-ph-error) { background: var(--surface); }" in CSS
+    assert not re.search(r"\.far-card [^{]*(far-alert|far-old|waiting|error)[^{]*\{[^}]*color-mix", CSS)
+    assert ('[data-look]:not([data-look="none"]) body.far .far-card .ln-ph-done .ln-big { color: '
+            "color-mix(in srgb, var(--good-text) 40%, var(--ink)); }") in CSS
+
+
 def test_settled_trim_stays_off_the_words():
     """Owner-visible bugs from the 2026-12-22 season audit: a settled leaf sat on
     "in 3 days" and on the W of "Wallet" all day, frost was strongest behind the
