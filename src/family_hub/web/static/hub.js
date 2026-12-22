@@ -5223,6 +5223,7 @@ function paintConnWord() {
     : '';
 }
 
+/* Resolves false when the hub did not answer. */
 async function poll() {
   const seq = ++pollSeq;
   let data;
@@ -5230,7 +5231,7 @@ async function poll() {
     data = await j('/api/hub');
     if (!data || typeof data !== 'object') throw new Error('/api/hub: no payload');
   } catch (e) {
-    if (seq < pollApplied) return;   // a newer poll already answered: the hub is up
+    if (seq < pollApplied) return true;   // a newer poll already answered: the hub is up
     document.body.dataset.conn = 'down';
     document.getElementById('conn-word').textContent = 'offline';
     document.getElementById('conn-word').title = '';
@@ -5240,9 +5241,9 @@ async function poll() {
       if (people) people.innerHTML = '<div class="empty-hub hub-down" role="status">Can’t reach the hub. Trying again.</div>';
     }
     stRefresh();        // an open Settings page says so too
-    return;
+    return false;
   }
-  if (seq < pollApplied) return;
+  if (seq < pollApplied) return true;
   pollApplied = seq;
   hubData = data;
   hubDataAt = new Date().getTime();
@@ -5274,10 +5275,11 @@ async function poll() {
   renderStep('renderYear', () => renderYear(data));
   nowBeat();
   renderStep('renderIntegrations', () => renderIntegrations(data));
-  renderStep('renderSettings', () => stPaint(false));
+  renderStep('renderSettings', () => stPolled());
   renderStep('renderBackup', () => renderBackup(data));
   renderStep('pruneEvIndex', () => pruneEvIndex());
   paintConnWord();
+  return true;
 }
 
 // Header backup badge: absent when healthy/unknown, amber when the backup has
