@@ -4487,7 +4487,7 @@ body.integ-off-todos .todo-slot { display: none; }
 /* four near leaves on the wall: the one that fell down the chores column and
    the smallest are a tile's only, so names and boxes stay clear */
 body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5) { display: none; }
-/* the six near leaves (the far set overrides these under .sn-leaves.back) */
+/* the near leaves, all six in a tile (the far set overrides these under .sn-leaves.back) */
 .sn-leaf:nth-child(1) { --x: 6%;  --y: 22%; --s: 40px; --c1: var(--sn-leaf-1); --c2: var(--sn-leaf-3); --d: 30s; --dl: -4s; --drift: 70px; --rk: 2.7s; }
 .sn-leaf:nth-child(2) { --x: 30%; --y: 64%; --s: 34px; --c1: var(--sn-leaf-2); --c2: var(--sn-leaf-1); --d: 36s; --dl: -19s; --sw: 6.5s; --r1: 48deg; --drift: -50px; --rk: 3.4s; }
 .sn-leaf:nth-child(3) { --x: 57%; --y: 38%; --s: 44px; --c1: var(--sn-leaf-4); --c2: var(--sn-leaf-2); --d: 33s; --dl: -27s; --amp: 34px; --drift: 110px; --rk: 2.4s; }
@@ -4788,9 +4788,9 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 @keyframes sn-twinkle { 0%, 100% { opacity: .15; } 45% { opacity: .9; } 60% { opacity: .55; } }
 
 /* ---- Thanksgiving's geese (every thanksgiving-* look) ----
-   A skein heading south: a V of birds crosses the sky now and then, high
-   over the cards (.season-fx), and a smaller, farther one behind the glass
-   (.season). The wingbeat is real: twelve frames of Muybridge's 1887 flight
+   A skein heading south: a V of birds crosses now and then behind the
+   glass (.season), low, through the open band under the cameras. A tile also
+   shows the near one. The wingbeat is real: twelve frames of Muybridge's 1887 flight
    photographs (Animal Locomotion plate 765), cut to silhouettes in
    bird-flap.png and painted in the season's colour. The whole V moves as
    one box (.sn-flock) on a slow, gently climbing line; each bird keeps its
@@ -4838,7 +4838,6 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 /* on the screen itself only this skein flies, bigger and lower, through the
    open band under the cameras. The near one crossed the calendar, where dark
    birds over small print read as bugs on the words. A tile keeps both. */
-:root[data-look^="thanksgiving-"] body > .season-fx .sn-flock { display: none; }
 :root[data-look^="thanksgiving-"] body > .season .sn-flock { --y: 86%; --flock-k: 1; }
 .sn-flock.back .sn-goose { filter: none; opacity: .8; --flap: .7s; }
 /* behind the glass: the mask steps in place, no sliding strip (see the far
