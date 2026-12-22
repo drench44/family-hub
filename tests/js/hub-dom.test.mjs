@@ -14565,8 +14565,8 @@ test('wallet rules: a pay step is sent in cents as typed, and only that list goe
 
 test('wallet rules: Remove drops only that step', async () => {
   const { s } = await rulesPage({ levels_on: true, levels: [[10, 35], [25, 50], [40, 60]] });
-  await s.tap('[data-st-step="lv:1"]');
-  await s.press('[data-st-step-del="lv:1"]');
+  await s.tap('[data-st-step="lv:25"]');
+  await s.press('[data-st-step-del="lv:25"]');
   assert.deepEqual(bodies(s), [{ levels: [[10, 35], [40, 60]] }]);
 });
 
@@ -14682,10 +14682,42 @@ test('bonus typing survives leaving the field, a poll and the unlock clock', asy
 });
 
 test('bonus typing: opening another bonus shows that bonus’s own numbers', async () => {
-  const { s, type, shown } = await typingBonus('ms:0', { milestones: [[25, 500], [100, 500]] });
+  const { s, type, shown } = await typingBonus('ms:25', { milestones: [[25, 500], [100, 500]] });
   type('30', '7');
-  await s.tap('[data-st-step="ms:1"]');
+  await s.tap('[data-st-step="ms:100"]');
   assert.deepEqual(shown(), ['100', '5']);
+});
+
+test('bonus typing: a bonus another screen adds does not touch what was typed', async () => {
+  const { s, state, type, shown } = await typingBonus('ms:new', { milestones: [[25, 500]] });
+  type('60', '15');
+  state.settings.milestones = [[25, 500], [50, 700]];     // the suggested days move to 75
+  await s.sandbox.stLoadRewards();
+  assert.match(s.html(), /At 50 days in a row/, 'it did redraw');
+  assert.deepEqual(shown(), ['60', '15']);
+});
+
+test('bonus typing: the save goes to the bonus being changed, wherever it sits now', async () => {
+  const { s, state, type, shown } = await typingBonus('ms:100', { milestones: [[25, 500], [100, 500]] });
+  s.routes[`PUT ${RULES}`] = {};
+  type('100', '9');
+  state.settings.milestones = [[10, 500], [25, 500], [100, 500]];
+  await s.sandbox.stLoadRewards();
+  assert.deepEqual(shown(), ['100', '9']);
+  await s.press('[data-st-step-save="ms:100"]');
+  assert.deepEqual(bodies(s), [{ milestones: [[10, 500], [25, 500], [100, 900]] }]);
+});
+
+test('bonus typing: a bonus another screen removed closes and says so, and saves nothing', async () => {
+  const { s, state, type } = await typingBonus('ms:25', { milestones: [[25, 500], [100, 500]] });
+  type('25', '9');
+  state.settings.milestones = [[100, 500]];
+  await s.sandbox.stLoadRewards();
+  assert.equal(s.el('[name="st_amt"]'), null);
+  assert.match(s.fail().innerHTML, /Another screen changed or removed that one/);
+  await s.sandbox.stStepSave('ms:25');
+  await s.sandbox.stStepDel('ms:25');
+  assert.deepEqual(bodies(s), []);
 });
 
 // ---- the gear, the cards list and the poll ----

@@ -106,7 +106,7 @@ const stJson = (method, body) => ({ method, headers: { 'Content-Type': 'applicat
 let stPage = null;        // the open group's id; null on a phone's list
 let stSeason = null;      // the season whose looks are shown
 let stPerson = null;      // the person whose row is open
-let stBonus = null;       // the bonus being changed: 'ms:0', 'lv:new', or null
+let stBonus = null;       // the bonus being changed, by its days: 'ms:25', 'lv:new', or null
 let stAsk = null;         // a button waiting for its second tap ('reset')
 let stPwOpen = false;     // the change-the-backup-password form is open
 let stFeedback = null;    // {key, ok, text, retry, until}: the last save's word
@@ -311,12 +311,12 @@ function stWrite(el, html) {
   const top = el.scrollTop;
   // a half-typed bonus lives only in its fields: carry it into the new ones
   const typed = Array.from(el.querySelectorAll('[name="st_days"], [name="st_amt"]')).filter((i) => i.value !== i.getAttribute('value'))
-    .map((i) => ({ name: i.getAttribute('name'), of: i.dataset.stFor, was: i.getAttribute('value'), now: i.value }));
+    .map((i) => ({ name: i.getAttribute('name'), of: i.dataset.stFor, now: i.value }));
   el.innerHTML = html;
   typed.forEach((t) => {
     const field = el.querySelector(`[name="${t.name}"]`);
-    // only the same bonus, still holding what it held: never another one's
-    if (field && field.dataset.stFor === t.of && field.getAttribute('value') === t.was) field.value = t.now;
+    // only the same bonus: never another one's
+    if (field && field.dataset.stFor === t.of) field.value = t.now;
   });
   el._stHtml = html;
   el.querySelectorAll('details').forEach((d) => { if (folds.has(stFoldId(d))) d.open = true; });
@@ -447,6 +447,10 @@ async function stLoadRewards() {
   if (seq !== rwSeq) return;    // a newer answer, or a save, is ahead of this one
   rwState = got;                // null when it failed: nothing may act on a stale copy
   rwError = err;
+  if (got && stBonus && !stBonus.endsWith(':new') && stStepAt(stBonus) < 0) {
+    stFeedback = { key: stBonus.split(':')[0], ok: false, text: ST_GONE };
+    stBonus = null;
+  }
   stRefresh();
   stLoadCost();
 }
@@ -958,11 +962,11 @@ function stStepsHtml(kind, steps, locked) {
     + `</div><div class="st-btns">${stBtn('Save', `data-st-step-save="${kind}:${i}"`, 'pri', locked)}${stBtn('Cancel', 'data-st-step="none"')}`
     + (i === 'new' ? '' : stBtn('Remove', `data-st-step-del="${kind}:${i}"`, 'bad', locked)) + `</div></div></div>`;
   const last = steps.length ? steps[steps.length - 1] : null;
-  const rows = steps.map(([d, c], i) => (stBonus === `${kind}:${i}`
-    ? edit(i, Number(d), ms ? (Number(c) / 100).toFixed(2).replace(/\.00$/, '') : Number(c))
+  const rows = steps.map(([d, c], i) => (stBonus === `${kind}:${Number(d)}`
+    ? edit(Number(d), Number(d), ms ? (Number(c) / 100).toFixed(2).replace(/\.00$/, '') : Number(c))
     : stRow({ cls: 'sub', key: i ? '' : kind,
       k: ms ? `At ${Number(d)} days in a row, pay ${formatBonus(c)}` : `From ${Number(d)} days in a row, ${stMoney(c)} a chore`,
-      ctl: stBtn('Change', `data-st-step="${kind}:${i}" aria-label="Change the ${Number(d)} day ${ms ? 'bonus' : 'pay'}"`, '', locked) }))).join('');
+      ctl: stBtn('Change', `data-st-step="${kind}:${Number(d)}" aria-label="Change the ${Number(d)} day ${ms ? 'bonus' : 'pay'}"`, '', locked) }))).join('');
   const add = stBonus === `${kind}:new`
     ? edit('new', Math.min(1000, (last ? Number(last[0]) : 0) + 25), ms ? 10 : Math.min(500, (last ? Number(last[1]) : Number(rwRules().cents_per_chore)) + 5))
     : stRow({ cls: 'sub st-add', k: '', key: steps.length ? '' : kind, ctl: stBtn(ms ? '+ Add another bonus' : '+ Add a step', `data-st-step="${kind}:new"`, '', locked) });
@@ -1045,15 +1049,33 @@ async function stPaid(btn) {
   if (ok) showToast(payoutToastText(paid, rwState && rwState.today));
 }
 
+const ST_GONE = 'Another screen changed or removed that one, so nothing was saved here.';
+
+/* Where a bonus sits now, found by its days: another screen may have added or
+   removed one above it since this page was drawn. -1 when it is gone. */
+function stStepAt(id) {
+  const [kind, days] = id.split(':');
+  return (rwRules()[kind === 'ms' ? 'milestones' : 'levels'] || []).findIndex((s) => Number(s[0]) === Number(days));
+}
+
+function stStepGone(kind) {
+  stBonus = null;
+  stFeedback = { key: kind, ok: false, text: ST_GONE };
+  stPaint(true);
+  return Promise.resolve(false);
+}
+
 function stStepSave(id) {
-  const [kind, i] = id.split(':');
+  const [kind, which] = id.split(':');
+  const at = which === 'new' ? -1 : stStepAt(id);
+  if (which !== 'new' && at < 0) return stStepGone(kind);
   const pane = stPart('pane');
   const days = Math.round(Number(pane.querySelector('[name="st_days"]').value));
   const raw = Number(pane.querySelector('[name="st_amt"]').value);
   const amt = Math.round(kind === 'ms' ? raw * 100 : raw);
   const field = kind === 'ms' ? 'milestones' : 'levels';
   const list = (rwRules()[field] || []).map((s) => [...s]);
-  const clash = list.some((s, n) => Number(s[0]) === days && String(n) !== i);
+  const clash = list.some((s, n) => Number(s[0]) === days && n !== at);
   const why = !(days >= 1 && days <= 1000) ? 'Days must be between 1 and 1000.'
     : (!Number.isFinite(amt) || amt < 0 ? 'Type how much it pays.' : (clash ? `There is already one at ${days} days.` : ''));
   if (why) {
@@ -1061,16 +1083,18 @@ function stStepSave(id) {
     stPaintFeedback();          // in place: what was typed stays
     return Promise.resolve(false);
   }
-  if (i === 'new') list.push([days, amt]); else list[Number(i)] = [days, amt];
+  if (at < 0) list.push([days, amt]); else list[at] = [days, amt];
   stBonus = null;
   return rwChange(kind, { [field]: list.sort((a, b) => a[0] - b[0]) });
 }
 
 function stStepDel(id) {
-  const [kind, i] = id.split(':');
+  const [kind] = id.split(':');
+  const at = stStepAt(id);
+  if (at < 0) return stStepGone(kind);
   const field = kind === 'ms' ? 'milestones' : 'levels';
   stBonus = null;
-  return rwChange(kind, { [field]: (rwRules()[field] || []).filter((s, n) => n !== Number(i)) });
+  return rwChange(kind, { [field]: (rwRules()[field] || []).filter((s, n) => n !== at) });
 }
 
 /* ---- Whole family > Calendars and lists ---- */

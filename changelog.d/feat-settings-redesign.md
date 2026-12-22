@@ -13,3 +13,5 @@
   changed, so it can no longer undo one made on a phone at the same time.
 - A hub that answers too slowly is reported as "may or may not have saved",
   and replacing the iCloud account asks for the parent PIN when one is set.
+- A half-typed bonus stays with its own bonus, even when another screen adds or
+  removes one at the same moment.
