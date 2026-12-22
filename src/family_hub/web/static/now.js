@@ -1,0 +1,109 @@
+/* The "right now" line: the two or three things that matter this minute, in
+   words big enough to read from the doorway. nowItems is pure (what to say);
+   hub.js renderNow puts it on the page and handles the taps.
+
+   The bar for a new entry: would someone walking past DO something about it in
+   the next hour? A thing that is merely true (a print at 40%, a chore list at
+   nine in the morning) stays on its own card. An empty line is a good answer,
+   and then the line is not there at all. */
+
+const NOW_SOON_MIN = 90;        // an event shows from this long before it starts
+const NOW_LONG_MS = 4 * 3600e3; // a longer event (a work day) is not "right now"
+const NOW_ALMOST_MIN = 10;      // a load or a print about to finish
+const NOW_CHORES_HOUR = 16;     // chores left are a nudge after school, not at breakfast
+
+function nowIn(mins) {
+  if (mins < 1) return 'now';
+  if (mins < 60) return `in ${mins} min`;
+  return `in ${Math.floor(mins / 60)}h${mins % 60 ? ` ${mins % 60}m` : ''}`;
+}
+
+/* Events about to start, soonest first, then the ones under way. */
+function nowEvents(events, now) {
+  const soon = [], on = [];
+  for (const ev of events || []) {
+    if (!ev || ev.all_day) continue;
+    const from = Date.parse(ev.start_ts || ''), to = Date.parse(ev.end_ts || ev.start_ts || '');
+    if (!Number.isFinite(from) || !Number.isFinite(to)) continue;
+    const mins = Math.ceil((from - now) / 60000);
+    const item = { icon: '📅', tone: '', go: 'event', id: String(ev.id), title: ev.title || 'Busy' };
+    if (from > now && mins <= NOW_SOON_MIN) soon.push({ from, item: { ...item, tone: mins <= 15 ? 'warn' : '', text: nowIn(mins) } });
+    else if (from <= now && to > now && to - from <= NOW_LONG_MS) on.push({ from, item: { ...item, text: `until ${fmtTime(ev.end_ts)}` } });
+  }
+  const order = (a, b) => a.from - b.from;
+  return [...soon.sort(order), ...on.sort(order)].slice(0, 2).map((x) => x.item);
+}
+
+function nowLaundry(machines, now) {
+  const out = [];
+  for (const m of machines || []) {
+    if (!m) continue;
+    const icon = m.kind === 'dryer' ? '🌀' : '🧺', title = m.label || (m.kind === 'dryer' ? 'Dryer' : 'Washer');
+    const left = m.phase === 'running' ? lnMinutesLeft(m.finishes_at, now) : null;
+    const add = (text, tone) => out.push({ icon, title, text, tone, go: 'laundry' });
+    if (m.phase === 'error') add('needs a look', 'crit');
+    else if (m.phase === 'done') add('is done', 'good');
+    else if (m.phase === 'waiting') add('has a load waiting', 'warn');
+    // load sensing shows the course default, not a real time (lnLines)
+    else if (left !== null && left <= NOW_ALMOST_MIN && m.status !== 'detecting') add(left > 0 ? `done in ${left} min` : 'done any minute', '');
+  }
+  return out;
+}
+
+/* The printer card's own bar: a printer it calls unknown says nothing here. On
+   a stale answer the minutes are old, so only trouble is still worth saying. */
+function nowPrinter(p, stale) {
+  if (!p || p.online !== true || !p.state) return [];
+  const { phase } = printerState(p), mins = Number(p.remainingMinutes);
+  const item = { icon: '🖨️', title: 'Print', go: 'printer' };
+  if (p.errorCode || phase === 'failed') return [{ ...item, title: 'Printer', text: 'needs a look', tone: 'crit' }];
+  if (phase === 'paused') return [{ ...item, text: 'is paused', tone: 'warn' }];
+  if (!stale && phase === 'printing' && p.remainingMinutes != null && mins > 0 && mins <= NOW_ALMOST_MIN) {
+    return [{ ...item, text: `done in ${Math.ceil(mins)} min`, tone: '' }];
+  }
+  return [];
+}
+
+/* A personal goal is nobody else's nudge, so it is not counted. Someone away is
+   not counted either, but a one-time chore still open on their card means the
+   chores are not all done. */
+function nowChores(people, now) {
+  const open = [];
+  let total = 0, awayOpen = false;
+  for (const p of people || []) {
+    const house = (p.chores || []).filter((c) => !c.personal);
+    if (p.away) { awayOpen = awayOpen || house.some((c) => !c.done); continue; }
+    total += house.length;
+    const left = house.filter((c) => !c.done && !c.locked).length;
+    if (left) open.push({ name: p.person.name, left });
+  }
+  if (!total) return [];
+  const item = { icon: '🧹', go: 'chores' };
+  if (!open.length) return awayOpen ? [] : [{ ...item, icon: '🎉', title: 'Chores', text: 'all done', tone: 'good' }];
+  if (new Date(now).getHours() < NOW_CHORES_HOUR) return [];
+  const n = open.reduce((s, o) => s + o.left, 0);
+  const title = `${n} chore${n === 1 ? '' : 's'} left`;
+  return [{ ...item, title, text: open.length <= 2 ? open.map((o) => o.name).join(' and ') : `for ${open.length} people`, tone: '' }];
+}
+
+/* Everything worth saying, most pressing first: something broken, then what
+   starts soon, then what is waiting for hands, then the day's chores. */
+function nowItems({ hub, laundry, fleet, on, today, hubStale, fleetStale }, now) {
+  const h = hub || {};
+  const ln = on('laundry') && laundry && laundry.available ? nowLaundry(laundry.machines, now) : [];
+  const pr = on('printer') && fleet && fleet.available ? nowPrinter(fleet.printer, fleetStale) : [];
+  // chores ticked on a phone since the hub last answered are not in here, so an
+  // old answer, or one from yesterday, says nothing about them
+  const ch = on('chores') && !hubStale && h.date === today && h.away_ok !== false ? nowChores(h.people, now) : [];
+  const all = [...ln, ...pr, ...nowEvents((h.calendar || {}).events, now), ...ch];
+  const rank = (i) => (i.tone === 'crit' ? 0 : i.go === 'event' ? 1 : i.go === 'chores' ? 3 : 2);
+  return all.map((item, i) => ({ item, i })).sort((a, b) => rank(a.item) - rank(b.item) || a.i - b.i)
+    .slice(0, 3).map((x) => x.item);
+}
+
+function nowHtml(items) {
+  return items.map((i) => `<button class="now-item${i.tone ? ` now-${i.tone}` : ''}" type="button"`
+    + ` data-now="${i.go}"${i.id ? ` data-now-id="${escapeHtml(i.id)}"` : ''}>`
+    + `<span aria-hidden="true">${i.icon}</span>`
+    + `<b>${escapeHtml(i.title)}</b><span class="now-text">${escapeHtml(i.text)}</span></button>`).join('');
+}

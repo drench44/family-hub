@@ -2004,6 +2004,7 @@ const SETTING_TIPS = {
   'integ:rewards': 'Lets each finished house chore add money to a wallet on that person’s card. Nothing happens until a parent taps Turn on the wallet in the Chore wallet card.',
   'integ:todos': 'Shows the shared To-Do list. Off hides the card, and the list is kept.',
   'integ:year_review': 'Story pages about what the family got done this year. A button for it shows on the wall and phones from December 15 to January 2. It never opens by itself.',
+  'integ:right_now': 'One line at the top with what matters this minute, such as an event about to start, a finished load or chores left in the evening. It is empty when nothing needs you.',
   'integ:backups': 'Lets the hub save a copy of its data every hour. It only runs once a backup folder is set up, and the Backups card says what is wrong if it can’t.',
   'integ:google_calendar': 'Shows events from this hub’s Google calendars on the Calendar card. They update every five minutes.',
   'integ:ics_calendar': 'Shows events from shared calendar links, such as a school or team schedule, on the Calendar card. They update every five minutes.',
@@ -3152,6 +3153,7 @@ function helpTopics(ctx) {
   topics.push({
     id: 'screen', title: 'How the screen behaves',
     paras: [
+      ...(on('right_now') ? ['The line at the top says what matters this minute: an event about to start, a finished load, a printer that needs a look, or chores left after 4pm. Tap one to go to it. When nothing needs you, it is not there.'] : []),
       ...dimHelpParas(c.dim),
       `If nobody taps for a while, the screen goes back to the main page on its own. That takes ${helpIdleWords()}. Each screen can turn this off under This screen, Auto-return.`,
       'The ⚙ button sets the theme and accent color and turns the seasonal look on or off. All settings, at the bottom of it, has the rest. Each screen remembers its own choices.',

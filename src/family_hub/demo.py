@@ -298,7 +298,7 @@ def _seed_calendar(conn, today: dt.date) -> None:
         allday("demo-bday", today + dt.timedelta(days=1), 1, "Aunt Jo's birthday"),
         # Ended earlier today -> renders struck through on the wall.
         ev("demo-eye", today_str, "11:30", "12:15", "Eye appointment"),
-        ev("demo-pest", today_str, "15:00", "15:45",
+        ev("demo-pest", today_str, "14:30", "15:15",
            "Pest control: crawl space quote"),
         ev("demo-crawl", plus3, "09:00", "11:00", "Crawl space service"),
         ev("demo-guitar", plus3, "11:30", "12:15", "Guitar lesson"),
