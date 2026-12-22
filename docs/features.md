@@ -176,7 +176,7 @@ Phones never use it.
 
 ## Seasonal looks
 
-*57 looks from fall leaves to northern lights.*
+*61 looks from fall leaves to northern lights.*
 
 Tap the gear, open **Look** and pick **Follow the calendar**: a real photograph
 fills the screen and the dashboard floats on it as frosted glass in your theme's
@@ -198,13 +198,14 @@ string lights twinkle and snow drifts past. The clock counts the sleeps until
 Christmas, and Santa's sleigh crosses under the top bar at 6 and 8 in the
 evening, and every half hour from 5 on Christmas Eve. **New Year's** (Dec 27 to Jan 2)
 lights fireworks over a **Mountain Village** (the default), a harbor, a castle,
-a city and more, eight looks in all, with gold lights under the top bar, glitter
+a city, a party table and more, nine looks in all, with gold lights under the top bar, glitter
 on the cards and foil confetti drifting down. A soft firework opens in the sky
 about once a minute, and at midnight on December 31 the whole screen counts down
 the last minute, then fills with fireworks. A tap closes it. **Winter** (Jan 3 to the end of
 February) keeps the falling snow and frosted cards and puts the lights away,
 with **Moonlit Forest** (the default), Northern Lights, Blue Dusk, Cozy Cabin,
-Frozen Falls, Starry Ice, Birch Lane and Sunrise Peaks. Each look is picked per
+Frozen Falls, Starry Ice, Birch Lane, Sunrise Peaks, Bluebird Morning, Frosted
+Window and Pond Sunset. Each look is picked per
 device in Settings, under **Look**, from live preview tiles, and none is locked
 to its dates: **Follow the calendar** changes them with the season, while
 **Keep one look** holds a favorite all year. Each of the five themes keeps its own

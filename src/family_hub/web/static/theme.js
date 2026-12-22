@@ -269,6 +269,10 @@
       { id: "winter-starry-ice", name: "Starry Ice", blurb: "The Milky Way over cracked turquoise ice", credit: "Made with FLUX.2 (AI)" },
       { id: "winter-birch-lane", name: "Birch Lane", blurb: "Low gold sun down a lane of frosted birches", credit: "Made with FLUX.2 (AI)" },
       { id: "winter-sunrise-peaks", name: "Sunrise Peaks", blurb: "First light on the mountains over a misty valley", credit: "Made with FLUX.2 (AI)" },
+      { id: "winter-bluebird-morning", name: "Bluebird Morning", blurb: "Deep blue sky, fresh snow and a red cardinal on the fence", credit: "Made with FLUX.2 (AI)" },
+      { id: "winter-frosted-window", name: "Frosted Window", blurb: "Cocoa and a candle beside a frosty kitchen window", credit: "Made with FLUX.2 (AI)",
+        light: { indoor: true, panes: [[0.18, 0, 0.42, 0.69], [0.42, 0, 0.582, 0.41], [0.582, 0, 0.818, 0.69]], size: 0.012, lamps: [[0.047, 0.2, 0.07], [0.62, 0.742, 0.03]] } },
+      { id: "winter-pond-sunset", name: "Pond Sunset", blurb: "Rose and gold light on a frozen pond", credit: "Made with FLUX.2 (AI)" },
     ] },
     { id: "newyear", name: "New Year's", from: [12, 27], to: [1, 2], looks: [
       { id: "newyear-mountain-village", name: "Mountain Village", blurb: "Fireworks over a snowy village in the mountains", credit: "Made with FLUX.2 (AI)", default: true,
@@ -287,6 +291,8 @@
         light: { size: 0.012, lamps: [[0.497, 0.574, 0.028], [0.508, 0.329, 0.028], [0.542, 0.431, 0.028], [0.44, 0.463, 0.028], [0.44, 0.588, 0.028], [0.479, 0.398, 0.028], [0.443, 0.963, 0.028], [0.604, 0.546, 0.028], [0.443, 0.528, 0.028], [0.536, 0.995, 0.028]], twinkle: [[0.479, 0.486], [0.404, 0.491], [0.526, 0.523], [0.503, 0.972], [0.651, 0.866], [0.555, 0.486], [0.526, 0.611], [0.578, 0.606], [0.497, 0.898], [0.589, 0.921], [0.333, 0.134], [0.328, 0.042], [0.292, 0.185], [0.393, 0.551], [0.635, 0.569], [0.359, 0.949], [0.375, 0.171], [0.5, 0.486], [0.583, 0.227], [0.482, 0.616], [0.654, 0.102], [0.578, 0.491], [0.497, 0.903], [0.651, 0.866]] } },
       { id: "newyear-city", name: "City Lights", blurb: "A bright skyline and a sky full of fireworks", credit: "Made with FLUX.2 (AI)",
         light: { size: 0.012, lamps: [[0.581, 0.634, 0.028], [0.034, 0.5, 0.028], [0.953, 0.718, 0.028], [0.24, 0.671, 0.028], [0.552, 0.694, 0.028], [0.052, 0.713, 0.028], [0.299, 0.694, 0.028], [0.977, 0.593, 0.028], [0.083, 0.676, 0.028], [0.755, 0.606, 0.028]], twinkle: [[0.245, 0.611], [0.831, 0.708], [0.74, 0.505], [0.336, 0.694], [0.177, 0.694], [0.88, 0.713], [0.594, 0.699], [0.451, 0.685], [0.792, 0.667], [0.901, 0.625], [0.742, 0.708], [0.583, 0.792], [0.589, 0.856], [0.669, 0.704], [0.401, 0.699], [0.003, 0.681], [0.719, 0.31], [0.336, 0.472], [0.172, 0.505], [0.326, 0.694], [0.586, 0.699], [0.052, 0.708], [0.852, 0.708], [0.984, 0.718]] } },
+      { id: "newyear-party-table", name: "Party Table", blurb: "Sparklers and gold party hats by a midnight window", credit: "Made with FLUX.2 (AI)",
+        light: { size: 0.012, lamps: [[0.457, 0.48, 0.04], [0.565, 0.496, 0.04], [0.041, 0.191, 0.02], [0.065, 0.237, 0.02], [0.053, 0.367, 0.02], [0.017, 0.491, 0.02], [0.927, 0.081, 0.02], [0.946, 0.28, 0.02], [0.97, 0.385, 0.02], [0.976, 0.509, 0.02]], twinkle: [[0.102, 0.867], [0.435, 0.833], [0.276, 0.931], [0.617, 0.9], [0.691, 0.92], [0.304, 0.767], [0.895, 0.943], [0.693, 0.787], [0.349, 0.93], [0.195, 0.876], [0.542, 0.926], [0.62, 0.77], [0.534, 0.752], [0.977, 0.807], [0.878, 0.787], [0.783, 0.772], [0.822, 0.896], [0.024, 0.794]] } },
     ] },
     { id: "christmas", name: "Christmas", from: [12, 1], to: [12, 26], looks: [
       { id: "christmas-santa-moon", name: "Santa and the Moon", blurb: "Santa's sleigh crossing a full moon over a glowing village", credit: "Made with FLUX.2 (AI)", default: true,
