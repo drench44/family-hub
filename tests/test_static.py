@@ -3364,6 +3364,16 @@ def test_evening_fold_row_is_a_full_tap_target_on_phones():
     assert CSS.rindex("@media", 0, i) == CSS.rindex("@media (min-width: 1001px)", 0, i)
 
 
+def test_all_done_ring_yields_to_gold_and_survives_the_celebration():
+    """Same weight, so the later rule wins. And the finishing flash must not
+    fade the ring to nothing before it snaps back (review, 2026-12-21)."""
+    assert CSS.index(".person-card.card-done {") < CSS.index(".person-card.card-gold {")
+    both = CSS[CSS.index(".person-card.card-near.card-done {"):]
+    assert "var(--pc" in both[:both.index("}")] and "var(--warn)" in both[:both.index("}")]
+    flash = CSS[CSS.index("@keyframes celebrate {"):]
+    assert "100%" not in flash[:flash.index("\n}")] and "none" not in flash[:flash.index("\n}")]
+
+
 def test_evening_moves_the_highlight_to_tomorrow():
     assert ".cal-day.is-over .cal-dayname, .cal-day.is-over .cal-daynum { color: var(--dim); }" in CSS
     assert ".cal-day.is-next .cal-daynum { color: var(--accent-ink); background: var(--accent-fill); }" in CSS

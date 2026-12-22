@@ -192,8 +192,9 @@ function foldIsOpen(key, now) {
   return false;
 }
 
-function foldRowHtml(key, label, icons, open) {
-  return `<button class="fold-row" type="button" data-fold="${escapeHtml(key)}" aria-expanded="${open}">`
+/* `all` is a person with nothing left today: the line turns into a banner. */
+function foldRowHtml(key, label, icons, open, all) {
+  return `<button class="fold-row${all ? ' is-all' : ''}" type="button" data-fold="${escapeHtml(key)}" aria-expanded="${open}">`
     + `<span class="fold-check" aria-hidden="true">✓</span><span class="fold-label">${escapeHtml(label)}</span>`
     + (icons ? `<span class="fold-icons" aria-hidden="true">${escapeHtml(icons)}</span>` : '')
     + `<span class="fold-more" aria-hidden="true">${open ? '▴' : '▾'}</span></button>`;
@@ -242,7 +243,7 @@ function eveningChores(p, day, now, rowHtml) {
   const n = folded.filter((ch) => ch.done).length;
   return rows(p.chores.filter((ch) => !isFolded(ch)))
     + foldRowHtml(key, n === p.chores.length ? `All ${n} done` : `${n} done`,
-      open ? '' : folded.map((ch) => ch.icon || '').join(' ').trim(), open)
+      open ? '' : folded.map((ch) => ch.icon || '').join(' ').trim(), open, n === p.chores.length)
     + (open ? rows(folded) : '');
 }
 
@@ -901,7 +902,10 @@ function personCardHtml(p, opts = {}) {
   const live = !readonly && !editing;
   const near = live ? bonusCountdown(p.reward) : null;
   const replay = live ? momentReplayHtml(p.reward, p.person.id) : '';
-  const mood = replay ? ' card-gold' : near ? ' card-near' : '';
+  // everything ticked for today: the card wears a ring in the person's color.
+  // Not on a stale answer left up past midnight.
+  const allDone = live && day === todayISO(eveningNow || Date.now()) && !p.away && p.chores.length > 0 && p.chores.every((ch) => ch.done);
+  const mood = (allDone ? ' card-done' : '') + (replay ? ' card-gold' : near ? ' card-near' : '');
   // --pc drives the done check + strike color: completion wears YOUR color
   return `<div class="card person-card${editing ? ' is-editing' : ''}${mood}" data-person="${p.person.id}" style="--pc:${safeColor(p.person.color)}${near ? `;--near:${8 - near.days}` : ''}">`
     + `<div class="person-head">`
