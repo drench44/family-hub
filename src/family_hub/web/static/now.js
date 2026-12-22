@@ -64,26 +64,29 @@ function nowPrinter(p, stale) {
   return [];
 }
 
-/* A personal goal is nobody else's nudge, so it is not counted. Someone away is
-   not counted either, but a one-time chore still open on their card means the
-   chores are not all done. */
+/* Chores and personal goals still open, each by its own name, so the number
+   matches the cards. Someone away is not counted, but a chore still open on
+   their card means the day is not all done. */
 function nowChores(people, now) {
   const open = [];
-  let total = 0, awayOpen = false;
+  let total = 0, awayOpen = false, chores = 0, goals = 0;
   for (const p of people || []) {
-    const house = (p.chores || []).filter((c) => !c.personal);
-    if (p.away) { awayOpen = awayOpen || house.some((c) => !c.done); continue; }
-    total += house.length;
-    const left = house.filter((c) => !c.done && !c.locked).length;
-    if (left) open.push({ name: p.person.name, left });
+    const all = p.chores || [];
+    if (p.away) { awayOpen = awayOpen || all.some((c) => !c.done && !c.personal); continue; }
+    total += all.length;
+    const left = all.filter((c) => !c.done && !c.locked);
+    const own = left.filter((c) => c.personal).length;
+    goals += own;
+    chores += left.length - own;
+    if (left.length) open.push(p.person.name);
   }
   if (!total) return [];
   const item = { icon: '🧹', go: 'chores' };
   if (!open.length) return awayOpen ? [] : [{ ...item, icon: '🎉', title: 'Chores', text: 'all done', tone: 'good' }];
   if (new Date(now).getHours() < NOW_CHORES_HOUR) return [];
-  const n = open.reduce((s, o) => s + o.left, 0);
-  const title = `${n} chore${n === 1 ? '' : 's'} left`;
-  return [{ ...item, title, text: open.length <= 2 ? open.map((o) => o.name).join(' and ') : `for ${open.length} people`, tone: '' }];
+  const some = (n, word) => (n ? [`${n} ${word}${n === 1 ? '' : 's'}`] : []);
+  const title = `${[...some(chores, 'chore'), ...some(goals, 'goal')].join(', ')} left`;
+  return [{ ...item, title, text: open.length <= 2 ? open.join(' and ') : `for ${open.length} people`, tone: '' }];
 }
 
 /* Everything worth saying, most pressing first: something broken, then what
