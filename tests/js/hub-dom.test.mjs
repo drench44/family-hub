@@ -9207,7 +9207,7 @@ test('a crawler with no way off in reach goes, and comes back somewhere clear', 
 });
 
 test('the dangler comes down beside the cameras, its sway included', async () => {
-  const layouts = [CAMS, [[840, 430, 620, 380]], [[700, 200, 300, 300], [1100, 200, 300, 300]]];
+  const layouts = [CAMS, [[840, 430, 620, 380]], [[840, 610, 620, 380]], [[700, 200, 300, 300], [1100, 200, 300, 300]]];
   for (const cams of layouts) {
     for (let seed = 1; seed <= 20; seed++) {
       const { document, sandbox } = newHub();
@@ -9224,6 +9224,28 @@ test('the dangler comes down beside the cameras, its sway included', async () =>
       }
     }
   }
+});
+
+test('a camera that opens behind a hanging dangler sends it off in under a second', async () => {
+  const { document, sandbox } = newHub();
+  const { el, layer, moves } = walkRecorder(sandbox, document, { stopAfter: 60 });
+  sandbox.Math.random = seededRandom(3);
+  const cams = [], after = [];
+  stageCameras(document, layer, cams);
+  const run = sandbox.setTimeout;
+  let hung = 0;
+  sandbox.setTimeout = (fn, ms) => {
+    if (cams.length && el.classList.contains('visiting')) after.push(ms);
+    // the second wait of the long hang: a phone switches to its Cameras tab
+    if (ms === 700 && ++hung === 2) cams.push([0, 0, 1920, 1080]);
+    return run(fn, ms);
+  };
+  sandbox.spiderDrop();
+  await settle(1500);
+  assert.equal(cams.length, 1, 'it hung long enough to be caught');
+  assert.ok(!el.classList.contains('visiting'), 'it left');
+  assert.equal(after.length, 0, 'without waiting out the rest of its hang');
+  assert.ok(moves.length > 0);
 });
 
 test('cameras across the whole screen: no thread comes down, and one that is out leaves', async () => {

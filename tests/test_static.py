@@ -8,6 +8,7 @@ no literal http(s) URL appears anywhere in the committed frontend (a LAN wall
 display reaches nothing on the internet).
 """
 import json
+import math
 import re
 from pathlib import Path
 
@@ -2320,6 +2321,13 @@ def test_the_dangling_spider_hangs_from_a_visible_thread():
     sway = re.search(r"\.sn-dangle\.visiting i \{([^}]*)\}", CSS)
     assert sway and "sn-dangle-sway" in sway.group(1), \
         "the sway belongs to the box that holds BOTH the thread and the spider"
+    # hub.js keeps the thread this far from a camera; a wider swing needs more
+    ends = re.search(r"@keyframes sn-dangle-sway \{ from \{ transform: rotate\((-?[\d.]+)deg\); \} to \{ transform: rotate\((-?[\d.]+)deg\)", CSS)
+    pivot = re.search(r"\.sn-dangle i \{[^}]*transform-origin: 50% -(\d+)vh", CSS)
+    room = re.search(r"sway = h \* ([\d.]+)", HUB)
+    assert ends and pivot and room
+    swing = math.sin(math.radians(max(abs(float(a)) for a in ends.groups()))) * (int(pivot.group(1)) / 100 + 0.05)
+    assert swing <= float(room.group(1)), "the thread swings further than hub.js leaves room for"
 
 
 def test_reduced_motion_takes_the_far_bats_but_keeps_the_webs():

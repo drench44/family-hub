@@ -6672,8 +6672,9 @@ function mountSeasonScene() {
 // something is actually moving.
 //
 // The crawler LIVES on the screen: it wanders all day in short hops, resting
-// and turning, and it never leaves (an earlier version let it slip off an
-// edge for a minute, and the screen felt empty). The dangler visits: it lets
+// and turning, and it leaves only when cameras give it nowhere to be (an
+// earlier version let it slip off an edge for a minute, and the screen felt
+// empty). The dangler visits: it lets
 // itself down on its thread in jerks,
 // bounces, hangs a while, then climbs back up out of sight.
 //
@@ -6927,7 +6928,7 @@ async function spiderDrop() {
     await snSleep(snRnd(40000, 110000));
     if (!m.showing()) { leave(); continue; }
     // a fresh spot along the top each visit, never down the front of a camera
-    // (its whole width, plus the sway: 1.1deg on a line up to 1.45 screens long)
+    // (its whole width, plus room for sn-dangle-sway's swing)
     const wide = el.offsetWidth || 34, tall = el.offsetHeight || 44, sway = h * 0.03;
     const free = (x) => !spiderCameras(el, { w, h })
       .some((c) => x + wide + sway > c.l && x - sway < c.r && c.t < h * 0.55 + tall);
@@ -6960,7 +6961,7 @@ async function spiderDrop() {
         }
       }
     }
-    await snSleep(snRnd(4000, 14000));
+    for (let ms = snRnd(4000, 14000); ms > 0 && out(); ms -= 700) await snSleep(Math.min(ms, 700));
     // and back up, hand over hand
     while (y > -160 && out()) {
       const next = Math.max(-160, y - snRnd(h * 0.12, h * 0.3));
