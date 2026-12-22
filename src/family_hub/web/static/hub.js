@@ -6369,8 +6369,9 @@ function seasonHauntHtml(depth = 'front') {
 
 // Thanksgiving's skein of geese heading south, bare like the rest: the V,
 // the crossing and the wingbeat all live in styles.css, which shows it only
-// for thanksgiving-* looks. Front (over the cards): seven birds. Back (behind
-// the glass): a smaller, farther five. Each bird is two boxes: the span holds
+// for thanksgiving-* looks. Front: seven birds, for a Settings tile only (over
+// the wall's cards they read as bugs on the words). Back (behind the glass):
+// five. Each bird is two boxes: the span holds
 // its place in the V, <b> beats its wings (drawn frames, bird-flap.png).
 function seasonFlockHtml(depth = 'front') {
   const n = depth === 'back' ? 5 : 7;
@@ -6773,8 +6774,8 @@ function snMotion(el) {
 }
 
 // Where a spider may not go: over a camera, where it reads as something in the
-// yard. Boxes in the spider layer's own pixels, grown by the spider's size.
-function spiderNoGo(el, size, pad) {
+// yard. Every camera's box, in the spider layer's own pixels.
+function spiderCameras(el, size) {
   const layer = el.closest ? el.closest('.season-fx') : null;
   const base = layer && typeof layer.getBoundingClientRect === 'function' ? layer.getBoundingClientRect() : null;
   if (!base || !base.width || !base.height) return [];
@@ -6783,9 +6784,19 @@ function spiderNoGo(el, size, pad) {
     .map((cam) => cam.getBoundingClientRect())
     .filter((r) => r.width > 0 && r.height > 0)
     .map((r) => ({
-      l: (r.left - base.left) * kx - pad.x, r: (r.right - base.left) * kx + pad.x,
-      t: (r.top - base.top) * ky - pad.y, b: (r.bottom - base.top) * ky + pad.y,
+      l: (r.left - base.left) * kx, r: (r.right - base.left) * kx,
+      t: (r.top - base.top) * ky, b: (r.bottom - base.top) * ky,
     }));
+}
+// The same boxes for the crawler. Its place is its top left corner and it
+// turns about its middle, so its middle must stay half its diagonal (and a
+// little for the glow) away from a camera, whichever way it faces.
+function spiderNoGo(el, size) {
+  const w = el.offsetWidth || 58, h = el.offsetHeight || 76;
+  const far = Math.hypot(w, h) / 2 + 4;
+  return spiderCameras(el, size).map((c) => ({
+    l: c.l - far - w / 2, r: c.r + far - w / 2, t: c.t - far - h / 2, b: c.b + far - h / 2,
+  }));
 }
 const spiderInside = (p, box) => p.x > box.l && p.x < box.r && p.y > box.t && p.y < box.b;
 // May it walk from here to there? Checked every 20px along the way. One that
@@ -6836,7 +6847,7 @@ async function spiderWalk() {
     // keep the whole drawing on screen, whatever size the look paints it at
     // (the phone halves it): the layer clips, and a sliced spider looks broken
     const pad = { x: (el.offsetWidth || 58) * 0.8, y: (el.offsetHeight || 76) * 0.8 };
-    const noGo = spiderNoGo(el, size, pad);
+    const noGo = spiderNoGo(el, size);
     if (!placed) {
       let spot = null;
       for (let i = 0; i < SPIDER_TRIES && !spot; i++) {
@@ -6916,26 +6927,30 @@ async function spiderDrop() {
     await snSleep(snRnd(40000, 110000));
     if (!m.showing()) { leave(); continue; }
     // a fresh spot along the top each visit, never down the front of a camera
-    const pad = { x: (el.offsetWidth || 34) * 0.8, y: (el.offsetHeight || 44) * 0.8 };
-    const noGo = spiderNoGo(el, { w, h }, pad);
+    // (its whole width, plus the sway: 1.1deg on a line up to 1.45 screens long)
+    const wide = el.offsetWidth || 34, tall = el.offsetHeight || 44, sway = h * 0.03;
+    const free = (x) => !spiderCameras(el, { w, h })
+      .some((c) => x + wide + sway > c.l && x - sway < c.r && c.t < h * 0.55 + tall);
     let left = null;
     for (let i = 0; i < SPIDER_TRIES && left === null; i++) {
       const x = snRnd(w * 0.2, w * 0.8);
-      if (!noGo.some((b) => x > b.l && x < b.r && b.t < h * 0.55)) left = x;
+      if (free(x)) left = x;
     }
     if (left === null) continue;
     el.style.left = `${Math.round(left)}px`;
+    // a camera that opens behind the thread (a phone's tab) ends the visit
+    const out = () => m.showing() && free(left);
     el.classList.add('visiting'); // the thread only sways while one is out
     m.place({ x: 0, y: -160 });
     const end = snRnd(h * 0.22, h * 0.55);
     let y = -160;
-    for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n && m.showing(); i++) {
+    for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n && out(); i++) {
       const next = i === n - 1 ? end : y + (end - y) * snRnd(0.35, 0.7);
       await lower(next);
       y = next;
       await snSleep(snRnd(400, 2000));
       // a bounce on the silk, legs gathering
-      if (Math.random() < 0.5 && m.showing()) {
+      if (Math.random() < 0.5 && out()) {
         try {
           m.step(snRnd(30, 60));
           await m.go({ x: 0, y: y - snRnd(8, 26) }, snRnd(300, 600), 'ease-out');
@@ -6947,7 +6962,7 @@ async function spiderDrop() {
     }
     await snSleep(snRnd(4000, 14000));
     // and back up, hand over hand
-    while (y > -160 && m.showing()) {
+    while (y > -160 && out()) {
       const next = Math.max(-160, y - snRnd(h * 0.12, h * 0.3));
       await lower(next);
       y = next;

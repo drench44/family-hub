@@ -456,8 +456,8 @@ the cards, kept few, small and slow (see Motion below).
   still draws the frames. A JS-walked creature must stand down whenever its
   layer is hidden (no look, night, reduced motion, a background tab) and park
   off-screen, so a browser without `element.animate` shows nothing at all.
-- **Two depths** (the owner's idea): six near leaves (22 to 44px, shadowed)
-  drift over the cards, and six far leaves (16 to 24px, slower, no shadow)
+- **Two depths** (the owner's idea): four near leaves (22 to 44px, shadowed)
+  drift over the cards, clear of the chores column (a Settings tile shows six), and six far leaves (16 to 24px, slower, no shadow)
   fall inside the photo layer, behind the glass, so a card they pass behind
   blurs them. Size, speed and blur together read as depth.
 - **How a leaf moves:** it falls, drifts a little sideways on its own

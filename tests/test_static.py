@@ -2507,7 +2507,7 @@ def test_thanksgiving_geese_beat_real_wings_and_go_when_they_should():
         assert m and "var(--sn-k, 1)" in m.group(1), f"{sel} must size itself through --sn-k"
     # on the screen only the skein behind the cards flies: the near one crossed
     # the calendar and read as bugs on the words
-    assert ':root[data-look^="thanksgiving-"] body > .season-fx .sn-flock { display: none; }' in CSS
+    assert not re.search(r"body > \.season-fx \.sn-flock", CSS), "nothing shows the near skein on the screen"
     assert ':root[data-look^="thanksgiving-"] body > .season .sn-flock { --y: 86%; --flock-k: 1; }' in CSS
     assert re.search(r'(?m)^\.sn-flock \{ display: none;', CSS), "hidden unless a Thanksgiving look shows it"
     assert re.search(r'(?m)^:root\[data-look\]:not\(\[data-look="none"\]\) body\.is-night > \.season \.sn-flock \{ display: none; \}', CSS)
@@ -2737,7 +2737,13 @@ def test_settled_trim_stays_off_the_words():
     assert low, "the lower leaf's place"
     left, bottom, size = map(int, low.groups())
     assert size - left <= 18 and size - bottom <= 18, "it stays inside the card's padding, clear of the last line"
+    todo = re.search(r"\.card\.todo::before \{\s*top: -(\d+)px; right: (\d+)%;", CSS)
+    assert todo and 30 <= int(todo.group(2)) <= 40, "the To-Do leaf hangs clear of the Full list button"
     assert "linear-gradient(to bottom right, var(--sn-frost-title) 45%, var(--sn-frost) 60%)" in CSS
+    pairs = re.findall(r"--sn-frost: rgba\([\d,]+,(\.\d+)\); --sn-frost-title: rgba\([\d,]+,(\.\d+)\)", CSS)
+    assert len(pairs) == 2, "dark and light themes each set both"
+    for full, title in pairs:
+        assert float(title) <= float(full) / 2, "frost is at most half as strong behind a card's name"
     for nth, place in (("1", "right -20px bottom -20px"), ("2", "right -20px top -20px")):
         web = re.search(r"\.card\.person-card:nth-child\(3n\+" + nth + r"\)::after \{([^}]*)\}", CSS)
         assert web and web.group(1).count(place + " / 40px 40px") == 2, "a chores card's webs stay in its padding"
