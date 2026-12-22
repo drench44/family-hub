@@ -336,6 +336,20 @@ A second look at both seasons, after they shipped, found these:
   ("washed out and like the whole screen is on fire"): a fireplace needs
   its room.
 
+### Lessons from the season audit (2026-12-22)
+
+- **Still trim never sits on a word.** It is there all day. Two settled leaves
+  covered "in 3 days" and the W of "Wallet", and frost was strongest behind
+  each card's name. Hang still pieces in the padding, above the card's edge or
+  in a stretch no card writes in, and check them on a chores card, a calendar
+  day and the To-Do card, on the wall and a phone.
+- **A creature on a camera reads as something in the yard.** The spiders keep
+  off camera tiles (`spiderNoGo` in hub.js). Anything new that wanders does too.
+- **Small dark birds over small print read as bugs.** The geese fly behind the
+  cards, bigger, through the open band under the cameras.
+- **Look at a photo's corners at full size.** Pumpkin Patch shipped with a
+  signature in one.
+
 ### Before the next season
 
 Read everything above first. Then, in order:
@@ -442,8 +456,8 @@ the cards, kept few, small and slow (see Motion below).
   still draws the frames. A JS-walked creature must stand down whenever its
   layer is hidden (no look, night, reduced motion, a background tab) and park
   off-screen, so a browser without `element.animate` shows nothing at all.
-- **Two depths** (the owner's idea): six near leaves (22 to 44px, shadowed)
-  drift over the cards, and six far leaves (16 to 24px, slower, no shadow)
+- **Two depths** (the owner's idea): four near leaves (22 to 44px, shadowed)
+  drift over the cards, clear of the chores column (a Settings tile shows six), and six far leaves (16 to 24px, slower, no shadow)
   fall inside the photo layer, behind the glass, so a card they pass behind
   blurs them. Size, speed and blur together read as depth.
 - **How a leaf moves:** it falls, drifts a little sideways on its own

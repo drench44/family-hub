@@ -6369,8 +6369,9 @@ function seasonHauntHtml(depth = 'front') {
 
 // Thanksgiving's skein of geese heading south, bare like the rest: the V,
 // the crossing and the wingbeat all live in styles.css, which shows it only
-// for thanksgiving-* looks. Front (over the cards): seven birds. Back (behind
-// the glass): a smaller, farther five. Each bird is two boxes: the span holds
+// for thanksgiving-* looks. Front: seven birds, for a Settings tile only (over
+// the wall's cards they read as bugs on the words). Back (behind the glass):
+// five. Each bird is two boxes: the span holds
 // its place in the V, <b> beats its wings (drawn frames, bird-flap.png).
 function seasonFlockHtml(depth = 'front') {
   const n = depth === 'back' ? 5 : 7;
@@ -6671,8 +6672,9 @@ function mountSeasonScene() {
 // something is actually moving.
 //
 // The crawler LIVES on the screen: it wanders all day in short hops, resting
-// and turning, and it never leaves (an earlier version let it slip off an
-// edge for a minute, and the screen felt empty). The dangler visits: it lets
+// and turning, and it leaves only when cameras give it nowhere to be (an
+// earlier version let it slip off an edge for a minute, and the screen felt
+// empty). The dangler visits: it lets
 // itself down on its thread in jerks,
 // bounces, hangs a while, then climbs back up out of sight.
 //
@@ -6772,6 +6774,46 @@ function snMotion(el) {
   return motion;
 }
 
+// Where a spider may not go: over a camera, where it reads as something in the
+// yard. Every camera's box, in the spider layer's own pixels.
+function spiderCameras(el, size) {
+  const layer = el.closest ? el.closest('.season-fx') : null;
+  const base = layer && typeof layer.getBoundingClientRect === 'function' ? layer.getBoundingClientRect() : null;
+  if (!base || !base.width || !base.height) return [];
+  const kx = size.w / base.width, ky = size.h / base.height;
+  return Array.from(document.querySelectorAll('.tile-camera'))
+    .map((cam) => cam.getBoundingClientRect())
+    .filter((r) => r.width > 0 && r.height > 0)
+    .map((r) => ({
+      l: (r.left - base.left) * kx, r: (r.right - base.left) * kx,
+      t: (r.top - base.top) * ky, b: (r.bottom - base.top) * ky,
+    }));
+}
+// The same boxes for the crawler. Its place is its top left corner and it
+// turns about its middle, so its middle must stay half its diagonal (and a
+// little for the glow) away from a camera, whichever way it faces.
+function spiderNoGo(el, size) {
+  const w = el.offsetWidth || 58, h = el.offsetHeight || 76;
+  const far = Math.hypot(w, h) / 2 + 4;
+  return spiderCameras(el, size).map((c) => ({
+    l: c.l - far - w / 2, r: c.r + far - w / 2, t: c.t - far - h / 2, b: c.b + far - h / 2,
+  }));
+}
+const spiderInside = (p, box) => p.x > box.l && p.x < box.r && p.y > box.t && p.y < box.b;
+// May it walk from here to there? Checked every 20px along the way. One that
+// a layout change left on a camera may always walk off it.
+function spiderPathClear(from, to, boxes) {
+  const walls = boxes.filter((b) => !spiderInside(from, b));
+  if (boxes.some((b) => spiderInside(to, b))) return false;
+  const n = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 20));
+  for (let i = 1; i <= n; i++) {
+    const p = { x: from.x + (to.x - from.x) * i / n, y: from.y + (to.y - from.y) * i / n };
+    if (walls.some((b) => spiderInside(p, b))) return false;
+  }
+  return true;
+}
+const SPIDER_TRIES = 24;
+
 // The resident crawler: while Halloween paints, it never really leaves.
 async function spiderWalk() {
   const el = document.querySelector('.season-fx .sn-crawl');
@@ -6806,19 +6848,39 @@ async function spiderWalk() {
     // keep the whole drawing on screen, whatever size the look paints it at
     // (the phone halves it): the layer clips, and a sliced spider looks broken
     const pad = { x: (el.offsetWidth || 58) * 0.8, y: (el.offsetHeight || 76) * 0.8 };
+    const noGo = spiderNoGo(el, size);
     if (!placed) {
-      m.place({ x: snRnd(pad.x, size.w - pad.x), y: snRnd(pad.y, size.h - pad.y), deg: snRnd(0, 360) });
+      let spot = null;
+      for (let i = 0; i < SPIDER_TRIES && !spot; i++) {
+        const p = { x: snRnd(pad.x, size.w - pad.x), y: snRnd(pad.y, size.h - pad.y), deg: snRnd(0, 360) };
+        if (!noGo.some((b) => spiderInside(p, b))) spot = p;
+      }
+      // cameras fill the screen (the phone's Cameras tab): stay away for now
+      if (!spot) { await snSleep(SPIDER_IDLE_MS); continue; }
+      m.place(spot);
       placed = true;
     }
     const here = m.at();
     // mostly a short hop, so it reads as a spider going about its business
     // on the glass rather than something crossing the screen
-    const reach = Math.random() < 0.8 ? snRnd(60, 260) : snRnd(260, 700);
-    const dir = snRnd(0, Math.PI * 2);
-    await dartTo({
-      x: Math.min(size.w - pad.x, Math.max(pad.x, here.x + Math.cos(dir) * reach)),
-      y: Math.min(size.h - pad.y, Math.max(pad.y, here.y + Math.sin(dir) * reach)),
-    });
+    let to = null;
+    for (let i = 0; i < SPIDER_TRIES && !to; i++) {
+      const reach = Math.random() < 0.8 ? snRnd(60, 260) : snRnd(260, 700);
+      const dir = snRnd(0, Math.PI * 2);
+      const p = {
+        x: Math.min(size.w - pad.x, Math.max(pad.x, here.x + Math.cos(dir) * reach)),
+        y: Math.min(size.h - pad.y, Math.max(pad.y, here.y + Math.sin(dir) * reach)),
+      };
+      if (spiderPathClear(here, p, noGo)) to = p;
+    }
+    if (to) await dartTo(to);
+    else if (noGo.some((b) => spiderInside(here, b))) {
+      // a view opened a camera right under it, with no way off in reach: go,
+      // and come back somewhere clear
+      m.park(); placed = false;
+      await snSleep(snRnd(300, 1600));
+      continue;
+    }
     // a pause: mostly a short freeze, now and then a longer sit. Never long
     // enough to read as gone: this spider is meant to be a resident.
     await snSleep(Math.random() < 0.2 ? snRnd(2500, 5000) : snRnd(300, 1600));
@@ -6865,19 +6927,31 @@ async function spiderDrop() {
     if (!w || !h) { await snSleep(SPIDER_IDLE_MS); continue; }
     await snSleep(snRnd(40000, 110000));
     if (!m.showing()) { leave(); continue; }
-    // a fresh spot along the top each visit
-    el.style.left = `${Math.round(snRnd(w * 0.2, w * 0.8))}px`;
+    // a fresh spot along the top each visit, never down the front of a camera
+    // (its whole width, plus room for sn-dangle-sway's swing)
+    const wide = el.offsetWidth || 34, tall = el.offsetHeight || 44, sway = h * 0.03;
+    const free = (x) => !spiderCameras(el, { w, h })
+      .some((c) => x + wide + sway > c.l && x - sway < c.r && c.t < h * 0.55 + tall);
+    let left = null;
+    for (let i = 0; i < SPIDER_TRIES && left === null; i++) {
+      const x = snRnd(w * 0.2, w * 0.8);
+      if (free(x)) left = x;
+    }
+    if (left === null) continue;
+    el.style.left = `${Math.round(left)}px`;
+    // a camera that opens behind the thread (a phone's tab) ends the visit
+    const out = () => m.showing() && free(left);
     el.classList.add('visiting'); // the thread only sways while one is out
     m.place({ x: 0, y: -160 });
     const end = snRnd(h * 0.22, h * 0.55);
     let y = -160;
-    for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n && m.showing(); i++) {
+    for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n && out(); i++) {
       const next = i === n - 1 ? end : y + (end - y) * snRnd(0.35, 0.7);
       await lower(next);
       y = next;
       await snSleep(snRnd(400, 2000));
       // a bounce on the silk, legs gathering
-      if (Math.random() < 0.5 && m.showing()) {
+      if (Math.random() < 0.5 && out()) {
         try {
           m.step(snRnd(30, 60));
           await m.go({ x: 0, y: y - snRnd(8, 26) }, snRnd(300, 600), 'ease-out');
@@ -6887,9 +6961,9 @@ async function spiderDrop() {
         }
       }
     }
-    await snSleep(snRnd(4000, 14000));
+    for (let ms = snRnd(4000, 14000); ms > 0 && out(); ms -= 700) await snSleep(Math.min(ms, 700));
     // and back up, hand over hand
-    while (y > -160 && m.showing()) {
+    while (y > -160 && out()) {
       const next = Math.max(-160, y - snRnd(h * 0.12, h * 0.3));
       await lower(next);
       y = next;
