@@ -63,7 +63,7 @@ animation by squashing one shape; use art that already holds the motion
 (drawn frames stepped through a sprite sheet), and walk anything whose limbs
 must keep time with its body from `hub.js` (`snMotion`). Show the owner real
 candidates and let them pick. Look at every look × all five themes full size, plus
-seasons-off, night, reduced motion, phone and the open popover, before
+seasons-off, night, reduced motion, phone and the open Settings page, before
 calling it done.
 
 ## Testing the wall layout visually
@@ -78,7 +78,7 @@ are meaningless. Several "looks fine to me" false negatives have come from
 measuring a viewport that never rendered those columns; trust a real full-width
 screenshot over a cramped-viewport measurement. Below 1000px the
 `@media (max-width: 1000px)` mobile layout takes over (single column + the fixed
-bottom tab bar). `.is-night` dims the page inside the household dim hours (Settings, Display;
+bottom tab bar). `.is-night` dims the page inside the household dim hours (Settings, Dimming;
 22:00 to 06:00 by default) and on the wall while nobody is home (`dimming.py`). Because a CSS
 `filter` establishes a containing block for `position: fixed` descendants, that
 dim is applied to the body's children, never to `<body>` (a test guards it).

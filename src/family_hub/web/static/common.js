@@ -349,7 +349,7 @@ function dimHoursWords(hours) {
 function dimAwayLine(away) {
   if (!away) return '';
   if (away.enabled !== true) {
-    return 'The wall can also dim while nobody is home. Turn on Dim when nobody is home under Features & integrations.';
+    return 'The wall can also dim while nobody is home. Settings, under Dimming, turns it on.';
   }
   switch (away.state) {
     case 'away': return 'Home Assistant says nobody is home, so the wall is dim.';
@@ -377,28 +377,6 @@ function dimTimeOptions(sel) {
     times.sort((a, b) => hmMinutes(a) - hmMinutes(b));
   }
   return times.map((t) => `<option value="${t}"${t === sel ? ' selected' : ''}>${hmWords(t)}</option>`).join('');
-}
-
-/* The Dim hours rows of the Settings Display card. Pure. */
-function dimCardHtml(data) {
-  const h = dimHoursOf(data);
-  const away = data && data.dim ? data.dim.away : null;
-  const lock = h.on ? '' : ' disabled';
-  const words = h.on ? `Every screen in the house dims from ${dimHoursWords(h)}.`
-    : 'No screen dims for the time of day.';
-  const awayLine = dimAwayLine(away);
-  return `<div class="settings-row">${tipLabelHtml('Dim hours')}`
-    + '<div class="seg" role="group" aria-label="Dim hours">'
-    + `<button type="button" data-dim-set="on"${h.on ? ' class="on"' : ''}>On</button>`
-    + `<button type="button" data-dim-set="off"${h.on ? '' : ' class="on"'}>Off</button>`
-    + '</div>'
-    + '<div class="dim-times">'
-    + `<label>From <select class="txt-input" data-dim-start aria-label="Dim from"${lock}>${dimTimeOptions(h.start)}</select></label>`
-    + `<label>to <select class="txt-input" data-dim-end aria-label="Dim until"${lock}>${dimTimeOptions(h.end)}</select></label>`
-    + '</div>'
-    + `<div class="settings-sub">${escapeHtml(words)}</div>`
-    + (awayLine ? `<div class="settings-sub dim-away">${escapeHtml(awayLine)}</div>` : '')
-    + '</div>';
 }
 
 /* '8/12' style month/day from a 'YYYY-MM-DD...' string. */
@@ -1978,129 +1956,7 @@ function pinLockMessage(waitS) {
   return `Too many wrong tries. Try again in ${mins === 1 ? 'a minute' : `${mins} minutes`}.`;
 }
 
-/* ---- Settings: the ⓘ info tips ----
-   Every setting label in Settings carries a small ⓘ button. A tap opens a
-   short plain explanation right under the label (pushing the rest down), a
-   second tap or a tap on another tip closes it. All the words live in this
-   one map so they are easy to edit. Keys are the label text, or
-   'integ:<id>' for a Features & integrations switch (integrations.py).
-   Examples are worded "for example" so they stay true whatever a parent
-   sets. A test fails any label drawn without a tip here, and
-   test_static.py fails any settings label written without tipLabelHtml.
-   Checked against the code when written: change a behavior, change its tip. */
-const SETTING_TIPS = {
-  // Display
-  'Theme': 'Sets the colors of this screen, from bright Light to dark Black. Each screen keeps its own choice, so a phone can be Light while the wall stays Black.',
-  'Accent': 'The highlight color for buttons, checkmarks and headings on this screen. While a seasonal look is showing, the look picks this color instead.',
-  'Columns': 'How the wall’s columns are set apart. None keeps it plain, Wells puts each column on a soft panel, and Lines draws a thin line between them.',
-  'Dim hours': 'When On, every screen in the house dims during these hours, and the seasonal look stops moving. For example, 10pm to 6am dims the screens overnight. This one setting is shared by every screen.',
-  // Seasonal looks
-  'Mode': 'Off shows the plain theme. Calendar changes the look with the dates, for example a Halloween photo from Oct 1 to Oct 31. Pick one keeps the look you tap all year, and each screen keeps its own choice.',
-  // This screen
-  'Layout': 'Auto uses the phone layout on a narrow screen and the full wall on a wide one. Desktop always shows the full wall, which helps a TV that gets the phone layout by mistake.',
-  'Auto-return': 'On, this screen goes back to the main page when nobody taps for a while. That is a minute and a half on most pages, three minutes on the calendar, and five on a camera or in Settings. Turn it off on a personal phone or TV.',
-  // Features & integrations: one per switch
-  'integ:chores': 'Shows each person’s chore card, with checkmarks and streaks, on the wall and phones. Off hides the chores, and nothing is deleted.',
-  'integ:rewards': 'Lets each finished house chore add money to a wallet on that person’s card. Nothing happens until a parent taps Turn on the wallet in the Chore wallet card.',
-  'integ:todos': 'Shows the shared To-Do list. Off hides the card, and the list is kept.',
-  'integ:year_review': 'Story pages about what the family got done this year. A button for it shows on the wall and phones from December 15 to January 2. It never opens by itself.',
-  'integ:right_now': 'One line at the top with what matters this minute, such as an event about to start, a finished load, or the chores and personal goals left in the evening. If the hub stops answering, it says since when. It is empty when nothing needs you.',
-  'integ:evening': 'After 5pm, finished chores and events fold into one line, chores still open come first, and tomorrow is highlighted once today is over. Off keeps the main page the same all day.',
-  'integ:backups': 'Lets the hub save a copy of its data every hour. It only runs once a backup folder is set up, and the Backups card says what is wrong if it can’t.',
-  'integ:google_calendar': 'Shows events from this hub’s Google calendars on the Calendar card. They update every five minutes.',
-  'integ:ics_calendar': 'Shows events from shared calendar links, such as a school or team schedule, on the Calendar card. They update every five minutes.',
-  'integ:icloud_caldav': 'Turns the connected iCloud calendars and Reminders on or off on the wall. Off hides them, and the sign-in is kept.',
-  'integ:cameras': 'Shows the home cameras on the wall. Tap one to see it full size.',
-  'integ:weather': 'Shows the weather now, the next day’s temperatures, and the next five days.',
-  'integ:climate': 'Shows each room’s temperature and humidity. A room turns amber or red when it is too hot, too cold, too damp or too dry, and amber when its sensor stops reporting.',
-  'integ:laundry': 'Shows the washer and dryer, how long each has left, and when a load finished. A finished wash that sits turns amber and says Waiting.',
-  'integ:away_dim': 'Dims the wall while nobody is home, using Home Assistant. It checks once a minute and dims after hearing nobody is home twice in a row, and stays bright when it can’t tell. Phones don’t dim for this.',
-  'integ:fleet': 'Shows whether the home servers and the internet are up.',
-  'integ:printer': 'Shows how far along a 3D print is, when it will be done, the temperatures, and each spool in its real color.',
-  'To-Do list': 'Where the To-Do card’s list lives. On this hub keeps it here, and iCloud shows your iCloud Reminders so they match your phone. With iCloud, set Sync direction to 2-way to check items off here.',
-  'Sync direction': '1-way only reads from iCloud, so nothing done here changes your iCloud data. 2-way sends changes back, so checking off a reminder here checks it off on your phone too.',
-  'Calendars': 'The iCloud calendars and reminder lists the hub found. Tap one to show it on the wall or hide it.',
-  'Apple ID': 'The Apple ID the hub signs in with. A separate Apple ID just for the hub, with your calendars shared to it, is the safest choice.',
-  'App-specific password': 'Not your normal Apple password. Make an app-specific password in your Apple account settings and paste it here.',
-  // Chore wallet
-  'Parent PIN': 'An optional 4 to 6 digit code. When it is set, paying out, changing amounts and fixing older days ask for it. Without it, anyone at the wall can do those.',
-  'Each chore pays': 'What each finished house chore adds to that person’s wallet. For example, at 40¢ a chore, 3 chores is $1.20 that day. Personal goals and one-time items don’t earn money.',
-  'Streak bonus': 'A one-time payment when a streak reaches a set number of days, for example $100 at 100 days. After the biggest step the steps start over, so another 100 days pays again.',
-  'Start over after the last step': 'Off, the card keeps counting past the biggest step, so 100 is followed by 101. On, it starts again at 1 the next day. The money, shields and badges stay either way.',
-  'More per chore on a streak': 'Pays more for each chore once a streak is long enough. For example, if 25 days or more pays 35¢, someone on a 30 day streak earns 35¢ a chore. The highest step reached counts, and a broken streak goes back to the usual amount.',
-  'Shields': 'A missed day uses a shield by itself, so the streak doesn’t end. Everyone gets one free to start, then earns one every 20 good days and can hold 2 by default. The next day the card asks whether to keep that save or give the shield back and start over at 0.',
-  'Fix yesterday until': 'Until this time each morning, yesterday’s chores can still be checked or unchecked without the PIN. For example, at 9:00 AM a chore forgotten last night can be fixed at breakfast. After that, changing yesterday needs the parent PIN, if one is set.',
-  'Projected cost': 'What the wallet could cost each week, month and year with these amounts. Perfect streak is the most it can cost, and usual pace is a guess from each person’s last 8 weeks. It updates as you type, before you save.',
-  'Wallets': 'What each person has earned since they were last paid. Pay them yourself, then tap Paid to set their wallet back to $0. History shows past weeks, streak bonuses and payouts.',
-  'Earns money': 'On, this person’s house chores add money to their wallet. Off is streak only, so their card still shows the streak and shields, but chores add no money and no streak bonus is paid. It applies from now on, and money already earned stays in the wallet until you tap Paid.',
-  // Backups
-  'Status': 'Whether the hourly copies are running. When they are off, it says what to fix.',
-  'Folder': 'Where the copies are saved. Put this folder on a network drive, so the copies survive if the hub’s computer breaks.',
-  'Last good backup': 'How long ago the newest good copy was made. With hourly copies it should never be much more than an hour.',
-  'Copies kept': 'The hub keeps 48 hourly copies, 14 daily, 8 weekly and 12 monthly, and deletes older ones by itself. So you can go back two days hour by hour, or a year month by month.',
-  'Restore test': 'Once a month the hub checks that its newest copy really opens and holds the hub’s data, without touching anything in use. Test restore now runs that check right away.',
-  'Settings files': 'With a backup password set, each backup also keeps a locked copy of the hub’s settings files. A new copy is saved only when they change, and the last 14 are kept.',
-  'Backup password': 'Locks the settings files inside each backup. You need it to restore them on a new box, so write it down.',
-  'Set a backup password': 'Pick a password of at least 8 characters to lock the settings files into each backup. You need it to restore them on a new box, so write it down.',
-  'Change the backup password': 'Type the new password twice and tap Save password. Backups made from then on use the new one.',
-};
-
-let infoTipOpen = '';    // the one open tip's key ('' none), kept across repaints
-
-/* 'tip-fix-yesterday-until' from a key: a safe, stable element id. Pure. */
-function infoTipId(key) {
-  return 'tip-' + String(key).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-}
-
-/* Which tip is open after a tap on `key`: the same one closes, another
-   one moves the open tip there. Pure. */
-function infoTipNextOpen(cur, key) {
-  return cur === key ? '' : key;
-}
-
-/* A label with its ⓘ button beside it. `labelHtml` is the label element,
-   already escaped; `name` is what the button reads aloud ("What is
-   Shields?"). A key with no text draws the label alone (the tests fail it). */
-function tipHeadHtml(key, labelHtml, name) {
-  if (!SETTING_TIPS[key]) return labelHtml;
-  const open = infoTipOpen === key;
-  return `<span class="tip-head">${labelHtml}`
-    + `<button class="tip-btn" type="button" data-tip="${escapeHtml(key)}" aria-expanded="${open ? 'true' : 'false'}"`
-    + ` aria-controls="${infoTipId(key)}" aria-label="What is ${escapeHtml(name || key)}?">`
-    + '<span aria-hidden="true">i</span></button></span>';
-}
-
-/* The explanation, right under its label: hidden until its button opens it. */
-function tipBodyHtml(key) {
-  const text = SETTING_TIPS[key];
-  if (!text) return '';
-  return `<div class="tip-body" id="${infoTipId(key)}" data-tip-body="${escapeHtml(key)}"${infoTipOpen === key ? '' : ' hidden'}>`
-    + `${escapeHtml(text)}</div>`;
-}
-
-/* The usual Settings label: the label, its ⓘ, and its explanation. `text`
-   (escaped HTML) is the label's words when they differ from the key. */
-function tipLabelHtml(key, text) {
-  const words = text === undefined ? escapeHtml(key) : text;
-  return tipHeadHtml(key, `<span class="settings-k">${words}</span>`, key) + tipBodyHtml(key);
-}
-
 /* ---- chore wallet: the Settings card (pure renderers, wired in hub.js) ---- */
-
-const RW_ONOFF = (name, on) => `<div class="seg" role="group" aria-label="${name}">`
-  + `<button type="button" data-rw-toggle="${name}" data-rw-val="1" class="${on ? 'on' : ''}">On</button>`
-  + `<button type="button" data-rw-toggle="${name}" data-rw-val="0" class="${on ? '' : 'on'}">Off</button></div>`;
-
-function rwStepsHtml(kind, steps) {
-  const rows = (steps || []).map(([days, amt], i) => (kind === 'ms'
-    ? `<div class="rw-step"><input class="txt-input rw-num" type="number" min="1" max="1000" inputmode="numeric" data-rw-ms-days="${i}" value="${Number(days)}" aria-label="Days in a row">`
-      + `<span class="rw-word">days pays $</span><input class="txt-input rw-num" type="number" min="0" step="0.01" inputmode="decimal" data-rw-ms-dollars="${i}" value="${(Number(amt) / 100).toFixed(2).replace(/\.00$/, '')}" aria-label="Bonus in dollars">`
-    : `<div class="rw-step"><input class="txt-input rw-num" type="number" min="1" max="1000" inputmode="numeric" data-rw-lv-days="${i}" value="${Number(days)}" aria-label="Days in a row">`
-      + `<span class="rw-word">days or more pays</span><input class="txt-input rw-num" type="number" min="0" max="500" inputmode="numeric" data-rw-lv-cents="${i}" value="${Number(amt)}" aria-label="Cents a chore"><span class="rw-word">¢ a chore</span>`)
-    + `<button class="padmin-btn" type="button" data-rw-del="${kind}:${i}" aria-label="Remove this step">✕</button></div>`).join('');
-  return `<div class="rw-steps" data-rw-steps="${kind}">${rows}`
-    + `<button class="padmin-btn" type="button" data-rw-add="${kind}">+ Add a step</button></div>`;
-}
 
 /* "Nov 26", "today", or "Dec 30, 2026" in another year. Pure. */
 function rwSinceLabel(since, today) {
@@ -2170,99 +2026,6 @@ function payoutToastText(paid, today) {
   return `Paid${amt}${what}. The wallet is back to $0.`;
 }
 
-/* A person's "Earns money" On / Off. Pure. */
-function rwEarnsHtml(k) {
-  const on = k.earns !== false;
-  const btn = (v, label) => `<button type="button" data-rw-earns="${Number(k.id)}" data-rw-val="${v}"`
-    + ` class="${(v === '1') === on ? 'on' : ''}" aria-pressed="${(v === '1') === on ? 'true' : 'false'}">${label}</button>`;
-  return `<div class="rw-earns theme-ctl"><span class="rw-earns-k">Earns money</span>`
-    + `<div class="seg" role="group" aria-label="Earns money for ${escapeHtml(k.name)}">${btn('1', 'On')}${btn('0', 'Off')}</div></div>`;
-}
-
-/* One wallet row each. Someone on streak only shows "Streak only" in place
-   of an amount and has no summary or Paid, unless money earned before the
-   switch went off is still in the wallet: that shows, with Paid, until it
-   is paid. Pure. */
-function walletPeopleHtml(people, today) {
-  const row = (k) => {
-    const earns = k.earns !== false;
-    const owed = Math.round(Number(k.balance_cents) || 0);
-    const money = earns || owed !== 0;
-    let note = '';
-    if (!earns && owed > 0) note = `Streak only now. The ${formatCents(owed)} earned before stays in the wallet until you tap Paid.`;
-    else if (!earns && owed < 0) note = `Streak only now. The wallet still shows ${formatCents(owed)} from before.`;
-    return `<div class="padmin-row rw-kid${earns ? '' : ' rw-streak-only'}">`
-    + `<span class="padmin-name pname" style="--pn:${safeColor(k.color)}">${escapeHtml(k.name)}</span>`
-    + (money
-      ? `<span class="rw-bal num">${formatCents(k.balance_cents)}</span>`
-        + `<button class="padmin-btn" type="button" data-rw-pay="${k.id}"${k.balance_cents > 0 ? '' : ' disabled'}>Paid</button>`
-      : `<span class="rw-bal rw-tag">Streak only</span>`)
-    + rwEarnsHtml(k)
-    + (earns && k.summary ? `<div class="rw-sum">${escapeHtml(walletSummaryText(k.summary, today))}</div>` : '')
-    + (note ? `<div class="rw-sum">${escapeHtml(note)}</div>` : '')
-    + `<details class="rw-hist"><summary>History</summary>`
-    + ((k.history && (k.history.weeks.length || k.history.ledger.length))
-      ? `<ul>${k.history.ledger.map((l) => `<li>${escapeHtml(l.day)}: ${l.kind === 'payout' ? 'paid out' : escapeHtml(l.note || 'streak bonus')} ${formatCents(l.cents)}</li>`).join('')}`
-        + `${k.history.weeks.map((w) => `<li>Week of ${escapeHtml(w.week_start)}: chores earned ${formatCents(w.earned_cents)}</li>`).join('')}</ul>`
-      : `<div class="hint">Nothing yet.</div>`)
-    + `</details></div>`;
-  };
-  const here = people.filter((k) => k.active);
-  const gone = people.filter((k) => !k.active);
-  return here.map(row).join('')
-    + (gone.length ? `<div class="padmin-head"><span class="padmin-head-label">Inactive</span></div>${gone.map(row).join('')}` : '');
-}
-
-/* The whole Chore wallet card for a /api/rewards state. Pure. */
-function rewardsCardHtml(st) {
-  if (!st) return `<div class="hint">Loading…</div>`;
-  const intro = `<div class="settings-sub">Each chore adds money to the child’s wallet on their card, with extra for a long streak. You pay them and tap Paid.</div>`;
-  if (!st.feature_on) {
-    return intro + `<div class="hint">The chore wallet is switched off in Features &amp; integrations above.</div>`;
-  }
-  if (st.pin_key_missing) {
-    return intro + `<div class="hint">${PIN_KEY_MISSING}</div>`;
-  }
-  // The parent PIN is optional (the owner, 2026-11-27): one row says whether
-  // it is on, and offers to add or remove it.
-  const pinRow = st.pin_set
-    ? `<div class="settings-row">${tipLabelHtml('Parent PIN')}`
-      + `<span class="hint">On. Payouts, amounts and fixes to old days ask for it.</span>`
-      + `<button class="padmin-btn" type="button" data-rw-clearpin="1">Remove PIN</button></div>`
-    : `<div class="settings-row">${tipLabelHtml('Parent PIN')}`
-      + `<span class="hint">Off (optional). Anyone at the wall can pay out and change amounts.</span>`
-      + `<button class="padmin-btn" type="button" data-rw-setpin="1">Set a PIN</button></div>`;
-  if (!st.launch) {
-    return intro + `<div class="hint">When it turns on, each child keeps the streak they have now, and every wallet starts at $0.</div>`
-      + `<button class="btn-primary" type="button" data-rw-enable="1">Turn on the wallet</button>`
-      + pinRow;
-  }
-  const s = st.settings;
-  return intro
-    + pinRow
-    + `<div class="theme-ctl stack rw-form">`
-    + `<div class="settings-row">${tipLabelHtml('Each chore pays')}`
-    + `<div class="rw-inline"><input class="txt-input rw-num" type="number" min="0" max="500" inputmode="numeric" name="cents_per_chore" value="${Number(s.cents_per_chore)}" aria-label="Cents a chore"><span class="rw-word">¢ for each house chore done</span></div></div>`
-    + `<div class="settings-row">${tipLabelHtml('Streak bonus')}${RW_ONOFF('bonus_on', s.bonus_on)}</div>`
-    + `<div class="rw-sub${s.bonus_on ? '' : ' hidden'}" data-rw-for="bonus_on">${rwStepsHtml('ms', s.milestones)}`
-    + `<div class="settings-row">${tipLabelHtml('Start over after the last step')}${RW_ONOFF('restart_on', s.restart_on)}</div></div>`
-    + `<div class="settings-row">${tipLabelHtml('More per chore on a streak')}${RW_ONOFF('levels_on', s.levels_on)}</div>`
-    + `<div class="rw-sub${s.levels_on ? '' : ' hidden'}" data-rw-for="levels_on">${rwStepsHtml('lv', s.levels)}</div>`
-    + `<div class="settings-row">${tipLabelHtml('Shields')}${RW_ONOFF('shields_on', s.shields_on)}`
-    + `<span class="hint">Everyone starts with one free. Then one for every ${Number(s.shield_every)} good days, up to ${Number(s.shield_max)}. A missed day uses one.</span></div>`
-    + `<div class="settings-row">${tipLabelHtml('Fix yesterday until')}`
-    + `<input class="txt-input rw-time" type="time" name="fix_cutoff" value="${escapeHtml(s.fix_cutoff)}" aria-label="Fix yesterday until"></div>`
-    + `<div id="rw-projection" class="rw-projection" aria-live="polite"></div>`
-    + `<div class="form-error hidden" id="rw-error"></div>`
-    + `<button class="btn-primary" type="button" data-rw-save="1">Save amounts</button>`
-    + `</div>`
-    + `<div class="padmin rw-people"><div class="padmin-head">${tipHeadHtml('Wallets', '<span class="padmin-head-label">Wallets</span>', 'Wallets')}</div>`
-    + tipBodyHtml('Wallets')
-    + `<div class="settings-row rw-earns-tip">${tipLabelHtml('Earns money')}`
-    + `<span class="hint">On or Off for each person below. Off is streak only.</span></div>`
-    + walletPeopleHtml(st.people || [], st.today) + `</div>`;
-}
-
 /* ---- Settings > Backups (pure renderers, wired in hub.js) ---- */
 
 /* How long ago an ISO time was, in plain words. A time a little in the
@@ -2301,7 +2064,7 @@ function backupClock(iso) {
 /* Why backups are off, and what fixes it, by the server's why_off code. */
 const BACKUP_SEE_README = 'Set BACKUP_DIR on the hub box (see Backup in the README).';
 const BACKUP_OFF = {
-  switched_off: 'Switched off. Turn it on under Features & integrations above.',
+  switched_off: 'Off. Nothing new is being saved.',
   no_folder: `No backup folder is set up. ${BACKUP_SEE_README}`,
   not_mounted: `No backup folder is mounted into the hub. ${BACKUP_SEE_README}`,
   not_writable: 'The hub can’t write to the backup folder. It must belong to the hub’s user on the box (see Backup in the README).',
@@ -2321,122 +2084,8 @@ function backupPasswordProblem(a, b) {
   return null;
 }
 
-/* The whole Backups card for a /api/backups state. Pure. */
-function backupsCardHtml(st, nowMs) {
-  if (!st) return `<div class="hint">Loading…</div>`;
-  const now = Number.isFinite(nowMs) ? nowMs : Date.now();
-  const row = (k, v) => `<div class="settings-row">${tipLabelHtml(k)}<span class="hint">${v}</span></div>`;
-  let html = `<div class="settings-sub">The hub saves a copy of its database every hour into a backup folder. Put that folder on a NAS and the copies leave the box.</div>`;
-  const status = st.enabled
-    ? (st.scheduled === false ? 'Hourly copies are paused on this hub. Back up now still works.'
-      : 'On. A copy every hour.')
-    : (BACKUP_OFF[st.why_off] || st.why_off_text || 'Off.');
-  html += row('Status', escapeHtml(status));
-  if (st.why_off === 'marker_missing') {
-    html += `<div class="hint">If you moved backups to a new folder on purpose, tap Use this folder.</div>`
-      + `<button class="padmin-btn" type="button" data-bk-adopt="1">Use this folder</button>`;
-  }
-  if (st.dir) html += row('Folder', `<span class="bk-dir">${escapeHtml(st.dir)}</span>`);
-  const ok = st.last_ok;
-  html += row('Last good backup', ok ? escapeHtml(backupAgo(ok.at, now)) : 'None yet');
-  const err = st.last_error;
-  if (err && (!ok || Date.parse(err.at) > Date.parse(ok.at))) {
-    html += `<div class="hint bk-error" role="status">The last try failed ${escapeHtml(backupAgo(err.at, now))}. ${escapeHtml(err.message || '')}</div>`;
-  }
-  const c = st.counts;
-  const keep = st.keep || {};
-  if (c) {
-    html += row('Copies kept', `${Number(c.hourly) || 0} hourly, ${Number(c.daily) || 0} daily, `
-      + `${Number(c.weekly) || 0} weekly and ${Number(c.monthly) || 0} monthly. It keeps up to `
-      + `${Number(keep.hourly)}, ${Number(keep.daily)}, ${Number(keep.weekly)} and ${Number(keep.monthly)}.`);
-  }
-  if (st.counts_error) html += `<div class="hint bk-error">${escapeHtml(st.counts_error)}</div>`;
-  const busy = !!st.running;
-  html += `<button class="btn-primary" type="button" data-bk-run="1"${st.enabled && !busy ? '' : ' disabled'}>`
-    + `${busy ? 'Backing up…' : 'Back up now'}</button>`;
-  // The monthly restore test: proof the newest copy really opens.
-  const rt = st.restore_test;
-  if (rt) {
-    const day = restoreTestDate(rt.at, now);
-    const when = day || 'on a date the hub could not read';
-    // A pass that could not open the settings files is only half a pass.
-    const text = rt.ok && rt.settings_checked === false
-      ? `Database restored ${day ? `on ${day}` : when}. Settings weren’t checked: ${rt.settings_skip || 'the hub did not say why'}.`
-      : `Last restore test ${rt.ok ? 'passed' : 'failed'} ${when}.`;
-    html += row('Restore test', escapeHtml(text));
-    if (!rt.ok && rt.reason) {
-      html += `<div class="hint bk-error bk-test-error" role="status">${escapeHtml(rt.reason)}</div>`;
-    }
-  } else {
-    html += row('Restore test', 'Not tested yet. The first test runs a day after the first backup.');
-  }
-  if (st.restore_test_overdue) {
-    html += '<div class="hint bk-error" role="status">No restore test has passed in over 35 days. Check the hub’s log.</div>';
-  }
-  html += `<button class="padmin-btn" type="button" data-bk-test="1"${st.enabled && !busy && ok ? '' : ' disabled'}>`
-    + 'Test restore now</button>';
-  // The settings files: only with a backup password, encrypted with it.
-  let files;
-  if (st.password_problem) {
-    files = 'Not saved. Set the backup password again, because its key file on the hub can’t be used.';
-  } else if (!st.password_set) {
-    files = 'Not saved. Set a backup password below to save them too.';
-  } else if (st.settings && st.settings.at) {
-    files = `Saved with the backup password, ${backupAgo(st.settings.at, now)}.`;
-  } else {
-    files = 'Saved with the next backup.';
-  }
-  html += row('Settings files', escapeHtml(files));
-  const set = !!st.password_set;
-  // With a password set, say so plainly, with the day it was set when known.
-  if (set) {
-    const day = restoreTestDate(st.password_set_at, now);
-    html += row('Backup password', day ? `Set ✓ on ${escapeHtml(day)}.` : 'Set ✓');
-  }
-  // What the newest settings copy holds, so "saved" is something you can check.
-  const held = set && st.settings && Array.isArray(st.settings.files) ? st.settings.files : [];
-  if (held.length) {
-    const clock = backupClock(st.settings.at);
-    html += `<div class="hint bk-held">Settings locked into the ${clock ? `${escapeHtml(clock)} ` : 'latest '}backup: `
-      + `${escapeHtml(held.join(', '))}.</div>`;
-  }
-  if (st.settings_error) html += `<div class="hint bk-error">${escapeHtml(st.settings_error)}</div>`;
-  // Set: the change form folds behind a button. Not set: the form is open.
-  if (set) {
-    html += `<button class="padmin-btn" type="button" data-bk-changepw="1">Change password</button>`;
-  }
-  html += `<div class="theme-ctl stack bk-pw${set ? ' hidden' : ''}" id="bk-pw-form">`
-    + (set ? tipLabelHtml('Change the backup password') : tipLabelHtml('Set a backup password'))
-    + `<div class="hint">It locks a copy of config.json, .env and the sign-ins into each backup.</div>`
-    + `<input class="txt-input" type="password" name="bk_pw" autocomplete="new-password" placeholder="At least 8 characters" aria-label="Backup password">`
-    + `<input class="txt-input" type="password" name="bk_pw2" autocomplete="new-password" placeholder="The same again" aria-label="The same password again">`
-    + `<div class="hint">Write this down. You need it to restore the settings files on a new box.</div>`
-    + (set ? `<div class="hint">Copies saved before a change still need the old password.</div>` : '')
-    + `<div class="form-error hidden" id="bk-pw-error"></div>`
-    + `<div class="bk-pw-btns"><button class="padmin-btn" type="button" data-bk-savepw="1">Save password</button>`
-    + (set ? `<button class="padmin-btn" type="button" data-bk-cancelpw="1">Cancel</button>` : '')
-    + `</div></div>`;
-  return html;
-}
-
-/* The form's values -> a settings patch in cents, steps sorted by days and
-   blank rows dropped. Pure. */
-function rewardsDraft(f) {
-  const steps = (rows, amt) => rows
-    .filter((r) => String(r.days).trim() !== '' && String(amt(r)).trim() !== '')
-    .map((r) => [Math.round(Number(r.days)), Math.round(Number(amt(r)))])
-    .sort((a, b) => a[0] - b[0]);
-  return {
-    cents_per_chore: Math.round(Number(f.cents_per_chore) || 0),
-    bonus_on: !!f.bonus_on, restart_on: !!f.restart_on, levels_on: !!f.levels_on, shields_on: !!f.shields_on,
-    fix_cutoff: f.fix_cutoff,
-    milestones: steps(f.milestones || [], (r) => (String(r.dollars).trim() === '' ? '' : Number(r.dollars) * 100)),
-    levels: steps(f.levels || [], (r) => r.cents),
-  };
-}
-
 /* The projected cost table. Pure. */
-function projectionHtml(proj, people, unsaved) {
+function projectionHtml(proj, people) {
   if (!proj) return '';
   const name = (id) => (people.find((k) => k.id === id) || {}).name || '';
   const cells = (v) => `<td class="num">${formatCents(v.week)}</td><td class="num">${formatCents(v.month)}</td><td class="num">${formatCents(v.year)}</td>`;
@@ -2446,8 +2095,7 @@ function projectionHtml(proj, people, unsaved) {
     + `<table class="rw-proj"><thead><tr><th></th><th>Week</th><th>Month</th><th>Year</th></tr></thead>`
     + `<tbody>${rows(label, pick)}</tbody></table>`;
   const missing = (proj.partial || []).map(name).filter(Boolean);
-  return tipLabelHtml('Projected cost', `Projected cost${unsaved ? ' <span class="rw-unsaved">not saved yet</span>' : ''}`)
-    + (missing.length ? `<div class="hint rw-partial">Not counted: ${escapeHtml(missing.join(', '))} (couldn’t read their chores just now).</div>` : '')
+  return (missing.length ? `<div class="hint rw-partial">Not counted: ${escapeHtml(missing.join(', '))} (couldn’t read their chores just now).</div>` : '')
     + table('Perfect streak (the most it can cost)', 'perfect')
     + table('Usual pace, about (from the last 8 weeks)', 'usual');
 }
@@ -2542,7 +2190,7 @@ function todoFailMessage(error) {
 function reminderFailMessage(error) {
   const s = String(error || '');
   if (s.includes('read-only')) {
-    return 'Reminders are read-only — switch Sync direction to 2-way in Settings.';
+    return 'Reminders can’t be checked off here yet. Settings, under Calendars and lists, turns that on.';
   }
   if (s.includes('not connected')) {
     return 'iCloud isn’t connected — add it in Settings.';
@@ -2606,7 +2254,7 @@ function calStatusMessage(status) {
 
 /* The iCloud CalDAV "Test connection" result, turned into one line of display
    copy. Pure so the ok / needs_auth / error branches are testable without a
-   DOM; hub.js's renderCaldavPanel escapes and shows the result. Mirrors the
+   DOM; settings.js escapes and shows the result. Mirrors the
    POST /api/integrations/icloud_caldav/test contract (caldav_sync.sync_once):
    {ok:true, events, reminders} | {needs_auth:true, ...} | {ok:false, error}. */
 function caldavTestMessage(result) {
@@ -2620,152 +2268,6 @@ function caldavTestMessage(result) {
   }
   if (r.error) return String(r.error);
   return 'Couldn’t connect - check the hub and try again.';
-}
-
-/* The "Calendars" sub-section inside the connected iCloud (CalDAV) panel: one
-   row per discovered calendar / reminder list, each with its own visibility
-   toggle. Reuses the same .integ-row / .integ-switch / role="switch" /
-   aria-checked markup as the top-level Integrations list above it, so it
-   reads as the same control, not a bespoke one. Pure (no DOM) so it's
-   unit-testable; hub.js's caldavPanelHtml (below) embeds the result, and
-   renderCaldavPanel wires the toggle taps (data-caldav-collection-toggle)
-   through hub.js's delegated click listener.
-   `collections` is the icloud_caldav collections list from GET
-   /api/integrations/icloud_caldav/collections - each {id, name,
-   color(string|null), comp_type('VEVENT'|'VTODO'), enabled} - or
-   null/undefined before the first fetch resolves, which renders the same
-   empty state as a genuinely empty account (this panel has no separate
-   "loading" state of its own). `opts.error` (set when hub.js's
-   fetchCaldavCollections's GET failed) swaps the EMPTY-list message for a
-   distinct "couldn't load" one, so a real fetch failure can never be
-   confused with an account that truly has zero calendars - see
-   fetchCaldavCollections's comment for why that distinction matters. */
-function caldavCollectionsHtml(collections, opts) {
-  const list = Array.isArray(collections) ? collections : [];
-  if (!list.length) {
-    const msg = (opts && opts.error)
-      ? 'Couldn’t load calendars - try Test connection'
-      : 'No calendars found yet - try Test connection';
-    return `<div class="integ-empty">${msg}</div>`;
-  }
-  return list.map((c) => {
-    const kind = c.comp_type === 'VTODO' ? 'Reminders' : 'Calendar';
-    // A null color (some iCloud calendars/lists don't set one) omits the dot
-    // rather than faking a neutral one. safeColor (above) keeps a stray
-    // server value from injecting extra CSS through this style attribute.
-    const dot = c.color
-      ? `<span class="caldav-cal-dot" style="background:${safeColor(c.color)}" aria-hidden="true"></span>`
-      : '';
-    return `<button class="integ-row" type="button" role="switch"`
-      + ` aria-checked="${c.enabled ? 'true' : 'false'}"`
-      + ` data-caldav-collection-toggle="${escapeHtml(String(c.id))}">`
-      + `<span class="integ-name">${dot}${escapeHtml(c.name)}`
-      + `<span class="caldav-cal-kind">${kind}</span>`
-      + `</span>`
-      + `<span class="integ-switch${c.enabled ? ' on' : ''}" aria-hidden="true"></span>`
-      + `</button>`;
-  }).join('');
-}
-
-/* The iCloud (CalDAV) settings panel body, pure (no DOM) so both branches are
-   unit-testable: hub.js's renderCaldavPanel assigns the result to a host's
-   innerHTML and wires the buttons/inputs.
-   `integ` is the icloud_caldav entry from /api/hub's `integrations` list, or
-   null/undefined when no credentials are stored yet (the not-connected form).
-   `ui` is the transient view state hub.js keeps between polls: {connecting,
-   testing, testResult, formError, collections, collectionsError, user (the
-   typed Apple ID, put back into its field after a redraw)}, NEVER the
-   password itself. The password only ever lives in the password input's own
-   value; it is read at submit time, sent once in the POST body, and never
-   stored in JS state, a DOM attribute/dataset, or a log/toast. */
-function caldavPanelHtml(integ, ui) {
-  const st = ui || {};
-  // A bare HTML "disabled" attribute, not a CSS class fragment. Written as a
-  // helper returning a plain, unspaced word (no leading space inside the
-  // quoted literal) rather than inlined the way the conditional CSS classes
-  // below are (integ-switch's on/off, seg-btn's active/inactive): the static
-  // "every referenced class is styled" scan (tests/test_static.py) treats
-  // any ternary shaped like that inline pattern as a conditional CSS class
-  // needing a matching selector, which is right for those but would be a
-  // false positive for an HTML attribute that merely looks the same shape.
-  const dis = (b) => (b ? 'disabled' : '');
-  if (!integ) {
-    return `<div class="field">${tipHeadHtml('Apple ID', '<label for="caldav-user-input">Apple ID</label>', 'Apple ID')}${tipBodyHtml('Apple ID')}`
-      + `<input class="txt-input" id="caldav-user-input" type="text" `
-      + `value="${escapeHtml(st.user || '')}" `
-      + `autocomplete="off" autocapitalize="off" spellcheck="false" ${dis(st.connecting)}></div>`
-      + `<div class="field">${tipHeadHtml('App-specific password', '<label for="caldav-pw-input">App-specific password</label>', 'an App-specific password')}${tipBodyHtml('App-specific password')}`
-      + `<input class="txt-input" id="caldav-pw-input" type="password" `
-      + `autocomplete="off" ${dis(st.connecting)}></div>`
-      + (st.formError ? `<div class="form-error">${escapeHtml(st.formError)}</div>` : '')
-      + `<button class="btn-primary" type="button" data-caldav-connect ${dis(st.connecting)}>`
-      + `${st.connecting ? 'Connecting…' : 'Connect'}</button>`
-      + `<div class="hint">A dedicated bot Apple ID + an app-specific password `
-      + `(appleid.apple.com). Stored on this device only, never shared.</div>`;
-  }
-  // Same status vocabulary as renderIntegrations: a revoked/expired sign-in
-  // or a sync error is first-class, shown right on the account row.
-  //
-  // Deliberately NO second enable/disable switch here: the generic
-  // Integrations list one section up (#integrations-ctl, renderIntegrations)
-  // already has one for icloud_caldav, wired straight through poll() ->
-  // renderIntegrations(), which redraws on every 60s poll. A second switch
-  // in THIS panel would need its own repaint after every action that can
-  // change it (poll() deliberately never calls renderCaldavPanel; see that
-  // function's comment) and would drift out of sync with the first one the
-  // moment either went stale: two controls for one boolean, able to
-  // disagree, is worse than one. Surface only what the generic row can't:
-  // the account identity and the health badge.
-  const warn = integ.status === 'needs_auth' ? 'reconnect'
-    : (integ.status === 'error' ? 'error' : '');
-  const readonly = integ.readonly !== false;   // server default is 1-way (true)
-  const resultMsg = st.testResult ? caldavTestMessage(st.testResult) : '';
-  const resultCls = st.testResult ? (st.testResult.ok ? ' ok' : ' err') : '';
-  // Wall edits (reminder check-off/add/delete) queue in an outbox and flush on
-  // the next sync. Normally 0; a non-zero count means writes are still waiting
-  // to reach iCloud (a paused sync, a transient outage). Invisible when 0/absent
-  // so the panel stays quiet in the common case.
-  const pending = Number(integ.pending) || 0;
-  const pendingNote = pending > 0
-    ? `<div class="caldav-pending">${pending} change${pending === 1 ? '' : 's'} not yet synced</div>`
-    : '';
-  // Parked: edits iCloud refused for good (a read-only list) or whose list is
-  // gone. Kept but no longer sent, so not "not yet synced". Not "on the
-  // wall": an edit whose list is gone is hidden from the wall.
-  const parked = Number(integ.parked) || 0;
-  const parkedNote = parked > 0
-    ? `<div class="caldav-parked">${parked} change${parked === 1 ? '' : 's'} iCloud would not take (read-only or deleted list); kept but not sent</div>`
-    : '';
-  // People whose chore list is gone from iCloud (deleted, unshared or moved):
-  // the mirror leaves them out until a new list is picked, so say so plainly
-  // rather than let the panel look healthy.
-  const goneNote = (Array.isArray(integ.lists_gone) ? integ.lists_gone : [])
-    .map((name) => `<div class="caldav-gone">${escapeHtml(name)}’s iCloud chore list is gone; pick a new one.</div>`)
-    .join('');
-  return `<div class="caldav-account">Connected as <strong>${escapeHtml(integ.account || 'unknown')}</strong>`
-    + (warn ? `<span class="integ-warn">${warn}</span>` : '')
-    + `</div>`
-    + goneNote
-    + pendingNote
-    + parkedNote
-    + `<div class="settings-row">`
-    + tipLabelHtml('Sync direction')
-    + `<div class="segmented" role="group" aria-label="Sync direction">`
-    + `<button class="seg-btn${readonly ? ' active' : ''}" type="button" data-caldav-readonly="1">1-way (read-only)</button>`
-    + `<button class="seg-btn${readonly ? '' : ' active'}" type="button" data-caldav-readonly="0">2-way (write back)</button>`
-    + `</div></div>`
-    + `<div class="caldav-actions">`
-    + `<button class="padmin-btn" type="button" data-caldav-test ${dis(st.testing)}>`
-    + `${st.testing ? 'Testing…' : 'Test connection'}</button>`
-    + `<button class="padmin-btn padmin-del" type="button" data-caldav-disconnect>Disconnect</button>`
-    + `</div>`
-    + (resultMsg ? `<div class="caldav-test-result${resultCls}">${escapeHtml(resultMsg)}</div>` : '')
-    + `<div class="caldav-collections">`
-    + tipLabelHtml('Calendars')
-    + `<div class="hint">Pick which iCloud calendars and reminder lists show on the wall.</div>`
-    + `<div class="caldav-collections-list">`
-    + `${caldavCollectionsHtml(st.collections, { error: st.collectionsError })}</div>`
-    + `</div>`;
 }
 
 /* ------------------------------------------------ trips (out of town) */
@@ -2983,12 +2485,12 @@ function buildTripForm(host, model, people, onsubmit) {
      backup: the hub's backup block, or null when it hasn't said,
      dim: the hub's dim block ({hours, away}), or null before it loads,
    }. Pure. */
-const HELP_BROKEN = 'This card is not connecting right now. Fix it under Features & integrations below.';
+const HELP_BROKEN = 'This card is not connecting right now. Settings, under About and health, says more.';
 // iCloud's status also goes to "error" when only the copy of chores into
 // Reminders fails (app.py _integ_status), so it never claims the card is down.
-const HELP_ICLOUD_AUTH = 'The iCloud sign-in is not working right now, so this may be out of date. Fix it under iCloud below.';
-const HELP_ICLOUD_ERROR = 'iCloud is reporting a problem. It may only be the copy of chores into Reminders. Check iCloud below.';
-// The help list's status lines (hub.js helpListHtml), kept here so the house-
+const HELP_ICLOUD_AUTH = 'The iCloud sign-in is not working right now, so this may be out of date. Fix it in Settings, under Calendars and lists.';
+const HELP_ICLOUD_ERROR = 'iCloud is reporting a problem. It may only be the copy of chores into Reminders. Settings, under Calendars and lists, has a Test button.';
+// The help list's status lines (settings.js stHelpHtml), kept here so the house-
 // style test reads every string the help can show.
 const HELP_LOADING = 'Loading what this wall has on.';
 const HELP_UNREACHABLE = 'The hub could not be reached, so this list may be missing some cards.';
@@ -3025,7 +2527,7 @@ function walletHelpParas(w) {
     paras.push(`Shields keep one bad day from wiping out a streak. Everyone gets one free shield to start. After that you earn one for every ${s.shield_every} good days, up to ${s.shield_max}. A missed day uses a shield instead of starting over. The next day your card asks if you want to keep that save. Tap Give it back to start over at 0 and keep the shield for a longer streak. You can undo that until midnight.`);
   }
   paras.push(`Forgot to tap something? Yesterday can be fixed until ${cutoff}. After that a parent needs to enter the PIN.`);
-  paras.push('A parent can set someone to streak only, with Earns money under Wallets in Settings. Their streak and shields still count, but their chores add no money and no streak bonus is paid.');
+  paras.push('A parent can set someone to streak only, with Earns money in Settings, under People and chores. Their streak and shields still count, but their chores add no money and no streak bonus is paid.');
   paras.push(pay);
   return paras;
 }
@@ -3074,7 +2576,7 @@ function helpTopics(ctx) {
         'Open All chores and tap Edit chores. This only works on today.',
         'Tap + New chore to add one, the pencil to change one, or the trash can to delete one. The form asks how often and who does it, and shows who has it on the next few days before you save.',
         'Changes only affect today and later. Past days stay the way they were, so nobody’s streak changes.',
-        'Scroll down to People to add someone, rename or recolor them, or set them away. Deactivate takes someone off the chores but keeps them, and Delete removes them for good.',
+        'People are in Settings, under People and chores, and at the foot of that page. Add someone, rename or recolor them, or set them away. Deactivate takes someone off the chores but keeps them, and Delete removes them for good.',
       ],
     });
   }
@@ -3085,7 +2587,7 @@ function helpTopics(ctx) {
         'The To-Do card shows your iCloud Reminders, so the same items show on your phone in Reminders.',
         'The card shows what is overdue or due today, up to five. Full list shows everything.',
         c.todoReadonly
-          ? 'Right now the list is view-only. To check items off here, set Sync direction to 2-way in Settings, under iCloud.'
+          ? 'Right now the list is view-only. To check items off here, turn on Reminders can be checked off here in Settings, under Calendars and lists.'
           : 'Tap an item to check it off. The change shows up in Reminders too.',
       ]);
     } else {
@@ -3158,14 +2660,14 @@ function helpTopics(ctx) {
       ...(on('right_now') ? ['The line at the top says what matters this minute: an event about to start, a finished load, a printer that needs a look, or the chores and personal goals left after 4pm. If the hub stops answering, it says since when. Tap one to go to it. When nothing needs you, it is not there.'] : []),
       ...(on('evening') ? ['After 5pm the main page turns to what is left. Finished chores and events fold into one line, and tomorrow is highlighted once today is over. Tap a folded line to open it.'] : []),
       ...dimHelpParas(c.dim),
-      `If nobody taps for a while, the screen goes back to the main page on its own. That takes ${helpIdleWords()}. Each screen can turn this off under This screen, Auto-return.`,
-      'The ⚙ button sets the theme and accent color and turns the seasonal look on or off. All settings, at the bottom of it, has the rest. Each screen remembers its own choices.',
+      `If nobody taps for a while, the screen goes back to the main page on its own. That takes ${helpIdleWords()}. Each screen can turn this off in Settings, under Screen.`,
+      'The ⚙ button opens Settings. Look and Screen change only the screen you are on, so a phone can be light while the wall stays dark. Everything under Whole family changes every screen.',
     ],
   });
   topics.push({ id: 'backup', title: 'Backups', paras: [helpBackupLine(c.backup),
     'The hub saves a copy of all the chores, streaks, to-dos and history on its own. Everyone’s progress can be put back from a copy if something goes wrong.',
     'Settings, under Backups, shows where the copies go and when the last one was made. Back up now makes one right away.',
-    'Once a month the hub also checks that its newest copy really opens and holds the hub’s data. Settings shows when that last passed, and Test restore now checks it right away.',
+    'Once a month the hub also checks that its newest copy really opens and holds the hub’s data. Settings shows when that last passed, and Test now checks it right away.',
     'A backup password also locks a copy of the hub’s settings files into each backup. Only someone with the password can open them, so write it down.',
     'If a copy fails or gets too old, a ⚠ backup warning shows at the top of the screen.'] });
   return topics;
@@ -3176,13 +2678,13 @@ function helpTopics(ctx) {
 function dimHelpParas(dim) {
   const h = dimHoursOf(dim ? { dim } : null);
   const out = [h.on
-    ? `From ${dimHoursWords(h)} every screen dims, and the seasonal look stops moving. Settings, under Display, changes the hours.`
-    : 'The screens don’t dim for the time of day. Settings, under Display, sets dim hours.'];
+    ? `From ${dimHoursWords(h)} every screen dims, and the seasonal look stops moving. Settings, under Dimming, changes the hours.`
+    : 'The screens don’t dim for the time of day. Settings, under Dimming, sets the hours.'];
   const away = dim && dim.away;
   if (away && away.enabled === true) {
     out.push('While nobody is home the wall dims too. The hub asks Home Assistant who is home once a minute and dims after it hears nobody is home twice in a row. If it can’t tell, or the hub can’t be reached, the wall stays bright. Phones don’t dim for this.');
   } else if (away) {
-    out.push('The wall can also dim while nobody is home. Turn on Dim when nobody is home under Features & integrations.');
+    out.push('The wall can also dim while nobody is home. Settings, under Dimming, turns it on.');
   }
   return out;
 }

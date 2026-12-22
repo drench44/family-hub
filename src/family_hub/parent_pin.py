@@ -242,7 +242,7 @@ def main(argv=None) -> int:
     conn = fdb.connect(os.environ.get("DB_PATH", "data/hub.db"))
     clear(conn)
     conn.close()
-    print("The parent PIN is cleared. Set a new one in Settings > Chore wallet.")
+    print("The parent PIN is cleared. Set a new one in Settings > Parent PIN.")
     return 0
 
 

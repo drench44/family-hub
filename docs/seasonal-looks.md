@@ -4,11 +4,10 @@ A seasonal look turns the whole wall into the season: a real photograph (or
 public-domain artwork) fills the screen, the dashboard floats on it as frosted
 glass in the colours of your chosen theme, a few leaves drift down over it, and the accent colour and a
 small mark by the wordmark match the photo. It follows the calendar when
-**Season** is on, and each device picks its own look from preview tiles in
-**All settings → Seasonal looks**. Each season folds under its own heading
-there. The season showing now (and the one holding a look picked for every
-day) starts open; a folded heading still names the look that season uses and
-how many looks are inside.
+**Follow the calendar** is picked, and each device picks its own look from
+preview tiles in Settings, under **Look**. A row of season buttons there opens
+one season's looks at a time, starting with the one showing now (or the next
+one coming).
 
 This document is the standard every look is held to. It exists because the
 first three attempts at fall missed, for reasons worth not repeating. Read it
@@ -24,9 +23,9 @@ follow the checklist at the end of section 2. A holiday that sits inside
 a broad season (Halloween and Thanksgiving inside fall) is listed in
 `SEASONS` before it, since the first matching window wins.
 **Looks are not locked to their dates** (the owner: "themes shouldn't be
-locked by date"). Settings has Off / Calendar / Pick one: tapping any tile
-pins that look every day of the year (`fh.lookPin`), and Calendar goes
-back to following the windows.
+locked by date"). Settings has Off / Follow the calendar / Keep one look: Keep one look
+pins the tapped look every day of the year (`fh.lookPin`), and Follow the
+calendar goes back to the windows, where a tap picks that season's look.
 Windows are month/day and inclusive; a window ending [2, 28] leaves out
 Feb 29, so winter ends on [2, 29].
 Each gets its own photos, its own moving things (leaves for fall, bats and
@@ -86,10 +85,10 @@ a bug. Read them before the next season.
 **What "done" means for a look**
 - **Look at every combination full size before calling it done.** That's
   every look × all five themes, seasons off, night, reduced motion, the
-  phone, the gear popover and the Settings tiles. When asked "have you
+  phone and Settings. When asked "have you
   looked at all of them?", the honest answer was no. Thumbnails and a
   sample hid these real bugs:
-  - the gear popover opened *under* the cards (glass makes the top bar its
+  - a menu from the gear (since replaced by Settings) opened *under* the cards (glass makes the top bar its
     own stacking layer);
   - the phone page spilled sideways, but only from 10 o'clock (a two-digit
     hour on the clock is wider);
@@ -477,9 +476,9 @@ the cards, kept few, small and slow (see Motion below).
   fall). One per look, from a licensed icon set.
 
 **Menu**
-- The gear popover has only **Season: Off / On**. Everything else lives in
-  **All settings → Seasonal looks**: tiles grouped by season, each showing
-  a live preview, a name, one line of description and a credit.
+- The gear opens Settings, and everything is under **Look**: Off, Follow the
+  calendar or Keep one look, then one season's tiles at a time, each with a
+  live preview, a name and a credit.
 
 ## 5. Sourcing and licences
 
@@ -591,8 +590,7 @@ CC0), Shenandoah NPS rolling hills.
    - night mode (add `is-night` to `<body>`) and reduced motion;
    - a phone width (390px and 360px), with a two-digit hour on the clock
      ("12:59:59pm" is the widest; a narrower time hid an overflow);
-   - the gear popover open;
-   - the Settings tiles;
+   - Settings open, on Look and one other group;
    - the empty checkbox rings, the streak pills, the section titles and the
      top-bar text.
 

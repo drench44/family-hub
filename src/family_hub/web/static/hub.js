@@ -34,17 +34,16 @@ let warnedNoClimateSlot = false;   // one-time warn: climate_base set, no 'clima
 let lastPeople = [];      // remember done-counts to fire the celebration once
 const celebrated = new Set();
 
-/* Transient iCloud (CalDAV) settings-panel UI state (Settings overlay,
-   Integrations section). Deliberately NEVER the password; that only ever
+/* Transient iCloud (CalDAV) state for settings.js (Calendars and lists). Deliberately NEVER the password; that only ever
    lives in the #caldav-pw-input's own value, read at submit time and sent
-   once. Kept out of poll()'s refresh loop (see renderCaldavPanel) so a
+   once. Kept out of poll()'s refresh loop (settings.js) so a
    Connecting…/Testing… state, a form error, or the last test result doesn't
    get wiped mid-interaction (or mid-typing) by a background poll tick;
    it's reset explicitly where that's the right call (disconnect, a fresh
    Settings-overlay open). `collections` is the Calendars picker's discovered
    iCloud calendars + reminder lists (fetchCaldavCollections), starting empty
    until the first fetch resolves - the same empty state a genuinely empty
-   account shows (see caldavCollectionsHtml in common.js), UNLESS
+   account shows, UNLESS
    `collectionsError` is set: a failed refresh keeps the last list shown
    (never wipes it to empty on a transient blip) and flags it so the empty
    state, if the list really is empty, reads as "couldn't load" rather than
@@ -448,7 +447,7 @@ function calScrolled() {
   clearTimeout(calBackTimer);
   calBackTimer = null;
   const el = calScroller();
-  // a screen set to stay where it was left (Settings, Display) stays here too
+  // a screen set to stay where it was left (Settings, under Screen) stays here too
   if (!el || el.scrollTop <= 0 || !idleReturnEnabled()) return;
   calBackTimer = setTimeout(() => { calBackTimer = null; calScrollTo(0); }, CAL_BACK_MS);
 }
@@ -1046,7 +1045,7 @@ async function ensurePeopleThenRerender() {
   }
   if (openView === 'chores' && choreState.editing && choreState.day === data_date) {
     renderChoresFull(hubData ? hubData.people : null);
-  }
+  } else if (openView === 'settings') stRefresh();
 }
 
 /* Flat people list (id/name/color/active) for the inline people editor —
@@ -2078,7 +2077,7 @@ function markMomentSeen(id) {
 /* Something the celebration must not cover. All chores is fine: it is where
    the last chore may just have been ticked. */
 function momentBlocked() {
-  return Object.keys(MODAL_CLOSERS).some(modalShown) || hasClassOn('theme-pop', 'open')
+  return Object.keys(MODAL_CLOSERS).some(modalShown)
     || (overlayOpen() && (openView !== 'chores' || choreState.editing))
     || isTextField(document.activeElement)
     || document.visibilityState === 'hidden';
@@ -3229,11 +3228,10 @@ function openOverlay(view) {
     if (cache) renderTodosPaint();           // instant paint from cache
     renderTodosFull();                       // then refresh from the API
   } else if (view === 'settings') {
-    content.innerHTML = `<div class="overlay-panel settings-panel"><div id="settings-full"></div></div>`;
+    content.innerHTML = `<div class="settings-panel"><div id="settings-full"></div></div>`;
     caldavUi.formError = '';   // a stale validation message shouldn't outlive a reopen
     caldavUi.user = '';        // nor a half-typed Apple ID from an earlier visit
-    infoTipOpen = '';          // every ⓘ tip starts closed
-    renderSettingsFull();      // instant paint from cache (hubData / lastIntegrations)
+    renderSettingsFull();      // settings.js: paints at once from what is known
   }
   overlay().classList.add('open');
   // Lock the page behind the overlay: the tall wall page keeps its own
@@ -3243,7 +3241,9 @@ function openOverlay(view) {
   // Start + probe the grid streams now that the overlay is visible (offsetParent
   // is non-null once .open is set), so the live tiles connect and reveal.
   if (view === 'cameras-page' && (links.camera_page || []).length) probeCamera();
-  dialogOpened('overlay', document.getElementById('overlay-home'));
+  // Settings has its own Home and Done, so the pill stays out of its way
+  overlay().classList.toggle('in-settings', view === 'settings');
+  dialogOpened('overlay', view === 'settings' ? content.querySelector('.st-done') : document.getElementById('overlay-home'));
   armIdle();
 }
 
@@ -3281,12 +3281,11 @@ const MODAL_CLOSERS = {
    "go home" paths can't drift apart again. */
 function closeAllOverlays() {
   Object.values(MODAL_CLOSERS).forEach((close) => close());
-  closeThemePop();   // the gear popover too: wallBusy() counts it as busy
   closeOverlay();
 }
 
 /* Is anything up that the idle return should close? The overlay, any
-   MODAL_CLOSERS modal, or the gear popover: the same set wallBusy() treats as
+   MODAL_CLOSERS modal: the same set wallBusy() treats as
    busy, so anything that can hold off a deploy reload also drifts home. */
 /* Is the element with this id present and carrying `cls`? / not .hidden? */
 function hasClassOn(id, cls) {
@@ -3303,21 +3302,20 @@ function overlayOpen() {
 }
 
 function surfaceOpen() {
-  return overlayOpen() || hasClassOn('theme-pop', 'open')
+  return overlayOpen()
     || Object.keys(MODAL_CLOSERS).some(modalShown);
 }
 
 /* The idle timer's callback. Re-checks first: a card closed by hand leaves its
    timer behind. And only a full-screen overlay coming home scrolls the page to
    the top (closeOverlay): a phone scrolled down its Calendar tab with just an
-   event card or the popover up keeps its place when that closes. */
+   event card up keeps its place when that closes. */
 function idleReturnHome() {
   idleTimer = null;
   // a celebration ends by itself; go home after it
   if (modalShown('streak-moment')) { armIdle(); return; }
   if (overlayOpen()) { closeAllOverlays(); return; }
   Object.values(MODAL_CLOSERS).forEach((close) => close());
-  closeThemePop();
 }
 
 /* Dialog focus: opening a dialog moves focus onto `target` (its close/home
@@ -5150,7 +5148,7 @@ setInterval(() => {
 /* True while the wall is showing something the user is mid-interaction with, so
    the auto-reload defers instead of yanking it away. */
 function wallBusy() {
-  // surfaceOpen: the overlay, the popover, and the same MODAL_CLOSERS set the
+  // surfaceOpen: the overlay and the same MODAL_CLOSERS set the
   // idle return closes, so anything that holds off a reload also drifts home.
   return surfaceOpen()
     // a direct tap on the bare wall (e.g. a chore toggle) opens no overlay, so
@@ -5188,8 +5186,8 @@ const RENDER_STEPS = {
   renderTodoSlot: { label: 'To-dos', panel: true },
   renderYear: { label: 'Year in review', panel: false },
   renderNow: { label: 'Right now line', panel: false },
-  renderIntegrations: { label: 'Settings list', panel: false },
-  renderDimSettings: { label: 'Dim hours', panel: false },
+  renderIntegrations: { label: 'Cards on and off', panel: false },
+  renderSettings: { label: 'Settings', panel: false },
   renderBackup: { label: 'Backup badge', panel: false },
   pruneEvIndex: { label: 'Event cleanup', panel: false },
 };
@@ -5241,7 +5239,7 @@ async function poll() {
       const people = document.getElementById('people');
       if (people) people.innerHTML = '<div class="empty-hub hub-down" role="status">Can’t reach the hub. Trying again.</div>';
     }
-    renderHelpList();   // a never-answered hub turns "Loading" into "couldn't reach"
+    stRefresh();        // an open Settings page says so too
     return;
   }
   if (seq < pollApplied) return;
@@ -5276,7 +5274,7 @@ async function poll() {
   renderStep('renderYear', () => renderYear(data));
   nowBeat();
   renderStep('renderIntegrations', () => renderIntegrations(data));
-  renderStep('renderDimSettings', () => renderDimSettings(data));
+  renderStep('renderSettings', () => stPaint(false));
   renderStep('renderBackup', () => renderBackup(data));
   renderStep('pruneEvIndex', () => pruneEvIndex());
   paintConnWord();
@@ -5682,6 +5680,11 @@ async function openChoreEditor(seed) {
    re-fetches, poll() to refresh the wall's person cards (a rename/recolor/
    activate shows there too), and repaint the chores view staying in edit. */
 async function refreshPeopleAdmin() {
+  if (openView === 'settings') {   // the list on screen stays until the new one is here
+    await poll();
+    await ensurePeopleThenRerender();
+    return;
+  }
   choreAdminPeople = null;
   choreAdminChores = null;
   choreAdminAway = null;
@@ -5937,7 +5940,7 @@ function openPersonDeleteConfirm(pid) {
   document.getElementById('confirm-msg').textContent =
     p ? `Delete ${p.name}?` : 'Delete this person?';
   document.getElementById('confirm-sub').textContent =
-    'Removed for good. Past days keep their record. To pause instead, use Deactivate.';
+    'Removed for good. Past days keep their record. To pause someone instead, take them off the wall.';
   document.getElementById('confirm-modal').classList.remove('hidden');
   dialogOpened('confirm-modal', document.getElementById('confirm-card').querySelector('[data-confirm-cancel]'));
   armIdle();
@@ -5959,7 +5962,8 @@ async function confirmDelete() {
   const url = target.kind === 'person'
     ? `/api/admin/people/${target.id}` : `/api/admin/chores/${target.id}`;
   try {
-    await j(url, { method: 'DELETE' });
+    if (target.kind === 'person') await jParent(url, { method: 'DELETE' }, 'Deleting a person needs a parent.');
+    else await j(url, { method: 'DELETE' });
   } catch (e) {
     showToast(e.message || 'Couldn’t delete — check the hub and try again.');
     return;
@@ -6187,7 +6191,7 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('#overlay-home')) { closeAllOverlays(); }
 });
 // Any touch restarts the idle countdown while something is open (armIdle is a
-// no-op on the bare wall), popover and home-feed event card included.
+// no-op on the bare wall), home-feed event card included.
 ['pointerdown', 'touchstart', 'keydown'].forEach((evt) =>
   document.addEventListener(evt, () => { noteInteraction(); armIdle(); soonPlayMoment(); }, { passive: true }));
 // back to a phone tab left open since before the milestone
@@ -6259,73 +6263,42 @@ function applyHouseTheme(theme) {
   reflectThemeControls();
 }
 
-// Mirror the live <html> data-* state onto every Display control on the page:
-// the quick gear popover's AND (when open) the full Settings overlay's own
-// copy, so the two surfaces can never show a stale/conflicting selection.
-// Scoped to .theme-ctl containers (both surfaces wrap their Theme/Accent/
-// Columns controls in one), not a bare document-wide attribute query: a
-// future unrelated element that happened to carry data-theme-set/-c/
-// -cols-set for some other purpose would otherwise silently wire into this.
+// Mark the choices in force on Settings' Look and Screen pages, from the live
+// <html> data-* state. In place, so a tap never redraws the pictures.
 function reflectThemeControls() {
+  const host = document.getElementById('settings-full');
+  if (!host) return;
   const el = document.documentElement;
-  const mode = el.getAttribute('data-theme');
-  const accent = el.getAttribute('data-accent');
-  const cols = el.getAttribute('data-cols');
-  const layout = el.getAttribute('data-layout');
-  // default ON: an unstamped attribute reflects as 'on', never a blank control
-  const idle = el.getAttribute('data-idle-return') === 'off' ? 'off' : 'on';
-  // default OFF: an unstamped season reflects as 'off', like theme.js's default
   const season = el.getAttribute('data-season') === 'on' ? 'on' : 'off';
   // A pinned look paints every day; otherwise each season's chosen look paints
   // while its season is on the calendar. The tiles mark whichever applies.
   const pin = typeof pinnedLook === 'function' ? pinnedLook() : null;
   const picked = new Set(pin ? [pin] : seasonList().map((s) => pickedLook(s.id)));
-  // The Settings mode switch: Off, Calendar (follow the dates) or Pick one.
-  const mode3 = season !== 'on' ? 'off' : (pin ? 'pick' : 'calendar');
-  // Calendar on but nothing in season: say when the next one starts, or the
-  // switch looks broken (On, and nothing changes).
-  const upcoming = mode3 === 'calendar' && typeof activeSeason === 'function' && !activeSeason()
-    && typeof nextSeason === 'function' ? nextSeason() : null;
-  const pinName = pin ? lookName(pin) : '';
-  document.querySelectorAll('.season-idle-note').forEach((n) => {
-    const text = upcoming
-      ? `Nothing is in season today. ${upcoming.name} starts ${seasonWindowText(upcoming).split(' to ')[0]}.`
-      : (mode3 === 'pick' && pinName ? `Showing ${pinName} every day.` : '');
-    n.hidden = !text;
-    n.textContent = text;
+  const mode = season !== 'on' ? 'off' : (pin ? 'pick' : 'calendar');
+  const shown = el.getAttribute('data-look');
+  const mark = (sel, lit) => host.querySelectorAll(sel).forEach((b) => {
+    const on = lit(b.dataset);
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
-  document.querySelectorAll('.theme-ctl').forEach((ctl) => {
-    ctl.querySelectorAll('[data-season-set]').forEach((b) =>
-      b.classList.toggle('on', b.dataset.seasonSet === season));
-    ctl.querySelectorAll('[data-season-mode]').forEach((b) =>
-      b.classList.toggle('on', b.dataset.seasonMode === mode3));
-    // .on marks the look(s) that would paint (the CSS softens it while
-    // seasons are off); aria-pressed only claims "pressed" while seasons are on
-    ctl.querySelectorAll('[data-look-pick]').forEach((b) => {
-      const on = picked.has(b.dataset.lookPick);
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', on && season === 'on' ? 'true' : 'false');
-    });
-    // a folded season's heading names the look it uses, so it reads closed
-    ctl.querySelectorAll('[data-look-season-picked]').forEach((n) => {
-      const s = seasonList().find((x) => x.id === n.dataset.lookSeasonPicked);
-      const id = s && s.looks.find((l) => picked.has(l.id));
-      n.textContent = id ? id.name : '';
-    });
-    ctl.querySelectorAll('[data-theme-set]').forEach((b) =>
-      b.classList.toggle('on', b.dataset.themeSet === mode));
-    ctl.querySelectorAll('[data-c]').forEach((b) =>
-      b.classList.toggle('on', b.dataset.c === accent));
-    ctl.querySelectorAll('[data-cols-set]').forEach((b) =>
-      b.classList.toggle('on', b.dataset.colsSet === cols));
-    // Layout marks the active choice (auto/desktop) — the control reflects what
-    // the operator picked (data-layout on <html>, stamped by theme.js).
-    ctl.querySelectorAll('[data-layout-set]').forEach((b) =>
-      b.classList.toggle('on', b.dataset.layoutSet === layout));
-    // Auto-return On/Off (data-idle-return), same reflection shape.
-    ctl.querySelectorAll('[data-idle-set]').forEach((b) =>
-      b.classList.toggle('on', b.dataset.idleSet === idle));
+  mark('[data-theme-set]', (d) => d.themeSet === el.getAttribute('data-theme'));
+  mark('[data-c]', (d) => d.c === el.getAttribute('data-accent'));
+  mark('[data-cols-set]', (d) => d.colsSet === el.getAttribute('data-cols'));
+  mark('[data-layout-set]', (d) => d.layoutSet === (el.getAttribute('data-layout') || 'auto'));
+  mark('[data-season-set]', () => mode === 'off');
+  mark('[data-season-mode]', (d) => d.seasonMode === mode);
+  mark('[data-look-pick]', (d) => season === 'on' && picked.has(d.lookPick));
+  host.querySelectorAll('[data-look-pick]').forEach((b) => {
+    const id = b.dataset.lookPick;
+    if (season === 'on' && id === shown) b.dataset.mark = 'Showing';
+    else if (season === 'on' && picked.has(id)) b.dataset.mark = 'Chosen';
+    else delete b.dataset.mark;
   });
+  // On, and nothing changes: say when the next season starts.
+  const next = mode === 'calendar' && !activeSeason() ? nextSeason() : null;
+  const text = next ? `Nothing is in season today. ${next.name} starts ${seasonWindowText(next).split(' to ')[0]}.`
+    : (mode === 'pick' ? `Showing ${lookName(pin)} every day.` : '');
+  host.querySelectorAll('.season-idle-note').forEach((n) => { n.hidden = !text; n.textContent = text; });
 }
 
 /* ------------------------------------------------------ seasonal looks */
@@ -6920,67 +6893,9 @@ function seasonWindowText(s) {
   return `${md(s.from)} to ${md(s.to)}`;
 }
 
-// The Settings "Seasonal looks" card body: the Off/On switch, then each
-// season's looks as live preview tiles (the real scene in miniature, painted by
-// the look's own tokens). A tile shows that look now and keeps it any day of
-// the year ("Pick one"); "Calendar" goes back to following the dates.
-// Each season is a native fold (<details>), so a long list stays short: the
-// season showing now, and the one holding a look kept every day, start open;
-// the rest show just their heading, with how many looks are inside and which
-// one that season uses (filled by reflectThemeControls). `openIds` (season id
-// -> true/false) keeps a fold the way someone left it across a repaint.
-function seasonalCardHtml(openIds) {
-  const now = typeof activeSeason === 'function' ? activeSeason() : null;
-  const pin = typeof pinnedLook === 'function' ? pinnedLook() : null;
-  const kept = openIds || new Map();
-  const startsOpen = (s) => (kept.has(s.id) ? kept.get(s.id)
-    : (s.id === now || (!!pin && s.looks.some((l) => l.id === pin))));
-  const tile = (look) => `<button class="look-tile" type="button" data-look-pick="${escapeHtml(look.id)}" aria-pressed="false">`
-    + `<span class="look-swatch" data-look="${escapeHtml(look.id)}" aria-hidden="true">`
-    + seasonSceneHtml(look.id)
-    + '<span class="look-card"><span class="look-mark"></span>'
-    + '<span class="look-card-line short"></span><span class="look-card-line"></span></span>'
-    + '</span>'
-    + `<span class="look-label"><span class="look-name">${escapeHtml(look.name)}</span>`
-    + `<span class="look-blurb">${escapeHtml(look.blurb || '')}</span>`
-    + (look.credit ? `<span class="look-credit">${escapeHtml(look.credit)}</span>` : '')
-    + '</span>'
-    + '</button>';
-  const groups = seasonList().map((s) => {
-    const sid = escapeHtml(s.id);
-    const n = s.looks.length;
-    return `<details class="look-season" data-look-season="${sid}"${startsOpen(s) ? ' open' : ''}>`
-      + '<summary class="look-season-head">'
-      + '<span class="look-season-title">'
-      + `<span class="look-season-name">${escapeHtml(s.name)}</span>`
-      + `<span class="look-season-when">${seasonWindowText(s)}</span>`
-      + (s.id === now ? '<span class="look-season-now">In season</span>' : '')
-      + '</span>'
-      + '<span class="look-season-meta">'
-      + `<span class="look-season-picked" data-look-season-picked="${sid}"></span>`
-      + `<span class="look-season-count">${n} ${n === 1 ? 'look' : 'looks'}</span>`
-      + '</span>'
-      + '</summary>'
-      + `<div class="look-tiles" role="group" aria-label="${escapeHtml(s.name)} looks">`
-      + s.looks.map(tile).join('')
-      + '</div></details>';
-  }).join('');
-  return '<div class="settings-row">'
-    + tipLabelHtml('Mode')
-    + '<div class="seg" role="group" aria-label="Seasonal looks">'
-    + '<button type="button" data-season-set="off">Off</button>'
-    + '<button type="button" data-season-mode="calendar">Calendar</button>'
-    + '<button type="button" data-season-mode="pick">Pick one</button>'
-    + '</div>'
-    + '<div class="settings-sub">Calendar changes the look with the dates, using the photo you like for each season. Tap any look to keep it, any time of year. Light and Soft show it bright; the darker themes show it at dusk.</div>'
-    + '<div class="season-idle-note" hidden></div>'
-    + '</div>'
-    + `<div class="look-picker">${groups}</div>`;
-}
-
-/* The settings popover's Integrations section: one on/off switch per available
-   data source / tile. Renders from the /api/hub `integrations` block each poll,
-   and mirrors each disabled one onto a body class so CSS hides its tile. */
+/* Which cards are on. Reads the /api/hub `integrations` block each poll and
+   mirrors each disabled one onto a body class so CSS hides its tile. The
+   switches themselves are in Settings (settings.js, What's on the wall). */
 function renderIntegrations(data) {
   const list = (data && data.integrations) || [];
   lastIntegrations = list;
@@ -7000,996 +6915,6 @@ function renderIntegrations(data) {
     lnWasListed = lnListed;
     renderLaundry();
   }
-  const host = document.getElementById('integrations-ctl');
-  if (!host) { renderHelpList(); return; }
-  const row = (it) => {
-    // Auth-failure / error is a first-class state: a revoked or expired login
-    // shows "reconnect" so the family knows to fix it (the cached view stays).
-    const warn = it.status === 'needs_auth' ? 'reconnect'
-      : (it.status === 'error' ? 'error' : '');
-    // The name and its ⓘ sit outside the switch (a button can't hold a
-    // button); a tap on the name or the empty middle still flips it.
-    const id = escapeHtml(it.id);
-    const key = `integ:${it.id}`;
-    const name = `<span class="integ-name" data-integ-toggle="${id}">${escapeHtml(it.name)}`
-      + (warn ? `<span class="integ-warn">${warn}</span>` : '')
-      + `</span>`;
-    return `<div class="integ-item"><div class="integ-line">`
-      + tipHeadHtml(key, name, it.name)
-      + `<button class="integ-row" type="button" role="switch"`
-      + ` aria-checked="${it.enabled ? 'true' : 'false'}"`
-      + ` aria-label="${escapeHtml(it.name)}${warn ? ` (${warn})` : ''}"`
-      + ` data-integ-toggle="${id}">`
-      + `<span class="integ-switch${it.enabled ? ' on' : ''}" aria-hidden="true"></span>`
-      + `</button></div>`
-      + tipBodyHtml(key)
-      + `</div>`;
-  };
-  // Chores/To-Dos (group: 'feature') get their own header ahead of the
-  // external services, so the switch list reads as "things this hub does"
-  // vs "things it talks to" instead of one flat undifferentiated list.
-  const group = (title, items) => items.length
-    ? `<div class="integ-group-title">${title}</div>` + items.map(row).join('')
-    : '';
-  const features = list.filter((it) => it.group === 'feature');
-  const services = list.filter((it) => it.group !== 'feature');
-  const html = group('Features', features) + group('Integrations', services);
-  host.innerHTML = html || `<div class="integ-empty">none configured</div>`;
-  // Last, so nothing above can be skipped by it (renderHelpList never throws):
-  // the help follows the switches and the card health.
-  renderHelpList();
-}
-
-async function toggleIntegration(id) {
-  const cur = (lastIntegrations.find((x) => x.id === id) || {}).enabled;
-  // attemptTodo resolves to {ok, error?} and never throws, so the failure
-  // check must read .ok (a bare `!r` is always false: even {ok:false} is a
-  // truthy object). Left unchecked, a failed PATCH silently reverted the
-  // switch on the next poll() with no toast: the exact silent-failure this
-  // repo's review gate calls out. Caught fixing the CalDAV enable switch,
-  // which reuses this same function.
-  const r = await attemptTodo('/api/integrations/' + encodeURIComponent(id),
-    'PATCH', { enabled: !cur });
-  if (!r.ok) { showToast('Couldn’t save — check the hub and tap again.'); return; }
-  await poll();   // re-render the toggles + tile gating from fresh state
-}
-
-/* --------------------------------------------- Settings overlay (T: gear) */
-/* The full-screen Settings overlay (openOverlay('settings')): Display (a
-   second copy of the gear popover's Theme/Accent/Columns controls, laid out
-   with room to breathe; reflectThemeControls keeps both copies in sync) and
-   Integrations (the existing switch list, plus the richer iCloud CalDAV panel
-   below it). Built the same way as chores-full/todos-full/cal-full: an
-   instant paint from cached state, wired through the same delegated click
-   listener as the rest of the app. */
-/* ---- Settings: the ⓘ info tips (text and markup in common.js) ---- */
-
-/* Open the tip for `key`, or close it when it is the open one. One tip is
-   open at a time; the state lives in infoTipOpen, so a card repainted by a
-   poll draws it the same way. */
-function toggleInfoTip(key) {
-  infoTipOpen = infoTipNextOpen(infoTipOpen, key);
-  syncInfoTips();
-}
-
-/* Show the open tip and hide the rest, in place (no repaint, so nothing
-   being typed into a Settings field is lost). */
-function syncInfoTips() {
-  const host = document.getElementById('settings-full');
-  if (!host || !host.querySelectorAll) return;
-  host.querySelectorAll('[data-tip]').forEach((b) => {
-    b.setAttribute('aria-expanded', b.dataset.tip === infoTipOpen ? 'true' : 'false');
-  });
-  host.querySelectorAll('[data-tip-body]').forEach((p) => {
-    p.hidden = p.dataset.tipBody !== infoTipOpen;
-  });
-}
-
-/* ---- Settings: the chore wallet card ---- */
-
-let rwState = null;      // the last /api/rewards answer
-let rwDraftOn = false;   // the form holds unsaved edits
-let rwProjTimer = null;
-let rwProjSeq = 0;       // only the newest projection request may paint
-
-async function paintRewards() {
-  const host = document.getElementById('rewards-ctl');
-  if (!host) return;
-  try {
-    rwState = await j('/api/rewards');
-  } catch (e) {
-    rwState = null;            // nothing below may act on a stale copy
-    host.innerHTML = `<div class="hint">Couldn’t load the chore wallet. ${escapeHtml(e.message || '')}</div>`;
-    return;
-  }
-  rwDraftOn = false;
-  host.innerHTML = rewardsCardHtml(rwState);
-  if (rwState.launch) refreshProjection();
-}
-
-/* The amounts as the form shows them now. */
-function readRewardsForm() {
-  const host = document.getElementById('rewards-ctl');
-  const val = (sel) => { const el = host.querySelector(sel); return el ? el.value : ''; };
-  const on = (name) => {
-    const b = host.querySelector(`[data-rw-toggle="${name}"].on`);
-    return b ? b.dataset.rwVal === '1' : !!(rwState && rwState.settings[name]);
-  };
-  const rows = (daysAttr, amtAttr, amtKey) => Array.from(host.querySelectorAll(`[${daysAttr}]`))
-    .map((el) => {
-      const i = el.getAttribute(daysAttr);
-      const amt = host.querySelector(`[${amtAttr}="${i}"]`);
-      return { days: el.value, [amtKey]: amt ? amt.value : '' };
-    });
-  return rewardsDraft({
-    cents_per_chore: val('[name="cents_per_chore"]'),
-    bonus_on: on('bonus_on'), restart_on: on('restart_on'), levels_on: on('levels_on'), shields_on: on('shields_on'),
-    fix_cutoff: val('[name="fix_cutoff"]'),
-    milestones: rows('data-rw-ms-days', 'data-rw-ms-dollars', 'dollars'),
-    levels: rows('data-rw-lv-days', 'data-rw-lv-cents', 'cents'),
-  });
-}
-
-/* Re-draw the form from a draft (a toggle, an added or removed step),
-   keeping the unsaved edits. */
-function repaintRewardsDraft(draft) {
-  const host = document.getElementById('rewards-ctl');
-  if (!host || !rwState) return;
-  rwDraftOn = true;
-  host.innerHTML = rewardsCardHtml({ ...rwState, settings: { ...rwState.settings, ...draft } });
-  refreshProjection();
-}
-
-function refreshProjection() {
-  clearTimeout(rwProjTimer);
-  rwProjTimer = setTimeout(async () => {
-    const box = document.getElementById('rw-projection');
-    if (!box || !rwState) return;
-    const seq = ++rwProjSeq;
-    let draft;
-    try { draft = readRewardsForm(); } catch (e) {
-      box.innerHTML = `<div class="hint">Can’t read the amounts above. Check each box has a number.</div>`;
-      return;
-    }
-    try {
-      const proj = await j('/api/rewards/projection', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(draft),
-      });
-      if (seq !== rwProjSeq || !rwState) return;   // a newer edit is on its way
-      box.innerHTML = projectionHtml(proj, rwState.people || [], rwDraftOn);
-    } catch (e) {
-      if (seq !== rwProjSeq) return;
-      // a draft the server refuses (a step out of order) says why, in place
-      box.innerHTML = `<div class="hint">${escapeHtml(e.message || 'Can’t work out the cost yet.')}</div>`;
-    }
-  }, 300);
-}
-
-async function rewardsClick(e) {
-  const t = e.target;
-  if (t.closest('[data-rw-setpin]')) {
-    const a = await askParentPin('Pick a parent PIN, 4 to 6 digits.');
-    if (!a) return;
-    const b = await askParentPin('Type the same PIN again.');
-    if (a !== b) { forgetParentPin(); showToast('Those didn’t match. Nothing was set.'); return; }
-    try {
-      await j('/api/rewards/pin', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin: a }) });
-      showToast('Parent PIN set.');
-    } catch (err) { forgetParentPin(); showToast(err.message || 'Couldn’t set the PIN.'); }
-    await paintRewards();
-    return;
-  }
-  if (t.closest('[data-rw-clearpin]')) {
-    try {
-      await jParent('/api/rewards/pin', { method: 'DELETE' }, 'Removing the PIN needs the PIN.');
-      forgetParentPin();
-      showToast('PIN removed. Nothing asks for one now.');
-    } catch (err) { showToast(err.message); }
-    await paintRewards();
-    return;
-  }
-  if (t.closest('[data-rw-enable]')) {
-    try {
-      await jParent('/api/rewards/enable', { method: 'POST' }, 'Turning on the wallet needs a parent.');
-      showToast('The chore wallet is on.');
-    } catch (err) { showToast(err.message); }
-    await paintRewards();
-    await poll();
-    return;
-  }
-  const earn = t.closest('[data-rw-earns]');
-  if (earn) {
-    if (earn.classList && earn.classList.contains('on')) return;   // already so
-    const pid = Number(earn.dataset.rwEarns);
-    const on = earn.dataset.rwVal === '1';
-    const k = ((rwState && rwState.people) || []).find((p) => p.id === pid);
-    const who = k ? k.name : 'They';
-    try {
-      const r = await jParent(`/api/rewards/people/${pid}/earns`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ earns: on }),
-      }, 'Changing who earns money needs a parent.');
-      // saved, but today's rows kept their old prices (the server logged why)
-      if (r && r.repriced === false) showToast('Saved, but today’s prices could not be updated yet. Check again in a minute.');
-      else {
-        showToast(on ? `${who} earns money again from now on.`
-          : `${who} is on streak only from now on. Money already earned stays until Paid.`);
-      }
-    } catch (ex) { showToast(ex.message); }
-    await paintRewards();
-    await poll();
-    return;
-  }
-  const tog = t.closest('[data-rw-toggle]');
-  if (tog) {
-    repaintRewardsDraft({ ...readRewardsForm(), [tog.dataset.rwToggle]: tog.dataset.rwVal === '1' });
-    return;
-  }
-  const add = t.closest('[data-rw-add]');
-  if (add) {
-    const d = readRewardsForm();
-    if (add.dataset.rwAdd === 'ms') {
-      const last = d.milestones.length ? d.milestones[d.milestones.length - 1][0] : 0;
-      d.milestones.push([Math.min(1000, last + 25), 1000]);
-    } else {
-      const last = d.levels.length ? d.levels[d.levels.length - 1] : [0, d.cents_per_chore];
-      d.levels.push([Math.min(1000, last[0] + 25), Math.min(500, last[1] + 5)]);
-    }
-    repaintRewardsDraft(d);
-    return;
-  }
-  const del = t.closest('[data-rw-del]');
-  if (del) {
-    const [kind, i] = del.dataset.rwDel.split(':');
-    const d = readRewardsForm();
-    const list = kind === 'ms' ? d.milestones : d.levels;
-    list.splice(Number(i), 1);
-    repaintRewardsDraft(d);
-    return;
-  }
-  if (t.closest('[data-rw-save]')) {
-    const err = document.getElementById('rw-error');
-    if (err) err.classList.add('hidden');
-    try {
-      await jParent('/api/rewards/settings', {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(readRewardsForm()),
-      }, 'Changing the amounts needs a parent.');
-      showToast('Amounts saved. They apply from today on.');
-      await paintRewards();
-      await poll();
-    } catch (ex) {
-      if (err) { err.textContent = ex.message || 'Couldn’t save.'; err.classList.remove('hidden'); }
-    }
-    return;
-  }
-  const pay = t.closest('[data-rw-pay]');
-  if (pay && !pay.disabled) {
-    const pid = Number(pay.dataset.rwPay);
-    pay.disabled = true;       // a double tap must not send a second payout
-    try {
-      const r = await jParent(`/api/rewards/payout/${pid}`, { method: 'POST' },
-        'Marking a wallet paid needs a parent.');
-      showToast(payoutToastText(r && r.paid, rwState && rwState.today));
-    } catch (ex) { showToast(ex.message); }
-    await paintRewards();
-    await poll();
-  }
-}
-
-/* ---- Settings: the Backups card ---- */
-
-let bkSeq = 0;           // only the newest /api/backups answer may paint
-
-async function paintBackups() {
-  const host = document.getElementById('backups-ctl');
-  if (!host) return;
-  const seq = ++bkSeq;
-  let st;
-  try {
-    st = await j('/api/backups');
-  } catch (e) {
-    if (seq !== bkSeq) return;
-    host.innerHTML = `<div class="hint">Couldn’t load the backup status. ${escapeHtml(e.message || '')}</div>`;
-    return;
-  }
-  if (seq !== bkSeq) return;
-  host.innerHTML = backupsCardHtml(st, Date.now());
-}
-
-async function backupsClick(e) {
-  const t = e.target;
-  const run = t.closest('[data-bk-run]');
-  if (run) {
-    if (run.disabled) return;
-    run.disabled = true;      // a double tap must not queue a second run
-    try {
-      const r = await j('/api/backups/run', { method: 'POST' });
-      const res = (r && r.result) || {};
-      showToast(res.ok ? 'Backed up.' : `The backup failed. ${res.error || 'Settings says why.'}`);
-    } catch (err) {
-      showToast(err.message || 'Couldn’t start a backup.');
-    } finally {
-      run.disabled = false;   // a refusal leaves the button usable
-    }
-    await paintBackups();
-    return;
-  }
-  const test = t.closest('[data-bk-test]');
-  if (test) {
-    if (test.disabled) return;
-    test.disabled = true;     // one test at a time; the server holds the lock too
-    test.textContent = 'Testing…';
-    try {
-      const r = await j('/api/backups/restore-test', { method: 'POST' });
-      const res = (r && r.result) || {};
-      showToast(res.ok ? 'The restore test passed.'
-        : `The restore test failed. ${res.reason || 'Settings says why.'}`);
-    } catch (err) {
-      showToast(err.message || 'Couldn’t start the restore test.');
-    } finally {
-      test.disabled = false;
-    }
-    await paintBackups();
-    return;
-  }
-  if (t.closest('[data-bk-adopt]')) {
-    try {
-      await jParent('/api/backups/adopt', { method: 'POST' },
-        'Changing the backup folder needs a parent.');
-      showToast('Backups go to this folder from now on.');
-    } catch (err) {
-      showToast(err.message || 'Couldn’t change the backup folder.');
-      return;
-    }
-    await paintBackups();
-    return;
-  }
-  if (t.closest('[data-bk-changepw]') || t.closest('[data-bk-cancelpw]')) {
-    // fold the change form open or shut; nothing is sent
-    const host = document.getElementById('backups-ctl');
-    const form = host && host.querySelector('#bk-pw-form');
-    const open = !!t.closest('[data-bk-changepw]');
-    if (!form) return;
-    form.classList.toggle('hidden', !open);
-    const btn = host.querySelector('[data-bk-changepw]');
-    if (btn) btn.classList.toggle('hidden', open);
-    const first = open && form.querySelector('[name="bk_pw"]');
-    if (first && first.focus) first.focus();
-    return;
-  }
-  if (t.closest('[data-bk-savepw]')) {
-    const host = document.getElementById('backups-ctl');
-    if (!host) return;
-    const field = (sel) => { const el = host.querySelector(sel); return el ? el.value : ''; };
-    const pw = field('[name="bk_pw"]');
-    const errBox = host.querySelector('#bk-pw-error');
-    const say = (msg) => {
-      if (!errBox) { showToast(msg); return; }
-      errBox.textContent = msg;
-      errBox.classList.remove('hidden');
-    };
-    const why = backupPasswordProblem(pw, field('[name="bk_pw2"]'));
-    if (why) { say(why); return; }
-    if (errBox) errBox.classList.add('hidden');
-    let reply;
-    try {
-      reply = await jParent('/api/backups/password', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: pw }),
-      }, 'Setting the backup password needs a parent.');
-    } catch (ex) {
-      say(ex.message || 'Couldn’t save the password.');
-      return;
-    }
-    showToast('Backup password saved. Write it down.');
-    if (reply && typeof reply === 'object' && 'password_set' in reply) {
-      // the reply is the new state: show "Set" now, and drop any older fetch
-      bkSeq++;
-      host.innerHTML = backupsCardHtml(reply, Date.now());
-    } else {
-      await paintBackups();
-    }
-  }
-}
-
-function renderSettingsFull() {
-  const host = document.getElementById('settings-full');
-  if (!host) return;
-  // keep each season's fold the way it was left (details.open is the truth)
-  const lookSeasonsOpen = new Map();
-  host.querySelectorAll('.look-season').forEach((d) => {
-    if (typeof d.open === 'boolean') lookSeasonsOpen.set(d.dataset.lookSeason, d.open);
-  });
-  host.innerHTML = settingsNavHtml()
-    + `<div class="overlay-title">Settings</div>`
-    + `<div class="card pad settings-card" id="settings-display">`
-    + `<div class="shead"><span class="tick"></span><h2>Display</h2></div>`
-    + `<div class="theme-ctl">`
-    + `<div class="settings-row">${tipLabelHtml('Theme')}`
-    + `<div class="seg seg-theme" role="group" aria-label="Theme">`
-    + `<button type="button" data-theme-set="light">Light</button>`
-    + `<button type="button" data-theme-set="soft">Soft</button>`
-    + `<button type="button" data-theme-set="dark">Blue</button>`
-    + `<button type="button" data-theme-set="grey">Grey</button>`
-    + `<button type="button" data-theme-set="black">Black</button>`
-    + `</div></div>`
-    + `<div class="settings-row">${tipLabelHtml('Accent')}`
-    + `<div class="swatches" role="group" aria-label="Accent color">`
-    + `<button class="swatch" type="button" data-c="cyan" aria-label="Cyan accent"></button>`
-    + `<button class="swatch" type="button" data-c="violet" aria-label="Violet accent"></button>`
-    + `<button class="swatch" type="button" data-c="amber" aria-label="Amber accent"></button>`
-    + `<button class="swatch" type="button" data-c="green" aria-label="Green accent"></button>`
-    + `</div><div class="look-accent-note">The seasonal look sets the color while it shows</div></div>`
-    + `<div class="settings-row">${tipLabelHtml('Columns')}`
-    + `<div class="seg" role="group" aria-label="Column separation">`
-    + `<button type="button" data-cols-set="none">None</button>`
-    + `<button type="button" data-cols-set="wells">Wells</button>`
-    + `<button type="button" data-cols-set="lines">Lines</button>`
-    + `</div></div>`
-    + `</div>`
-    // Dim hours: a household setting every wall and phone follows (it lives
-    // on the hub, unlike the per-screen choices above), plus the nobody-home
-    // line on a hub with Home Assistant. Repainted on each poll.
-    + `<div class="theme-ctl dim-ctl" id="dim-ctl">${dimCardHtml(hubData)}</div>`
-    + `</div>`
-    // Seasonal looks: their own card, since the preview tiles need the room.
-    + `<div class="card pad settings-card" id="settings-looks">`
-    + `<div class="shead"><span class="tick"></span><h2>Seasonal looks</h2></div>`
-    + `<div class="theme-ctl stack">${seasonalCardHtml(lookSeasonsOpen)}</div>`
-    + `</div>`
-    // Per-device behavior, apart from the look: these two answer "how does THIS
-    // screen act", so a phone and the wall can differ.
-    + `<div class="card pad settings-card" id="settings-screen">`
-    + `<div class="shead"><span class="tick"></span><h2>This screen</h2></div>`
-    + `<div class="theme-ctl">`
-    // Auto follows screen width; Desktop forces the full wall at any width
-    // (the escape hatch for a TV that mis-reports a phone-narrow width).
-    + `<div class="settings-row">${tipLabelHtml('Layout')}`
-    + `<div class="seg" role="group" aria-label="Layout mode">`
-    + `<button type="button" data-layout-set="auto">Auto</button>`
-    + `<button type="button" data-layout-set="desktop">Desktop</button>`
-    + `</div></div>`
-    // Auto-return: On = drift back to the home wall after an idle timeout (the
-    // shared-wall default); Off = stay on the page you opened (a personal phone/TV).
-    + `<div class="settings-row">${tipLabelHtml('Auto-return')}`
-    + `<div class="seg" role="group" aria-label="Return to home when idle">`
-    + `<button type="button" data-idle-set="on">On</button>`
-    + `<button type="button" data-idle-set="off">Off</button>`
-    + `</div></div>`
-    + `</div></div>`
-    + `<div class="card pad settings-card" id="settings-features">`
-    + `<div class="shead"><span class="tick"></span><h2>Features &amp; integrations</h2></div>`
-    + `<div class="integrations-ctl" id="integrations-ctl" role="group" aria-label="Integrations"></div>`
-    + `<div class="todo-source-ctl" id="todo-source-ctl"></div>`
-    + `<div class="caldav-panel" id="caldav-panel"></div>`
-    + `</div>`
-    // The chore wallet: PIN, amounts, projected cost, each wallet and Paid.
-    + `<div class="card pad settings-card" id="rewards-card">`
-    + `<div class="shead"><span class="tick"></span><h2>Chore wallet</h2></div>`
-    + `<div class="rewards-ctl" id="rewards-ctl">${rewardsCardHtml(null)}</div>`
-    + `</div>`
-    // Backups: where the hourly copies go, the last one, Back up now, and the
-    // backup password that also saves the settings files.
-    + `<div class="card pad settings-card" id="backups-card">`
-    + `<div class="shead"><span class="tick"></span><h2>Backups</h2></div>`
-    + `<div class="backups-ctl" id="backups-ctl">${backupsCardHtml(null)}</div>`
-    + `</div>`
-    // How it works: plain-words help, one tap-to-open row per feature this
-    // wall has on (helpTopics in common.js). The gear popover's "How it works"
-    // link opens Settings scrolled here.
-    + `<div class="card pad settings-card" id="help-card">`
-    + `<div class="shead"><span class="tick"></span><h2>How it works</h2></div>`
-    + `<div class="settings-sub">Tap a topic to read about it.</div>`
-    + `<div class="help-list" id="help-list">${safeHelpListHtml()}</div>`
-    + `</div>`
-    // A quiet deployed-version line for debugging ("what's actually running?").
-    // Filled from /api/version by paintVersion(); blank until it resolves.
-    + `<div class="settings-version" id="settings-version"></div>`
-    // Live viewport numbers (iOS Chrome tab-bar gap diagnostics) — read the
-    // stuck-short state on the phone itself. Filled by paintViewportDiag().
-    + `<div class="settings-version" id="settings-viewport"></div>`;
-  reflectThemeControls();
-  paintVersion();
-  paintViewportDiag();
-  renderIntegrations(hubData || { integrations: lastIntegrations });
-  renderTodoSourcePicker();
-  renderCaldavPanel();
-  fetchCaldavCollections();   // refresh the Calendars picker every time the panel opens
-  const rw = document.getElementById('rewards-ctl');
-  if (rw) {
-    rw.addEventListener('click', rewardsClick);
-    rw.addEventListener('input', () => { rwDraftOn = true; refreshProjection(); });
-  }
-  paintRewards();
-  const bk = document.getElementById('backups-ctl');
-  if (bk) bk.addEventListener('click', backupsClick);
-  paintBackups();
-  const dim = document.getElementById('dim-ctl');
-  if (dim) {
-    dim.addEventListener('click', dimClick);
-    dim.addEventListener('change', dimChange);
-  }
-  wireSettingsNav();
-}
-
-/* ---- Settings: Dim hours (Display card) ---- */
-
-/* Repaint the Dim hours rows from the latest hub payload, but never while
-   one of its time pickers is open: a 60 s poll would snap it shut. */
-function renderDimSettings(data) {
-  const host = document.getElementById('dim-ctl');
-  if (!host) return;
-  const focused = document.activeElement;
-  if (focused && focused.tagName === 'SELECT' && host.contains && host.contains(focused)) return;
-  host.innerHTML = dimCardHtml(data);
-}
-
-/* Save a change; true when the hub took it. Either way the next poll
-   repaints the rows from what the hub really holds. */
-async function saveDimHours(patch) {
-  let ok = true;
-  try {
-    await j('/api/dim-hours', {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(patch),
-    });
-  } catch (err) {
-    ok = false;
-    showToast(err.message || 'Couldn’t save the dim hours.');
-  }
-  await poll();   // every screen follows the hub; this one repaints now
-  return ok;
-}
-
-async function dimClick(e) {
-  const b = e.target.closest('[data-dim-set]');
-  if (b) await saveDimHours({ on: b.dataset.dimSet === 'on' });
-}
-
-async function dimChange(e) {
-  const t = e.target;
-  const key = t.matches('[data-dim-start]') ? 'start' : (t.matches('[data-dim-end]') ? 'end' : '');
-  if (!key) return;
-  // Let go of focus first: renderDimSettings skips a repaint under a focused
-  // picker, so without this the summary line kept the old times.
-  if (t.blur) t.blur();
-  if (!(await saveDimHours({ [key]: t.value }))) {
-    // refused: show what is really saved, even if the repaint can't run
-    t.value = dimHoursOf(hubData)[key];
-  }
-}
-
-/* The Settings menu: a sticky row of section buttons at the top of the
-   Settings scroller (owner request, 2026-11-26: Settings was one long
-   scroll). A tap scrolls to that card (each card's scroll-margin-top
-   clears the menu); the button for the section in view is lit as you scroll. */
-const SETTINGS_SECTIONS = [
-  ['settings-display', 'Display'],
-  ['settings-looks', 'Looks'],
-  ['settings-screen', 'This screen'],
-  ['settings-features', 'Features'],
-  ['rewards-card', 'Chore wallet'],
-  ['backups-card', 'Backups'],
-  ['help-card', 'How it works'],
-];
-
-function settingsNavHtml() {
-  return `<nav class="settings-nav" aria-label="Settings sections"><div class="settings-strip">`
-    + SETTINGS_SECTIONS.map(([id, label], i) =>
-      `<button type="button" data-settings-go="${id}"${i === 0 ? ' class="on" aria-current="true"' : ''}>${label}</button>`).join('')
-    + `</div></nav>`;
-}
-
-/* Where the sideways strip should scroll so the lit button is in sight, or the
-   current position when it already is. A button cut off, or tucked under an
-   edge fade (within 16px of an end that has more beyond it), is centered, clamped to the strip.
-   Pure; all numbers are px inside the strip's own scroll space. */
-function settingsNavScrollTarget(chipLeft, chipWidth, scrollLeft, viewWidth, scrollWidth) {
-  const max = Math.max(0, scrollWidth - viewWidth);
-  if (max === 0) return 0;
-  // only a side with more beyond it has a fade to hide under
-  const leftEdge = scrollLeft > 2 ? 16 : 0;
-  const rightEdge = scrollLeft < max - 2 ? 16 : 0;
-  const seen = chipLeft >= scrollLeft + leftEdge
-    && chipLeft + chipWidth <= scrollLeft + viewWidth - rightEdge;
-  if (seen) return scrollLeft;
-  const centered = chipLeft + chipWidth / 2 - viewWidth / 2;
-  return Math.min(max, Math.max(0, Math.round(centered)));
-}
-
-/* Which sides of the strip have more buttons beyond them (fade shown there). */
-function settingsNavFades(scrollLeft, clientWidth, scrollWidth) {
-  return {
-    left: scrollLeft > 2,
-    right: scrollLeft + clientWidth < scrollWidth - 2,
-  };
-}
-
-/* Which section is in view: the last card whose top (relative to the
-   scroller's top edge) has reached the bottom of the menu. Before the first
-   card passes it, the first is lit. */
-function settingsNavActive(tops, navBottom) {
-  let active = 0;
-  tops.forEach((t, i) => { if (t <= navBottom) active = i; });
-  return active;
-}
-
-// The button last tapped, and when: while its smooth scroll runs (and when the
-// last, short cards can't reach the menu) the tapped button stays lit.
-let settingsGoAt = { id: '', t: 0 };
-
-function settingsGo(id) {
-  const card = document.getElementById(id);
-  if (!card || !card.scrollIntoView) return;
-  settingsGoAt = { id, t: Date.now() };
-  const reduce = window.matchMedia
-    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  card.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
-}
-
-function paintSettingsFades(strip) {
-  const f = settingsNavFades(strip.scrollLeft, strip.clientWidth, strip.scrollWidth);
-  if (!strip.classList) return;
-  strip.classList.toggle('fade-l', f.left);
-  strip.classList.toggle('fade-r', f.right);
-}
-
-function wireSettingsNav() {
-  // Each open (and each repaint) starts fresh: a tap from an earlier visit
-  // must not steer the highlight now (review, 2026-11-26).
-  settingsGoAt = { id: '', t: 0 };
-  const host = document.getElementById('settings-full');
-  const scroller = host && host.parentElement;
-  if (!scroller || !scroller.addEventListener) return;
-  // renderSettingsFull replaces the menu on every repaint, so the painter
-  // looks the live menu up each time instead of holding the first one.
-  const paint = () => {
-    scroller._settingsNavQueued = false;
-    const live = document.getElementById('settings-full');
-    const nav = live && live.querySelector && live.querySelector('.settings-nav');
-    if (!nav || !scroller.getBoundingClientRect) return;
-    const top = scroller.getBoundingClientRect().top;
-    const navBottom = nav.getBoundingClientRect().bottom - top;
-    const tops = SETTINGS_SECTIONS.map(([id]) => {
-      const el = document.getElementById(id);
-      return el ? el.getBoundingClientRect().top - top : Infinity;
-    });
-    // at the very bottom the last short cards can never reach the menu
-    const atEnd = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
-    const tapped = SETTINGS_SECTIONS.findIndex(([id]) => id === settingsGoAt.id);
-    let active = settingsNavActive(tops, navBottom + 8);
-    if (tapped >= 0 && Date.now() - settingsGoAt.t < 1500) active = tapped;
-    else if (atEnd) active = tapped > active ? tapped : SETTINGS_SECTIONS.length - 1;
-    nav.querySelectorAll('[data-settings-go]').forEach((btn, i) => {
-      btn.classList.toggle('on', i === active);
-      if (i === active) btn.setAttribute('aria-current', 'true');
-      else btn.removeAttribute('aria-current');
-    });
-    const strip = nav.querySelector('.settings-strip') || nav;
-    const lit = nav.querySelector('.on');
-    const sRect = strip.getBoundingClientRect();
-    if (lit && strip.scrollWidth > strip.clientWidth) {
-      // the phone's menu scrolls sideways: keep the lit button in sight, and
-      // glide there (or jump, with reduced motion or on the first paint)
-      const lRect = lit.getBoundingClientRect();
-      const left = lRect.left - sRect.left + strip.scrollLeft;
-      const want = settingsNavScrollTarget(left, lRect.width, strip.scrollLeft,
-        strip.clientWidth, strip.scrollWidth);
-      if (want !== strip.scrollLeft) {
-        const reduce = window.matchMedia
-          && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const glide = !reduce && strip._settingsSeen === true;
-        if (strip.scrollTo) strip.scrollTo({ left: want, behavior: glide ? 'smooth' : 'auto' });
-        else strip.scrollLeft = want;
-      }
-    }
-    // the strip is replaced on every repaint: wire its own scroll once
-    if (!strip._settingsFades) {
-      strip._settingsFades = true;
-      strip.addEventListener('scroll', () => paintSettingsFades(strip), { passive: true });
-    }
-    paintSettingsFades(strip);
-    if (sRect.width > 0) strip._settingsSeen = true;   // laid out now: later moves may glide
-  };
-  if (!scroller._settingsNav) {
-    scroller._settingsNav = true;
-    scroller.addEventListener('scroll', () => {
-      if (scroller._settingsNavQueued) return;
-      scroller._settingsNavQueued = true;
-      requestAnimationFrame(() => scroller._settingsNavPaint());
-    }, { passive: true });
-  }
-  scroller._settingsNavPaint = paint;
-  paint();   // a repaint mid-scroll lights the right section straight away
-  // The overlay is not laid out until it opens (a moment after this paints),
-  // so measure once more then, and again when the phone turns.
-  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => scroller._settingsNavPaint());
-  if (!scroller._settingsResize && window.addEventListener) {
-    scroller._settingsResize = true;
-    window.addEventListener('resize', () => scroller._settingsNavPaint());
-  }
-}
-
-/* What the help needs to know about this wall, from the last hub payload:
-   which features are on (chores and to-dos fail open through featureEnabled,
-   so a slow first poll never hides them), each integration's health, where
-   the To-Do list really comes from (todoSourceOf, as the card decides), and
-   the backup block. `known` is false until a payload with integrations lands. */
-function helpContext() {
-  const list = (hubData && hubData.integrations) || lastIntegrations || [];
-  const enabled = new Set(list.filter((i) => i.enabled).map((i) => i.id));
-  ALWAYS_ON_FEATURES.forEach((id) => { if (featureEnabled(id)) enabled.add(id); });
-  const status = {};
-  list.forEach((i) => { status[i.id] = i.status || null; });
-  const ic = list.find((i) => i.id === 'icloud_caldav');
-  return {
-    known: list.length > 0,
-    enabled,
-    // the calendar card's own rule (any calendar source on), so the help's
-    // Calendar topic and the card can't disagree
-    calendarOn: TAB_FEATURES.cal.some((id) => enabled.has(id)),
-    status,
-    todoSource: todoSourceOf(hubData),
-    todoReadonly: !ic || ic.readonly !== false,
-    backup: (hubData && hubData.backup) || null,
-    wallet: (hubData && hubData.wallet) || null,
-    dim: (hubData && hubData.dim) || null,
-  };
-}
-
-/* The help list's markup: the topics, with a short line while this wall's
-   feature list hasn't arrived (the always-on topics still show), or a plain
-   one when the first poll failed and the hub can't be reached. */
-function helpListHtml(openIds) {
-  const ctx = helpContext();
-  let note = '';
-  if (!ctx.known) {
-    const down = document.body && document.body.dataset && document.body.dataset.conn === 'down';
-    note = `<div class="settings-sub">${escapeHtml(down ? HELP_UNREACHABLE : HELP_LOADING)}</div>`;
-  }
-  return note + helpHtml(helpTopics(ctx), openIds);
-}
-
-/* The first Settings paint's help markup; a throw leaves an empty list
-   (renderHelpList fills it on the next poll) instead of blanking Settings. */
-function safeHelpListHtml() {
-  try { return helpListHtml(new Set()); } catch (e) {
-    console.error('help list paint failed', e);
-    return '';
-  }
-}
-
-/* Repaint the help list in place when the hub's data changes (every poll,
-   a feature switch, a To-Do source switch, a failed first poll), keeping
-   open topics open. Skips the write when nothing changed, so the 60s poll
-   never steals focus or a tap. A no-op when Settings isn't showing. Never
-   throws: the help is not worth breaking the caller over. */
-function renderHelpList() {
-  try {
-    const host = document.getElementById('help-list');
-    if (!host) return;
-    const openIds = new Set((host.querySelectorAll ? Array.from(host.querySelectorAll('details[open]')) : [])
-      .map((d) => (d.dataset && d.dataset.help) || (d.getAttribute && d.getAttribute('data-help')))
-      .filter(Boolean));
-    const html = helpListHtml(openIds);
-    if (host.dataset && host.dataset.helpMarkup === html) return;
-    host.innerHTML = html;
-    if (host.dataset) host.dataset.helpMarkup = html;
-  } catch (e) {
-    console.error('help list repaint failed', e);
-  }
-}
-
-/* Open Settings at the How it works card (the gear popover's link). */
-function openHelp() {
-  closeThemePop();
-  openOverlay('settings');
-  const card = document.getElementById('help-card');
-  if (card && card.scrollIntoView) card.scrollIntoView({ block: 'start' });
-}
-
-/* The To-Do source picker inside the Integrations card: choose whether the
-   To-Do surface reads the local whiteboard or iCloud Reminders. Shown only when
-   CalDAV is available at all (an icloud_caldav entry exists) — there's nothing
-   to pick otherwise. Its own host + render fn (like renderIntegrations /
-   renderCaldavPanel) so a source switch can repaint just this row without the
-   collections re-fetch renderSettingsFull does. */
-function renderTodoSourcePicker() {
-  const host = document.getElementById('todo-source-ctl');
-  if (!host) return;
-  const caldav = caldavIntegration();
-  if (!caldav) { host.innerHTML = ''; return; }
-  const source = (hubData && hubData.todo_source) || 'local';
-  const readonly = caldav.readonly !== false;   // server default is 1-way (true)
-  // iCloud chosen but still read-only: reminders show but can't be checked off
-  // until two-way is on. The Sync direction toggle sits just below in this card.
-  const hint = (source === 'icloud' && readonly)
-    ? `<div class="hint">Reminders show read-only until you set Sync direction to 2-way, below.</div>`
-    : '';
-  host.innerHTML = `<div class="settings-row">${tipLabelHtml('To-Do list')}`
-    + `<div class="segmented" role="group" aria-label="To-Do list source">`
-    + `<button class="seg-btn${source === 'local' ? ' active' : ''}" type="button" data-todo-source="local">On this hub</button>`
-    + `<button class="seg-btn${source === 'icloud' ? ' active' : ''}" type="button" data-todo-source="icloud">iCloud</button>`
-    + `</div></div>${hint}`;
-}
-
-async function setTodoSource(source) {
-  if (source === ((hubData && hubData.todo_source) || 'local')) return;   // no-op tap
-  const r = await attemptTodo('/api/todo-source', 'PATCH', { source });
-  if (!r.ok) { showToast('Couldn’t switch the To-Do list — check the hub and tap again.'); return; }
-  await poll();                 // hubData.todo_source updates; the home card repaints
-  renderTodoSourcePicker();     // reflect the new selection + read-only hint
-  renderHelpList();             // the To-Do topic follows the source
-  if (todosViewActive()) await renderTodosFull();   // repaint the open full view for the new source
-}
-
-/* The live icloud_caldav entry from /api/hub's `integrations` list (or
-   lastIntegrations before the first poll lands), or null when no credentials
-   are stored yet. Shared by renderCaldavPanel and fetchCaldavCollections so
-   both agree on what "connected" means. */
-function caldavIntegration() {
-  const list = (hubData && hubData.integrations) || lastIntegrations || [];
-  return list.find((it) => it.id === 'icloud_caldav') || null;
-}
-
-/* The iCloud (CalDAV) account panel inside the Integrations card. Markup
-   comes from common.js caldavPanelHtml (pure, tested); this just supplies the
-   live integration entry + the transient UI state and writes the result.
-   Deliberately NOT called from poll(): unlike the plain integrations switch
-   list (which is safe to redraw every 60s), the not-connected state holds
-   live text-input fields the operator may be mid-typing into, and refreshing
-   it on a timer would wipe an in-progress Apple ID / password. It's refreshed
-   explicitly instead, after every action that can change what it should show
-   (connect, disconnect, test, the enable switch, the readonly toggle, a
-   Calendars-picker fetch/toggle) and once up front when the Settings overlay
-   opens. */
-function renderCaldavPanel() {
-  const host = document.getElementById('caldav-panel');
-  if (!host) return;
-  const userInput = document.getElementById('caldav-user-input');
-  if (userInput) caldavUi.user = userInput.value;   // keep the typed Apple ID
-  host.innerHTML = caldavPanelHtml(caldavIntegration(), caldavUi);
-}
-
-/* GET the discovered iCloud calendars + reminder lists for the connected
-   panel's Calendars picker. Fire-and-forget from renderSettingsFull (panel
-   open) and testCaldavConnection (a test just ran a sync, which can surface
-   new calendars), the same un-awaited "refresh a data source in the
-   background" pattern this file already uses for fetchWeather/fetchClimate,
-   and awaited directly by toggleCaldavCollection, which needs the refreshed
-   list before it re-renders. Guarded: not connected, or any fetch failure,
-   just leaves the list empty, which caldavCollectionsHtml renders as its own
-   empty state - never throws out of a render-triggering call. */
-async function fetchCaldavCollections() {
-  if (!caldavIntegration()) {
-    caldavUi.collections = [];
-    caldavUi.collectionsError = false;
-    renderCaldavPanel();
-    return;
-  }
-  try {
-    const r = await j('/api/integrations/icloud_caldav/collections');
-    caldavUi.collections = (r && Array.isArray(r.collections)) ? r.collections : [];
-    caldavUi.collectionsError = false;
-  } catch (e) {
-    // Same rule fetchCalWindow (above) follows for the calendar feed: keep
-    // whatever list was last shown rather than wiping it to empty, and log +
-    // flag the failure so it can't be confused with a genuinely empty
-    // account. Without this, a transient network blip renders the exact same
-    // "No calendars found yet" copy as zero calendars actually existing -
-    // caldavCollectionsHtml uses collectionsError to tell the two apart.
-    console.warn('caldav collections refresh failed; keeping the last list shown', e);
-    caldavUi.collectionsError = true;
-  }
-  renderCaldavPanel();
-}
-
-/* Show/hide one iCloud calendar or reminder list on the wall. id contains a
-   colon (e.g. "caldav:ab12"), so it's encodeURIComponent'd into the URL path;
-   caldavCollectionsHtml separately escapeHtml's it into the data attribute
-   this reads from - two different sinks, two different encodings. On a
-   failed PATCH the switch must NOT flip (attemptTodo never throws, so the
-   check reads .ok, same fix as toggleIntegration above). */
-async function toggleCaldavCollection(id) {
-  const cur = (caldavUi.collections || []).find((c) => String(c.id) === id);
-  if (!cur) return;
-  const r = await attemptTodo(
-    '/api/integrations/icloud_caldav/collections/' + encodeURIComponent(id),
-    'PATCH', { enabled: !cur.enabled });
-  if (!r.ok) { showToast('Couldn’t save — check the hub and tap again.'); return; }
-  await fetchCaldavCollections();
-}
-
-/* Store the operator-entered iCloud credentials (POST, server-side file,
-   never echoed back), then re-poll so the panel flips to the connected view,
-   and auto-run a Test so they immediately see whether they typed the right
-   app-specific password rather than finding out on the next sync. */
-async function connectCaldav() {
-  const userInput = document.getElementById('caldav-user-input');
-  const pwInput = document.getElementById('caldav-pw-input');
-  const user = ((userInput && userInput.value) || '').trim();
-  const pw = (pwInput && pwInput.value) || '';
-  if (!user || !pw) {
-    caldavUi.formError = 'Enter both the Apple ID and the app-specific password.';
-    renderCaldavPanel();
-    return;
-  }
-  caldavUi.formError = '';
-  caldavUi.connecting = true;
-  renderCaldavPanel();
-  try {
-    await j('/api/integrations/icloud_caldav/credentials', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ user, app_password: pw }),
-    });
-  } catch (e) {
-    caldavUi.connecting = false;
-    showToast(e.message || 'Couldn’t connect - check the Apple ID and password.');
-    renderCaldavPanel();
-    return;
-  }
-  // The password's only job was to reach that POST body. Blank it the instant
-  // the request succeeds; never rely solely on the next render to clear it.
-  // The Connecting… redraw replaced both inputs, so blank the live ones too,
-  // and drop the Apple ID draft: nothing should prefill a later form.
-  [pwInput, document.getElementById('caldav-pw-input'),
-    document.getElementById('caldav-user-input')].forEach((el) => { if (el) el.value = ''; });
-  caldavUi.user = '';
-  caldavUi.connecting = false;
-  await poll();   // hubData.integrations now carries icloud_caldav + its account
-  renderCaldavPanel();
-  await testCaldavConnection();
-}
-
-/* POST /api/integrations/icloud_caldav/test never throws on a bad sign-in
-   (it reports needs_auth/error in the 200 body); only a network-level
-   failure lands in the catch, folded into the same {ok:false, error} shape
-   so caldavTestMessage has one contract to format either way. */
-async function testCaldavConnection() {
-  caldavUi.testing = true;
-  renderCaldavPanel();
-  let result;
-  try {
-    result = await j('/api/integrations/icloud_caldav/test', { method: 'POST' });
-  } catch (e) {
-    result = { ok: false, error: e.message || 'Couldn’t reach the hub.' };
-  }
-  caldavUi.testing = false;
-  caldavUi.testResult = result;
-  renderCaldavPanel();
-  // A test just ran (or attempted) a sync server-side, which can surface new
-  // calendars/reminder lists - refresh the Calendars picker independently of
-  // the result text above, which is already showing.
-  fetchCaldavCollections();
-}
-
-async function disconnectCaldav() {
-  const r = await attemptTodo('/api/integrations/icloud_caldav/credentials', 'DELETE');
-  if (!r.ok) { showToast('Couldn’t disconnect - check the hub and try again.'); return; }
-  caldavUi.testResult = null;   // stale "connected" test result would be misleading now
-  caldavUi.formError = '';
-  caldavUi.collections = [];   // stale calendar list would be misleading too
-  caldavUi.collectionsError = false;
-  await poll();
-  renderCaldavPanel();
-}
-
-async function setCaldavReadonly(readonly) {
-  const r = await attemptTodo('/api/integrations/icloud_caldav', 'PATCH', { readonly });
-  if (!r.ok) { showToast('Couldn’t save — check the hub and tap again.'); return; }
-  await poll();
-  renderCaldavPanel();
-}
-
-function closeThemePop() {
-  const pop = document.getElementById('theme-pop');
-  const gear = document.getElementById('wall-gear');
-  if (pop) pop.classList.remove('open');
-  if (gear) gear.setAttribute('aria-expanded', 'false');
 }
 
 // The ↻ button. Asks the hub to pull fresh calendars BEFORE the reload, so the
@@ -8095,120 +7020,18 @@ async function refreshWall(btn) {
   }, WALL_RELOAD_STUCK_MS);
 }
 
-// Separate delegated listener (the big one above owns the dashboard surfaces):
-// the gear popover, the Settings overlay's Display + Integrations controls
-// (same data-* attributes, generalized below to match either surface), and
-// the iCloud CalDAV panel's actions.
+// The top bar's two buttons and the links into Settings. Everything inside
+// Settings is handled in settings.js.
 document.addEventListener('click', (e) => {
-  const pop = document.getElementById('theme-pop');
-  // A Settings ⓘ: open its explanation under the label, or close it. First,
-  // so a tip beside a switch's name never flips the switch.
-  const tip = e.target.closest('[data-tip]');
-  if (tip) { toggleInfoTip(tip.dataset.tip); return; }
-  // Refresh button: sync the calendars, then reload the wall (also picks up a
-  // new deploy and unsticks a stale page).
+  // Refresh: sync the calendars, then reload the wall (also picks up a new
+  // deploy and unsticks a stale page).
   const refreshBtn = e.target.closest('#wall-refresh');
   if (refreshBtn) { refreshWall(refreshBtn); return; }
-  const gear = e.target.closest('#wall-gear');
-  if (gear && pop) {
-    const open = pop.classList.toggle('open');
-    gear.setAttribute('aria-expanded', open ? 'true' : 'false');
-    if (open) { reflectThemeControls(); armIdle(); }   // a popover left open drifts shut too
-    return;
-  }
-  // Any [data-open-settings] control: the popover's "All settings" row (close
-  // the quick popover first — it sits at a higher z-index than the full-screen
-  // overlay and would otherwise float over it) AND the all-off empty-state's
-  // "Open Settings" button (no popover open there, closeThemePop is a no-op).
   if (e.target.closest('[data-open-help]')) { openHelp(); return; }
-  const go = e.target.closest('[data-settings-go]');
-  if (go) { settingsGo(go.dataset.settingsGo); return; }
-  if (e.target.closest('[data-open-settings]')) {
-    closeThemePop();
-    openOverlay('settings');
-    return;
-  }
-  // Theme/Accent/Columns: scoped to '.theme-ctl [...]', not bare '[...]'.
-  // NOT #theme-pop specifically (the Settings overlay renders its own copy
-  // of these same buttons, see renderSettingsFull), but still narrowed to
-  // "inside a .theme-ctl", the wrapper both surfaces use, so an unrelated
-  // future element elsewhere on the page can't accidentally wire into
-  // setTheme/setAccent/setColumns just by reusing one of these attribute
-  // names for something else.
-  const t = e.target.closest('.theme-ctl [data-theme-set]');
-  if (t) { setTheme(t.dataset.themeSet); reflectThemeControls(); return; }
-  const a = e.target.closest('.theme-ctl [data-c]');
-  if (a) {
-    // While a seasonal look paints it owns the accent: the swatches are dimmed
-    // and pointer-dead in CSS, and this stops a keyboard press from saving a
-    // change nobody can see (the note under the swatches says why).
-    const look = document.documentElement.getAttribute('data-look');
-    if (look && look !== 'none') return;
-    setAccent(a.dataset.c); reflectThemeControls(); return;
-  }
-  const c = e.target.closest('.theme-ctl [data-cols-set]');
-  if (c) { setColumns(c.dataset.colsSet); reflectThemeControls(); return; }
-  // Layout (Auto/Desktop): scoped to '.theme-ctl [...]' like the controls above,
-  // so a tap works in either the gear popover or the Settings overlay's copy.
-  const ly = e.target.closest('.theme-ctl [data-layout-set]');
-  if (ly) { setLayout(ly.dataset.layoutSet); reflectThemeControls(); return; }
-  // Auto-return On/Off. Re-arm on the spot when an overlay is open, so flipping
-  // it OFF clears the pending return-home timer (and ON re-arms it) immediately,
-  // not only on the next interaction.
-  const ir = e.target.closest('.theme-ctl [data-idle-set]');
-  if (ir) { setIdleReturn(ir.dataset.idleSet); reflectThemeControls(); armIdle(); return; }
-  // Seasonal looks: Off/On (popover + Settings), and a look tile (Settings),
-  // which picks that season's look and turns seasons on.
-  const ss = e.target.closest('.theme-ctl [data-season-set]');
-  if (ss) { if (typeof setSeason === 'function') setSeason(ss.dataset.seasonSet); reflectThemeControls(); return; }
-  // Settings mode: Calendar drops any pin; Pick one keeps the look already
-  // pinned (Off hides a pin without forgetting it), else what shows now, else
-  // the season in force's look, else the next season's, until changed.
-  const sm = e.target.closest('.theme-ctl [data-season-mode]');
-  if (sm) {
-    if (sm.dataset.seasonMode === 'calendar') {
-      if (typeof followCalendar === 'function') followCalendar();
-    } else if (typeof setSeasonLook === 'function') {
-      const shown = document.documentElement.getAttribute('data-look');
-      const now = typeof activeSeason === 'function' ? activeSeason() : null;
-      const next = typeof nextSeason === 'function' ? nextSeason() : null;
-      const pinned = typeof pinnedLook === 'function' ? pinnedLook() : null;
-      const look = pinned
-        || (shown && shown !== 'none' && shown)
-        || (now && pickedLook(now))
-        || (next && pickedLook(next.id));
-      if (look) setSeasonLook(look);
-      else console.warn('season: Pick one found no look to keep');
-    }
-    reflectThemeControls();
-    return;
-  }
-  const lp = e.target.closest('.theme-ctl [data-look-pick]');
-  if (lp) { if (typeof setSeasonLook === 'function') setSeasonLook(lp.dataset.lookPick); reflectThemeControls(); return; }
-  // Integrations switch list: also unscoped now that it only ever renders
-  // inside the Settings overlay (#integrations-ctl), never the popover.
-  const ig = e.target.closest('[data-integ-toggle]');
-  if (ig) { toggleIntegration(ig.dataset.integToggle); return; }
-  // To-Do source picker (local vs iCloud), shown in the Integrations card.
-  const ts = e.target.closest('[data-todo-source]');
-  if (ts) { setTodoSource(ts.dataset.todoSource); return; }
-  // iCloud (CalDAV) panel actions. (No data-caldav-enable-toggle: the panel
-  // deliberately has no second enable switch; see caldavPanelHtml.)
-  if (e.target.closest('[data-caldav-connect]')) { connectCaldav(); return; }
-  if (e.target.closest('[data-caldav-disconnect]')) { disconnectCaldav(); return; }
-  if (e.target.closest('[data-caldav-test]')) { testCaldavConnection(); return; }
-  const ro = e.target.closest('[data-caldav-readonly]');
-  if (ro) { setCaldavReadonly(ro.dataset.caldavReadonly === '1'); return; }
-  const cc = e.target.closest('[data-caldav-collection-toggle]');
-  if (cc) { toggleCaldavCollection(cc.dataset.caldavCollectionToggle); return; }
-  // a tap anywhere outside an open popover dismisses it
-  if (pop && pop.classList.contains('open') && !e.target.closest('#theme-pop')) {
-    closeThemePop();
-  }
+  if (e.target.closest('#wall-gear') || e.target.closest('[data-open-settings]')) openSettings();
 });
 
-// Escape closes the topmost layer, one per press: the gear popover (T5a,
-// parity with the outside-tap; it floats above everything), then the delete
+// Escape closes the topmost layer, one per press: the delete
 // confirm, the chore/person editor and the event card (stacked in that order
 // over the overlay), then the full-screen overlay itself.
 document.addEventListener('keydown', (e) => {
@@ -8223,13 +7046,6 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key !== 'Escape') return;
-  const pop = document.getElementById('theme-pop');
-  if (pop && pop.classList.contains('open')) {
-    closeThemePop();
-    const gear = document.getElementById('wall-gear');
-    if (gear) { try { gear.focus({ preventScroll: true }); } catch (err) { /* not focusable */ } }
-    return;
-  }
   if (modalShown('streak-moment')) { closeMoment(true); return; }
   if (modalShown('year-review')) { closeYear(); return; }
   if (modalShown('pin-modal')) { closePinPrompt(null); return; }

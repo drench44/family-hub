@@ -2963,7 +2963,7 @@ _backup_last_skip = None         # the last reason an hourly run was skipped (lo
 
 _BACKUP_WHY = {
     "demo": "Backups are off in the demo.",
-    "switched_off": "Backups are switched off in Features & integrations.",
+    "switched_off": "Backups are switched off. Settings, under Backups, turns them on.",
     "no_folder": "No backup folder is set up.",
     "not_mounted": "No backup folder is mounted into the hub.",
     "not_writable": "The hub can't write to the backup folder.",
