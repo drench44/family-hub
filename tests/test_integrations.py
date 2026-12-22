@@ -39,7 +39,7 @@ def test_available_only_filters_to_configured():
     # they're included alongside whatever's actually configured (weather here),
     # and so is the hub's own backup switch
     assert {i["id"] for i in fi.available_only(cfg, {})} == \
-        {"weather", "chores", "rewards", "todos", "backups"}
+        {"weather", "chores", "rewards", "todos", "year_review", "backups"}
 
 
 def test_backups_in_registry_as_feature():
@@ -47,6 +47,12 @@ def test_backups_in_registry_as_feature():
     once a backup folder is mounted (app._backup_why_off)."""
     row = next(i for i in fi.available_integrations(_cfg(), {}) if i["id"] == "backups")
     assert row == {"id": "backups", "kind": "backups", "name": "Backups",
+                   "available": True, "group": "feature"}
+
+
+def test_year_review_in_registry_as_feature():
+    row = next(i for i in fi.available_integrations(_cfg(), {}) if i["id"] == "year_review")
+    assert row == {"id": "year_review", "kind": "year", "name": "Year in review",
                    "available": True, "group": "feature"}
 
 

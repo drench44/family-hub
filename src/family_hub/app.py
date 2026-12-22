@@ -45,6 +45,7 @@ from . import integrations as fintegrations
 from . import parent_pin
 from . import rewards
 from . import wallet
+from . import yearreview
 from . import reminders as remlogic
 from . import tiles
 from . import todos as tdlogic
@@ -2090,6 +2091,9 @@ def _hub_payload() -> dict:
         log.error("chore wallet rules unreadable for the help text", exc_info=True)
         wallet_rules = {"error": True}   # the help says so, never guesses
     extra = {"wallet": wallet_rules} if wallet_rules else {}
+    year = _year_open(c, today)
+    if year:
+        extra["year"] = year        # the "Our 2026" button (GET /api/year)
     return {
         **extra,
         "date": today.isoformat(),
@@ -2131,6 +2135,40 @@ def _hub_payload() -> dict:
         # Assistant is configured, whether nobody is home (_dim_block).
         "dim": _dim_block(c, istate),
     }
+
+
+def _year_open(c, today: dt.date) -> int | None:
+    """The year the year in review is open for, or None: outside its season,
+    switched off (it or the chores), too little history, or (logged) unreadable. The wall never
+    fails over a button."""
+    try:
+        # it is about chores, so it goes when they are switched off
+        if not (_integration_on(c, "year_review") and _integration_on(c, "chores")):
+            return None
+        if DEMO:
+            return fdemo.demo_year(today)["year"]
+        year = yearreview.year_open(today)
+        return year if year and yearreview.enough(c, year, today) else None
+    except Exception:
+        log.error("year in review: could not tell whether it is open", exc_info=True)
+        return None
+
+
+@app.get("/api/year")
+def year_review():
+    """The year in review's pages. Read-only, and worked out only when someone
+    opens it."""
+    c, today = _db(), _today()
+    year = _year_open(c, today)
+    if not year:
+        raise HTTPException(404, "the year in review is not open right now")
+    if DEMO:
+        return fdemo.demo_year(today)
+    on = rewards_active(c)
+    return yearreview.build(
+        c, today, year, TZ, settings=reward_settings(c) if on else None,
+        launch=fdb.kv_get(c, wallet.LAUNCH_KEY) if on else None,
+        laundry_on=_integration_on(c, "laundry"))
 
 
 @app.get("/api/chores/day")

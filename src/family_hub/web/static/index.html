@@ -41,6 +41,8 @@
       <span class="season-mark" aria-hidden="true"></span>
       <span class="conn" id="conn-word">live</span>
       <span class="backup-badge warn" id="backup-badge" role="status" aria-live="polite" hidden></span>
+      <!-- the year in review, December 15 to January 2 (hub.js renderYear) -->
+      <button class="yr-pill" id="yr-pill" type="button" data-year-open="1" hidden></button>
       <span class="spacer"></span>
       <span class="clock"><span class="clock-date" id="clock-date"></span><span class="num" id="clock-time"></span></span>
       <!-- Refresh: sync the calendars, then reload the wall from the touchscreen
@@ -225,6 +227,17 @@
     <div class="sm-day num" id="sm-day" aria-hidden="true"></div>
     <div class="sm-words" id="sm-words"></div>
   </div>
+  <!-- the year in review: one story page at a time (year.js, hub.js openYear) -->
+  <div class="year-review hidden" id="year-review" role="dialog" aria-modal="true" aria-label="Year in review" tabindex="-1">
+    <div class="yr-bg" id="yr-bg" aria-hidden="true"></div>
+    <div class="yr-bars" id="yr-bars" aria-hidden="true"></div>
+    <div class="yr-page" id="yr-page" aria-live="polite"></div>
+    <div class="yr-nav">
+      <button class="yr-btn" id="yr-back" type="button" data-yr-step="-1">Back</button>
+      <button class="yr-btn yr-go" id="yr-next" type="button" data-yr-step="1">Next</button>
+    </div>
+    <button class="yr-x" type="button" data-yr-close="1" aria-label="Close">✕</button>
+  </div>
   <div class="pin-modal hidden" id="pin-modal" role="dialog" aria-modal="true" aria-labelledby="pin-msg" aria-describedby="pin-sub" tabindex="-1">
     <div class="pin-card" id="pin-card">
       <div class="confirm-msg" id="pin-msg">Parent PIN</div>
@@ -244,6 +257,7 @@
        a phone is a touch device too). -->
   <script src="osk.js?v=1.35.0"></script>
   <script src="streak.js?v=1.35.0"></script>
+  <script src="year.js?v=1.35.0"></script>
   <script src="hub.js?v=1.35.0"></script>
 </body>
 </html>

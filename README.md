@@ -40,6 +40,11 @@ computer, and there is no account, no subscription and no tracking.
 
 ![The 100-day streak celebration on the wall and on a phone](docs/streak.jpg)
 
+In December the hub looks back with a **year in review**, a few pages to tap
+through together with everyone's own numbers.
+
+![Year in review pages on the wall and on a phone](docs/year.jpg)
+
 ## Make it yours
 
 - **Show only what you use.** Every card has its own switch. Start with just
@@ -229,6 +234,19 @@ for the whole week and the next person next week), every-other-week and
 every-few-days schedules, one-time chores due on a single date, a
 browsable day history, an away/pause mode so a trip never breaks a streak,
 and a one-shot confetti celebration when someone clears their day.
+
+</details>
+
+<details>
+<summary><b>Year in review</b>: the family's year in a few pages, every December</summary>
+
+from December 15 to January 2 a button on the wall and on phones opens story
+pages about the year. The chores everyone did together, the busiest day, the
+biggest month and the loads of laundry come first. Then each person gets a
+page with their own total, best streak and top three chores, in the hub's
+usual order and never ranked. It never opens by itself, reads only history
+the hub already has, and waits until there are 25 finished chores to look
+back on. Its switch is in Settings.
 
 </details>
 

@@ -14216,3 +14216,173 @@ test('renderTodoSourcePicker: the To-Do list label carries a tip', () => {
   const html = host.innerHTML;
   assert.match(html, /<span class="settings-k">To-Do list<\/span><button class="tip-btn" type="button" data-tip="To-Do list"/);
 });
+
+// ------------------------------------------------------------ year in review
+const YEAR = { year: 2026, total: 2400, since: 8, washed: 128, dried: 1,
+  busiest: { day: '2026-10-10', n: 31 },
+  months: [{ m: 8, n: 184 }, { m: 9, n: 564 }, { m: 10, n: 685 }],
+  people: [{ id: 1, name: 'Ava <b>', color: '#E86AA6', total: 1, best: 1, top: [] },
+    { id: 2, name: 'Milo', color: 'red;x', total: 1012, best: 64,
+      top: [{ icon: '', title: 'Feed <i>fish', n: 322 }, { icon: '', title: 'Reading', n: 1 }] }] };
+function yearHub(reply = async () => ({ ok: true, status: 200, json: async () => YEAR })) {
+  const h = newHub();
+  vm.runInContext(readFileSync(join(staticDir, 'year.js'), 'utf8'), h.sandbox);
+  for (const id of ['year-review', 'yr-bg', 'yr-bars', 'yr-page', 'yr-back', 'yr-next', 'yr-pill']) {
+    const el = h.document.createElement('div');
+    el.id = id;
+    h.document.body.appendChild(el);
+  }
+  h.el = (id) => h.document.getElementById(id);
+  for (const id of ['year-review', 'streak-moment', 'ev-modal', 'chore-modal', 'confirm-modal']) {
+    if (h.el(id)) h.el(id).classList.add('hidden');
+  }
+  h.sandbox.fetch = reply;
+  h.sandbox.Image = class {};
+  h.isOpen = () => !h.el('year-review').classList.contains('hidden');
+  h.at = () => vm.runInContext('yearState.at', h.sandbox);
+  h.tap = (sel, x = 900, dataset = {}) => h.fire('click', { clientX: x, target: {
+    closest: (s) => (s === sel || (s === '#year-review' && sel.startsWith('[data-yr')) ? { dataset } : null), dataset } });
+  return h;
+}
+
+test('year in review: the pages say the numbers in plain words, with names and titles escaped', () => {
+  const h = yearHub();
+  const pages = h.sandbox.yearPages(YEAR);
+  assert.equal(pages.length, 5);
+  const [fam, months, ava, milo, end] = pages.map((p) => p.html);
+  assert.match(fam, /Our family since August/);
+  assert.match(fam, />2,400</);
+  assert.match(fam, /on October 10, our busiest day/);
+  assert.match(fam, /128<\/b><span>loads washed/);
+  assert.match(fam, />1<\/b><span>load dried/);
+  assert.match(months, /October<\/div>/);
+  assert.match(months, /col"><i style="--h:0\.269"/, 'August is drawn at its share of October');
+  assert.match(months, /col top"><i style="--h:1\.000"/);
+  assert.match(ava, /Ava &lt;b&gt;/);
+  assert.match(ava, /1<\/div><div class="yr-u">chore done/);
+  assert.doesNotMatch(ava, /in a row|yr-top/, 'nothing to brag about is left out');
+  assert.match(milo, /64 days in a row at your best/);
+  assert.match(milo, /Feed &lt;i&gt;fish/);
+  assert.match(milo, /322 times/);
+  assert.match(milo, /1 time</);
+  assert.match(end, /to 2027/);
+  assert.ok(!pages.some((p) => /red;x/.test(p.html + p.color)), 'a bad color never reaches the page');
+  assert.match(h.sandbox.yearPages({ ...YEAR, since: null })[0].html, /Our family in 2026/);
+  assert.match(h.sandbox.yearPages({ ...YEAR, laundry_since: 11 })[0].html, /loads washed since November/);
+  const small = h.sandbox.yearPages({ ...YEAR, busiest: null, washed: 0, dried: 0, months: YEAR.months.slice(0, 2) });
+  assert.equal(small.length, 4, 'two months make no chart');
+  assert.doesNotMatch(small[0].html, /yr-stats/);
+});
+
+test('year in review: the button shows only while the hub offers a year', () => {
+  const h = yearHub();
+  h.sandbox.renderYear({ year: 2026 });
+  assert.equal(h.el('yr-pill').hidden, false);
+  assert.match(h.el('yr-pill').textContent, /Our 2026/);
+  h.sandbox.renderYear({});
+  assert.equal(h.el('yr-pill').hidden, true);
+  assert.match(h.sandbox.yearRowHtml(2026), /data-year-open/);
+  assert.equal(h.sandbox.yearRowHtml(undefined), '');
+  // a phone's way in is the row over the cards
+  h.sandbox.renderPeople({ date: '2026-12-21', year: 2026, people: [WALLET_P] });
+  assert.match(h.el('people').innerHTML, /data-year-open/);
+  h.sandbox.renderPeople({ date: '2026-12-21', people: [WALLET_P] });
+  assert.doesNotMatch(h.el('people').innerHTML, /data-year-open/);
+});
+
+test('year in review: opens on a tap, turns by taps, buttons and arrows, and closes at the end', async () => {
+  const h = yearHub();
+  h.tap('[data-year-open]');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(h.isOpen(), true);
+  assert.equal(h.sandbox.surfaceOpen(), true, 'a deploy reload waits for it');
+  assert.ok(vm.runInContext('idleTimer', h.sandbox), 'left alone, the wall goes home');
+  h.tap('#year-review', 900);
+  assert.equal(h.at(), 1);
+  h.tap('#year-review', 10);
+  assert.equal(h.at(), 0);
+  h.tap('#year-review', 10);
+  assert.equal(h.at(), 0, 'nothing before the first page');
+  h.tap('[data-yr-step]', 10, { yrStep: '1' });
+  assert.equal(h.at(), 1, 'the Next button goes on wherever it sits');
+  h.fire('keydown', { key: 'ArrowRight', target: h.document.body });
+  h.fire('keydown', { key: 'ArrowRight', target: h.document.body });
+  h.fire('keydown', { key: 'ArrowLeft', target: h.document.body });
+  assert.equal(h.at(), 2);
+  h.tap('#year-review'); h.tap('#year-review');
+  assert.equal(h.el('yr-next').textContent, 'Done');
+  h.tap('#year-review');
+  assert.equal(h.isOpen(), false);
+});
+
+test('year in review: the X, Escape and the idle return all close it', async () => {
+  for (const close of [(h) => h.tap('[data-yr-close]'),
+    (h) => h.fire('keydown', { key: 'Escape', target: h.document.body }),
+    (h) => h.sandbox.idleReturnHome()]) {
+    const h = yearHub();
+    await h.sandbox.openYear();
+    assert.equal(h.isOpen(), true);
+    close(h);
+    assert.equal(h.isOpen(), false);
+  }
+});
+
+test('year in review: a failed load says so and opens nothing; closing while it loads keeps it closed', async () => {
+  const h = yearHub(async () => ({ ok: false, status: 500, json: async () => ({}) }));
+  let said = '';
+  h.sandbox.showToast = (m) => { said = m; };
+  await h.sandbox.openYear();
+  assert.equal(h.isOpen(), false);
+  assert.match(said, /couldn’t load/);
+  const slow = yearHub();
+  const p = slow.sandbox.openYear();
+  slow.sandbox.closeAllOverlays();
+  await p;
+  assert.equal(slow.isOpen(), false);
+});
+
+test('year in review: past its season it says so; a second tap while loading changes nothing; it never lands on another dialog', async () => {
+  const late = yearHub(async () => ({ ok: false, status: 404, json: async () => ({}) }));
+  let said = '';
+  let polled = 0;
+  late.sandbox.showToast = (m) => { said = m; };
+  late.sandbox.poll = async () => { polled++; };
+  await late.sandbox.openYear();
+  assert.match(said, /isn’t open right now/);
+  assert.equal(polled, 1, 'the poll takes the button away');
+
+  let calls = 0;
+  const twice = yearHub(async () => { calls++; return { ok: true, status: 200, json: async () => YEAR }; });
+  await Promise.all([twice.sandbox.openYear(), twice.sandbox.openYear()]);
+  assert.equal(calls, 1);
+  assert.equal(twice.isOpen(), true);
+
+  const busy = yearHub();
+  const p = busy.sandbox.openYear();
+  busy.el('chore-modal').classList.remove('hidden');
+  await p;
+  assert.equal(busy.isOpen(), false);
+  busy.el('chore-modal').classList.add('hidden');
+  await busy.sandbox.openYear();
+  assert.equal(busy.isOpen(), true, 'and it still opens the next time');
+});
+
+test('year in review: the big number counts up and lands exactly on its value', () => {
+  const h = yearHub();
+  let now = 1000;
+  let tick = null;
+  let cleared = 0;
+  h.sandbox.Date = class extends Date { static now() { return now; } };
+  h.sandbox.setInterval = (fn) => { tick = fn; return 7; };
+  h.sandbox.clearInterval = () => { cleared++; };
+  const el = { dataset: { n: '2400' }, textContent: '2,400' };
+  h.sandbox.countUpYear(el);
+  assert.equal(el.textContent, '0');
+  now += 450;
+  tick();
+  assert.equal(el.textContent, '2,100');
+  now += 5000;
+  tick();
+  assert.equal(el.textContent, '2,400');
+  assert.equal(cleared, 1);
+});
