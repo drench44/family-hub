@@ -3229,6 +3229,10 @@ def test_caldav_test_connection_never_overlaps_the_background_sync(
     monkeypatch.setattr(appmod, "sync_once", lambda *a, **k: None)   # google
     monkeypatch.setattr(appmod, "_get_caldav_client", lambda: object())
     with TestClient(appmod.app) as tc:
+        # The first use of a fresh database seeds it, dozens of small disk
+        # commits that took over 3 s on a busy box. Do that here, so the wait
+        # below times the sync starting and nothing else.
+        appmod._db()
         bg = threading.Thread(
             target=lambda: appmod._sync_tick(None, appmod._db(), appmod.cfg))
         bg.start()
@@ -6684,6 +6688,10 @@ def test_google_syncs_never_overlap(tmp_path, monkeypatch):
     monkeypatch.setattr(appmod, "sync_once", fake_sync_once)
     monkeypatch.setattr(appmod, "_get_caldav_client", lambda: None)
     with TestClient(appmod.app) as tc:
+        # The first use of a fresh database seeds it, dozens of small disk
+        # commits that took over 3 s on a busy box. Do that here, so the wait
+        # below times the sync starting and nothing else.
+        appmod._db()
         bg = threading.Thread(
             target=lambda: appmod._sync_tick(None, appmod._db(), appmod.cfg))
         bg.start()

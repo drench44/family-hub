@@ -1190,6 +1190,28 @@ button, input, select, textarea { font-family: inherit; }
 .cal-ev.ended .cal-time { opacity: 0.55; }
 .cal-ev.ended .cal-rail { opacity: 0.4; }
 
+/* ---- the evening (hub.js isEvening) ----
+   Today with nothing left goes quiet and tomorrow takes the highlight. The
+   accent marks one day at a time, so it always says where to look. */
+.cal-day.is-over .cal-dayname, .cal-day.is-over .cal-daynum { color: var(--dim); }
+.cal-day.is-next { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.cal-day.is-next .cal-daynum { color: var(--accent-ink); background: var(--accent); }
+.cal-day.is-next .cal-dayname { color: var(--accent); }
+.cal-day.is-next .cal-title { font-size: 17px; }
+/* one line for what is finished: a tap opens it, for a look or to undo a tick */
+.fold-row {
+  display: flex; align-items: center; gap: 12px;
+  width: 100%; min-height: 44px; padding: 2px;
+  background: none; border: 0; border-top: 1px solid var(--edge);
+  font: inherit; font-size: 15px; color: var(--dim); text-align: left;
+  cursor: pointer;
+}
+.fold-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.fold-check { flex: none; width: 26px; text-align: center; color: var(--pc, var(--dim)); }
+.fold-label { flex: none; }
+.fold-icons { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; opacity: .7; }
+.fold-more { flex: none; margin-left: auto; padding-right: 4px; }
+
 /* ========================= person cards ====================== */
 /* box lives on .card now; .person-card keeps only its padding (the person color
    rides --pc on the check + name, its section accent) */
@@ -2865,6 +2887,7 @@ body.integ-off-todos .todo-slot { display: none; }
   .person-card { padding: 7px 16px; }
   .person-head { margin-bottom: 4px; }
   .chore-row { min-height: 40px; }
+  .fold-row { min-height: 34px; }
   .away-badge { padding: 8px 4px; }
 
   /* calendar */

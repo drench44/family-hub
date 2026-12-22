@@ -111,6 +111,8 @@ def available_integrations(cfg, env: dict | None = None,
     add("year_review", "year", "Year in review", True, group="feature")
     # One line in the header with what matters this minute (now.js).
     add("right_now", "now", "Right now line", True, group="feature")
+    # After 5pm the home feed folds what is done (hub.js isEvening).
+    add("evening", "evening", "Evening view", True, group="feature")
     # The hub's own hourly backup (backups.py). Listed everywhere so its
     # switch always shows; it only runs once a backup folder is mounted, and
     # Settings > Backups says why when it can't.

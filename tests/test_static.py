@@ -3272,3 +3272,18 @@ def test_right_now_line_static_guards():
                      r'\{ display: none; \}', CSS)
     # it counts down between polls
     assert "setInterval(nowBeat, 30000)" in HUB and "renderStep('renderNow'" in HUB
+
+
+def test_evening_fold_row_is_a_full_tap_target_on_phones():
+    """The folded line opens to undo a tick, so it is a real button with a 44px
+    floor; only the wall's compact block may shorten it."""
+    base = CSS[CSS.index(".fold-row {"):]
+    assert "min-height: 44px" in base[:base.index("}")]
+    i = CSS.index("  .fold-row { min-height: 34px; }")
+    assert CSS.rindex("@media", 0, i) == CSS.rindex("@media (min-width: 1001px)", 0, i)
+
+
+def test_evening_moves_the_highlight_to_tomorrow():
+    assert ".cal-day.is-over .cal-dayname, .cal-day.is-over .cal-daynum { color: var(--dim); }" in CSS
+    assert ".cal-day.is-next .cal-daynum { color: var(--accent-ink); background: var(--accent); }" in CSS
+    assert ".cal-day.is-next .cal-dayname { color: var(--accent); }" in CSS
