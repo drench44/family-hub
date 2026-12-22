@@ -26,7 +26,7 @@ Steps, in order (aborting loudly on any precondition):
   5. ``git commit`` those files (the consumed fragments are removed in the same
      commit), then ``git tag vX.Y.Z``.
 
-It does NOT push (respects the pre-push privacy guard + operator control); it
+It does NOT push (the operator pushes, after their own privacy scan); it
 prints the ``git push --follow-tags`` reminder instead. ``--dry-run`` prints
 what it would change and writes nothing.
 

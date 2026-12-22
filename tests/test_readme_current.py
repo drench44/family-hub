@@ -199,7 +199,7 @@ def test_every_integration_is_in_the_features_page():
     assert not missing, "docs/features.md does not name: " + "; ".join(missing)
 
 
-def broken_links(page: Path) -> list[str]:
+def broken_links(page: pathlib.Path) -> list[str]:
     """Links to a file that is not there, or to a heading the page lacks."""
     out = []
     for target in re.findall(r"\]\(([^)\s]+)\)", page.read_text()):

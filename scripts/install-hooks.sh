@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Install the pre-push privacy guard for this clone. Safe for anyone to
-# run: without the operator's private scanner on disk, the hook stays an
-# inert no-op.
+# Install this clone's git hooks. Today that is .githooks/pre-commit, which
+# asks for a changelog entry when a commit changes the app. Safe for anyone to
+# run, as often as they like.
 #
 # Two setups run this repo's .githooks:
 #   - plain: core.hooksPath=.githooks (the default for any clone).
@@ -39,11 +39,4 @@ else
   git config --local --replace-all core.hooksPath .githooks
   how="core.hooksPath=.githooks"
 fi
-# .githooks/pre-commit (the changelog guard) is now active for everyone; the
-# pre-push privacy guard only does work in operator mode.
-if [ -n "${PRIVACY_SCANNER:-}" ] && [ -x "$PRIVACY_SCANNER" ]; then
-  git config guard.operator true
-  echo "installed: $how, guard.operator=true (operator mode: pushes are scanned)"
-else
-  echo "installed: $how (inert: PRIVACY_SCANNER not set to a runnable scanner)"
-fi
+echo "installed: $how"
