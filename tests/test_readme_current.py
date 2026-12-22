@@ -38,6 +38,7 @@ UI_FILES = ("src/family_hub/web/static/styles.css",
             "src/family_hub/web/static/settings.js",
             "src/family_hub/web/static/far.js",
             "src/family_hub/web/static/newyear.js",
+            "src/family_hub/web/static/xmas.js",
             "src/family_hub/web/static/camzoom.js")
 
 # Registry id -> words the README may use for it (any one is enough, case

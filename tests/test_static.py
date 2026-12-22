@@ -3389,3 +3389,19 @@ def test_far_view_static_guards():
     # the names farTap knows a chore, a folded row and a person by
     for cls in ("chore-row", "fold-row", "person-head"):
         assert re.search(r'(class="|const cls = `)' + cls + r'\b', HUB) and f".people-col .{cls}" in js, cls
+
+
+def test_the_sleigh_flies_only_for_christmas_and_not_when_dim_or_still():
+    index = (STATIC / "index.html").read_text()
+    assert index.index("xmas.js?v=") < index.index("far.js?v=") < index.index("hub.js?v="), "far.js says its words"
+    assert 'id="clock-sleeps" hidden' in index
+    assert "xmasTick()" in HUB
+    # the front layer is what night and reduced motion already take away
+    assert "depth === 'front' ? '<span class=\"sn-burst-glow\"></span><span class=\"sn-sleigh\"></span>'" in HUB
+    css = (STATIC / "styles.css").read_text()
+    assert ".sn-sleigh { display: none;" in css
+    assert ':root[data-look^="christmas-"] body > .season-fx .sn-sleigh { display: block; }' in css
+    assert (STATIC / "seasons/sleigh.webp").stat().st_size < 30_000
+    # the count takes the phone's connection word only while nothing is wrong
+    hide = [ln for ln in css.splitlines() if ".clock-sleeps:not([hidden])) .conn" in ln]
+    assert len(hide) == 1 and '[data-conn="up"]:not([data-render="partial"]) .topbar:has(' in hide[0]

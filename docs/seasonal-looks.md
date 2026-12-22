@@ -70,6 +70,11 @@ Santa hats), never use emoji as decoration.
 midnight and the soft burst in the New Year sky). It is light, not a picture
 of a thing, and `drawBurst` in `streak.js` draws every one. Reuse it.
 
+Santa's sleigh (`xmas.js`) is an outline from the picture model, not a drawn
+scene or a cartoon prop. It glides whole, with no leg motion to fake, in the
+strip between the top bar and the cards, for 14 seconds at set times and never
+more than twice an hour.
+
 ### Lessons from the fall build
 
 Each of these cost at least one round with the owner, or would have shipped

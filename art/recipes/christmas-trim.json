@@ -1,0 +1,19 @@
+{
+ "what": "christmas-trim",
+ "generator": {
+  "model": "FLUX.2 klein 4B (gen.py klein)",
+  "width": 1536,
+  "height": 512,
+  "upscale": "SeedVR2 7B (gen.py upscale), seed 1"
+ },
+ "finish": [
+  "python art/finish_trim.py sleigh.png sleigh --crop .03 .12 .97 .9 --width 520"
+ ],
+ "pictures": [
+  {
+   "output": "sleigh",
+   "seed": 14103,
+   "prompt": "Side view of Santa's sleigh in flight pulled by a long single line of eight galloping reindeer, all facing right, flat pale gold paper cutout silhouette with crisp clean edges, reins joining them, Santa waving from the sleigh with a big sack behind him, isolated on a pure solid black background, no ground, no surface, no reflection, no moon, no stars, no text, no logos."
+  }
+ ]
+}

@@ -12,6 +12,7 @@ ones; each was learned the hard way.
 | Christmas looks (12) | `static/seasons/christmas-*.webp` | `recipes/christmas-looks.json` | `scripts/prep-season-photo.py` |
 | New Year's looks (8) | `static/seasons/newyear-*.webp` | `recipes/newyear-looks.json` | `scripts/prep-season-photo.py` |
 | Winter looks (8) | `static/seasons/winter-*.webp` | `recipes/winter-looks.json` | `scripts/prep-season-photo.py` |
+| Santa's sleigh (an outline CSS colors) | `static/seasons/sleigh.webp` | `recipes/christmas-trim.json` | `art/finish_trim.py` |
 | New Year's trim (glitter, confetti) | `static/seasons/glitter-corner*.webp`, `confetti-edge.webp` | `recipes/newyear-trim.json` | `art/finish_trim.py` |
 | Streak badge (1) | `static/badges/seal.webp` | `recipes/streak-badge.json` | `art/finish_trim.py --solid` |
 | Demo camera stills (4) | `static/demo-cams/*.webp` | `recipes/demo-cameras.json` | `art/finish_cameras.py` |
