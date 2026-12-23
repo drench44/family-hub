@@ -67,6 +67,7 @@
   /* Light's glass and wash (other themes set their own near the end) */
   /* always two layers: the scene blends the first two (below) */
   --sn-day: linear-gradient(transparent, transparent), linear-gradient(transparent, transparent);
+  --sn-haze: linear-gradient(transparent, transparent);
   --sn-wash: linear-gradient(180deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 36%, rgba(255,255,255,.06) 100%);
   --glass: rgba(255,255,255,.66); --glass-edge: rgba(255,255,255,.50);
   --sn-leaf-1: #F58A2E; --sn-leaf-2: #F7B733; --sn-leaf-3: #EE6446; --sn-leaf-4: #FFD56B;
@@ -3638,6 +3639,16 @@ body.integ-off-todos .todo-slot { display: none; }
 :root[data-theme="grey"][data-look]:not([data-look="none"]) { --dim:#CACACE; --faint:#BEBEC4; }
 :root[data-theme="black"][data-look]:not([data-look="none"]) { --dim:#C4C4CA; --faint:#B4B4BB; }
 
+/* ---- Fall on the dark themes: a golden light over the photo, which the dark
+   wash alone turned brown. The cards' own still glass caps it, so words read
+   as they did. ---- */
+.look-swatch[data-look^="fall-"] { --sn-haze:linear-gradient(transparent, transparent); }
+:root[data-look^="fall-"]:is([data-theme="dark"], [data-theme="grey"], [data-theme="black"]),
+:root:is([data-theme="dark"], [data-theme="grey"], [data-theme="black"]) .look-swatch[data-look^="fall-"] {
+  --sn-haze:radial-gradient(85% 75% at 50% 0%, rgba(255,186,70,.26), transparent 78%),
+    radial-gradient(80% 50% at 50% 100%, rgba(255,150,44,.18), transparent 78%);
+}
+
 /* ---- Aspen Grove: sunlit gold under a blue sky (NPS, public domain) ---- */
 :root[data-look="fall-aspen-grove"][data-theme][data-accent],
 .look-swatch[data-look="fall-aspen-grove"] {
@@ -3674,18 +3685,6 @@ body.integ-off-todos .todo-slot { display: none; }
   --accent:#CC4F16; --accent-ink:#FFFFFF; --accent-soft:rgba(204,79,22,.12);
 }
 
-/* ---- Golden Light: sunlit leaves glowing gold (Karl Fredrickson, CC0) ---- */
-:root[data-look="fall-golden-light"][data-theme][data-accent],
-.look-swatch[data-look="fall-golden-light"] {
-  --accent:#F6C04A; --accent-ink:#241700; --accent-soft:rgba(246,192,74,.18);
-  --sn-scene:url("seasons/fall-golden-light.webp"); --sn-glass:url("seasons/glass/fall-golden-light.webp"); --sn-pos:center 45%;
-  --sn-leaf-1:#F2B630; --sn-leaf-2:#E8962A; --sn-leaf-3:#F7D66A; --sn-leaf-4:#C9762A;
-}
-:root[data-look="fall-golden-light"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
-:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="fall-golden-light"] {
-  --accent:#A06A08; --accent-ink:#FFFFFF; --accent-soft:rgba(160,106,8,.13);
-}
-
 /* ---- Aspen Sky: looking up through golden aspens (Andrew Preble, CC0) ---- */
 :root[data-look="fall-aspen-sky"][data-theme][data-accent],
 .look-swatch[data-look="fall-aspen-sky"] {
@@ -3720,30 +3719,6 @@ body.integ-off-todos .todo-slot { display: none; }
 :root[data-look="fall-white-mountains"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
 :root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="fall-white-mountains"] {
   --accent:#A85A14; --accent-ink:#FFFFFF; --accent-soft:rgba(168,90,20,.13);
-}
-
-/* ---- Sunny Autumn Day: George Inness, 1892 (Cleveland Museum of Art, CC0) ---- */
-:root[data-look="fall-sunny-day"][data-theme][data-accent],
-.look-swatch[data-look="fall-sunny-day"] {
-  --accent:#EE8A5A; --accent-ink:#2A1000; --accent-soft:rgba(238,138,90,.18);
-  --sn-scene:url("seasons/fall-sunny-day.webp"); --sn-glass:url("seasons/glass/fall-sunny-day.webp"); --sn-pos:center 35%;
-  --sn-leaf-1:#D9573A; --sn-leaf-2:#E8A44A; --sn-leaf-3:#B8462A; --sn-leaf-4:#D9B45A;
-}
-:root[data-look="fall-sunny-day"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
-:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="fall-sunny-day"] {
-  --accent:#B04A22; --accent-ink:#FFFFFF; --accent-soft:rgba(176,74,34,.12);
-}
-
-/* ---- Wheat Stacks: Claude Monet, 1890 (Art Institute of Chicago, CC0) ---- */
-:root[data-look="fall-wheat-stacks"][data-theme][data-accent],
-.look-swatch[data-look="fall-wheat-stacks"] {
-  --accent:#F2A28A; --accent-ink:#2A0E06; --accent-soft:rgba(242,162,138,.18);
-  --sn-scene:url("seasons/fall-wheat-stacks.webp"); --sn-glass:url("seasons/glass/fall-wheat-stacks.webp"); --sn-pos:center 60%;
-  --sn-leaf-1:#E8946A; --sn-leaf-2:#F2B87A; --sn-leaf-3:#D06A4A; --sn-leaf-4:#F4CC8A;
-}
-:root[data-look="fall-wheat-stacks"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
-:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="fall-wheat-stacks"] {
-  --accent:#B05A3A; --accent-ink:#FFFFFF; --accent-soft:rgba(176,90,58,.12);
 }
 
 /* ---- Summer: shared by every summer-* look ----
@@ -4599,16 +4574,124 @@ body.integ-off-todos .todo-slot { display: none; }
   --accent:#866013; --accent-ink:#FFFFFF; --accent-soft:rgba(134,96,19,.13);
 }
 
+/* ---- Lake Cabin: a red canoe on a misty autumn lake (made with FLUX.2, AI) ---- */
+:root[data-look="fall-lake-cabin"][data-theme][data-accent],
+.look-swatch[data-look="fall-lake-cabin"] {
+  --accent:#FFA878; --accent-ink:#3A1500; --accent-soft:rgba(255,168,120,.18);
+  --sn-scene:url("seasons/fall-lake-cabin.webp"); --sn-glass:url("seasons/glass/fall-lake-cabin.webp"); --sn-pos:40% 80%;
+  --sn-leaf-1:#E8482E; --sn-leaf-2:#F08A3C; --sn-leaf-3:#C2341E; --sn-leaf-4:#F4B45A;
+}
+:root[data-look="fall-lake-cabin"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="fall-lake-cabin"] {
+  --accent:#AC4417; --accent-ink:#FFFFFF; --accent-soft:rgba(172,68,23,.13);
+}
+
+/* ---- Apple Orchard: baskets of apples in the low sun (made with FLUX.2, AI) ---- */
+:root[data-look="fall-apple-orchard"][data-theme][data-accent],
+.look-swatch[data-look="fall-apple-orchard"] {
+  --accent:#FF9A8C; --accent-ink:#420E0A; --accent-soft:rgba(255,154,140,.18);
+  --sn-scene:url("seasons/fall-apple-orchard.webp"); --sn-glass:url("seasons/glass/fall-apple-orchard.webp"); --sn-pos:50% 95%;
+  --sn-leaf-1:#E8963A; --sn-leaf-2:#F4BE5E; --sn-leaf-3:#C2452A; --sn-leaf-4:#F7D58A;
+}
+:root[data-look="fall-apple-orchard"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="fall-apple-orchard"] {
+  --accent:#AF2F22; --accent-ink:#FFFFFF; --accent-soft:rgba(175,47,34,.13);
+}
+
+/* ---- Reading Nook: books and a blanket by a maple window (made with FLUX.2, AI) ---- */
+:root[data-look="fall-reading-nook"][data-theme][data-accent],
+.look-swatch[data-look="fall-reading-nook"] {
+  --accent:#FFB27E; --accent-ink:#3A1800; --accent-soft:rgba(255,178,126,.18);
+  --sn-scene:url("seasons/fall-reading-nook.webp"); --sn-glass:url("seasons/glass/fall-reading-nook.webp"); --sn-pos:70% 90%;
+  --sn-leaf-1:#E05A4A; --sn-leaf-2:#F2A84A; --sn-leaf-3:#C23A3A; --sn-leaf-4:#F6CF6A;
+}
+:root[data-look="fall-reading-nook"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="fall-reading-nook"] {
+  --accent:#A04A14; --accent-ink:#FFFFFF; --accent-soft:rgba(160,74,20,.13);
+}
+
 /* ---- Thanksgiving: shared by every thanksgiving-* look ----
-   Harvest light: a warm amber glow from the top corners over the photo and
-   the theme's wash. Leaves fall in the look's own colours (the fall leaf
+   Its own color after fall's orange: brass light from the top left, deep
+   cranberry from the top right, over the photo and the theme's wash. Leaves fall in the look's own colours (the fall leaf
    rules, shown for thanksgiving-* too), and now and then a skein of geese
    crosses the sky on its way south. */
 :root[data-look^="thanksgiving-"],
 .look-swatch[data-look^="thanksgiving-"] {
   --sn-goose:#2B2118; --sn-goose-glow:rgba(255,226,180,.35);
-  --sn-haze:radial-gradient(55% 60% at 0% 0%, rgba(255,170,70,.22), transparent 70%),
-    radial-gradient(45% 55% at 100% 0%, rgba(255,196,110,.16), transparent 70%);
+  --sn-haze:radial-gradient(55% 60% at 0% 0%, rgba(226,172,74,.24), transparent 70%),
+    radial-gradient(50% 60% at 100% 0%, rgba(168,28,58,.24), transparent 72%);
+}
+
+/* ---- Harvest Table: warm pie, candles and cranberries (made with FLUX.2, AI) ---- */
+:root[data-look="thanksgiving-harvest-table"][data-theme][data-accent],
+.look-swatch[data-look="thanksgiving-harvest-table"] {
+  --accent:#FF9FAE; --accent-ink:#3F0814; --accent-soft:rgba(255,159,174,.18);
+  --sn-scene:url("seasons/thanksgiving-harvest-table.webp"); --sn-glass:url("seasons/glass/thanksgiving-harvest-table.webp"); --sn-pos:42% 75%;
+  --sn-leaf-1:#B8283C; --sn-leaf-2:#E0A94A; --sn-leaf-3:#8E1F30; --sn-leaf-4:#F0CB7E;
+}
+:root[data-look="thanksgiving-harvest-table"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="thanksgiving-harvest-table"] {
+  --accent:#A81E3C; --accent-ink:#FFFFFF; --accent-soft:rgba(168,30,60,.13);
+}
+
+/* ---- Pie Window: two pies cooling by a maple window (made with FLUX.2, AI) ---- */
+:root[data-look="thanksgiving-pie-window"][data-theme][data-accent],
+.look-swatch[data-look="thanksgiving-pie-window"] {
+  --accent:#FFB08A; --accent-ink:#3B1600; --accent-soft:rgba(255,176,138,.18);
+  --sn-scene:url("seasons/thanksgiving-pie-window.webp"); --sn-glass:url("seasons/glass/thanksgiving-pie-window.webp"); --sn-pos:50% 85%;
+  --sn-leaf-1:#D9452A; --sn-leaf-2:#F0A04B; --sn-leaf-3:#B8321E; --sn-leaf-4:#F4C25A;
+}
+:root[data-look="thanksgiving-pie-window"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="thanksgiving-pie-window"] {
+  --accent:#A8441A; --accent-ink:#FFFFFF; --accent-soft:rgba(168,68,26,.13);
+}
+
+/* ---- Harvest Porch: pumpkins, apples and a lantern on the step (made with FLUX.2, AI) ---- */
+:root[data-look="thanksgiving-harvest-porch"][data-theme][data-accent],
+.look-swatch[data-look="thanksgiving-harvest-porch"] {
+  --accent:#F0C46A; --accent-ink:#2E2000; --accent-soft:rgba(240,196,106,.18);
+  --sn-scene:url("seasons/thanksgiving-harvest-porch.webp"); --sn-glass:url("seasons/glass/thanksgiving-harvest-porch.webp"); --sn-pos:55% 80%;
+  --sn-leaf-1:#E8742A; --sn-leaf-2:#F2A33A; --sn-leaf-3:#B8461E; --sn-leaf-4:#F4C25A;
+}
+:root[data-look="thanksgiving-harvest-porch"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="thanksgiving-harvest-porch"] {
+  --accent:#80590A; --accent-ink:#FFFFFF; --accent-soft:rgba(128,89,10,.13);
+}
+
+/* ---- Farmhouse: warm windows and mums along the path (made with FLUX.2, AI) ---- */
+:root[data-look="thanksgiving-farmhouse"][data-theme][data-accent],
+.look-swatch[data-look="thanksgiving-farmhouse"] {
+  --accent:#FFB56B; --accent-ink:#331A00; --accent-soft:rgba(255,181,107,.18);
+  --sn-scene:url("seasons/thanksgiving-farmhouse.webp"); --sn-glass:url("seasons/glass/thanksgiving-farmhouse.webp"); --sn-pos:50% 80%;
+  --sn-leaf-1:#C8243C; --sn-leaf-2:#E8963A; --sn-leaf-3:#9E1A2E; --sn-leaf-4:#F4B04A;
+}
+:root[data-look="thanksgiving-farmhouse"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="thanksgiving-farmhouse"] {
+  --accent:#99540C; --accent-ink:#FFFFFF; --accent-soft:rgba(153,84,12,.13);
+}
+
+/* ---- Barn Lights: lights strung through an open red barn (made with FLUX.2, AI) ---- */
+:root[data-look="thanksgiving-barn-lights"][data-theme][data-accent],
+.look-swatch[data-look="thanksgiving-barn-lights"] {
+  --accent:#FF9E8C; --accent-ink:#42100A; --accent-soft:rgba(255,158,140,.18);
+  --sn-scene:url("seasons/thanksgiving-barn-lights.webp"); --sn-glass:url("seasons/glass/thanksgiving-barn-lights.webp"); --sn-pos:50% 90%;
+  --sn-leaf-1:#D9502A; --sn-leaf-2:#F0A04B; --sn-leaf-3:#B83A1E; --sn-leaf-4:#F4C25A;
+}
+:root[data-look="thanksgiving-barn-lights"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="thanksgiving-barn-lights"] {
+  --accent:#AB2E22; --accent-ink:#FFFFFF; --accent-soft:rgba(171,46,34,.13);
+}
+
+/* ---- Village Bridge: lanterns on a wooden bridge into town (made with FLUX.2, AI) ---- */
+:root[data-look="thanksgiving-village-bridge"][data-theme][data-accent],
+.look-swatch[data-look="thanksgiving-village-bridge"] {
+  --accent:#FFBE7A; --accent-ink:#331E00; --accent-soft:rgba(255,190,122,.18);
+  --sn-scene:url("seasons/thanksgiving-village-bridge.webp"); --sn-glass:url("seasons/glass/thanksgiving-village-bridge.webp"); --sn-pos:62% 70%;
+  --sn-leaf-1:#D9452A; --sn-leaf-2:#F07A2E; --sn-leaf-3:#B8321E; --sn-leaf-4:#F4B04A;
+}
+:root[data-look="thanksgiving-village-bridge"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="thanksgiving-village-bridge"] {
+  --accent:#8F5410; --accent-ink:#FFFFFF; --accent-soft:rgba(143,84,16,.13);
 }
 
 /* ---- Pumpkin Patch: pumpkins in late sun (Bonnie Kittle, CC0) ---- */
@@ -4659,30 +4742,6 @@ body.integ-off-todos .todo-slot { display: none; }
   --accent:#946515; --accent-ink:#FFFFFF; --accent-soft:rgba(148,101,21,.13);
 }
 
-/* ---- Cranberry Harvest: a bog of floating berries from above (Lance Cheung, USDA, public domain) ---- */
-:root[data-look="thanksgiving-cranberry-harvest"][data-theme][data-accent],
-.look-swatch[data-look="thanksgiving-cranberry-harvest"] {
-  --accent:#FF6F86; --accent-ink:#2A0010; --accent-soft:rgba(255,111,134,.18);
-  --sn-scene:url("seasons/thanksgiving-cranberry-harvest.webp"); --sn-glass:url("seasons/glass/thanksgiving-cranberry-harvest.webp"); --sn-pos:center 40%;
-  --sn-leaf-1:#C8243C; --sn-leaf-2:#E85060; --sn-leaf-3:#9E1A2E; --sn-leaf-4:#F2A03A;
-}
-:root[data-look="thanksgiving-cranberry-harvest"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
-:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="thanksgiving-cranberry-harvest"] {
-  --accent:#B01E3C; --accent-ink:#FFFFFF; --accent-soft:rgba(176,30,60,.12);
-}
-
-/* ---- Vine Rows: red and orange rows on a hillside (Lukas Budimaier, CC0) ---- */
-:root[data-look="thanksgiving-vine-rows"][data-theme][data-accent],
-.look-swatch[data-look="thanksgiving-vine-rows"] {
-  --accent:#FF8A4A; --accent-ink:#2A1000; --accent-soft:rgba(255,138,74,.18);
-  --sn-scene:url("seasons/thanksgiving-vine-rows.webp"); --sn-glass:url("seasons/glass/thanksgiving-vine-rows.webp"); --sn-pos:center 65%;
-  --sn-leaf-1:#D9452A; --sn-leaf-2:#F07A2E; --sn-leaf-3:#B8321E; --sn-leaf-4:#F4B04A;
-}
-:root[data-look="thanksgiving-vine-rows"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
-:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="thanksgiving-vine-rows"] {
-  --accent:#C04A14; --accent-ink:#FFFFFF; --accent-soft:rgba(192,74,20,.12);
-}
-
 /* ---- Hudson Autumn: Jasper Cropsey, 1860 (National Gallery of Art, public domain) ---- */
 :root[data-look="thanksgiving-hudson-autumn"][data-theme][data-accent],
 .look-swatch[data-look="thanksgiving-hudson-autumn"] {
@@ -4693,6 +4752,18 @@ body.integ-off-todos .todo-slot { display: none; }
 :root[data-look="thanksgiving-hudson-autumn"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
 :root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="thanksgiving-hudson-autumn"] {
   --accent:#AD521A; --accent-ink:#FFFFFF; --accent-soft:rgba(173,82,26,.13);
+}
+
+/* ---- Wheat Stacks: Claude Monet, 1890 (Art Institute of Chicago, CC0) ---- */
+:root[data-look="thanksgiving-wheat-stacks"][data-theme][data-accent],
+.look-swatch[data-look="thanksgiving-wheat-stacks"] {
+  --accent:#F2A28A; --accent-ink:#2A0E06; --accent-soft:rgba(242,162,138,.18);
+  --sn-scene:url("seasons/thanksgiving-wheat-stacks.webp"); --sn-glass:url("seasons/glass/thanksgiving-wheat-stacks.webp"); --sn-pos:center 60%;
+  --sn-leaf-1:#E8946A; --sn-leaf-2:#F2B87A; --sn-leaf-3:#D06A4A; --sn-leaf-4:#F4CC8A;
+}
+:root[data-look="thanksgiving-wheat-stacks"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="thanksgiving-wheat-stacks"] {
+  --accent:#B05A3A; --accent-ink:#FFFFFF; --accent-soft:rgba(176,90,58,.12);
 }
 
 /* ---- Halloween: shared by every halloween-* look ----
@@ -4709,6 +4780,136 @@ body.integ-off-todos .todo-slot { display: none; }
   --sn-haze:radial-gradient(55% 60% at 0% 0%, rgba(124,58,237,.34), transparent 70%),
     radial-gradient(45% 55% at 100% 0%, rgba(168,85,247,.22), transparent 70%),
     radial-gradient(50% 45% at 100% 100%, rgba(74,222,128,.16), transparent 72%);
+}
+
+/* the light themes washed all of that to lavender: dusk there, plum above and
+   pumpkin orange along the ground */
+:root[data-look^="halloween-"]:is([data-theme="light"], [data-theme="soft"]),
+:root:is([data-theme="light"], [data-theme="soft"]) .look-swatch[data-look^="halloween-"] {
+  --sn-haze:radial-gradient(75% 65% at 0% 0%, rgba(84,24,104,.46), transparent 76%),
+    radial-gradient(75% 65% at 100% 0%, rgba(84,24,104,.40), transparent 76%),
+    radial-gradient(95% 48% at 50% 100%, rgba(255,116,24,.40), transparent 78%);
+}
+
+/* ---- Pumpkin Porch: three grinning pumpkins under a violet dusk (made with FLUX.2, AI) ---- */
+:root[data-look="halloween-pumpkin-porch"][data-theme][data-accent],
+.look-swatch[data-look="halloween-pumpkin-porch"] {
+  --accent:#FF9A4A; --accent-ink:#2A1000; --accent-soft:rgba(255,154,74,.18);
+  --sn-scene:url("seasons/halloween-pumpkin-porch.webp"); --sn-glass:url("seasons/glass/halloween-pumpkin-porch.webp"); --sn-pos:50% 100%;
+}
+:root[data-look="halloween-pumpkin-porch"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="halloween-pumpkin-porch"] {
+  --accent:#B84E08; --accent-ink:#FFFFFF; --accent-soft:rgba(184,78,8,.13);
+}
+
+/* ---- Haunted Mansion: a crooked house on a hill under a huge moon (made with FLUX.2, AI) ---- */
+:root[data-look="halloween-haunted-mansion"][data-theme][data-accent],
+.look-swatch[data-look="halloween-haunted-mansion"] {
+  --accent:#C9A2FF; --accent-ink:#1E0B3A; --accent-soft:rgba(201,162,255,.18);
+  --sn-scene:url("seasons/halloween-haunted-mansion.webp"); --sn-glass:url("seasons/glass/halloween-haunted-mansion.webp"); --sn-pos:52% 60%;
+}
+:root[data-look="halloween-haunted-mansion"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="halloween-haunted-mansion"] {
+  --accent:#7034C4; --accent-ink:#FFFFFF; --accent-soft:rgba(112,52,196,.13);
+}
+
+/* ---- Pumpkin Path: lanterns and pumpkins lining a purple wood (made with FLUX.2, AI) ---- */
+:root[data-look="halloween-pumpkin-path"][data-theme][data-accent],
+.look-swatch[data-look="halloween-pumpkin-path"] {
+  --accent:#D7A0FF; --accent-ink:#270F45; --accent-soft:rgba(215,160,255,.18);
+  --sn-scene:url("seasons/halloween-pumpkin-path.webp"); --sn-glass:url("seasons/glass/halloween-pumpkin-path.webp"); --sn-pos:50% 80%;
+}
+:root[data-look="halloween-pumpkin-path"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="halloween-pumpkin-path"] {
+  --accent:#8430B8; --accent-ink:#FFFFFF; --accent-soft:rgba(132,48,184,.13);
+}
+
+/* ---- Front Porch: cobwebs, corn stalks and a bowl of candy (made with FLUX.2, AI) ---- */
+:root[data-look="halloween-front-porch"][data-theme][data-accent],
+.look-swatch[data-look="halloween-front-porch"] {
+  --accent:#FFA65C; --accent-ink:#2F1400; --accent-soft:rgba(255,166,92,.18);
+  --sn-scene:url("seasons/halloween-front-porch.webp"); --sn-glass:url("seasons/glass/halloween-front-porch.webp"); --sn-pos:58% 90%;
+}
+:root[data-look="halloween-front-porch"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="halloween-front-porch"] {
+  --accent:#AE4E0C; --accent-ink:#FFFFFF; --accent-soft:rgba(174,78,12,.13);
+}
+
+/* ---- Pumpkin Village: lights strung over a cobbled lane (made with FLUX.2, AI) ---- */
+:root[data-look="halloween-pumpkin-village"][data-theme][data-accent],
+.look-swatch[data-look="halloween-pumpkin-village"] {
+  --accent:#FFB45E; --accent-ink:#321B00; --accent-soft:rgba(255,180,94,.18);
+  --sn-scene:url("seasons/halloween-pumpkin-village.webp"); --sn-glass:url("seasons/glass/halloween-pumpkin-village.webp"); --sn-pos:50% 70%;
+}
+:root[data-look="halloween-pumpkin-village"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="halloween-pumpkin-village"] {
+  --accent:#99560A; --accent-ink:#FFFFFF; --accent-soft:rgba(153,86,10,.13);
+}
+
+/* ---- Main Street: shop lights on a wet street at midnight (made with FLUX.2, AI) ---- */
+:root[data-look="halloween-main-street"][data-theme][data-accent],
+.look-swatch[data-look="halloween-main-street"] {
+  --accent:#7FE0CF; --accent-ink:#04302A; --accent-soft:rgba(127,224,207,.18);
+  --sn-scene:url("seasons/halloween-main-street.webp"); --sn-glass:url("seasons/glass/halloween-main-street.webp"); --sn-pos:50% 70%;
+}
+:root[data-look="halloween-main-street"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="halloween-main-street"] {
+  --accent:#0F6B5E; --accent-ink:#FFFFFF; --accent-soft:rgba(15,107,94,.13);
+}
+
+/* ---- Treehouse Village: glowing treehouses joined by rope bridges (made with FLUX.2, AI) ---- */
+:root[data-look="halloween-treehouse"][data-theme][data-accent],
+.look-swatch[data-look="halloween-treehouse"] {
+  --accent:#FFC06A; --accent-ink:#331F00; --accent-soft:rgba(255,192,106,.18);
+  --sn-scene:url("seasons/halloween-treehouse.webp"); --sn-glass:url("seasons/glass/halloween-treehouse.webp"); --sn-pos:50% 70%;
+}
+:root[data-look="halloween-treehouse"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="halloween-treehouse"] {
+  --accent:#8F5A08; --accent-ink:#FFFFFF; --accent-soft:rgba(143,90,8,.13);
+}
+
+/* ---- Ghost Ship: a green-lit ship on a purple lake (made with FLUX.2, AI) ---- */
+:root[data-look="halloween-ghost-ship"][data-theme][data-accent],
+.look-swatch[data-look="halloween-ghost-ship"] {
+  --accent:#A6F08A; --accent-ink:#0C2A04; --accent-soft:rgba(166,240,138,.18);
+  --sn-scene:url("seasons/halloween-ghost-ship.webp"); --sn-glass:url("seasons/glass/halloween-ghost-ship.webp"); --sn-pos:50% 75%;
+}
+:root[data-look="halloween-ghost-ship"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="halloween-ghost-ship"] {
+  --accent:#2F7016; --accent-ink:#FFFFFF; --accent-soft:rgba(47,112,22,.13);
+}
+
+/* ---- Iron Gate: an old gate left open in the mist (made with FLUX.2, AI) ---- */
+:root[data-look="halloween-iron-gate"][data-theme][data-accent],
+.look-swatch[data-look="halloween-iron-gate"] {
+  --accent:#9ED6D2; --accent-ink:#06302E; --accent-soft:rgba(158,214,210,.18);
+  --sn-scene:url("seasons/halloween-iron-gate.webp"); --sn-glass:url("seasons/glass/halloween-iron-gate.webp"); --sn-pos:50% 90%;
+}
+:root[data-look="halloween-iron-gate"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="halloween-iron-gate"] {
+  --accent:#1F6A68; --accent-ink:#FFFFFF; --accent-soft:rgba(31,106,104,.13);
+}
+
+/* ---- Candy Window: candles and a bowl of treats on a rainy sill (made with FLUX.2, AI) ---- */
+:root[data-look="halloween-candy-window"][data-theme][data-accent],
+.look-swatch[data-look="halloween-candy-window"] {
+  --accent:#FFB066; --accent-ink:#331A00; --accent-soft:rgba(255,176,102,.18);
+  --sn-scene:url("seasons/halloween-candy-window.webp"); --sn-glass:url("seasons/glass/halloween-candy-window.webp"); --sn-pos:50% 100%;
+}
+:root[data-look="halloween-candy-window"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="halloween-candy-window"] {
+  --accent:#A5500C; --accent-ink:#FFFFFF; --accent-soft:rgba(165,80,12,.13);
+}
+
+/* ---- Witch's Kitchen: a green cauldron bubbling under the moon (made with FLUX.2, AI) ---- */
+:root[data-look="halloween-witch-kitchen"][data-theme][data-accent],
+.look-swatch[data-look="halloween-witch-kitchen"] {
+  --accent:#8DF0A0; --accent-ink:#03300E; --accent-soft:rgba(141,240,160,.18);
+  --sn-scene:url("seasons/halloween-witch-kitchen.webp"); --sn-glass:url("seasons/glass/halloween-witch-kitchen.webp"); --sn-pos:50% 85%;
+}
+:root[data-look="halloween-witch-kitchen"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="halloween-witch-kitchen"] {
+  --accent:#1B7437; --accent-ink:#FFFFFF; --accent-soft:rgba(27,116,55,.13);
 }
 
 /* ---- Lantern Night: two carved pumpkins in the dark (Beth Teutschmann, CC0) ---- */
@@ -4850,7 +5051,7 @@ body > .season-fx .sn-lights { opacity: calc(.78 + .22 * var(--sn-pm, 1)); }
   :root:not([data-layout="desktop"])[data-look]:not([data-look="none"]) .wordmark { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   /* a strand of lights needs room to hang on the phone too */
   :root:not([data-layout="desktop"])[data-look]:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"], [data-look^="winter-"]) .topbar { margin-bottom: 30px; }   /* full size there too, with the icicles */
-  :root:not([data-layout="desktop"])[data-look]:is([data-look^="valentine-"], [data-look^="spring-"], [data-look^="easter-"]) .topbar { margin-bottom: 22px; }   /* hearts, blossom, eggs */
+  :root:not([data-layout="desktop"])[data-look]:is([data-look^="valentine-"], [data-look^="spring-"], [data-look^="easter-"], [data-look^="fall-"], [data-look^="thanksgiving-"]) .topbar { margin-bottom: 22px; }   /* hearts, blossom, eggs, leaves, harvest */
 }
 
 /* ---- still glass on wide screens ----
@@ -5171,10 +5372,10 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 /* ---- real rain on a warm look (sky.js) ----
    In place of the leaves and petals, never on top of them. */
 .sn-rain { display: none; position: absolute; inset: 0; animation: sn-arrive 6s ease-out both; }
-:root[data-sky="rain"]:is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"], [data-look^="easter-"], [data-look^="summer-"], [data-look^="july-"]):not([data-look="spring-rain-window"]) body:not(.is-night) > .season .sn-rain { display: block; }
+:root[data-sky="rain"]:is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"], [data-look^="easter-"], [data-look^="summer-"], [data-look^="july-"]):not([data-look="spring-rain-window"], [data-look="fall-reading-nook"], [data-look="thanksgiving-harvest-table"], [data-look="thanksgiving-pie-window"]) body:not(.is-night) > .season .sn-rain { display: block; }
 /* only where the rain itself shows, or the still leaves of a calm screen would vanish */
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-sky="rain"]:is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"], [data-look^="easter-"], [data-look^="summer-"], [data-look^="july-"]):not([data-look="spring-rain-window"]) body:not(.is-night) > :is(.season, .season-fx) :is(.sn-leaves, .sn-petals, .sn-seeds, .sn-flies) { display: none; }
+  :root[data-sky="rain"]:is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"], [data-look^="easter-"], [data-look^="summer-"], [data-look^="july-"]):not([data-look="spring-rain-window"], [data-look="fall-reading-nook"], [data-look="thanksgiving-harvest-table"], [data-look="thanksgiving-pie-window"]) body:not(.is-night) > :is(.season, .season-fx) :is(.sn-leaves, .sn-petals, .sn-seeds, .sn-flies) { display: none; }
 }
 .sn-streak { position: absolute; left: var(--x); top: 0; width: 2px; height: var(--h); border-radius: 1px;
   background: linear-gradient(transparent, rgba(255,255,255,.9)); opacity: var(--o); animation: sn-rain var(--d) linear var(--dl) infinite; }
@@ -5414,8 +5615,8 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
    contact shadow, so the wind that carries the falling leaves seems to have
    left a few on the wall. Every few cards, not all, and never the same leaf
    twice in a row. One leaf, on the To-Do card, lifts and blows away now and
-   then, and a new one settles. Thanksgiving adds two tied bundles of wheat
-   in the middle of the top bar. All still except that one leaf. */
+   then, and a new one settles. A garland hangs under the top bar (below).
+   All still except that one leaf. */
 :where(:root:is([data-look^="fall-"], [data-look^="thanksgiving-"]) .wrap) .card { position: relative; }
 :where(:root:is([data-look^="fall-"], [data-look^="thanksgiving-"]) .wrap) :is(.card:nth-child(3n+1), .card.todo)::before,
 :where(:root:is([data-look^="fall-"], [data-look^="thanksgiving-"]) .wrap) .card:nth-child(4n+2)::after {
@@ -5461,34 +5662,28 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
    poking above it would be cut in half, so it carries none */
 :where(:root:is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="christmas-"], [data-look^="newyear-"], [data-look^="winter-"]) .wrap) .card.wx::before { display: none; }
 :where(:root:is([data-look^="fall-"], [data-look^="thanksgiving-"]) .wrap) .card.wx:nth-child(n)::after { display: none; }
-/* Thanksgiving's wheat: two tied bundles laid in the empty middle of the
-   top bar, heads outward, like a harvest swag on a mantel; clear of the
-   wordmark, the clock and the gear. The phone's bar has no room: none there. */
-:where(:root[data-look^="thanksgiving-"]) .topbar::before,
-:where(:root[data-look^="thanksgiving-"]) .topbar::after {
-  content: ""; position: absolute; pointer-events: none; top: 50%; left: 50%;
-  width: 210px; height: 52px; margin-top: -26px;
-  background: url("seasons/wheat-bundle.webp") center / contain no-repeat;
-  filter: drop-shadow(0 2px 2px rgba(0,0,0,.3));
+/* what hangs under the top bar: maple leaves and acorns in fall, wheat, small
+   pumpkins and cranberries for Thanksgiving. Still, and 30px tall at most. */
+:where(:root:is([data-look^="fall-"], [data-look^="thanksgiving-"])) .topbar { margin-bottom: 26px; }
+:where(:root:is([data-look^="fall-"], [data-look^="thanksgiving-"])) .topbar::after {
+  content: ""; position: absolute; left: 16px; right: 16px; top: calc(100% - 5px); height: 30px; pointer-events: none;
+  background: url("seasons/leaf-garland.webp") 0 0 / 173px 30px round no-repeat;
+  filter: drop-shadow(0 1px 1px rgba(50,25,5,.45));
 }
-:where(:root[data-look^="thanksgiving-"]) .topbar::before { transform: translateX(-100%) scaleX(-1); }
-:where(:root[data-look^="thanksgiving-"]) .topbar::after { transform: translateX(-4px); }
-/* that middle is where the "right now" line goes: the wheat makes room */
-:root[data-look^="thanksgiving-"] body:not(.integ-off-right_now) .topbar:has(> .now-line:not([hidden]))::before,
-:root[data-look^="thanksgiving-"] body:not(.integ-off-right_now) .topbar:has(> .now-line:not([hidden]))::after { display: none; }
+:where(:root[data-look^="thanksgiving-"]) .topbar::after { background-image: url("seasons/harvest-garland.webp"); background-size: 325px 30px; }
 @media (max-width: 1000px) {
-  :root:not([data-layout="desktop"])[data-look^="thanksgiving-"] .topbar::before,
-  :root:not([data-layout="desktop"])[data-look^="thanksgiving-"] .topbar::after { display: none; }
+  :root:not([data-layout="desktop"])[data-look^="fall-"] .topbar::after { height: 25px; background-size: 144px 25px; }
+  :root:not([data-layout="desktop"])[data-look^="thanksgiving-"] .topbar::after { height: 25px; background-size: 271px 25px; }
 }
 
-/* ---- The photo's own lights glow (Christmas, New Year's, Valentine's, winter, spring, summer, July) ----
+/* ---- The photo's own lights glow (every season whose photos have some) ----
    Spots placed by hub.js (placeSeasonLights) over the photo's lit windows,
    fire and bulbs, in the layer over the cards: wide and faint, like a light
    behind frosted glass, so text over one stays easy to read. Opacity only, on
    uneven loops, so nothing blinks, chases or syncs: a lamp breathes, a fire
    flickers, a bulb shimmers. --i staggers neighbours. */
 .sn-lights { display: none; position: absolute; inset: 0; }
-:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="valentine-"], [data-look^="winter-"], [data-look^="spring-"], [data-look^="easter-"], [data-look^="summer-"], [data-look^="july-"]) body > .season-fx .sn-lights { display: block; }
+:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="valentine-"], [data-look^="winter-"], [data-look^="spring-"], [data-look^="easter-"], [data-look^="summer-"], [data-look^="july-"], [data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="halloween-"]) body > .season-fx .sn-lights { display: block; }
 .sn-glow { position: absolute; width: var(--g); height: var(--g); margin: calc(var(--g) / -2) 0 0 calc(var(--g) / -2);
   border-radius: 50%; pointer-events: none; }
 .sn-glow.lamp { background: radial-gradient(circle, rgba(255,204,128,.34), rgba(255,170,80,.12) 45%, transparent 70%);
@@ -5567,6 +5762,10 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
   -webkit-mask-size: 1200% 100%; mask-size: 1200% 100%; animation-name: sn-goose-flap-mask; }
 @keyframes sn-goose-flap-mask { from { -webkit-mask-position: 0% 0; mask-position: 0% 0; } to { -webkit-mask-position: 100% 0; mask-position: 100% 0; } }
 
+/* a kitchen or a window seat: leaves still cross the wall in front, but none fall
+   and no geese fly inside the room in the photo */
+:root:is([data-look="fall-reading-nook"], [data-look="thanksgiving-harvest-table"], [data-look="thanksgiving-pie-window"]) body > .season :is(.sn-leaves, .sn-flock) { display: none; }
+
 /* ---- Halloween's creatures (every halloween-* look) ----
    The same two layers as the leaves. Over the cards (.season-fx): a pair of
    bats and a lone bat crossing the sky now and then, a spider letting
@@ -5582,6 +5781,23 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 :root[data-look^="halloween-"] body > .season-fx .sn-haunt,
 :root[data-look^="halloween-"] body > .season .sn-haunt,
 .look-swatch[data-look^="halloween-"] .sn-haunt { display: block; }
+
+/* ground fog along the bottom, behind the glass: one picture wider than the wall,
+   sliding once across in a minute and a half. It holds still at night. */
+.sn-fog { position: absolute; left: 0; bottom: -26px; width: calc(100% + 900px); height: 150px; opacity: .5;
+  background: url("seasons/ground-fog.webp") 0 0 / 900px 100% repeat-x;
+  animation: sn-fog 90s linear infinite; }
+@keyframes sn-fog { from { transform: translate3d(-900px, 0, 0); } to { transform: none; } }
+.is-night .sn-fog { animation-play-state: paused; }
+.look-swatch .sn-fog { animation: none; width: 100%; height: 34px; bottom: -6px; background-size: 200px 100%; }
+@media (max-width: 1000px) {
+  :root:not([data-layout="desktop"]) body > .season .sn-fog { height: 110px; }
+}
+/* one pair of eyes that opens in an empty title row, blinks and is gone (winter.js) */
+.sn-eyes { display: none; position: absolute; left: 0; top: 0; width: 52px; height: 23px; opacity: 0;
+  background: radial-gradient(closest-side, rgba(18,6,30,.85) 40%, transparent); }
+.sn-eyes::before { content: ""; position: absolute; inset: 0; background: url("seasons/eyes.webp") center / contain no-repeat; }
+:root[data-look^="halloween-"] body > .season-fx .sn-eyes { display: block; }
 
 /* a bat: the span crosses the screen and waits off it, <i> rises and dips,
    <b> is a window onto a strip of 15 drawn wingbeat frames that steps sideways
@@ -5732,18 +5948,18 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 .look-swatch[data-look="fall-misty-road"] .look-mark { --mark: url("seasons/leaf-maple.svg"); }
 [data-look="fall-maple-sky"] .season-mark,
 .look-swatch[data-look="fall-maple-sky"] .look-mark { --mark: url("seasons/leaf-maple.svg"); }
-[data-look="fall-golden-light"] .season-mark,
-.look-swatch[data-look="fall-golden-light"] .look-mark { --mark: url("seasons/leaf-slender.svg"); }
 [data-look="fall-aspen-sky"] .season-mark,
 .look-swatch[data-look="fall-aspen-sky"] .look-mark { --mark: url("seasons/leaf-maple.svg"); }
 [data-look="fall-autumn-road"] .season-mark,
 .look-swatch[data-look="fall-autumn-road"] .look-mark { --mark: url("seasons/leaf-slender.svg"); }
 [data-look="fall-white-mountains"] .season-mark,
 .look-swatch[data-look="fall-white-mountains"] .look-mark { --mark: url("seasons/leaf-maple.svg"); }
-[data-look="fall-sunny-day"] .season-mark,
-.look-swatch[data-look="fall-sunny-day"] .look-mark { --mark: url("seasons/leaf-slender.svg"); }
-[data-look="fall-wheat-stacks"] .season-mark,
-.look-swatch[data-look="fall-wheat-stacks"] .look-mark { --mark: url("seasons/leaf-maple.svg"); }
+[data-look="fall-lake-cabin"] .season-mark,
+.look-swatch[data-look="fall-lake-cabin"] .look-mark { --mark: url("seasons/leaf-maple.svg"); }
+[data-look="fall-apple-orchard"] .season-mark,
+.look-swatch[data-look="fall-apple-orchard"] .look-mark { --mark: url("seasons/leaf-slender.svg"); }
+[data-look="fall-reading-nook"] .season-mark,
+.look-swatch[data-look="fall-reading-nook"] .look-mark { --mark: url("seasons/leaf-maple.svg"); }
 [data-look^="thanksgiving-"] .season-mark,
 .look-swatch[data-look^="thanksgiving-"] .look-mark { --mark: url("seasons/grains.svg"); }
 [data-look^="winter-"] .season-mark,
@@ -5886,7 +6102,6 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
      that the bar is out of sight, and a little bigger.
    - The clock card is clearer glass: its words are large enough for it.
      Its gray words turn nearly full ink, since they now sit on more photo.
-   - Thanksgiving's wheat shows: the "right now" line it makes room for is gone.
    - Falling and flying things pass BEHIND the clock card, never over the time
      or the next event, and only half the near ones fall. */
 .far .topbar::before, .far .topbar::after { visibility: visible; }
@@ -5895,6 +6110,8 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
   left: 0; right: 0; top: -14px; height: 58px; background-size: auto 58px; }
 :where(:root[data-look^="easter-"]) .far .topbar::after { left: 0; right: 0; top: -10px; height: 60px; background-size: 315px 60px; }
 :where(:root[data-look^="spring-"]) .far .topbar::after { left: 0; right: 0; top: -14px; height: 58px; background-size: 687px 58px; }
+:where(:root[data-look^="fall-"]) .far .topbar::after { left: 0; right: 0; top: -10px; height: 54px; background-size: 311px 54px; }
+:where(:root[data-look^="thanksgiving-"]) .far .topbar::after { left: 0; right: 0; top: -10px; height: 54px; background-size: 586px 54px; }
 :where(:root[data-look^="valentine-"]) .far .topbar::after { left: 0; right: 0; top: -10px; height: 60px; background-size: 368px 60px; }
 :where(:root[data-look^="winter-"]) .far .topbar::after { left: 0; right: 0; top: -14px; height: 58px; background-size: 520px 58px; }
 .far .far-card { position: relative; z-index: 21; }   /* the falling layer is 20 */
@@ -5909,8 +6126,6 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 :root[data-look]:not([data-look="none"]) body.far .far-card .far-old { width: fit-content; margin-top: 6px; padding: 2px 10px; border-radius: 8px; font-size: 24px; }
 /* "Done" is good news: the light themes' dark green only needs to be darker */
 :root:is([data-theme="light"], [data-theme="soft"])[data-look]:not([data-look="none"]) body.far .far-card .ln-ph-done .ln-big { color: color-mix(in srgb, var(--good-text) 40%, var(--ink)); }
-:root[data-look^="thanksgiving-"] body.far:not(.integ-off-right_now) .topbar:has(> .now-line:not([hidden]))::before,
-:root[data-look^="thanksgiving-"] body.far:not(.integ-off-right_now) .topbar:has(> .now-line:not([hidden]))::after { display: block; }
 .far > .season-fx :is(.sn-flake, .sn-bit):nth-child(2n),
 .far > .season-fx .sn-leaf:is(:nth-child(2), :nth-child(6)) { display: none; }   /* 1 and 5 are off already; 2 would fall behind the clock */
 @keyframes far-in { from { opacity: 0; } }
@@ -5931,7 +6146,7 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
   .sn-leaf.fall { top: var(--y); }
   .sn-bat, .sn-bat i, .sn-bat b::before, .sn-dangle.visiting i, .sn-crawl.walking b::before, .sn-dangle.walking b::before { animation: none; }
   :root[data-look]:not([data-look="none"]) body > .season .sn-bat { display: none; }
-  .sn-flock, .sn-goose b::before { animation: none; }
+  .sn-flock, .sn-goose b::before, .sn-fog { animation: none; }
   :root[data-look]:not([data-look="none"]) body > .season .sn-flock { display: none; }
   :where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"])) .topbar::before { animation: none; }
   :where(:root:is([data-look^="fall-"], [data-look^="thanksgiving-"]) .wrap) .card.todo::before { animation: none; }
@@ -5942,7 +6157,7 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
   :root[data-look]:not([data-look="none"]) body > .season .sn-petals,
   :root[data-look]:not([data-look="none"]) body > .season .sn-seeds,
   :root[data-look]:not([data-look="none"]) body > .season .sn-flies,
-  :root[data-sky="rain"]:is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"], [data-look^="easter-"], [data-look^="summer-"], [data-look^="july-"]):not([data-look="spring-rain-window"]) body:not(.is-night) > .season .sn-rain,
+  :root[data-sky="rain"]:is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"], [data-look^="easter-"], [data-look^="summer-"], [data-look^="july-"]):not([data-look="spring-rain-window"], [data-look="fall-reading-nook"], [data-look="thanksgiving-harvest-table"], [data-look="thanksgiving-pie-window"]) body:not(.is-night) > .season .sn-rain,
   :root[data-look="spring-rain-window"] body:not(.is-night) > .season .sn-snow.pane[data-where="panes"],
   :root[data-look^="newyear-"] body:not(.is-night) > .season .sn-burst,
   :root[data-look^="july-"] body:not(.is-night) > .season .sn-burst { display: none; }

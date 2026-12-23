@@ -56,7 +56,7 @@ through together with everyone's own numbers.
 
 - **Show only what you use.** Every card has its own switch. Start with just
   chores and a calendar, and add the rest whenever you like.
-- **Pick the look.** Five themes, four accent colors and 92 seasonal looks,
+- **Pick the look.** Five themes, four accent colors and 108 seasonal looks,
   from falling leaves to northern lights. Each screen keeps its own.
 - **Set your own rules.** Choose what a chore pays, how long a streak earns a
   bonus and how big it is, who earns money, and when the screen dims at night.
@@ -67,7 +67,7 @@ through together with everyone's own numbers.
 
 ![The Settings page: a switch for every card on the wall, and the list of groups on a phone](docs/settings.jpg)
 
-![Seasonal looks: Christmas (Santa and the Moon, Snow Globe) and Halloween (Lantern Night, Haunted Pines)](docs/seasons.jpg)
+![Seasonal looks: Christmas (Santa and the Moon, Snow Globe) and Halloween (Haunted Mansion, Pumpkin Path)](docs/seasons.jpg)
 
 ## Everything it does
 
@@ -83,7 +83,7 @@ through together with everyone's own numbers.
 | **Right now line** | The one thing that matters this minute, readable from the doorway |
 | **Evening view** | After 5pm the wall turns to what is left and what is next |
 | **Far view** | Leave the wall alone and it grows big enough to read from across the room |
-| **Seasonal looks** | Real photographs with falling leaves, snow, bats and fireworks, by the calendar or all year |
+| **Seasonal looks** | Photographs, paintings and pictures made for each holiday, with falling leaves, snow, bats and fireworks, by the calendar or all year |
 | **Year in review** | The family's year in a few pages, every December |
 | **Dimming** | Dims at night, and can dim when nobody is home |
 | **Home lab** | A Fleet Console health line for your servers, and a 3D printer card |

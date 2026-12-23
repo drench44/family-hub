@@ -187,21 +187,25 @@ Phones never use it.
 
 ## Seasonal looks
 
-*92 looks from fall leaves to cherry blossom.*
+*108 looks from fall leaves to cherry blossom.*
 
-Tap the gear, open **Look** and pick **Follow the calendar**: a real photograph
-fills the screen and the dashboard floats on it as frosted glass in your theme's
+Tap the gear, open **Look** and pick **Follow the calendar**: a photograph, a painting or a picture made for the season fills the screen and the dashboard floats on it as frosted glass in your theme's
 colors, leaves fall at two depths (over the cards and softly behind them), and a
 matching accent and a small mark sit beside the wordmark. Fall (Sep 1 to Nov 30)
-offers **Aspen Grove** (the default), **Misty Road**, **Maple Sky**,
-**Golden Light**, **Aspen Sky**, **Autumn Road**, and paintings by Cropsey, Inness and
-Monet, and **Halloween** takes October with **Lantern Night** (the default),
-**Witching Hour**, **Haunted Pines**, **Moonrise** and **Bare Branches**. Bats
-cross the sky, a spider lets itself down on its thread, another lives on the
-glass, and webs hang in the corners. **Thanksgiving** takes November with
-**Pumpkin Patch** (the default), **Golden Hour**, **Cranberry Bog**,
-**Cranberry Harvest**, **Corn Shocks**, **Vine Rows** and **Hudson Autumn**: leaves fall in
-each photo's colors and a skein of birds crosses the sky now and then.
+has nine looks, with **Aspen Grove** (the default), Misty Road, Maple Sky, Aspen Sky,
+Autumn Road, Lake Cabin, Apple Orchard, Reading Nook and a painting by Cropsey. A garland of
+maple leaves and acorns hangs under the top bar, and every ten minutes a gust catches the
+falling leaves. **Halloween** takes October with sixteen looks: **Pumpkin Porch** (the
+default), Haunted Mansion, Pumpkin Path, Front Porch, Pumpkin Village, Main Street,
+Treehouse Village, Ghost Ship, Iron Gate, Candy Window, Witch's Kitchen, Lantern Night,
+Witching Hour, Haunted Pines, Moonrise and Bare Branches. Bats cross the sky, a spider lets
+itself down on its thread, another lives on the glass, webs hang in the corners, fog
+drifts along the ground, and now and then a pair of eyes blinks and is gone.
+**Thanksgiving** takes November with twelve looks: **Harvest Table** (the default), Pie
+Window, Harvest Porch, Farmhouse, Barn Lights, Village Bridge, Pumpkin Patch, Golden Hour,
+Cranberry Bog, Corn Shocks, Hudson Autumn and Monet's Wheat Stacks. Candles glow, a garland
+of wheat, little pumpkins and cranberries hangs under the top bar, leaves fall in each
+photo's colors, and a skein of geese crosses the sky now and then.
 **Christmas** runs to December 26 with twenty looks, from festive scenes like
 **Santa and the Moon** (the default), North Pole, Christmas Morning, a
 gingerbread house and a snow globe to quiet cabins and firesides: windows and

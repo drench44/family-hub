@@ -31,17 +31,19 @@ function hub({ look = 'winter-aurora', open = false, hidden = false, far = false
   const watchers = [];
   const plays = [], props = {};
   const piece = (name) => ({ offsetWidth: width, animate: (frames, o) => plays.push({ name, frames, o }) });
-  const pieces = { 'body > .season-fx .wn-wink': piece('wink'), 'body > .season-fx .wn-drop': piece('drop') };
+  const pieces = { 'body > .season-fx .wn-wink': piece('wink'), 'body > .season-fx .wn-drop': piece('drop'), 'body > .season-fx .sn-eyes': piece('eyes'), 'body > .season-fx .sn-leaves': piece('leaves') };
+  const paces = [], timers = [];
+  const leaves = [0, 1].map(() => ({ ...piece('leaves'), getAnimations: (o) => [...(o?.subtree ? [{ animationName: 'sn-fall', updatePlaybackRate: (r) => paces.push(r) }] : []), { updatePlaybackRate: () => paces.push('the lean itself') }] }));
   const snow = [piece('snow'), piece('snow')];
   const box = {
-    open, Date, Math, String, Number, weatherData: wx, look, pieces, width,
+    setTimeout: (f, ms) => timers.push([f, ms]), open, Date, Math, String, Number, weatherData: wx, look, pieces, width,
     window: { innerHeight: 1080 },
     MutationObserver: class { constructor(f) { this.f = f; } observe(host) { this.host = host; watchers.push(this); } disconnect() { watchers.splice(watchers.indexOf(this), 1); } },
     document: {
       hidden, body: { classList: classes(far ? 'far' : '') },
       documentElement: { getAttribute: () => box.look, style: { setProperty: (k, v) => { props[k] = v; }, removeProperty: (k) => { delete props[k]; } } },
       querySelector: (q) => (q === '.wrap' ? { style: { zoom } } : q === '.topbar' ? { getBoundingClientRect: () => bar } : q === '.wn-bird' ? rows.flatMap((r) => r.kids).find((k) => !k.gone) || null : pieces[q] || null),
-      querySelectorAll: (q) => (q === '.wrap .shead' ? rows : q === 'body > .season .sn-snow.back, body > .season-fx .sn-snow.front, body > .season .sn-petals, body > .season .sn-seeds' ? snow : []),
+      querySelectorAll: (q) => (q === '.wrap .shead' ? rows : q === 'body > .season .sn-snow.back, body > .season-fx .sn-snow.front, body > .season .sn-petals, body > .season .sn-seeds' ? snow : q === 'body > .season .sn-leaves, body > .season-fx .sn-leaves' ? leaves : []),
       createElement: () => {
         const el = { style: {}, kids: [], setAttribute() {}, appendChild: (k) => el.kids.push(k), remove: () => { el.gone = true; } };
         el.animate = (frames, o) => { const a = { name: 'bird', frames, o, cancel: () => a.oncancel() }; plays.push(a); return a; };
@@ -61,7 +63,7 @@ function hub({ look = 'winter-aurora', open = false, hidden = false, far = false
     for (const w of [...watchers]) if (w.host === fresh.parentElement) w.f();
     return fresh;
   };
-  return { box, plays, props, rows, watchers, repaint };
+  return { box, plays, props, rows, watchers, repaint, paces, timers, leaves };
 }
 const run = (h, from, to) => {
   const out = [];
@@ -289,4 +291,48 @@ test('the wind leans the snow one way, then the other, and lets it stand up agai
   });
   assert.equal(lean[0], 11);
   assert.equal(lean[1], -11);
+});
+
+test('every ten minutes a gust catches the falling leaves for three seconds, then lets go', () => {
+  for (const look of ['fall-aspen-grove', 'thanksgiving-harvest-table']) {
+    const n = run(hub({ look }), at(14), at(15)).filter(([k]) => k === 'leaves').length;
+    assert.ok(n >= 10 && n <= 12, `${look}: ${n}, two layers of leaves each time`);
+  }
+  assert.ok(!run(hub({ look: 'halloween-treehouse' }), at(14), at(15)).some(([k]) => k === 'leaves'));
+  const h = hub({ look: 'fall-aspen-grove' });
+  h.box.wnLeafGust(1);
+  assert.equal(h.plays[0].o.composite, 'add');
+  assert.ok(h.plays[0].frames.some((f) => /skewX\(-?1[0-9]deg\)/.test(f.transform)), 'they lean');
+  assert.match(h.plays[0].frames.at(-1).transform, /^skewX\(-?0deg\)$/);
+  assert.deepEqual(h.paces, [2.6, 2.6], 'the leaves hurry, the lean keeps its own time');
+  assert.deepEqual(h.timers.map(([, ms]) => ms), [3000, 3000]);
+  for (const [f] of h.timers) f();
+  assert.deepEqual(h.paces.slice(2), [1, 1], 'and settle back');
+  const room = hub({ look: 'fall-reading-nook' });
+  room.leaves[0].offsetWidth = 0;
+  room.box.wnLeafGust(1);
+  assert.deepEqual([room.plays.length, room.paces.length], [1, 1], 'a room in the photo has no far leaves to blow');
+  const hidden = hub({ look: 'fall-aspen-grove', width: 0 });
+  hidden.box.wnLeafGust(1);
+  assert.equal(hidden.plays.length + hidden.paces.length, 0, 'rain, a dim wall and reduced motion have none to blow');
+});
+
+test('a pair of eyes blinks once in an empty title row, on Halloween only', () => {
+  const n = (o) => run(hub(o), at(14), at(16)).filter(([k]) => k === 'eyes').length;
+  assert.ok([9, 10].includes(n({ look: 'halloween-treehouse' })), 'every twelve minutes, not counting the one a page opens in');
+  assert.equal(n({ look: 'fall-aspen-grove' }), 0);
+  for (const o of [{ open: true }, { hidden: true }, { width: 0 }, { far: true }, { rows: [row({ cams: true })] }, { rows: [row({ w: 270 })] }, { rows: [row({ y: -20 })] }, { rows: [row({ y: 1060 })] }]) {
+    assert.equal(n({ look: 'halloween-treehouse', ...o }), 0, JSON.stringify(o));
+  }
+  for (let slot = 0; slot < 6; slot++) {
+    const h = hub({ look: 'halloween-treehouse' });
+    h.box.wnEyes(slot);
+    const { frames, o } = h.plays[0];
+    const [x, y] = spot(frames[1]);
+    assert.ok(x >= 110 && x + 52 <= 290, `between the title and its button: ${x}`);
+    assert.ok(y + 23 <= 136, 'above the card, never over it');
+    assert.equal(frames[0].opacity + frames.at(-1).opacity, 0);
+    assert.equal(frames.filter((f) => f.opacity === 1 && f.transform.endsWith('scaleY(0.06)')).length, 1, 'one blink');
+    assert.ok(o.duration < 6000);
+  }
 });

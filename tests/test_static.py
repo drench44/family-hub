@@ -1970,14 +1970,17 @@ def test_the_card_head_fits_a_long_name_and_a_full_streak():
     assert ".chip-wallet { white-space: nowrap; }" in CSS
 
 
-@pytest.mark.parametrize("season, count", [("newyear", 9), ("winter", 11), ("valentine", 3), ("spring", 9), ("easter", 4), ("summer", 10), ("july", 5)])
+@pytest.mark.parametrize("season, count", [("newyear", 9), ("winter", 11), ("valentine", 3), ("spring", 9), ("easter", 4), ("summer", 10), ("july", 5),
+                                           ("halloween", 11), ("thanksgiving", 6), ("fall", 3)])
 def test_made_looks_are_credited_as_ai_and_can_be_remade(season, count):
-    """Every New Year's, winter, Valentine's, spring, Easter, summer and July look says it is AI made on its tile, has a CREDITS.md
+    """Every New Year's, winter, Valentine's, spring, Easter, summer, July and autumn look we made says it is AI made on its tile, has a CREDITS.md
     row naming the models and the date, and keeps its prompt and seed in
     art/recipes, so any of them can be made again."""
     theme = (STATIC / "theme.js").read_text()
     credits = (STATIC / "seasons" / "CREDITS.md").read_text()
     looks = [l for l in _look_ids() if l.startswith(f"{season}-")]
+    if season in ("halloween", "thanksgiving", "fall"):    # real photos and paintings too
+        looks = [l for l in looks if "(AI)" in re.search(r'id: "%s"[^\n]*' % l, theme).group(0)]
     assert len(looks) == count
     for look in looks:
         assert "FLUX.2 (AI)" in re.search(r'id: "%s"[^\n]*' % look, theme).group(0)
@@ -2061,7 +2064,7 @@ def test_valentines_garland_hangs_on_the_wall_the_phone_and_the_far_view():
     # room below the bar, on the wall and (a stronger rule there) on a phone
     assert ':where(:root[data-look^="valentine-"]) .topbar { margin-bottom: 30px; }' in CSS
     phone = re.search(r'\[data-look\]:is\(([^()]*)\) \.topbar \{ margin-bottom: 22px; \}   /\* hearts', CSS).group(1)
-    for season in ("valentine", "spring", "easter"):
+    for season in ("valentine", "spring", "easter", "fall", "thanksgiving"):
         assert f'[data-look^="{season}-"]' in phone
     assert ':where(:root[data-look^="valentine-"]) .far .topbar::after {' in CSS
     # on a phone one wall-size swag would stretch across the bar
@@ -2142,6 +2145,17 @@ def test_a_string_that_sags_is_leveled_or_refused():
     for bad in (cord(920), cord(1000, swags=2)):
         with pytest.raises(SystemExit):
             trim.level(bad, 62)
+
+    # --trapped: black shut in between leaves and the cord is background; a dark leaf is not
+    a = np.zeros((300, 1000, 3), np.uint8)
+    a[100:200] = 200
+    a[130:170, 480:520] = 0
+    a[130:170, 700:740] = 40
+    assert "a.level, a.trapped)" in (STATIC.parents[3] / "art/finish_trim.py").read_text(), "the option reaches the cutter"
+    for trapped, hole in ((True, 0), (False, 255)):
+        alpha = trim.solid(Image.fromarray(a), 1000, strip=True, trapped=trapped).getchannel("A")
+        row = alpha.height // 2
+        assert abs(alpha.getpixel((500, row)) - hole) < 8 and alpha.getpixel((720, row)) > 247
 
 
 def test_springs_branch_hangs_everywhere_and_the_robin_has_its_own_picture():
@@ -2905,7 +2919,7 @@ def test_christmas_snow_and_lights_stand_down_at_night_and_with_reduced_motion()
 
 
 def test_wall_decorations_only_paint_while_their_season_does():
-    """The strands, frost, snow drifts, webs, leaves and wheat live on the
+    """The strands, frost, snow drifts, webs, leaves and garlands live on the
     cards' and the top bar's ::before/::after. Each such rule must be scoped
     to a season prefix, so a family with seasons off (or another season)
     never gets them: seasons-off has to match main pixel for pixel."""
@@ -2929,8 +2943,8 @@ def test_the_far_view_keeps_the_season():
     assert ".far .topbar::before, .far .topbar::after { visibility: visible; }" in CSS, "what hangs from it stays"
     strand = re.search(r"\.far \.topbar::after \{\s*left: 0; right: 0; top: (-?\d+)px;", CSS)
     assert strand and int(strand.group(1)) < 0, "and moves up into the space the bar left"
-    wheat = ':root[data-look^="thanksgiving-"] body.far:not(.integ-off-right_now) .topbar:has(> .now-line:not([hidden]))'
-    assert f"{wheat}::before,\n{wheat}::after {{ display: block; }}" in CSS, "Thanksgiving's wheat shows"
+    for season in ("fall", "thanksgiving"):
+        assert f':where(:root[data-look^="{season}-"]) .far .topbar::after {{ left: 0; right: 0;' in CSS, f"{season}'s garland"
     layer = int(re.search(r"body > \.season-fx \{\s*display: block; position: fixed; inset: 0; z-index: (\d+);", CSS).group(1))
     card = int(re.search(r"(?m)^\.far \.far-card \{ position: relative; z-index: (\d+); \}", CSS).group(1))
     assert card > layer, "nothing falls in front of the time or the next event"
@@ -3463,10 +3477,8 @@ def test_right_now_line_static_guards():
     assert re.search(r'\.now-item:nth-child\(n\+3\),\s*:root:not\(\[data-layout="desktop"\]\) '
                      r'body:not\(\[data-tab="chores"\]\) \.now-line \{ display: none; \}', phone)
     assert ".topbar .wordmark { flex: 1000 1 0; max-width: max-content; }" in phone, "the gear drops a row"
-    # only a long event title may shrink, and Thanksgiving's wheat makes room
+    # only a long event title may shrink
     assert '.now-item:not([data-now="event"]) { flex-shrink: 0; }' in CSS
-    assert re.search(r'body:not\(\.integ-off-right_now\) \.topbar:has\(> \.now-line:not\(\[hidden\]\)\)::after '
-                     r'\{ display: none; \}', CSS)
     # it counts down between polls
     assert "setInterval(nowBeat, 30000)" in HUB and "renderStep('renderNow'" in HUB
 
@@ -3606,6 +3618,77 @@ def test_summer_and_july_are_in_the_rules_the_seasons_share():
     assert ':root[data-look^="summer-"] .wn-bird b { background: url("seasons/finch.webp")' in CSS
 
 
+def test_the_autumn_garlands_are_cut_clean_and_hold_still():
+    from PIL import Image
+    for season, art in (("fall", "leaf-garland"), ("thanksgiving", "harvest-garland")):
+        rules = [b for sel, b in re.findall(r"\n(:where\(:root[^{}]*?\.topbar::after) \{([^}]*)\}", CSS)
+                 if f'"{season}-"' in sel and ".far" not in sel]
+        assert any(f"seasons/{art}.webp" in b for b in rules), f"{season} hangs no garland"
+        assert not any("animation" in b for b in rules), "a garland does not sway"
+        im = Image.open(STATIC / f"seasons/{art}.webp").convert("RGBA")
+        assert (STATIC / f"seasons/{art}.webp").stat().st_size < 60_000
+        # black shut in between leaves and cord was background, not garland
+        solid_black = sum(1 for r, g, b, a in im.getdata() if a > 200 and max(r, g, b) < 14)
+        assert solid_black < im.width * im.height * 0.004, f"{art} kept {solid_black} black pixels"
+
+
+def test_the_autumn_garlands_show_at_their_own_size_on_every_screen():
+    from PIL import Image
+    for season, art, phone, far in (("fall", "leaf-garland", 144, 311), ("thanksgiving", "harvest-garland", 271, 586)):
+        w, h = Image.open(STATIC / f"seasons/{art}.webp").size
+        assert abs(w / h - phone / 25) < 0.1 and abs(w / h - far / 54) < 0.1, f"{art} would be squashed"
+        assert f':root:not([data-layout="desktop"])[data-look^="{season}-"] .topbar::after {{ height: 25px; background-size: {phone}px 25px; }}' in CSS
+        assert f':where(:root[data-look^="{season}-"]) .far .topbar::after {{ left: 0; right: 0; top: -10px; height: 54px; background-size: {far}px 54px; }}' in CSS
+
+
+def test_fall_glows_on_the_dark_themes_and_halloween_keeps_its_dusk_on_the_light_ones():
+    for first, color in ((':root[data-look^="fall-"]:is([data-theme="dark"], [data-theme="grey"], [data-theme="black"])', "rgba(255,186,70,"),
+                         (':root[data-look^="halloween-"]:is([data-theme="light"], [data-theme="soft"])', "rgba(84,24,104,")):
+        rule = next(b for sel, b in re.findall(r"([^{}]+)\{([^{}]*)\}", CSS) if first in sel and "--sn-haze" in b)
+        assert "--sn-haze:radial-gradient" in rule and color in rule
+
+
+def test_halloweens_fog_and_eyes_stay_out_of_the_way():
+    """Fog drifts only in the photo layer, holds still at night and with reduced
+    motion; the eyes live in the front layer, which both already take away."""
+    assert '<span class="sn-fog"></span>' in HUB and not re.search(r"\.season-fx[^{},]*\.sn-fog", CSS)
+    fog = re.search(r"\n\.sn-fog \{([^}]*)\}", CSS).group(1)
+    assert float(re.search(r"animation: sn-fog (\d+)s", fog).group(1)) >= 90 and "filter" not in fog
+    assert int(re.search(r"height: (\d+)px", fog).group(1)) + int(re.search(r"bottom: (-\d+)px", fog).group(1)) <= 125
+    assert ".is-night .sn-fog { animation-play-state: paused; }" in CSS
+    assert ".look-swatch .sn-fog { animation: none;" in CSS
+    _, stopped, _ = _last_reduced_motion_selectors()
+    assert ".sn-fog" in stopped
+    # one tile of travel, so it never jumps when it starts over
+    tile = re.search(r"/ (\d+)px 100% repeat-x", fog).group(1)
+    assert f"@keyframes sn-fog {{ from {{ transform: translate3d(-{tile}px, 0, 0); }} to {{ transform: none; }} }}" in CSS
+    assert ".sn-eyes { display: none;" in CSS
+    assert ':root[data-look^="halloween-"] body > .season-fx .sn-eyes { display: block; }' in CSS
+    size = re.search(r"\.sn-eyes \{[^}]*width: (\d+)px; height: (\d+)px;", CSS).groups()
+    assert "WN_EYES_W = %s, WN_EYES_H = %s;" % size in (STATIC / "winter.js").read_text()
+
+
+def test_nothing_falls_or_flies_inside_a_room_in_the_photo():
+    """A kitchen table and a window seat: no leaves, geese or rain in the photo itself."""
+    rooms = '[data-look="fall-reading-nook"], [data-look="thanksgiving-harvest-table"], [data-look="thanksgiving-pie-window"]'
+    rule = f":root:is({rooms}) body > .season :is(.sn-leaves, .sn-flock) {{ display: none; }}"
+    assert rule in CSS
+    for shown in (':root[data-look^="thanksgiving-"] body > .season .sn-leaves,', ':root[data-look^="thanksgiving-"] body > .season .sn-flock,'):
+        assert CSS.index(shown) < CSS.index(rule), "the same weight, so it has to come later"
+    for ln in CSS.splitlines():
+        if '[data-sky="rain"]' in ln and '[data-look^="fall-"]' in ln:
+            assert rooms in ln, "rain indoors: " + ln[:120]
+
+
+def test_the_photos_lights_glow_in_every_season_that_has_them():
+    glow = re.search(r"([^{}]*)body > \.season-fx \.sn-lights \{ display: block; \}", CSS).group(1)
+    theme = (STATIC / "theme.js").read_text()
+    lit = {m.group(1) for m in re.finditer(r'id: "([a-z]+)-[a-z-]+", name: [^\n]*\n\s+light: \{', theme)}
+    assert {"halloween", "thanksgiving", "fall"} <= lit
+    for season in lit:
+        assert f'[data-look^="{season}-"]' in glow, f"{season}: the photo's own lights never glow"
+
+
 def test_new_year_static_guards():
     index = (STATIC / "index.html").read_text()
     assert index.index("streak.js?v=") < index.index("newyear.js?v=") < index.index("far.js?v="), "it draws with streak.js's fireworks"
@@ -3662,7 +3745,7 @@ def test_the_days_light_and_weather_static_guards():
 
 def test_real_weather_shows_one_thing_and_keeps_calm_screens_still():
     warm = (':is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"], [data-look^="easter-"], [data-look^="summer-"], [data-look^="july-"])'
-            ':not([data-look="spring-rain-window"])')
+            ':not([data-look="spring-rain-window"], [data-look="fall-reading-nook"], [data-look="thanksgiving-harvest-table"], [data-look="thanksgiving-pie-window"])')
     start, _, _ = _last_reduced_motion_selectors()
     show = f':root[data-sky="rain"]{warm} body:not(.is-night) > .season .sn-rain'
     assert re.search(r"\n\.sn-rain \{ display: none;", CSS), "no rain unless it rains"
@@ -3723,7 +3806,7 @@ def test_winters_small_things_stay_off_words_cameras_night_and_reduced_motion():
     assert "winterTick()" in HUB
     # the twinkle and the drop live in the front layer, which night and reduced
     # motion already take away
-    assert '<span class="wn-wink"></span><span class="wn-drop"></span>\' : \'\')' in HUB
+    assert '<span class="wn-wink"></span><span class="wn-drop"></span><span class="sn-eyes"></span>\' : \'\')' in HUB
     assert ".wn-wink, .wn-drop { display: none;" in CSS
     lit = re.search(r"([^{}]*) body > \.season-fx \.wn-wink \{ display: block; \}", CSS).group(1)
     strand = re.search(r"([^{}]*)\.topbar::before,[^{}]*\{\s*content: \"\"; position: absolute; left: 16px", CSS)
@@ -3780,13 +3863,15 @@ def test_hanging_strings_have_room_above_the_buttons():
     room = {m.group(1): int(m.group(2)) for m in re.finditer(
         r"\n:where\(:root(\S.*?)\) \.topbar \{ margin-bottom: (\d+)px; \}", CSS)}
     for season, need in (("christmas", 30), ("newyear", 30), ("halloween", 30), ("winter", 30),
-                         ("valentine", 30), ("easter", 30), ("summer", 30), ("july", 30), ("spring", 26)):
+                         ("valentine", 30), ("easter", 30), ("summer", 30), ("july", 30), ("spring", 26),
+                         ("fall", 26), ("thanksgiving", 26)):
         got = [px for sel, px in room.items() if f'"{season}-"' in sel]
         assert got and min(got) >= need, f"{season} hangs into the buttons on the wall"
     # and the strings themselves stay the size that room was measured for
     for season, size in (("christmas", "top: calc(100% - 5px); height: 42px;"), ("winter", "top: calc(100% - 5px); height: 34px;"),
                          ("valentine", "top: calc(100% - 5px); height: 36px;"), ("easter", "top: calc(100% - 5px); height: 34px;"),
-                         ("spring", "top: calc(100% - 8px); height: 34px;")):
+                         ("spring", "top: calc(100% - 8px); height: 34px;"), ("fall", "top: calc(100% - 5px); height: 30px;"),
+                         ("thanksgiving", "top: calc(100% - 5px); height: 30px;")):
         hang = [b for sel, b in re.findall(r"\n(:where\(:root[^{}]*?\.topbar::after) \{([^}]*)\}", CSS)
                 if f'"{season}-"' in sel and ".far" not in sel and "content:" in b]
         assert hang and all(size in b for b in hang), f"{season}'s string changed size: measure its room again"
