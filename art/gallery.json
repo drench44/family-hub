@@ -15,8 +15,8 @@
   {"name": "spring", "label": "Spring", "scene": "spring", "theme": "light", "look": "spring-blossom-lane", "day": "spring", "glow": 1.0},
   {"name": "summer", "label": "Summer", "scene": "summer", "theme": "dark", "look": "summer-lake-dock", "day": "summer"},
   {"name": "july", "label": "Fourth of July", "scene": "july", "theme": "dark", "look": "july-lake-fireworks", "day": "july"},
-  {"name": "halloween", "label": "Halloween", "scene": "halloween", "theme": "dark", "look": "halloween-moonrise", "day": "halloween"},
-  {"name": "thanksgiving", "label": "Thanksgiving", "scene": "thanksgiving", "theme": "grey", "look": "thanksgiving-golden-hour", "day": "thanksgiving"}
+  {"name": "halloween", "label": "Halloween", "scene": "halloween", "theme": "dark", "look": "halloween-pumpkin-village", "day": "halloween"},
+  {"name": "thanksgiving", "label": "Thanksgiving", "scene": "thanksgiving", "theme": "grey", "look": "thanksgiving-harvest-table", "day": "thanksgiving"}
  ],
  "days_about": "weather and rooms change only what they name; the rest stays as the demo has it. An event is days from that date, a title, then a start and end time or how many days it lasts. The camera pictures have a green lawn, so no day snows. The year is pinned: Thanksgiving moves.",
  "days": {
@@ -98,8 +98,8 @@
   "shots": [
    {"theme": "dark", "look": "christmas-santa-moon", "day": "christmas"},
    {"theme": "light", "look": "christmas-snow-globe", "day": "christmas"},
-   {"theme": "dark", "look": "halloween-two-lanterns", "day": "halloween"},
-   {"theme": "grey", "look": "halloween-purple-pines", "day": "halloween"}
+   {"theme": "dark", "look": "halloween-haunted-mansion", "day": "halloween"},
+   {"theme": "dark", "look": "halloween-pumpkin-path", "day": "halloween"}
   ]
  },
  "streak": {

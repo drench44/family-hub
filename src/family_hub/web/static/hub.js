@@ -6360,8 +6360,8 @@ function seasonLeavesHtml(depth = 'front') {
 // live in styles.css, which shows this set only for halloween-* looks.
 // Front (over the cards): four bats crossing the sky in ones and twos, a
 // spider letting itself down on a thread, and one crawling across the glass.
-// Back (behind the glass, blurred by the cards): two corner webs and three
-// small far bats. Each bat is three boxes: the outer span crosses the screen,
+// Back (behind the glass, blurred by the cards): two corner webs, three
+// small far bats and a band of ground fog. Each bat is three boxes: the outer span crosses the screen,
 // <i> rises and dips, <b> beats its wings. The dangling spider's <i> is the
 // whole hanging thing, thread (its ::before) and body (<b>) together, so it
 // swings from the top of the screen in one piece.
@@ -6371,6 +6371,7 @@ function seasonHauntHtml(depth = 'front') {
     return '<span class="sn-haunt back">'
       + '<span class="sn-web"></span><span class="sn-web"></span>'
       + bat + bat + bat
+      + '<span class="sn-fog"></span>'
       + '</span>';
   }
   return '<span class="sn-haunt front">'
@@ -6566,10 +6567,10 @@ function seasonFxHtml(depth = 'front') {
     + seasonSnowHtml(depth) + (depth === 'back' ? seasonSnowHtml('more') + seasonSnowHtml('pane') + seasonRainHtml() : '') + seasonFoilHtml(depth) + seasonHeartsHtml(depth) + seasonPetalsHtml(depth) + seasonSeedsHtml(depth) + seasonFliesHtml(depth) + seasonLightsHtml(depth)
     + (depth === 'back' ? '<canvas class="sn-burst"></canvas>'   // newyear.js draws in these two
       : depth === 'front' ? '<span class="sn-burst-glow"></span><span class="sn-sleigh"></span>'   // xmas.js flies the sleigh
-        + '<span class="wn-wink"></span><span class="wn-drop"></span>' : '');   // winter.js: a bulb's twinkle, a drop of ice (and the robin, the rabbit and the finch ask it if the wall is lit)
+        + '<span class="wn-wink"></span><span class="wn-drop"></span><span class="sn-eyes"></span>' : '');   // winter.js: a bulb's twinkle, a drop of ice (and the robin, the rabbit and the finch ask it if the wall is lit), Halloween's eyes
 }
 
-/* ---- The photo's own lights glow (Christmas, New Year's, Valentine's, winter, spring, summer, July) ----
+/* ---- The photo's own lights glow (every season whose photos have some) ----
    A look's `light` (theme.js) says where its lit windows, fire and string
    lights are, as fractions of the photo. The photo layer paints the photo at
    cover size anchored at --sn-pos, so a point maps through that same crop:

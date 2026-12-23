@@ -357,8 +357,8 @@ test('windows are inclusive at both ends, and each season hands over to the next
   const { win } = loadTheme({ storage: { 'fh.season': 'on' } });
   assert.equal(win.refreshLook(new Date(2027, 7, 31, 23, 59, 59)), 'summer-lake-dock');
   assert.equal(win.refreshLook(day(9, 1)), 'fall-aspen-grove');
-  assert.equal(win.refreshLook(day(11, 1)), 'thanksgiving-pumpkin-patch');
-  assert.equal(win.refreshLook(day(11, 30)), 'thanksgiving-pumpkin-patch');
+  assert.equal(win.refreshLook(day(11, 1)), 'thanksgiving-harvest-table');
+  assert.equal(win.refreshLook(day(11, 30)), 'thanksgiving-harvest-table');
   assert.equal(win.refreshLook(day(12, 1)), 'christmas-santa-moon', 'Thanksgiving hands over to Christmas');
   assert.equal(win.refreshLook(day(12, 26)), 'christmas-santa-moon');
   assert.equal(win.refreshLook(day(12, 27)), 'newyear-mountain-village', 'Christmas hands over to New Year\'s');
@@ -460,6 +460,15 @@ test('a window may wrap the new year, and the FIRST matching season wins', () =>
   assert.equal(win.activeSeason(day(9, 25)), 'harvest');
 });
 
+test('a look kept on after it moved to another season stays on, and a retired one hands back to the calendar', () => {
+  const kept = loadTheme({ storage: { 'fh.season': 'on', 'fh.lookPin': 'fall-wheat-stacks' } });
+  assert.equal(kept.win.refreshLook(day(1, 10)), 'thanksgiving-wheat-stacks');
+  assert.equal(kept.win.pinnedLook(), 'thanksgiving-wheat-stacks');
+  const gone = loadTheme({ storage: { 'fh.season': 'on', 'fh.lookPin': 'fall-golden-light', 'fh.look.fall': 'fall-golden-light' } });
+  assert.equal(gone.win.pinnedLook(), null);
+  assert.equal(gone.win.refreshLook(day(9, 15)), 'fall-aspen-grove');
+});
+
 test('Halloween owns October and Thanksgiving owns November from inside fall', () => {
   // The registry comment's rule, now with real seasons: Halloween is listed
   // BEFORE fall and its window sits inside fall's, so October paints
@@ -470,9 +479,9 @@ test('Halloween owns October and Thanksgiving owns November from inside fall', (
   assert.equal(win.activeSeason(day(10, 31)), 'halloween');
   assert.equal(win.activeSeason(day(11, 1)), 'thanksgiving');
   assert.equal(win.activeSeason(day(11, 30)), 'thanksgiving');
-  assert.equal(win.refreshLook(day(10, 15)), 'halloween-two-lanterns',
+  assert.equal(win.refreshLook(day(10, 15)), 'halloween-pumpkin-porch',
     'the marked default is what a fresh device paints all October');
-  assert.equal(win.refreshLook(day(11, 15)), 'thanksgiving-pumpkin-patch');
+  assert.equal(win.refreshLook(day(11, 15)), 'thanksgiving-harvest-table');
   assert.equal(win.refreshLook(day(9, 15)), 'fall-aspen-grove', 'fall keeps September');
   const ids = win.FH_SEASONS.map((season) => season.id);
   assert.ok(ids.indexOf('thanksgiving') < ids.indexOf('fall'),
@@ -766,7 +775,7 @@ test('a house default never clears a pin', () => {
   assert.equal(win.refreshLook(day(7, 4)), 'halloween-moonrise');
 });
 
-test('Christmas, New Year\'s, Valentine\'s, winter and spring light points are fractions of the photo, and window panes are real boxes', () => {
+test('every season\'s light points are fractions of the photo, and window panes are real boxes', () => {
   const { win } = loadTheme();
   const xmas = win.FH_SEASONS.find((s) => s.id === 'christmas');
   assert.ok(xmas, 'Christmas is registered');
@@ -789,7 +798,7 @@ test('Christmas, New Year\'s, Valentine\'s, winter and spring light points are f
   assert.equal(spring.looks.filter((l) => l.default).map((l) => l.id).join(), 'spring-blossom-lane');
   const rain = spring.looks.find((l) => l.id === 'spring-rain-window').light;
   assert.ok(rain.indoor && rain.panes.length === 1, 'the rain stays outside the window');
-  for (const look of [...xmas.looks, ...newyear.looks, ...valentine.looks, ...winter.looks, ...spring.looks, ...win.FH_SEASONS.filter((s) => ['easter', 'summer', 'july'].includes(s.id)).flatMap((s) => s.looks)]) {
+  for (const look of win.FH_SEASONS.flatMap((s) => s.looks)) {
     const light = look.light;
     assert.equal(Object.keys(look).filter((k) => !['id', 'name', 'blurb', 'credit', 'default', 'light'].includes(k)).join(), '', `${look.id}: unknown key`);
     if (!light) continue;

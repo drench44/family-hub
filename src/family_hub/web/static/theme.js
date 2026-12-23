@@ -398,16 +398,49 @@
       { id: "christmas-pink-dawn", name: "Pink Dawn", blurb: "A snowy patrol cabin under a pink sunrise", credit: "Photo by the National Park Service" },
     ] },
     { id: "thanksgiving", name: "Thanksgiving", from: [11, 1], to: [11, 30], looks: [
-      { id: "thanksgiving-pumpkin-patch", name: "Pumpkin Patch", blurb: "Pumpkins in warm late sun by the corn", credit: "Photo by Bonnie Kittle", default: true },
+      { id: "thanksgiving-harvest-table", name: "Harvest Table", blurb: "Warm pie, candles and cranberries", credit: "Made with FLUX.2 (AI)", default: true,
+        light: { lamps: [[0.304, 0.252, 0.09], [0.365, 0.272, 0.07], [0.718, 0.254, 0.09], [0.655, 0.337, 0.06]] } },
+      { id: "thanksgiving-pie-window", name: "Pie Window", blurb: "Two pies cooling by a maple window", credit: "Made with FLUX.2 (AI)",
+        light: { lamps: [[0.503, 0.546, 0.12]] } },
+      { id: "thanksgiving-harvest-porch", name: "Harvest Porch", blurb: "Pumpkins, apples and a lantern on the step", credit: "Made with FLUX.2 (AI)",
+        light: { lamps: [[0.698, 0.783, 0.1]] } },
+      { id: "thanksgiving-farmhouse", name: "Farmhouse", blurb: "Warm windows and mums along the path", credit: "Made with FLUX.2 (AI)",
+        light: { lamps: [[0.334, 0.893, 0.05], [0.673, 0.915, 0.05], [0.36, 0.56, 0.08], [0.49, 0.585, 0.08], [0.63, 0.59, 0.07]] } },
+      { id: "thanksgiving-barn-lights", name: "Barn Lights", blurb: "Lights strung through an open red barn", credit: "Made with FLUX.2 (AI)",
+        light: { lamps: [[0.495, 0.6, 0.18], [0.289, 0.7, 0.05], [0.698, 0.705, 0.05], [0.878, 0.668, 0.04]] } },
+      { id: "thanksgiving-village-bridge", name: "Village Bridge", blurb: "Lanterns on a wooden bridge into town", credit: "Made with FLUX.2 (AI)",
+        light: { lamps: [[0.152, 0.717, 0.09], [0.371, 0.654, 0.05], [0.261, 0.282, 0.06], [0.145, 0.368, 0.05]] } },
+      { id: "thanksgiving-pumpkin-patch", name: "Pumpkin Patch", blurb: "Pumpkins in warm late sun by the corn", credit: "Photo by Bonnie Kittle" },
       { id: "thanksgiving-golden-hour", name: "Golden Hour", blurb: "Hay bales as the sun goes down", credit: "Photo by Annie Spratt" },
       { id: "thanksgiving-cranberry-bog", name: "Cranberry Bog", blurb: "A flooded bog full of floating cranberries", credit: "Photo by Jeff the quiet" },
-      { id: "thanksgiving-cranberry-harvest", name: "Cranberry Harvest", blurb: "A bog carpeted in floating cranberries, from above", credit: "Photo by Lance Cheung, USDA" },
       { id: "thanksgiving-corn-shocks", name: "Corn Shocks", blurb: "Corn shocks by a white farmhouse", credit: "Photo by Jeff the quiet" },
-      { id: "thanksgiving-vine-rows", name: "Vine Rows", blurb: "Red and orange rows on an autumn hillside", credit: "Photo by Lukas Budimaier" },
       { id: "thanksgiving-hudson-autumn", name: "Hudson Autumn", blurb: "Red and gold trees over the Hudson, 1860", credit: "Painting by Jasper Cropsey" },
+      { id: "thanksgiving-wheat-stacks", name: "Wheat Stacks", blurb: "Stacks of wheat at the end of the day, 1890", credit: "Painting by Claude Monet" },
     ] },
     { id: "halloween", name: "Halloween", from: [10, 1], to: [10, 31], looks: [
-      { id: "halloween-two-lanterns", name: "Lantern Night", blurb: "Two carved pumpkins glowing in the dark", credit: "Photo by Beth Teutschmann", default: true },
+      { id: "halloween-pumpkin-porch", name: "Pumpkin Porch", blurb: "Three grinning pumpkins under a violet dusk", credit: "Made with FLUX.2 (AI)", default: true,
+        light: { lamps: [[0.399, 0.70, 0.09], [0.504, 0.70, 0.08], [0.605, 0.70, 0.09]] } },
+      { id: "halloween-haunted-mansion", name: "Haunted Mansion", blurb: "A crooked house on a hill under a huge moon", credit: "Made with FLUX.2 (AI)",
+        light: { lamps: [[0.125, 0.922, 0.07], [0.208, 0.925, 0.06], [0.355, 0.897, 0.05], [0.905, 0.924, 0.08], [0.831, 0.623, 0.04], [0.49, 0.56, 0.05]] } },
+      { id: "halloween-pumpkin-path", name: "Pumpkin Path", blurb: "Lanterns and pumpkins lining a purple wood", credit: "Made with FLUX.2 (AI)",
+        light: { lamps: [[0.103, 0.83, 0.1], [0.245, 0.762, 0.06], [0.703, 0.769, 0.06], [0.898, 0.844, 0.1], [0.228, 0.226, 0.06], [0.78, 0.249, 0.06], [0.73, 0.305, 0.05]] } },
+      { id: "halloween-front-porch", name: "Front Porch", blurb: "Cobwebs, corn stalks and a bowl of candy", credit: "Made with FLUX.2 (AI)",
+        light: { lamps: [[0.31, 0.867, 0.06], [0.403, 0.73, 0.06], [0.601, 0.783, 0.07], [0.671, 0.877, 0.07], [0.762, 0.886, 0.07], [0.296, 0.597, 0.04], [0.676, 0.597, 0.04]] } },
+      { id: "halloween-pumpkin-village", name: "Pumpkin Village", blurb: "Lights strung over a cobbled lane", credit: "Made with FLUX.2 (AI)",
+        light: { lamps: [[0.103, 0.865, 0.07], [0.928, 0.867, 0.07], [0.195, 0.835, 0.05], [0.785, 0.789, 0.05], [0.09, 0.64, 0.08], [0.945, 0.6, 0.08]] } },
+      { id: "halloween-main-street", name: "Main Street", blurb: "Shop lights on a wet street at midnight", credit: "Made with FLUX.2 (AI)",
+        light: { lamps: [[0.064, 0.872, 0.07], [0.915, 0.883, 0.07], [0.738, 0.733, 0.05], [0.79, 0.748, 0.05], [0.06, 0.52, 0.09], [0.92, 0.5, 0.1]] } },
+      { id: "halloween-treehouse", name: "Treehouse Village", blurb: "Glowing treehouses joined by rope bridges", credit: "Made with FLUX.2 (AI)",
+        light: { lamps: [[0.238, 0.337, 0.07], [0.12, 0.33, 0.05], [0.08, 0.86, 0.09], [0.3, 0.91, 0.06], [0.8, 0.62, 0.04]] } },
+      { id: "halloween-ghost-ship", name: "Ghost Ship", blurb: "A green-lit ship on a purple lake", credit: "Made with FLUX.2 (AI)",
+        light: { lamps: [[0.075, 0.904, 0.09], [0.168, 0.908, 0.06], [0.231, 0.91, 0.05], [0.739, 0.898, 0.05], [0.8, 0.922, 0.05], [0.867, 0.92, 0.06], [0.94, 0.904, 0.08]] } },
+      { id: "halloween-iron-gate", name: "Iron Gate", blurb: "An old gate left open in the mist", credit: "Made with FLUX.2 (AI)",
+        light: { lamps: [[0.351, 0.579, 0.06], [0.664, 0.583, 0.06]] } },
+      { id: "halloween-candy-window", name: "Candy Window", blurb: "Candles and a bowl of treats on a rainy sill", credit: "Made with FLUX.2 (AI)",
+        light: { lamps: [[0.244, 0.746, 0.09], [0.345, 0.81, 0.06], [0.655, 0.81, 0.06], [0.674, 0.716, 0.06], [0.763, 0.732, 0.07]] } },
+      { id: "halloween-witch-kitchen", name: "Witch's Kitchen", blurb: "A green cauldron bubbling under the moon", credit: "Made with FLUX.2 (AI)",
+        light: { lamps: [[0.371, 0.857, 0.07], [0.652, 0.86, 0.07], [0.322, 0.867, 0.05], [0.708, 0.862, 0.05]] } },
+      { id: "halloween-two-lanterns", name: "Lantern Night", blurb: "Two carved pumpkins glowing in the dark", credit: "Photo by Beth Teutschmann" },
       { id: "halloween-purple-sky", name: "Witching Hour", blurb: "The Milky Way over a violet horizon", credit: "Photo by Vincentiu Solomon" },
       { id: "halloween-purple-pines", name: "Haunted Pines", blurb: "Black pines against a purple night sky", credit: "Photo by Ryan Hutton" },
       { id: "halloween-moonrise", name: "Moonrise", blurb: "A full moon through the trees", credit: "Photo by the National Park Service" },
@@ -417,12 +450,13 @@
       { id: "fall-aspen-grove", name: "Aspen Grove", blurb: "Sunlit gold under a blue sky", credit: "Photo by Patrick Myers, NPS", default: true },
       { id: "fall-misty-road", name: "Misty Road", blurb: "A quiet road through fog and fallen leaves", credit: "Photo by Bernd Schulz" },
       { id: "fall-maple-sky", name: "Maple Sky", blurb: "Red maple leaves against a clear blue sky", credit: "Photo by Aaron Burden" },
-      { id: "fall-golden-light", name: "Golden Light", blurb: "Sunlit leaves glowing gold", credit: "Photo by Karl Fredrickson" },
       { id: "fall-aspen-sky", name: "Aspen Sky", blurb: "Looking up through golden aspens", credit: "Photo by Andrew Preble" },
       { id: "fall-autumn-road", name: "Autumn Road", blurb: "A road through orange autumn woods", credit: "Photo by Patrick Tomasso" },
       { id: "fall-white-mountains", name: "White Mountains", blurb: "An autumn sunrise in the mountains, 1857", credit: "Painting by Jasper Cropsey" },
-      { id: "fall-sunny-day", name: "Sunny Autumn Day", blurb: "Red and gold trees over a meadow, 1892", credit: "Painting by George Inness" },
-      { id: "fall-wheat-stacks", name: "Wheat Stacks", blurb: "Stacks of wheat at the end of the day, 1890", credit: "Painting by Claude Monet" },
+      { id: "fall-lake-cabin", name: "Lake Cabin", blurb: "A red canoe on a misty autumn lake", credit: "Made with FLUX.2 (AI)",
+        light: { lamps: [[0.547, 0.723, 0.05], [0.23, 0.513, 0.07]] } },
+      { id: "fall-apple-orchard", name: "Apple Orchard", blurb: "Baskets of apples in the low sun", credit: "Made with FLUX.2 (AI)" },
+      { id: "fall-reading-nook", name: "Reading Nook", blurb: "Books and a blanket by a maple window", credit: "Made with FLUX.2 (AI)" },
     ] },
   ];
   // ---- house looks: a family's own photos, kept out of this public repo ----
@@ -617,8 +651,11 @@
   // "": cleared), for the same kiosk-storage reason as lookPicks.
   var PIN_KEY = "fh.lookPin";
   var lookPinMem;
+  // a look that changed season keeps its pin under its new name
+  var MOVED_LOOKS = { "fall-wheat-stacks": "thanksgiving-wheat-stacks" };
   function pinnedLook() {
     var id = lookPinMem !== undefined ? lookPinMem : readStored(PIN_KEY);
+    if (id && MOVED_LOOKS.hasOwnProperty(id)) id = MOVED_LOOKS[id];
     return id && seasonOfLook(id) ? id : null;
   }
   function removeStored(key) {
