@@ -11079,6 +11079,7 @@ test('spring\'s petals: seeded, far only, and on every spring tile but the indoo
   assert.ok(sandbox.seasonFxHtml('back').includes('sn-petals back'));
   assert.doesNotMatch(sandbox.seasonFxHtml('front'), /sn-petal/, 'never over the cards');
   assert.equal((sandbox.seasonSceneHtml('spring-tulip-fields').match(/--y:/g) || []).length, 6);
+  assert.match(sandbox.seasonSceneHtml('easter-egg-meadow'), /sn-petals still/);
   for (const id of ['spring-rain-window', 'valentine-pink-lake', 'winter-birch-lane']) assert.doesNotMatch(sandbox.seasonSceneHtml(id), /sn-petal/, id);
 });
 
@@ -11086,6 +11087,8 @@ test('a season of one day is worded as one day', () => {
   const { sandbox } = newHub();
   assert.equal(sandbox.seasonWindowText({ from: [2, 14], to: [2, 14] }), 'Feb 14');
   assert.equal(sandbox.seasonWindowText({ from: [9, 1], to: [11, 30] }), 'Sep 1 to Nov 30');
+  sandbox.seasonWindow = () => ({ from: [3, 29], to: [4, 1] });
+  assert.equal(sandbox.seasonWindowText({ easter: [-3, 0] }), 'Mar 29 to Apr 1', 'Easter\'s dates come from theme.js');
 });
 
 test('Settings tiles carry a still dusting of snow only on Christmas and winter looks', () => {

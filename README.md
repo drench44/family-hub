@@ -52,7 +52,7 @@ through together with everyone's own numbers.
 
 - **Show only what you use.** Every card has its own switch. Start with just
   chores and a calendar, and add the rest whenever you like.
-- **Pick the look.** Five themes, four accent colors and 73 seasonal looks,
+- **Pick the look.** Five themes, four accent colors and 77 seasonal looks,
   from falling leaves to northern lights. Each screen keeps its own.
 - **Set your own rules.** Choose what a chore pays, how long a streak earns a
   bonus and how big it is, who earns money, and when the screen dims at night.

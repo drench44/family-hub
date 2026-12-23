@@ -5205,7 +5205,7 @@ const RENDER_STEPS = {
   nyTick: { label: 'New Year countdown', panel: false },
   skyTick: { label: 'Seasonal light and weather', panel: false },
   xmasTick: { label: 'Christmas countdown', panel: false },
-  winterTick: { label: 'Winter and spring touches', panel: false },
+  winterTick: { label: 'Winter, spring and Easter touches', panel: false },
   farView: { label: 'Far view', panel: false },
   picTick: { label: 'Picture moment', panel: false },
   renderIntegrations: { label: 'Cards on and off', panel: false },
@@ -6538,7 +6538,7 @@ function seasonFxHtml(depth = 'front') {
     + seasonSnowHtml(depth) + (depth === 'back' ? seasonSnowHtml('more') + seasonSnowHtml('pane') + seasonRainHtml() : '') + seasonFoilHtml(depth) + seasonHeartsHtml(depth) + seasonPetalsHtml(depth) + seasonLightsHtml(depth)
     + (depth === 'back' ? '<canvas class="sn-burst"></canvas>'   // newyear.js draws in these two
       : depth === 'front' ? '<span class="sn-burst-glow"></span><span class="sn-sleigh"></span>'   // xmas.js flies the sleigh
-        + '<span class="wn-wink"></span><span class="wn-drop"></span>' : '');   // winter.js: a bulb's twinkle, a drop of ice (and spring's robin asks it if the wall is lit)
+        + '<span class="wn-wink"></span><span class="wn-drop"></span>' : '');   // winter.js: a bulb's twinkle, a drop of ice (and the robin and the rabbit ask it if the wall is lit)
 }
 
 /* ---- The photo's own lights glow (Christmas, New Year's, Valentine's, winter, spring) ----
@@ -6714,7 +6714,7 @@ function seasonSceneHtml(lookId = '') {
   const snow = /^(christmas|winter)-/.test(String(lookId)) ? seasonSnowHtml('tile')
     : String(lookId).startsWith('newyear-') ? seasonFoilHtml('tile')
       : String(lookId).startsWith('valentine-') ? seasonHeartsHtml('tile')
-        : String(lookId).startsWith('spring-') && lookId !== 'spring-rain-window' ? seasonPetalsHtml('tile') : '';   // no petals indoors
+        : /^(spring|easter)-/.test(String(lookId)) && lookId !== 'spring-rain-window' ? seasonPetalsHtml('tile') : '';   // no petals indoors
   return `<span class="season" aria-hidden="true">${seasonLeavesHtml()}${seasonHauntHtml('back')}${seasonFlockHtml('back')}${snow}</span>`;
 }
 
@@ -7042,11 +7042,13 @@ async function spiderDrop() {
   }
 }
 
-const oneDay = (s) => String(s.from) === String(s.to);
+const seasonDates = (s) => (typeof seasonWindow === 'function' ? seasonWindow(s) : s);   // theme.js: Easter moves
+const oneDay = (s) => { const w = seasonDates(s); return String(w.from) === String(w.to); };
 // "Sep 1 to Nov 30" from a season's [month, day] window; one day is just "Feb 14".
 function seasonWindowText(s) {
   const md = ([m, d]) => `${MONTHS[m - 1]} ${d}`;
-  return oneDay(s) ? md(s.from) : `${md(s.from)} to ${md(s.to)}`;
+  const w = seasonDates(s);
+  return oneDay(s) ? md(w.from) : `${md(w.from)} to ${md(w.to)}`;
 }
 
 /* Which cards are on. Reads the /api/hub `integrations` block each poll and

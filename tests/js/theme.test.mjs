@@ -357,6 +357,12 @@ test('windows are inclusive at both ends: Sep 1 to the end of May in, Aug 31 and
   assert.equal(win.refreshLook(new Date(2027, 1, 28, 23, 59, 0)), 'winter-moonlit-forest');
   assert.equal(win.refreshLook(new Date(2028, 1, 29, 12, 0, 0)), 'winter-moonlit-forest', 'a leap day too');
   assert.equal(win.refreshLook(new Date(2027, 2, 1, 0, 0, 0)), 'spring-blossom-lane', 'winter hands over to spring');
+  assert.equal(win.refreshLook(new Date(2027, 2, 24, 23, 59, 59)), 'spring-blossom-lane');
+  assert.equal(win.refreshLook(new Date(2027, 2, 25, 0, 0, 0)), 'easter-bunny-garden', 'Easter 2027 is March 28, from the Thursday');
+  assert.equal(win.refreshLook(new Date(2027, 2, 28, 23, 59, 59)), 'easter-bunny-garden');
+  assert.equal(win.refreshLook(new Date(2027, 2, 29, 0, 0, 0)), 'spring-blossom-lane', 'and spring comes back');
+  assert.equal(win.refreshLook(new Date(2028, 2, 28, 12, 0, 0)), 'spring-blossom-lane', 'the next year it moves');
+  assert.equal(win.refreshLook(new Date(2028, 3, 16, 12, 0, 0)), 'easter-bunny-garden');
   assert.equal(win.refreshLook(new Date(2027, 4, 31, 23, 59, 59)), 'spring-blossom-lane');
   assert.equal(win.refreshLook(new Date(2027, 5, 1, 0, 0, 0)), 'none');
 });
@@ -461,19 +467,23 @@ test('a season inside another season is always listed first', () => {
   // window wins, so a holiday inside a broad season must come before it or
   // it can never paint. Thanksgiving inside fall is next.
   const { win } = loadTheme();
-  const span = (s2) => {
-    const from = s2.from[0] * 100 + s2.from[1];
-    const to = s2.to[0] * 100 + s2.to[1];
-    return { from, to, wraps: to < from };
-  };
-  const seasons = win.FH_SEASONS.map((s2, i) => ({ id: s2.id, i, ...span(s2) }));
-  for (const a of seasons) {
-    for (const b of seasons) {
-      if (a === b || a.wraps || b.wraps) continue;
-      const aInsideB = a.from >= b.from && a.to <= b.to;
-      if (aInsideB) {
-        assert.ok(a.i < b.i,
-          `${a.id}'s window sits inside ${b.id}'s, so it must be listed first or it never paints`);
+  // 2035 and 2038 are near the earliest and latest Easter can be
+  for (const year of [2027, 2035, 2038]) {
+    const span = (s) => {
+      const s2 = win.seasonWindow(s, new Date(year, 0, 1));
+      const from = s2.from[0] * 100 + s2.from[1];
+      const to = s2.to[0] * 100 + s2.to[1];
+      return { from, to, wraps: to < from };
+    };
+    const seasons = win.FH_SEASONS.map((s2, i) => ({ id: s2.id, i, ...span(s2) }));
+    for (const a of seasons) {
+      for (const b of seasons) {
+        if (a === b || a.wraps || b.wraps) continue;
+        const aInsideB = a.from >= b.from && a.to <= b.to;
+        if (aInsideB) {
+          assert.ok(a.i < b.i,
+            `${a.id}'s window sits inside ${b.id}'s, so it must be listed first or it never paints`);
+        }
       }
     }
   }
@@ -485,7 +495,8 @@ test('the season registry is well formed', () => {
   assert.ok(win.FH_SEASONS.length >= 1);
   for (const s of win.FH_SEASONS) {
     assert.match(s.id, /^[a-z]+$/);
-    for (const [m, d] of [s.from, s.to]) {
+    const dates = win.seasonWindow(s, new Date(2027, 0, 1));
+    for (const [m, d] of [dates.from, dates.to]) {
       assert.ok(m >= 1 && m <= 12 && d >= 1 && d <= 31, `${s.id} has a real date`);
     }
     assert.ok(s.looks.length >= 1, `${s.id} has at least one look`);
@@ -526,6 +537,25 @@ test('seasonChoiceMade: false until someone on this device picks, then true', ()
   assert.equal(house.win.seasonChoiceMade(), false, 'a house default is not a choice');
 });
 
+test('Easter is worked out for every year, across a month end too', () => {
+  const { win } = loadTheme();
+  const easter = win.FH_SEASONS.find((s) => s.id === 'easter');
+  const plain = (y, m = 0, d = 1) => JSON.parse(JSON.stringify(win.seasonWindow(easter, new Date(y, m, d))));
+  // published Easter Sundays: the earliest and latest there can be, and years around a century
+  for (const [y, m, d] of [[2024, 3, 31], [2025, 4, 20], [2026, 4, 5], [2027, 3, 28], [2028, 4, 16], [2029, 4, 1],
+    [2030, 4, 21], [2035, 3, 25], [2038, 4, 25], [2049, 4, 18], [2076, 4, 19], [2100, 3, 28], [1818, 3, 22]]) {
+    assert.deepEqual(plain(y).to, [m, d], `${y}`);
+  }
+  assert.deepEqual(plain(2029), { from: [3, 29], to: [4, 1] }, 'the Thursday can be in March');
+  assert.deepEqual(plain(2027, 2, 28).to, [3, 28], 'on the day it is still this one');
+  assert.deepEqual(plain(2027, 2, 29).to, [4, 16], 'the day after, next year\'s');
+  assert.equal(win.nextSeason(day(3, 5)).id, 'easter');
+  assert.equal(win.nextSeason(new Date(2027, 2, 29)).id, 'fall', 'next year\'s Easter is a year away, not two weeks');
+  assert.equal(win.nextSeason(new Date(2027, 11, 28)).id, 'winter', 'across the new year');
+  const spring = win.FH_SEASONS.find((s) => s.id === 'spring');
+  assert.deepEqual(JSON.parse(JSON.stringify(win.seasonWindow(spring, new Date(2027, 7, 1)))).from, [3, 1]);
+});
+
 test('nextSeason names the season that opens soonest, wrapping the year', () => {
   const { win } = loadTheme();
   assert.equal(win.nextSeason(day(1, 15)).id, 'valentine');
@@ -535,7 +565,7 @@ test('nextSeason names the season that opens soonest, wrapping the year', () => 
   assert.equal(win.nextSeason(day(12, 28)).id, 'winter');
   win.FH_SEASONS.push({ id: 'snowy', name: 'Snowy', from: [12, 1], to: [2, 28], looks: [{ id: 'winter-snow', name: 'Snow' }] });
   assert.equal(win.nextSeason(day(11, 30)).id, 'christmas', 'on a tie the season listed first opens');
-  assert.equal(win.nextSeason(day(3, 1)).id, 'fall');
+  assert.equal(win.nextSeason(day(5, 1)).id, 'fall');
 });
 
 test('picking a look saves "on" as this device\'s own choice, even under a house "on"', () => {
@@ -737,7 +767,7 @@ test('Christmas, New Year\'s, Valentine\'s, winter and spring light points are f
   assert.equal(spring.looks.filter((l) => l.default).map((l) => l.id).join(), 'spring-blossom-lane');
   const rain = spring.looks.find((l) => l.id === 'spring-rain-window').light;
   assert.ok(rain.indoor && rain.panes.length === 1, 'the rain stays outside the window');
-  for (const look of [...xmas.looks, ...newyear.looks, ...valentine.looks, ...winter.looks, ...spring.looks]) {
+  for (const look of [...xmas.looks, ...newyear.looks, ...valentine.looks, ...winter.looks, ...spring.looks, ...win.FH_SEASONS.find((s) => s.id === 'easter').looks]) {
     const light = look.light;
     assert.equal(Object.keys(look).filter((k) => !['id', 'name', 'blurb', 'credit', 'default', 'light'].includes(k)).join(), '', `${look.id}: unknown key`);
     if (!light) continue;
