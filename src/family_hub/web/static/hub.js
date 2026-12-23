@@ -3483,8 +3483,8 @@ function laundrySlotHtml() {
    the whole surface), slot built UNCONDITIONALLY so a transient outage never
    freezes the card missing until a manual refresh (the same 2026-08-17
    lesson). A 'fleet' links.panels entry is OPTIONAL — it only ever supplies
-   the full-dashboard URL for the "Console" full-screen button (see
-   renderFleet); its absence just means no button, never no card. */
+   the full-dashboard URL the title opens (see
+   renderFleet); its absence just means a plain title, never no card. */
 function fleetSlotHtml() {
   return `<div class="fleet-slot" id="fleet-slot"></div>`;
 }
@@ -4796,7 +4796,7 @@ function fleetCardHtml(fl, stale = false) {
    every other section, and takes ``fl.label`` when the tile carries one
    (fleet.label config) — falling back to the generic "Fleet" title when it's
    absent, same as an unnamed panels entry falls back elsewhere. The
-   "Console" expand button only appears when a 'fleet' links.panels entry is
+   title only opens the full dashboard when a 'fleet' links.panels entry is
    configured (the full dashboard has a real URL to open) — per
    adding-a-feature.md's gate, an unconfigured full-screen target must not
    offer a dead button. When the tile reports unavailable (integration off /
