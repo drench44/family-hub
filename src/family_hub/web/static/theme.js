@@ -259,6 +259,19 @@
     // lights, a tree), `size` is a glow's width as a fraction of the photo.
     // `indoor` looks keep the snow outside: it falls only in `panes` (window
     // glass), or not at all when there is no window.
+    { id: "spring", name: "Spring", from: [3, 1], to: [5, 31], looks: [
+      { id: "spring-blossom-lane", name: "Blossom Lane", blurb: "Cherry trees over a lane of petals and daffodils", credit: "Made with FLUX.2 (AI)", default: true },
+      { id: "spring-lamb-pasture", name: "Lamb Pasture", blurb: "Two lambs resting under the blossom", credit: "Made with FLUX.2 (AI)" },
+      { id: "spring-meadow-rainbow", name: "Meadow Rainbow", blurb: "A rainbow over a green mountain meadow", credit: "Made with FLUX.2 (AI)" },
+      { id: "spring-tulip-fields", name: "Tulip Fields", blurb: "Rows of bright tulips and a white barn at dawn", credit: "Made with FLUX.2 (AI)" },
+      { id: "spring-garden-gate", name: "Garden Gate", blurb: "Wisteria and roses around a white gate", credit: "Made with FLUX.2 (AI)" },
+      { id: "spring-robins-nest", name: "Robin's Nest", blurb: "Two blue eggs in a nest among the blossom", credit: "Made with FLUX.2 (AI)" },
+      { id: "spring-forest-falls", name: "Forest Falls", blurb: "Morning sun on a small waterfall and ferns", credit: "Made with FLUX.2 (AI)" },
+      { id: "spring-rain-window", name: "Rain Window", blurb: "Tulips and herbs on the sill, rain outside", credit: "Made with FLUX.2 (AI)",
+        light: { indoor: true, panes: [[0.08, 0, 0.953, 0.6]] } },
+      { id: "spring-moonlit-blossom", name: "Moonlit Blossom", blurb: "Lanterns under cherry trees by a quiet river", credit: "Made with FLUX.2 (AI)",
+        light: { size: 0.012, twinkle: [[0.087, 0.482], [0.178, 0.508], [0.974, 0.478], [0.042, 0.479], [0.322, 0.54], [0.891, 0.485], [0.927, 0.431], [0.129, 0.476], [0.863, 0.507], [0.237, 0.597], [0.826, 0.605], [0.273, 0.522], [0.695, 0.538], [0.789, 0.518]] } },
+    ] },
     // one day inside winter, so it is listed first
     { id: "valentine", name: "Valentine's Day", from: [2, 14], to: [2, 14], looks: [
       { id: "valentine-pink-lake", name: "Pink Lake", blurb: "Roses and a lantern on a dock at sunset", credit: "Made with FLUX.2 (AI)", default: true,

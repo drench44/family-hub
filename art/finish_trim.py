@@ -11,7 +11,8 @@ ComfyUI makes these on pure black (recipes/newyear-trim.json). Light is what
 we keep: a pixel's alpha is its brightest channel, and its color is divided by
 that alpha, so on any theme the piece looks lit rather than edged in gray.
 A solid object (a badge) would turn see-through in its shadows that way, so
---solid keeps everything inside its outline and trims to a square.
+--solid keeps everything inside its outline and trims to a square. If the object
+itself is nearly black at its edge (a robin's face), lower --dark to keep it.
 Writes src/family_hub/web/static/seasons/<name>.webp. Credit it in CREDITS.md.
 """
 import argparse
@@ -23,21 +24,28 @@ from PIL import Image, ImageDraw, ImageFilter
 OUT = Path(__file__).resolve().parents[1] / "src/family_hub/web/static/seasons"
 
 
-def solid(im, width):
+def solid(im, width, dark=62, strip=False):
     """The object with its outline cut clean: what black reaches from the corner is background."""
     edge = [im.getpixel((x, y)) for x in (0, im.width - 1) for y in (0, im.height - 1)]
-    if max(max(p) for p in edge) > 62:
+    if max(max(p) for p in edge) > dark:
         raise SystemExit("the background is not black, so the outline can't be found")
     side = max(im.size) + 40
     big = Image.new("RGB", (side, side))
     big.paste(im, ((side - im.width) // 2, (side - im.height) // 2))
-    lit = Image.fromarray(np.where(np.asarray(big).max(axis=2) > 62, 255, 0).astype(np.uint8)).copy()   # a view of the array is read-only
+    lit = Image.fromarray(np.where(np.asarray(big).max(axis=2) > dark, 255, 0).astype(np.uint8)).copy()   # a view of the array is read-only
     ImageDraw.floodfill(lit, (0, 0), 128)
     alpha = lit.point(lambda v: 0 if v == 128 else 255).filter(ImageFilter.MinFilter(5)).filter(ImageFilter.GaussianBlur(2))
     box = alpha.getbbox()
     if box is None:
         raise SystemExit("no object found on the black background")
     big.putalpha(alpha)
+    if strip:                                        # a branch or garland that runs edge to edge
+        x = (side - im.width) // 2 + 4               # past the outline's own soft end, so tiles meet
+        big = big.crop((x, box[1], side - x, box[3]))
+        ends = [big.getchannel("A").crop((e, 0, e + 1, big.height)).getextrema()[1] for e in (0, big.width - 1)]
+        if min(ends) < 128:
+            raise SystemExit("--strip: the piece stops short of an edge, so it would repeat with a gap; crop closer")
+        return big.resize((width, round(width * big.height / big.width)), Image.LANCZOS)
     big = big.crop(box)
     s = max(big.size)
     out = Image.new("RGBA", (s, s))
@@ -65,7 +73,11 @@ def main():
     ap.add_argument("--turn", action="store_true", help="turn it 180 degrees (the bottom right corner)")
     ap.add_argument("--tile", action="store_true", help="blend the two ends so it repeats sideways without a seam")
     ap.add_argument("--solid", action="store_true", help="one solid object: cut around its outline instead")
+    ap.add_argument("--dark", type=int, default=62, help="with --solid: this dark (0 to 255) or darker, reached from outside, is background")
+    ap.add_argument("--strip", action="store_true", help="with --solid: a piece that runs edge to edge keeps its shape, so it repeats")
     a = ap.parse_args()
+    if (a.strip or a.dark != ap.get_default("dark")) and not a.solid:
+        ap.error("--strip and --dark only work with --solid")
     if not 0 <= a.floor < 0.75:
         ap.error("--floor must be 0 or more and under 0.75, or the background turns solid")
     im = Image.open(a.source).convert("RGB")
@@ -74,7 +86,7 @@ def main():
         ap.error("--crop takes fractions of the picture, 0 to 1, left before right and top before bottom")
     im = im.crop((round(x0 * im.width), round(y0 * im.height), round(x1 * im.width), round(y1 * im.height)))
     if a.solid:
-        save(solid(im, a.width), a)
+        save(solid(im, a.width, a.dark, a.strip), a)
         return
     px = np.asarray(im).astype(np.float32) / 255
     alpha = np.clip((px.max(axis=2) - a.floor) / (0.75 - a.floor), 0, 1)

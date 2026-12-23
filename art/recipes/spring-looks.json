@@ -1,0 +1,69 @@
+{
+ "what": "spring-looks",
+ "generator": {
+  "model": "FLUX.2 klein 4B (gen.py klein)",
+  "width": 1536,
+  "height": 864,
+  "upscale": "SeedVR2 7B (gen.py upscale), seed 1"
+ },
+ "finish": "Seasonal look backgrounds. Finish: cut to 'crop' where one is given (fractions, left top right bottom, so the subject sits in the open strip under the cameras), then scripts/prep-season-photo.py (webp plus glass copy).",
+ "pictures": [
+  {
+   "output": "spring-blossom-lane",
+   "seed": 13101,
+   "prompt": "A country lane in full spring bloom, cherry and apple trees heavy with pink and white blossom arching over the left and right edges, fallen petals covering the path in the lower center of the frame, a few petals drifting in the air, fresh green grass and yellow daffodils along the verge, soft blue sky with light cloud across the top. Fresh bright spring, new green, soft pink and clear blue, gentle sunlight, hopeful and airy, cinematic photograph, rich real detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no letters, no logos."
+  },
+  {
+   "output": "spring-lamb-pasture",
+   "seed": 17102,
+   "prompt": "A wide spring pasture seen from a little above, two very small white lambs lying side by side in the grass at the very bottom of the frame just right of center, tiny in the scene, their heads low in the bottom eighth of the picture, daisies around them, a split rail fence far behind, blossoming trees along the left and right edges, open green meadow filling the middle, rolling hills and a bright morning sky across the top. Fresh bright spring, new green, soft pink and clear blue, gentle sunlight, hopeful and airy, cinematic photograph, rich real detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no letters, no logos.",
+   "crop": [
+    0,
+    0.01,
+    0.92,
+    0.93
+   ]
+  },
+  {
+   "output": "spring-meadow-rainbow",
+   "seed": 13701,
+   "prompt": "A green valley just after rain, a soft full rainbow across the top of the frame against parting clouds, wet wildflowers sparkling in the lower center, budding trees along the left and right edges, distant blue hills. Fresh green, violet and clear blue with bright sun breaking through, joyful, cinematic photograph, rich real detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no letters, no logos."
+  },
+  {
+   "output": "spring-tulip-fields",
+   "seed": 13301,
+   "prompt": "Long rows of red, pink and yellow tulips running toward the horizon, blooms filling the lower center of the frame, a white barn small in the distance at the left edge, budding poplar trees at the right edge, a wide morning sky of pale blue and peach across the top. Fresh bright spring, new green, soft pink and clear blue, gentle sunlight, hopeful and airy, cinematic photograph, rich real detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no letters, no logos."
+  },
+  {
+   "output": "spring-garden-gate",
+   "seed": 13601,
+   "prompt": "A cottage garden in May, a white wooden gate and a stone path in the lower center of the frame, a watering can and terracotta pots beside it, wisteria and climbing roses along the left and right edges, soft golden evening light and pale sky across the top. Fresh bright spring, new green, soft pink and clear blue, gentle sunlight, hopeful and airy, cinematic photograph, rich real detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no letters, no logos."
+  },
+  {
+   "output": "spring-robins-nest",
+   "seed": 17203,
+   "prompt": "Looking across a spring orchard, a small round robin's nest with three blue eggs resting on a thick mossy apple branch that runs along the very bottom edge of the frame, the nest small and low in the bottom eighth of the picture just right of center, the eggs clearly visible from above, pink and white blossom along the left and right edges, blurred green orchard and pale blue sky filling the middle and top. Fresh bright spring, new green, soft pink and clear blue, gentle sunlight, hopeful and airy, cinematic photograph, rich real detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no letters, no logos.",
+   "crop": [
+    0.04,
+    0.04,
+    0.88,
+    0.88
+   ]
+  },
+  {
+   "output": "spring-forest-falls",
+   "seed": 13402,
+   "prompt": "A mossy forest with a small waterfall spilling into a clear pool in the lower center of the frame, ferns unfurling and white trilliums on the banks, bright new leaves on tall trees along the left and right edges, soft sunbeams through light mist across the top. Deep moss green, fresh leaf green and silver water, peaceful spring morning, cinematic photograph, rich real detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no letters, no logos."
+  },
+  {
+   "output": "spring-rain-window",
+   "seed": 13203,
+   "prompt": "A window seen from inside on a rainy spring day, raindrops running down the glass, a row of potted herbs and a small vase of tulips along the lower center of the frame, a blurred green garden with pink blossom outside, soft gray light with a break of pale sun in the upper left. Quiet cozy spring shower, fresh greens, soft pink and silver gray, shallow depth of field, cinematic photograph, rich real detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no letters, no logos."
+  },
+  {
+   "output": "spring-moonlit-blossom",
+   "seed": 13802,
+   "prompt": "A pond at spring dusk, cherry trees in bloom along the left and right edges lit softly from below by small paper lanterns, pink petals floating on dark water in the lower center of the frame, a deep violet blue sky with a pale moon in the upper left corner. Calm magical spring evening, deep blue, violet and soft pink with warm lantern light, cinematic photograph, rich real detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no letters, no logos."
+  }
+ ]
+}
