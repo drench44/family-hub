@@ -1315,6 +1315,73 @@ button, input, select, textarea { font-family: inherit; }
 .person-head .person-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .person-head .chip-streak, .person-head .shields { flex: none; }
 .person-name { font-size: 20px; font-weight: 600; }
+/* the name opens that person big: it looks like the plain name, and ::after
+   gives the finger 44px without the head growing */
+button.person-name {
+  position: relative; font-family: inherit; line-height: inherit; text-align: left;
+  background: none; border: 0; padding: 0; cursor: pointer;
+}
+.person-head button.person-name { overflow: visible; }
+button.person-name > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.person-name::after { content: ""; position: absolute; inset: -10px -4px -8px -16px; }
+button.person-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+
+/* ---- one person, big (person.js) ---- */
+.pv { max-width: 1500px; margin: 0 auto; }
+.pv-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 24px; margin: 4px 0 20px; }
+.pv-head h2 { margin: 0; font-size: 72px; font-weight: 800; line-height: 1.05; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.pv-said { margin: 0; font-size: 26px; font-weight: 600; color: var(--dim); }
+.pv-said.is-done { color: var(--good-text); }
+.pv-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; align-items: start; }
+.pv-side { display: grid; gap: 20px; }
+.pv .card { padding: 18px 24px; }
+.pv h3 { margin: 0 0 10px; font-size: 16px; font-weight: 600; color: var(--dim); }
+.pv .chore-row { min-height: 64px; font-size: 24px; }
+.pv .chore-title { font-size: 24px; }
+.pv .chore-check { width: 36px; height: 36px; font-size: 19px; }
+.pv .chore-icon { font-size: 28px; }
+.pv .chore-money { font-size: 18px; }
+.pv .chore-rot, .pv .chore-covering { font-size: 16px; }
+.pv-streak { text-align: center; }
+.pv-streak h3 { text-align: left; }
+.pv-ring { position: relative; width: 220px; height: 220px; margin: 0 auto; display: grid; place-content: center; }
+.pv-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.pv-ring circle { fill: none; stroke-width: 9; }
+.pv-track { stroke: var(--edge); }
+.pv-fill { stroke: var(--warn); stroke-linecap: round; }
+.pv-count { font-size: 76px; font-weight: 800; line-height: 1; }
+.pv-goal { margin-top: 4px; font-size: 16px; color: var(--dim); }
+.pv-week { display: flex; justify-content: center; gap: 12px; margin-top: 18px; }
+.pv-day { display: grid; justify-items: center; gap: 7px; }
+.pv-day .ws-cell { width: 28px; height: 28px; border-radius: 7px; flex: none; }
+.pv-day b { font-size: 14px; font-weight: 600; color: var(--dim); }
+.pv-shields { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 16px 0 0; font-size: 16px; color: var(--dim); }
+.pv-shields .shield { width: 18px; height: 21px; }
+.pv .wallet-line { margin: 0; padding: 0; border: 0; font-size: 18px; }
+.pv .wallet-amt b { font-size: 44px; margin-left: 0; display: block; }
+.pv-seals { display: flex; flex-wrap: wrap; gap: 18px; }
+.pv-seal { display: grid; justify-items: center; gap: 6px; font-size: 15px; color: var(--dim); }
+.pv-seal i {
+  display: grid; place-items: center; width: 84px; height: 84px;
+  background: url("badges/seal.webp") center / contain no-repeat;
+  font: 800 28px/1 var(--sans); letter-spacing: -1px; color: #4A2F00; text-shadow: 0 1px 0 rgba(255,250,225,.75);
+}
+.pv-seal i.long { font-size: 21px; }
+@media (max-width: 1000px) {
+  .pv-head h2 { font-size: 46px; }
+  .pv-said { font-size: 19px; }
+  .pv-cols { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .pv-side { gap: 14px; }
+  .pv .card { padding: 14px 16px; }
+  .pv .chore-row { min-height: 54px; }
+  .pv .chore-title { font-size: 19px; }
+  .pv .chore-check { width: 30px; height: 30px; font-size: 16px; }
+  .pv .chore-icon { font-size: 23px; }
+  .pv .chore-money { font-size: 15px; }
+  .pv .chore-rot, .pv .chore-covering { font-size: 14px; }
+  .pv-ring { width: 170px; height: 170px; }
+  .pv-count { font-size: 58px; }
+}
 .chip-streak {
   font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
   color: var(--warn-text);
@@ -2715,7 +2782,11 @@ body.kiosk-cursor-hidden, body.kiosk-cursor-hidden * { cursor: none !important; 
   background: none; border: 0; border-radius: 10px;
   padding: 6px 4px; cursor: pointer;
 }
-.tab-btn .tab-ico { font-size: 20px; line-height: 1; }
+.tab-btn .tab-ico { display: block; width: 24px; height: 24px; }
+.tab-ico svg {
+  display: block; width: 100%; height: 100%; fill: none; stroke: currentColor;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
 .tab-btn.active { color: var(--accent-text); }
 .tab-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* b.hidden (the HTML `hidden` attribute) relies on the UA rule

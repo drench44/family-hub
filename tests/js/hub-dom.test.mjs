@@ -35,6 +35,7 @@ const picSrc = readFileSync(join(staticDir, 'picture.js'), 'utf8');
 const nySrc = readFileSync(join(staticDir, 'newyear.js'), 'utf8');
 const xmasSrc = readFileSync(join(staticDir, 'xmas.js'), 'utf8');
 const camZoomSrc = readFileSync(join(staticDir, 'camzoom.js'), 'utf8');
+const personSrc = readFileSync(join(staticDir, 'person.js'), 'utf8');
 
 // The elements that genuinely exist in index.html. getElementById returns null
 // for anything else (e.g. 'toast'), so hub.js's create-if-missing branches run
@@ -533,6 +534,7 @@ function newHub(opts = {}) {
   vm.runInContext(farSrc, sandbox);
   vm.runInContext(picSrc, sandbox);
   vm.runInContext(camZoomSrc, sandbox);
+  vm.runInContext(personSrc, sandbox);
   vm.runInContext(hubSrc, sandbox);
   // Dispatch a captured lifecycle event to both window- and document-level
   // listeners (real code registers pageshow/resize/orientationchange on window,
@@ -2046,6 +2048,7 @@ function mountChoresFull(people, adminState = SAMPLE_ADMIN) {
   vm.runInContext(farSrc, sandbox);
   vm.runInContext(picSrc, sandbox);
   vm.runInContext(camZoomSrc, sandbox);
+  vm.runInContext(personSrc, sandbox);
   vm.runInContext(hubSrc, sandbox);
 
   // Seed the module's lexical state to "chores overlay open on today", then
@@ -3260,6 +3263,45 @@ test('a tap on a title, or on its arrow, opens that view', () => {
   assert.equal(JSON.stringify(ctx.read('globalThis.__ov')), '["calendar","panel:weather"]');
 });
 
+test('a name on today\'s card opens that person, and only there', () => {
+  const { sandbox, read } = mountTrips([]);
+  const p = { ...SAMPLE_PEOPLE[0] };
+  const button = /<button type="button" class="person-name pname" data-overlay="person:1"[^>]*aria-label="Sam Rivera, open their day"/;
+  assert.match(sandbox.personCardHtml(p, {}), button);
+  assert.doesNotMatch(sandbox.personCardHtml(p, { readonly: true }), /data-overlay/, 'another day: just a name');
+  assert.doesNotMatch(sandbox.personCardHtml(p, { editing: true }), /data-overlay/, 'the editor: just a name');
+  assert.equal(read('personOf("person:12")'), '12');
+  for (const view of ['chores', 'panel:x', null]) assert.equal(read(`personOf(${JSON.stringify(view)})`), null);
+});
+
+test('a tap anywhere on the card\'s top strip opens what its name opens', () => {
+  const ctx = mountTrips([]);
+  ctx.read('globalThis.__ov = []; openOverlay = (k) => { globalThis.__ov.push(k); };');
+  const strip = (name) => ({ querySelector: (s) => (s === '[data-overlay]' ? name : null) });
+  const tap = (head) => ctx.fire({ closest: (sel) => (sel === '.person-head' ? head : null) });
+  tap(strip({ dataset: { overlay: 'person:3' } }));
+  tap(strip(null));   // another day, or the editor: nothing to open
+  assert.equal(JSON.stringify(ctx.read('globalThis.__ov')), '["person:3"]');
+});
+
+test('one person\'s screen: opens on them, never with chores off, and lets the celebration play', () => {
+  const ctx = mountTrips([]);
+  const full = new FakeEl(ctx.registry);
+  full._id = 'person-full';
+  ctx.registry['person-full'] = full;
+  ctx.read('closeOverlay(); hubData = { date: "2026-08-14", people: _people };');
+  ctx.read('openOverlay("person:1")');
+  assert.equal(ctx.read('openView'), 'person:1');
+  assert.match(full.innerHTML, /class="pv" data-person="1"/);
+  ctx.read('modalShown = () => false');   // the fake page has no closed modals
+  assert.equal(ctx.read('momentBlocked()'), false);
+  assert.equal(ctx.read('openView = "calendar"; momentBlocked()'), true, 'any other view still holds it back');
+  ctx.read('closeOverlay(); openOverlay("person:999")');
+  assert.equal(ctx.read('openView'), null, 'someone who is gone opens nothing');
+  ctx.read('featureEnabled = () => false; openOverlay("person:1")');
+  assert.equal(ctx.read('openView'), null, 'chores are off');
+});
+
 // (The UV/AQI banding contract — color follows the number, category is a label
 // — is covered by the weather-card meter tests near the WX_GOOD/WX_WARN fixtures.)
 
@@ -3672,6 +3714,7 @@ function mountReminders({ surface = 'full', writable = true, lists = [],
   vm.runInContext(farSrc, sandbox);
   vm.runInContext(picSrc, sandbox);
   vm.runInContext(camZoomSrc, sandbox);
+  vm.runInContext(personSrc, sandbox);
   vm.runInContext(hubSrc, sandbox);
 
   const hub = {
