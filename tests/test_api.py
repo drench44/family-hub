@@ -235,6 +235,17 @@ def test_hub_theme_lines_column_survives(tmp_path, monkeypatch):
     assert theme == {"accent": "cyan", "columns": "lines"}
 
 
+@pytest.mark.parametrize("axis, name", [("ACCENTS", "accent"), ("COLUMNS", "columns"), ("THEMES", "mode")])
+def test_every_choice_the_wall_offers_can_be_the_house_default(axis, name):
+    """theme.js and the server each keep the list, and a value only one of them
+    knows is dropped without a word."""
+    import re
+    from pathlib import Path
+    from family_hub.config import _THEME_AXES
+    js = (Path(__file__).parents[1] / "src/family_hub/web/static/theme.js").read_text()
+    assert set(re.findall(r'"(\w+)"', re.search(rf"var {axis} = \[(.*?)\];", js).group(1))) == _THEME_AXES[name]
+
+
 def test_hub_theme_layout_and_idle_return_survive(tmp_path, monkeypatch):
     """A house can set default layout + idle auto-return for fresh devices, so
     both must round-trip through config validation (the frontend applyHouseTheme
@@ -319,7 +330,7 @@ def test_hub_theme_new_modes_survive(tmp_path, monkeypatch):
     validation. Regression: _THEME_AXES['mode'] listed only light/dark, so a
     house default of grey/soft/black was silently dropped and fresh devices fell
     back to the hardcoded default instead of the configured mode."""
-    for mode in ("soft", "grey", "black"):
+    for mode in ("soft", "grey", "black", "daynight"):
         appmod = _reload_with(tmp_path, monkeypatch,
                               {"theme": {"mode": mode, "accent": "green"}})
         with TestClient(appmod.app) as c:

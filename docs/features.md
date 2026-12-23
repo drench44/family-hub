@@ -6,13 +6,20 @@ connect it. For the short version see the [README](../README.md).
 
 ## Wall (1920×1080)
 
-*One page, five themes, four accent colors.*
+*One page, six themes, six accent colors, six column styles.*
 
 Chores, then calendar and to-dos, then cameras, then weather, laundry, climate,
-fleet and the 3D printer, all in one card system. **Five display modes** (light, soft, blue,
-gray, black) **with a pick-your-accent color** (cyan, violet, amber, or green)
-and an optional subtle column separation, set from the wall itself or any phone
-and remembered per device.
+fleet and the 3D printer, all in one card system. **Six themes** (light, soft, blue,
+gray, black, and **Day and night**, which is light while the sun is up and gray
+after it sets, by your own sunrise and sunset) **with a pick-your-accent color**
+(green, cyan, violet, orchid, slate or amber), set from the wall itself or any
+phone and remembered per device.
+
+**Six column styles** change how the wall is divided without making any card
+smaller. Plain, Panels (a tray behind each column), Lines, Spotlight (the chores
+get a tray in your accent color), Sheets (each column is one calm sheet) and
+Banners (a band of color behind every title). A phone has one column, so it
+offers Plain and Banners, under **Title style**.
 
 ## Phone / tablet (≤1000px)
 

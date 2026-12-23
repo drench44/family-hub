@@ -6310,9 +6310,10 @@ function reflectThemeControls() {
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
-  mark('[data-theme-set]', (d) => d.themeSet === el.getAttribute('data-theme'));
+  mark('[data-theme-set]', (d) => d.themeSet === (el.getAttribute('data-theme-choice') || el.getAttribute('data-theme')));
   mark('[data-c]', (d) => d.c === el.getAttribute('data-accent'));
-  mark('[data-cols-set]', (d) => d.colsSet === el.getAttribute('data-cols'));
+  const cols = el.getAttribute('data-cols');   // a phone shows a wall's style as Plain
+  mark('[data-cols-set]', (d) => d.colsSet === (phoneLayoutActive() && cols !== 'banners' ? 'none' : cols));
   mark('[data-layout-set]', (d) => d.layoutSet === (el.getAttribute('data-layout') || 'auto'));
   mark('[data-season-set]', () => mode === 'off');
   mark('[data-season-mode]', (d) => d.seasonMode === mode);
@@ -7576,8 +7577,11 @@ function paintViewportDiag() {
    gives every new glass surface its pane before the next paint. The pane is
    a first child with z-index -1 and no layout box (position: absolute), and
    it is an <i>, so no :first-of-type rule on the surfaces' div/button
-   children shifts. */
-const GLASS_SURFACES = '.wrap .card, .wrap .expand, .wrap .shead h2, .topbar';
+   children shifts. A column's pane goes LAST: the cobwebs and leaves are dealt
+   out by .card:nth-child, and a pane in front moved them all along by one. */
+// the columns and title rows only show theirs in the Sheets and Banners styles
+const GLASS_COLUMNS = '.hub-grid > :is(.people-col, .cal, .todo-slot, .tiles, .panels)';
+const GLASS_SURFACES = '.wrap .card, .wrap .expand, .wrap .shead, .wrap .shead h2, .topbar, ' + GLASS_COLUMNS;
 
 function ensureGlassPanes(root) {
   if (!root || root.nodeType !== 1) return;
@@ -7585,12 +7589,14 @@ function ensureGlassPanes(root) {
   if (root.matches && root.matches(GLASS_SURFACES)) list.push(root);
   if (root.querySelectorAll) root.querySelectorAll(GLASS_SURFACES).forEach((el) => list.push(el));
   list.forEach((el) => {
-    const first = el.firstElementChild;
-    if (first && first.className === 'glass-pane') return;   // has its pane already
-    const pane = document.createElement('i');
+    const column = el.matches(GLASS_COLUMNS);
+    const at = column ? el.lastElementChild : el.firstElementChild;
+    if (at && at.className === 'glass-pane') return;   // has its pane already
+    // a card added to a column after its pane: the same pane moves to the end again
+    const pane = (column && Array.from(el.children).find((c) => c.className === 'glass-pane')) || document.createElement('i');
     pane.className = 'glass-pane';
     pane.setAttribute('aria-hidden', 'true');
-    el.insertBefore(pane, el.firstChild);
+    el.insertBefore(pane, column ? null : el.firstChild);
   });
 }
 

@@ -84,9 +84,9 @@ class Config:
 
 # Allowed values per theme axis; anything else is dropped (never crashes).
 _THEME_AXES = {
-    "mode": {"light", "soft", "dark", "grey", "black"},
-    "accent": {"cyan", "violet", "amber", "green"},
-    "columns": {"none", "wells", "lines"},
+    "mode": {"light", "soft", "dark", "grey", "black", "daynight"},
+    "accent": {"cyan", "violet", "amber", "green", "orchid", "slate"},
+    "columns": {"none", "wells", "lines", "spotlight", "sheets", "banners"},
     # per-device prefs that also accept a house default (applied by the frontend's
     # applyHouseTheme on a device that has made no local choice)
     "layout": {"auto", "desktop"},
