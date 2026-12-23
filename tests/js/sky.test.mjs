@@ -185,3 +185,18 @@ test('an unknown wind unit is said once', () => {
   for (let s = 0; s < 5; s++) p.box.skyTick(at(10, 0, s));
   assert.equal(p.warned.length, 1);
 });
+
+test('every tick hands the clock and the feed\'s sun to the theme, so Day and night can turn', () => {
+  const p = page(), suns = [], ticks = [];
+  p.box.rememberSun = (up, down) => suns.push([up, down]);
+  p.box.refreshTheme = (d) => ticks.push(d.getTime());
+  p.box.skyTick(at(21));
+  assert.deepEqual(suns, [[6.5, 19.5]]);
+  assert.deepEqual(ticks, [at(21)]);
+  p.box.weatherData = null;
+  p.box.skyTick(at(21, 1));
+  p.box.weatherData = { ...WX, sunset: 'soon' };
+  p.box.skyTick(at(21, 2));
+  assert.equal(suns.length, 1, 'half a sun is not handed over');
+  assert.equal(ticks.length, 3, 'the clock goes on without the weather');
+});

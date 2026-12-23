@@ -935,6 +935,25 @@ test('reflectThemeControls marks the active layout button .on (desktop)', () => 
   assert.deepEqual(on, ['desktop'], 'only the desktop layout button is marked on');
 });
 
+test('Day and night stays the marked theme whichever one it is painting', () => {
+  const { document, sandbox } = newHub();
+  const host = document.createElement('div');
+  host._id = 'settings-full';
+  host.innerHTML = ['light', 'grey', 'daynight'].map((t) => `<button type="button" data-theme-set="${t}">${t}</button>`).join('');
+  document.body.appendChild(host);
+  const el = document.documentElement;
+  const on = () => { sandbox.reflectThemeControls(); return host.querySelectorAll('[data-theme-set]').filter((b) => b.classList.contains('on')).map((b) => b.dataset.themeSet); };
+  el.setAttribute('data-theme-choice', 'daynight');
+  for (const paint of ['light', 'grey']) {
+    el.setAttribute('data-theme', paint);
+    assert.deepEqual(on(), ['daynight']);
+    assert.match(sandbox.stLookVal(), /^Day and night/);
+  }
+  el.setAttribute('data-theme-choice', 'grey');
+  assert.deepEqual(on(), ['grey']);
+  assert.match(sandbox.stLookVal(), /^Gray/);
+});
+
 test('reflectThemeControls clears the old .on when the layout choice changes', () => {
   // Genuinely exercise the toggle-OFF branch: pre-mark Desktop as active, then
   // reflect with data-layout=auto and assert Desktop lost .on and Auto gained it.
@@ -11521,6 +11540,31 @@ test('ensureGlassPanes: every glass surface gets one pane, first, and only once'
   assert.equal(made[0].className, 'glass-pane');
 });
 
+test('ensureGlassPanes: a column keeps its one pane last, so the webs and leaves stay on their cards', () => {
+  const { document, sandbox } = newHub();
+  const realCreate = document.createElement;
+  document.createElement = (tag) => { const el = realCreate(tag); el.setAttribute = el.setAttribute || (() => {}); return el; };
+  const card = (name) => ({ className: `card ${name}` });
+  const col = {
+    nodeType: 1, children: [{ className: 'shead' }, card('a')],
+    get firstElementChild() { return this.children[0]; }, get firstChild() { return this.children[0]; },
+    get lastElementChild() { return this.children[this.children.length - 1]; },
+    matches: (sel) => sel.includes('.hub-grid > :is(.people-col, .cal, .todo-slot, .tiles, .panels)'),
+    querySelectorAll: () => [],
+    insertBefore(el, before) {
+      this.children = this.children.filter((c) => c !== el);
+      this.children.splice(before ? this.children.indexOf(before) : this.children.length, 0, el);
+    },
+  };
+  const names = () => col.children.map((c) => c.className);
+  sandbox.ensureGlassPanes(col);
+  sandbox.ensureGlassPanes(col);
+  assert.deepEqual(names(), ['shead', 'card a', 'glass-pane']);
+  col.children.push(card('b'));
+  sandbox.ensureGlassPanes(col);
+  assert.deepEqual(names(), ['shead', 'card a', 'card b', 'glass-pane'], 'the same pane moves, no second one');
+});
+
 test('chore editor: "Each of them" that saves for some people keeps the form open on just the rest', async () => {
   const ctx = mountChoresFull(SAMPLE_PEOPLE);
   const { document, sandbox, tap } = ctx;
@@ -13872,6 +13916,29 @@ async function seasonSettings({ seasons = 'on', pin = null } = {}) {
   const s = await mountSettings({ env });
   return { ...s, seasonCalls: env.calls };
 }
+
+test('Look: the wall offers every column style, a phone only the title styles it can show', async () => {
+  const picks = (s) => s.all('[data-cols-set]').map((b) => b.dataset.colsSet);
+  const wall = newHub();
+  wall.sandbox.phoneLayoutActive = () => false;
+  const w = await mountSettings({ env: wall });
+  assert.deepEqual(picks(w), ['none', 'wells', 'lines', 'spotlight', 'sheets', 'banners']);
+  assert.match(w.html(), /Column style/);
+  assert.match(w.html(), /(<b><i><\/i>(<s><\/s>){2,3}<\/b>){4}/, 'each picture is a small wall');
+  const phone = newHub();
+  phone.sandbox.phoneLayoutActive = () => true;
+  phone.document.documentElement.setAttribute('data-cols', 'sheets');
+  const p = await mountSettings({ env: phone });
+  assert.deepEqual(picks(p), ['none', 'banners']);
+  assert.match(p.html(), /Title style/);
+  assert.doesNotMatch(p.html(), /Column style/);
+  // a style only a wall can show looks like Plain on a phone, and says so
+  assert.equal(p.need('[data-cols-set="none"]').getAttribute('aria-pressed'), 'true');
+  phone.document.documentElement.setAttribute('data-cols', 'banners');
+  phone.sandbox.reflectThemeControls();
+  assert.equal(p.need('[data-cols-set="none"]').getAttribute('aria-pressed'), 'false');
+  assert.equal(p.need('[data-cols-set="banners"]').getAttribute('aria-pressed'), 'true');
+});
 
 test('Look: a one-day season says "is", a longer one "runs"', async () => {
   const env = seasonHub();

@@ -59,7 +59,11 @@ let skyNow = null, skySince = null, skyLit = '', skySun = [null, null], skyWarne
 function skyTick(now = Date.now()) {
   const root = document.documentElement, wx = weatherData && weatherData.available ? weatherData : {};
   const sun = [parseHmm(wx.sunrise), parseHmm(wx.sunset)];
-  if (sun[0] != null && sun[1] != null) skySun = sun;
+  if (sun[0] != null && sun[1] != null) {
+    skySun = sun;
+    if (typeof rememberSun === 'function') rememberSun(sun[0], sun[1]);
+  }
+  if (typeof refreshTheme === 'function') refreshTheme(new Date(now));
   const { am, pm } = skyLight(fracHour(new Date(now)), skySun[0], skySun[1]);
   if (`${am} ${pm}` !== skyLit) {
     skyLit = `${am} ${pm}`;

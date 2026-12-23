@@ -40,6 +40,9 @@
   --shadow:    0 1px 2px rgba(20,28,45,.06), 0 8px 24px rgba(20,28,45,.06);
   /* laundry hues: washer blue, dryer amber (work on both grounds) */
   --p2: #3E9BE8; --p3: #E39A2A;
+  /* a load that is running. Its own blue: in the accent, Green looked like done
+     and Amber like a warning */
+  --run: #2F86CF;
   /* the same colors where they are words or sit behind white words. Bright is
      fine on a dark theme; the two light themes deepen them (below). */
   --good-text: var(--good); --warn-text: var(--warn); --accent-text: var(--accent);
@@ -73,8 +76,10 @@
   --sn-leaf-1: #F58A2E; --sn-leaf-2: #F7B733; --sn-leaf-3: #EE6446; --sn-leaf-4: #FFD56B;
 }
 :root[data-accent="violet"] { --accent:#7A5AF0; --accent-soft:rgba(122,90,240,.12); }
-:root[data-accent="amber"]  { --accent:#D98A15; --accent-soft:rgba(217,138,21,.14); }
+:root[data-accent="amber"]  { --accent:#B8730C; --accent-soft:rgba(184,115,12,.14); }
 :root[data-accent="green"]  { --accent:#17A672; --accent-soft:rgba(23,166,114,.14); }
+:root[data-accent="orchid"] { --accent:#A8479F; --accent-soft:rgba(168,71,159,.12); }
+:root[data-accent="slate"]  { --accent:#4C566A; --accent-soft:rgba(76,86,106,.12); }
 
 /* Light and Soft: words in a bright color on a pale card were too faint to read
    (2 to 3 to 1). Deeper here only, from whatever color the theme, the accent or
@@ -97,40 +102,42 @@
    stops it from bleeding dark tokens into soft under a dark OS. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    --ground:    #0B0E15;
-    --surface:   #141A26;
-    --surface-2: #1B2231;
-    --edge:      #29313F;
-    --edge-soft: #202836;
-    --ink:       #E9EDF5;
-    --dim:       #98A3B6;
-    --faint:     #7F8B9F;
+    --ground:    #0B1730;
+    --surface:   #142340;
+    --surface-2: #1C2E52;
+    --edge:      #30446C;
+    --edge-soft: #223354;
+    --ink:       #E9EEF8;
+    --dim:       #A3B2CE;
+    --faint:     #8898B8;
     --good:      #5FD3A0; --warn:#F0B45C; --crit:#EB7373;
     --shadow:    0 1px 2px rgba(0,0,0,.4), 0 10px 30px rgba(0,0,0,.35);
-    --p2:#5FB0EE; --p3:#F0B24E;
+    --p2:#5FB0EE; --p3:#F0B24E; --run:#5FB0EE;
     --accent:#56C6F0; --accent-ink:#06121A; --accent-soft:rgba(86,198,240,.14);
   }
   :root:not([data-theme])[data-accent="violet"]{--accent:#A78BFA;--accent-ink:#150E2E;--accent-soft:rgba(167,139,250,.16);}
   :root:not([data-theme])[data-accent="amber"] {--accent:#F0B45C;--accent-ink:#231703;--accent-soft:rgba(240,180,92,.16);}
   :root:not([data-theme])[data-accent="green"] {--accent:#5FD3A0;--accent-ink:#04170F;--accent-soft:rgba(95,211,160,.16);}
+  :root:not([data-theme])[data-accent="orchid"]{--accent:#EE9AE3;--accent-ink:#2C0A2E;--accent-soft:rgba(238,154,227,.16);}
+  :root:not([data-theme])[data-accent="slate"] {--accent:#BCC8E0;--accent-ink:#10151F;--accent-soft:rgba(188,200,224,.14);}
 }
 :root[data-theme="dark"] {
-  --ground:#0B0E15; --surface:#141A26; --surface-2:#1B2231; --edge:#29313F; --edge-soft:#202836;
-  --ink:#E9EDF5; --dim:#98A3B6; --faint:#7F8B9F;
+  --ground:#0B1730; --surface:#142340; --surface-2:#1C2E52; --edge:#30446C; --edge-soft:#223354;
+  --ink:#E9EEF8; --dim:#A3B2CE; --faint:#8898B8;
   --good:#5FD3A0; --warn:#F0B45C; --crit:#EB7373;
   --shadow:0 1px 2px rgba(0,0,0,.4), 0 10px 30px rgba(0,0,0,.35);
-  --p2:#5FB0EE; --p3:#F0B24E;
+  --p2:#5FB0EE; --p3:#F0B24E; --run:#5FB0EE;
   --accent:#56C6F0; --accent-ink:#06121A; --accent-soft:rgba(86,198,240,.14);
 }
-/* Soft: a warm "paper" light, softer than Light. Uses the light-family accents,
-   so the base :root[data-accent] rules already apply (no extra accent rules). */
+/* Soft: a warm "paper" light, softer than Light. Its accents are the light ones,
+   a step deeper: Light's were under 3 to 1 on the cream card. */
 :root[data-theme="soft"] {
   --ground:#E8E3D7; --surface:#F7F3EB; --surface-2:#DFD9CC; --edge:#D2CABA; --edge-soft:#E0D9CA;
   --ink:#2B271F; --dim:#5A5346; --faint:#645C4F;
   --good:#178A63; --warn:#C07C15; --crit:#CE5050;
   --shadow:0 1px 2px rgba(60,50,30,.05), 0 8px 24px rgba(60,50,30,.06);
-  --p2:#3E9BE8; --p3:#E39A2A;
-  --accent:#0E9BCF; --accent-ink:#FFFFFF; --accent-soft:rgba(14,155,207,.12);
+  --p2:#3E9BE8; --p3:#E39A2A; --run:#2B7DC2;
+  --accent:#0B84B4; --accent-ink:#FFFFFF; --accent-soft:rgba(11,132,180,.12);
 }
 /* Soft is light-family, but its own [data-theme="soft"] block (specificity
    0,2,0, later in the file) would otherwise beat the base :root[data-accent]
@@ -138,8 +145,10 @@
    accent overrides at 0,3,0 so the accent picker works, exactly as grey/black
    do for the dark family. */
 :root[data-theme="soft"][data-accent="violet"]{--accent:#7A5AF0;--accent-soft:rgba(122,90,240,.12);}
-:root[data-theme="soft"][data-accent="amber"] {--accent:#D98A15;--accent-soft:rgba(217,138,21,.14);}
-:root[data-theme="soft"][data-accent="green"] {--accent:#17A672;--accent-soft:rgba(23,166,114,.14);}
+:root[data-theme="soft"][data-accent="amber"] {--accent:#AD6B0A;--accent-soft:rgba(173,107,10,.14);}
+:root[data-theme="soft"][data-accent="green"] {--accent:#178A63;--accent-soft:rgba(23,138,99,.14);}
+:root[data-theme="soft"][data-accent="orchid"]{--accent:#9E4196;--accent-soft:rgba(158,65,150,.12);}
+:root[data-theme="soft"][data-accent="slate"] {--accent:#4A5262;--accent-soft:rgba(74,82,98,.12);}
 /* Grey: neutral charcoal, no blue tint. Dark-family accents (see the shared
    accent-override lists below). */
 :root[data-theme="grey"] {
@@ -147,7 +156,7 @@
   --ink:#ECECEE; --dim:#A1A1A7; --faint:#8F8F95;
   --good:#5FD3A0; --warn:#F0B45C; --crit:#EB7373;
   --shadow:0 1px 2px rgba(0,0,0,.4), 0 10px 30px rgba(0,0,0,.35);
-  --p2:#5FB0EE; --p3:#F0B24E;
+  --p2:#5FB0EE; --p3:#F0B24E; --run:#5FB0EE;
   --accent:#56C6F0; --accent-ink:#06121A; --accent-soft:rgba(86,198,240,.14);
 }
 /* Black: true OLED black; cards lifted just enough to separate. Dark-family
@@ -157,14 +166,16 @@
   --ink:#ECECEE; --dim:#9A9AA0; --faint:#808086;
   --good:#5FD3A0; --warn:#F0B45C; --crit:#EB7373;
   --shadow:0 1px 2px rgba(0,0,0,.6), 0 12px 34px rgba(0,0,0,.55);
-  --p2:#5FB0EE; --p3:#F0B24E;
+  --p2:#5FB0EE; --p3:#F0B24E; --run:#5FB0EE;
   --accent:#56C6F0; --accent-ink:#06121A; --accent-soft:rgba(86,198,240,.14);
 }
-/* Dark-family accent overrides: dark, grey, and black share the violet/amber/
-   green accent values. Soft is absent on purpose (it uses the light accents). */
+/* Dark-family accent overrides: dark, grey and black share one value per accent.
+   Soft is absent on purpose (it has its own, above). */
 :root[data-theme="dark"][data-accent="violet"], :root[data-theme="grey"][data-accent="violet"], :root[data-theme="black"][data-accent="violet"]{--accent:#A78BFA;--accent-ink:#150E2E;--accent-soft:rgba(167,139,250,.16);}
 :root[data-theme="dark"][data-accent="amber"], :root[data-theme="grey"][data-accent="amber"], :root[data-theme="black"][data-accent="amber"] {--accent:#F0B45C;--accent-ink:#231703;--accent-soft:rgba(240,180,92,.16);}
 :root[data-theme="dark"][data-accent="green"], :root[data-theme="grey"][data-accent="green"], :root[data-theme="black"][data-accent="green"] {--accent:#5FD3A0;--accent-ink:#04170F;--accent-soft:rgba(95,211,160,.16);}
+:root[data-theme="dark"][data-accent="orchid"], :root[data-theme="grey"][data-accent="orchid"], :root[data-theme="black"][data-accent="orchid"]{--accent:#EE9AE3;--accent-ink:#2C0A2E;--accent-soft:rgba(238,154,227,.16);}
+:root[data-theme="dark"][data-accent="slate"], :root[data-theme="grey"][data-accent="slate"], :root[data-theme="black"][data-accent="slate"] {--accent:#BCC8E0;--accent-ink:#10151F;--accent-soft:rgba(188,200,224,.14);}
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 /* ground backstop so the theme's page color always shows behind a scrolling
@@ -230,8 +241,9 @@ button, input, select, textarea { font-family: inherit; }
 
 /* the ONE card — every content unit uses it */
 .card {
-  background: var(--surface); border: 1px solid var(--edge); border-radius: 14px;
-  box-shadow: var(--shadow);
+  /* --card-*: only the Sheets column style sets them (column separation, below) */
+  background: var(--card-bg, var(--surface)); border: 1px solid var(--card-edge, var(--edge)); border-radius: 14px;
+  box-shadow: var(--card-shadow, var(--shadow));
 }
 .card.pad { padding: 15px 16px; }
 
@@ -773,7 +785,7 @@ button, input, select, textarea { font-family: inherit; }
 .ln-baffle { fill: #939CAB; opacity: .3; }
 /* data ring: a thin illuminated halo flush outside the steel, minutes on a
    60-minute dial drawn from 12 o'clock (the -90° spin) */
-.ln-arc { fill: none; stroke: var(--accent); stroke-width: 3.6; stroke-linecap: round;
+.ln-arc { fill: none; stroke: var(--run); stroke-width: 3.6; stroke-linecap: round;
   transform: rotate(-90deg); transform-origin: 50px 50px; }
 .ln-ph-paused .ln-arc { stroke: var(--warn); }
 .ln-ph-done .ln-arc { stroke: var(--good); }
@@ -2868,7 +2880,7 @@ div.st-btns { display: flex; margin-top: 12px; }
 
 /* pictures to pick from */
 .st-tiles { display: grid; gap: 10px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.st-tiles[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.st-tiles:is([data-n="3"], [data-n="6"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .st-tile { appearance: none; cursor: pointer; min-width: 0; padding: 0; background: none; border: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .st-tile .pv {
   position: relative; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 12px; border: 2px solid var(--edge);
@@ -2886,28 +2898,58 @@ div.st-btns { display: flex; margin-top: 12px; }
 /* each theme's own four colors, so its picture is true whatever is showing */
 .st-tile[data-theme-set="light"] { --g: #EEF1F6; --s: #FFFFFF; --e: #D6DCE6; --i: #171C26; }
 .st-tile[data-theme-set="soft"]  { --g: #E8E3D7; --s: #F7F3EB; --e: #D2CABA; --i: #2B271F; }
-.st-tile[data-theme-set="dark"]  { --g: #0B0E15; --s: #141A26; --e: #29313F; --i: #E9EDF5; }
+.st-tile[data-theme-set="dark"]  { --g: #0B1730; --s: #142340; --e: #30446C; --i: #E9EEF8; }
 .st-tile[data-theme-set="grey"]  { --g: #141415; --s: #1F1F21; --e: #38383B; --i: #ECECEE; }
 .st-tile[data-theme-set="black"] { --g: #000000; --s: #0C0C0E; --e: #28282B; --i: #ECECEE; }
 .st-tile[data-cols-set] { --g: var(--ground); --s: var(--surface); --e: var(--edge); --i: var(--ink); }
-.st-tile[data-cols-set] .pv { aspect-ratio: 16 / 8; }
-.st-tile[data-cols-set="wells"] .pv { gap: 3%; }
-.st-tile[data-cols-set="wells"] .pv b { box-shadow: 0 0 0 5px var(--surface-2); }
-.st-tile[data-cols-set="lines"] .pv b + b::before { content: ""; position: absolute; left: -12%; top: -14%; bottom: -14%; width: 2px; background: var(--faint); }
+/* day on the left, night on the right */
+.st-tile[data-theme-set="daynight"] { --g: linear-gradient(105deg, #EEF1F6 50%, #141415 50%); --s: #FFFFFF; --e: #D6DCE6; --i: #171C26; }
+.st-tile[data-theme-set="daynight"] .pv b:nth-of-type(n+2) { --s: #1F1F21; --e: #38383B; }
+.st-tile[data-theme-set="daynight"] .pv b:nth-of-type(2) { background: linear-gradient(105deg, #FFFFFF 50%, #1F1F21 50%); }
+/* a small wall in each style: the real four columns, in proportion */
+.st-tile[data-cols-set] .pv { aspect-ratio: 16 / 8; grid-template-columns: 360fr 430fr 620fr 420fr; gap: 4%; padding: 6% 5% 0; }
+.st-tile[data-cols-set] .pv::before { display: none; }
+.st-tiles[data-n="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }   /* a phone's two title styles: a phone's stacked cards */
+.st-tiles[data-n="2"] .pv { grid-template-columns: 1fr; gap: 8%; padding: 6% 28% 0; }
+.st-tile[data-cols-set] .pv b { display: flex; flex-direction: column; gap: 4px; min-width: 0; background: none; border: 0; }
+.st-tile[data-cols-set] .pv b::after { display: none; }
+.st-tile[data-cols-set] .pv b i { flex: none; width: 60%; height: 4px; border-radius: 2px; background: var(--faint); }
+.st-tile[data-cols-set] .pv b s { flex: 1; border-radius: 3px; background: var(--s); border: 1px solid var(--e); }
+.st-tile[data-cols-set="wells"] .pv b { border-radius: 3px; background: var(--e); box-shadow: 0 0 0 3px var(--e); }
+.st-tile[data-cols-set="lines"] .pv b + b::before { content: ""; position: absolute; left: -5px; top: -4px; bottom: 0; width: 2px; background: var(--faint); }
+.st-tile[data-cols-set="spotlight"] .pv b:first-of-type { border-radius: 3px; background: color-mix(in srgb, var(--accent) 30%, var(--g)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, var(--g)), 0 0 0 4px var(--accent); }
+.st-tile[data-cols-set="sheets"] .pv b { border-radius: 3px; background: var(--s); box-shadow: 0 0 0 3px var(--s), 0 0 0 4px var(--e); }
+.st-tile[data-cols-set="sheets"] .pv b s { border-width: 0 0 1px; border-radius: 0; }
+.st-tile[data-cols-set="banners"] .pv b i { width: auto; height: 8px; background: color-mix(in srgb, var(--accent) 45%, var(--g)); }
 .st-acc { display: flex; gap: 18px; }
 .st-acc button {
   appearance: none; cursor: pointer; border: 0; background: none; min-width: 64px; padding: 4px 0 0;
   display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; color: var(--dim);
 }
-.st-acc i { width: 48px; height: 48px; border-radius: 50%; background: var(--dot); display: grid; place-items: center; color: #06121A; }
+.st-acc i { width: 48px; height: 48px; border-radius: 50%; background: var(--dot); display: grid; place-items: center; color: var(--accent-ink); }
 .st-acc i svg { display: none; }
 .st-acc .on { color: var(--ink); }
 .st-acc .on i { box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--ink); }
 .st-acc .on i svg { display: block; }
-.st-acc [data-c="cyan"] { --dot: #29b6e0; }
-.st-acc [data-c="violet"] { --dot: #8b6cf2; }
-.st-acc [data-c="amber"] { --dot: #e2a03c; }
-.st-acc [data-c="green"] { --dot: #22b583; }
+/* each dot is that accent's real color in the theme now showing: the same values
+   as the accent blocks at the top (a test holds them together) */
+.st-acc [data-c="green"] { --dot: #17A672; }
+.st-acc [data-c="cyan"] { --dot: #0E9BCF; }
+.st-acc [data-c="violet"] { --dot: #7A5AF0; }
+.st-acc [data-c="orchid"] { --dot: #A8479F; }
+.st-acc [data-c="slate"] { --dot: #4C566A; }
+.st-acc [data-c="amber"] { --dot: #B8730C; }
+:root[data-theme="soft"] .st-acc [data-c="green"] { --dot: #178A63; }
+:root[data-theme="soft"] .st-acc [data-c="cyan"] { --dot: #0B84B4; }
+:root[data-theme="soft"] .st-acc [data-c="orchid"] { --dot: #9E4196; }
+:root[data-theme="soft"] .st-acc [data-c="slate"] { --dot: #4A5262; }
+:root[data-theme="soft"] .st-acc [data-c="amber"] { --dot: #AD6B0A; }
+:root:is([data-theme="dark"], [data-theme="grey"], [data-theme="black"]) .st-acc [data-c="green"] { --dot: #5FD3A0; }
+:root:is([data-theme="dark"], [data-theme="grey"], [data-theme="black"]) .st-acc [data-c="cyan"] { --dot: #56C6F0; }
+:root:is([data-theme="dark"], [data-theme="grey"], [data-theme="black"]) .st-acc [data-c="violet"] { --dot: #A78BFA; }
+:root:is([data-theme="dark"], [data-theme="grey"], [data-theme="black"]) .st-acc [data-c="orchid"] { --dot: #EE9AE3; }
+:root:is([data-theme="dark"], [data-theme="grey"], [data-theme="black"]) .st-acc [data-c="slate"] { --dot: #BCC8E0; }
+:root:is([data-theme="dark"], [data-theme="grey"], [data-theme="black"]) .st-acc [data-c="amber"] { --dot: #F0B45C; }
 .st-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 14px; }
 .st-chip {
   appearance: none; cursor: pointer; min-height: 44px; padding: 0 14px; border-radius: 999px; display: inline-flex; align-items: center; gap: 8px;
@@ -3019,7 +3061,9 @@ div.st-btns { display: flex; margin-top: 12px; }
   :root:not([data-layout="desktop"]) .st-tile .lb { font-size: 15px; }
   :root:not([data-layout="desktop"]) .st-tile .ck { width: 18px; height: 18px; right: 3px; bottom: 3px; }
   :root:not([data-layout="desktop"]) .st-tile .ck svg { width: 12px; height: 12px; }
-  :root:not([data-layout="desktop"]) .st-acc { gap: 8px; justify-content: space-between; }
+  :root:not([data-layout="desktop"]) .st-acc { gap: 2px; justify-content: space-between; }
+  :root:not([data-layout="desktop"]) .st-acc button { min-width: 0; flex: 1; font-size: 15px; }
+  :root:not([data-layout="desktop"]) .st-acc i { width: 42px; height: 42px; }
   :root:not([data-layout="desktop"]) .st .look-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   :root:not([data-layout="desktop"]) .st .look-swatch { height: 96px; }
   :root:not([data-layout="desktop"]) .st-lock { flex-wrap: wrap; font-size: 16px; }
@@ -3047,7 +3091,10 @@ body.integ-off-todos .todo-slot { display: none; }
 /* ==================== column separation ==================== */
 /* The Columns control stamps data-cols on <html>. "none" (default) is the flat
    layout; "wells" (Panels in Settings) puts a soft tray behind each column; "lines"
-   draws thin vertical rules between the columns. */
+   draws thin vertical rules between the columns; "spotlight" puts one tray, in the
+   accent, behind the chores; "sheets" makes each column one surface with its cards
+   flat on it; "banners" gives every section title a band of the accent.
+   None may take width from a card: they paint in the 24px gaps. */
 /* Panels: the tray is painted AROUND the column (a spread shadow in the 24px
    gap), so the cards keep their full width. It used to be padding, which took
    32px off every chores card. See-through over a season's photo. */
@@ -3057,14 +3104,40 @@ body.integ-off-todos .todo-slot { display: none; }
 :root[data-cols="wells"]:is([data-theme="dark"], [data-theme="grey"]) { --tray: color-mix(in srgb, #000 45%, var(--ground)); --tray-edge: var(--edge-soft); }
 :root[data-cols="wells"][data-theme="black"] { --tray: #070708; --tray-edge: var(--edge); }
 :root[data-cols="wells"][data-look]:not([data-look="none"]) { --tray: color-mix(in srgb, var(--ground) 36%, transparent); --tray-edge: var(--glass-edge); }
-:root[data-cols="wells"] :is(.people-col, .cal, .todo-slot, .tiles, .panels) {
+/* Sheets: the tray is the card */
+:root[data-cols="sheets"] { --tray: var(--surface); --tray-edge: var(--edge); }
+:root[data-cols="sheets"] .hub-grid { --card-bg: transparent; --card-edge: transparent; --card-shadow: none; }
+:root[data-cols="sheets"] .hub-grid :is(.shead, .expand) { --card-bg: initial; --card-edge: initial; }   /* titles and buttons keep theirs */
+:root[data-cols="sheets"] .hub-grid > .far-card { --card-bg: initial; --card-edge: initial; --card-shadow: initial; }   /* on no sheet, so it keeps its glass */
+/* a hairline over every card but a column's first. A card that glows for a
+   reason of its own (all done, gold) sets its own shadow and keeps it. */
+:root[data-cols="sheets"] .hub-grid .card + .card { --card-shadow: 0 -7px 0 -6px var(--edge); }
+:root:is([data-cols="wells"], [data-cols="sheets"]) .hub-grid > :is(.people-col, .cal, .todo-slot, .tiles, .panels) {
   background: var(--tray); border-radius: 13px;
   box-shadow: 0 0 0 8px var(--tray), 0 0 0 9px var(--tray-edge);
 }
 /* a look with no hanging string leaves 6px under its glass bar, and the bar
    would cover the trays' top edge. The two margins collapse, so this is the
    whole gap. */
-:root[data-cols="wells"]:is([data-look^="fall-"], [data-look^="thanksgiving-"]) .hub-grid { margin-top: 14px; }
+:root:is([data-cols="wells"], [data-cols="spotlight"], [data-cols="sheets"]):is([data-look^="fall-"], [data-look^="thanksgiving-"]) .hub-grid { margin-top: 14px; }
+
+/* Spotlight: chores lead. An outline, not a second shadow: over a photo the tray
+   is see-through and a shadow under it would show. */
+:root[data-cols="spotlight"] { --tray: color-mix(in srgb, var(--accent) 11%, var(--ground)); --tray-edge: color-mix(in srgb, var(--accent) 42%, var(--ground)); }
+:root[data-cols="spotlight"]:is([data-theme="light"], [data-theme="soft"]) { --tray: color-mix(in srgb, var(--accent) 13%, var(--ground)); --tray-edge: color-mix(in srgb, var(--accent) 45%, var(--ground)); }
+:root[data-cols="spotlight"][data-look]:not([data-look="none"]) { --tray: color-mix(in srgb, var(--accent) 24%, transparent); --tray-edge: color-mix(in srgb, var(--accent) 60%, transparent); }
+:root[data-cols="spotlight"] .hub-grid > .people-col {
+  background: var(--tray); border-radius: 13px; box-shadow: 0 0 0 8px var(--tray); outline: 2px solid var(--tray-edge); outline-offset: 8px;
+}
+
+/* Banners: the ring around the band is paint, so nothing moves sideways */
+:root[data-cols="banners"] .wrap .shead {
+  --band: color-mix(in srgb, var(--accent) 20%, var(--ground));
+  min-height: 35px; padding: 0 0 0 10px; border-radius: 8px; background: var(--band); box-shadow: 0 0 0 4px var(--band);
+}
+:root[data-cols="banners"]:is([data-theme="light"], [data-theme="soft"]) .wrap .shead { --band: color-mix(in srgb, var(--accent) 22%, var(--ground)); }
+:root[data-cols="banners"] .wrap .shead .tick { display: none; }
+:root[data-cols="banners"] .wrap .shead h2 { color: var(--ink); font-size: 15px; }
 
 /* "lines": one thin vertical rule in each of the three gaps between the four
    columns. Each rule is a pseudo-element on a column that spans BOTH grid rows
@@ -3237,8 +3310,10 @@ body.integ-off-todos .todo-slot { display: none; }
   :root:not([data-layout="desktop"])[data-cols="lines"] .people-col::after,
   :root:not([data-layout="desktop"])[data-cols="lines"] :is(.tiles, .panels)::before { display: none; }
   /* and no trays: a phone has one column and no gap to paint them in */
-  :root:not([data-layout="desktop"])[data-cols="wells"] :is(.people-col, .cal, .todo-slot, .tiles, .panels) { background: none; border-radius: 0; box-shadow: none; }
-  :root:not([data-layout="desktop"])[data-cols="wells"]:is([data-look^="fall-"], [data-look^="thanksgiving-"]) .hub-grid { margin-top: 0; }
+  :root:not([data-layout="desktop"]):is([data-cols="wells"], [data-cols="spotlight"], [data-cols="sheets"]) .hub-grid > :is(.people-col, .cal, .todo-slot, .tiles, .panels) { background: none; border-radius: 0; box-shadow: none; outline: 0; }
+  :root:not([data-layout="desktop"]):is([data-cols="wells"], [data-cols="spotlight"], [data-cols="sheets"]):is([data-look^="fall-"], [data-look^="thanksgiving-"]) .hub-grid { margin-top: 0; }
+  /* initial = not set, so the cards are cards again */
+  :root:not([data-layout="desktop"])[data-cols="sheets"] .hub-grid, :root:not([data-layout="desktop"])[data-cols="sheets"] .hub-grid .card + .card { --card-bg: initial; --card-edge: initial; --card-shadow: initial; }
   /* the wall's under-calendar to-do card has no phone equivalent — the
      dedicated To-Dos tab already covers phones (operator, 2026-08-14) */
   :root:not([data-layout="desktop"]) .todo-slot { display: none; }
@@ -3618,7 +3693,7 @@ body.integ-off-todos .todo-slot { display: none; }
   --sn-cap:#625C52; --sn-tame:contrast(.65) brightness(1.212);
 }
 :root[data-theme="dark"] {
-  --glass:rgba(18,25,40,.56); --glass-edge:rgba(150,180,240,.16);
+  --glass:rgba(18,32,62,.56); --glass-edge:rgba(150,180,240,.16);
   --sn-wash:linear-gradient(180deg, rgba(6,14,34,.56) 0%, rgba(6,14,34,.30) 40%, rgba(6,14,34,.46) 100%);
   --sn-cap:#B2B8C6; --sn-cap-mode:darken; --sn-tame:brightness(.72);
 }
@@ -5001,7 +5076,7 @@ body > .season-fx .sn-lights { opacity: calc(.78 + .22 * var(--sn-pm, 1)); }
    cost the wall's GPU a blur for nothing */
 :where(:root[data-look]:not([data-look="none"]) .wrap) .card,
 :where(:root[data-look]:not([data-look="none"]) .wrap) .expand {
-  background: var(--glass); border-color: var(--glass-edge);
+  background: var(--card-bg, var(--glass)); border-color: var(--card-edge, var(--glass-edge));
   -webkit-backdrop-filter: blur(26px) saturate(1.4) var(--sn-tame); backdrop-filter: blur(26px) saturate(1.4) var(--sn-tame);
 }
 /* At night the dim filter on the page's children makes .wrap a backdrop root,
@@ -5125,7 +5200,56 @@ body > .season-fx .sn-lights { opacity: calc(.78 + .22 * var(--sn-pm, 1)); }
 .is-night .glass-pane { display: none !important; }
 :where(:root[data-look]:not([data-look="none"]) .is-night .wrap) :is(.card, .expand, .shead h2),
 :where(:root[data-look]:not([data-look="none"]) .is-night) .topbar {
-  background: linear-gradient(var(--glass), var(--glass)), var(--ground);
+  background: var(--card-bg, linear-gradient(var(--glass), var(--glass)), var(--ground));
+}
+
+/* ---- Sheets and Banners over a season's photo ----
+   Sheets: the column is the one pane of glass and its cards have none. Banners:
+   the title row is the pane, not the title's own pill. Same two ways as every
+   other surface: a still pane on wide screens, the live blur where there are no
+   panes, and nearly solid at night. */
+:root[data-cols="sheets"][data-look]:not([data-look="none"]) .hub-grid > :is(.people-col, .cal, .todo-slot, .tiles, .panels) {
+  position: relative; isolation: isolate; background: none; box-shadow: none; outline: 1px solid var(--glass-edge); outline-offset: 8px;
+}
+:root[data-cols="sheets"][data-look]:not([data-look="none"]) .hub-grid > :is(.people-col, .cal, .todo-slot, .tiles, .panels)::before {
+  content: ""; position: absolute; inset: -8px; z-index: -1; border-radius: 21px; pointer-events: none; background: var(--glass);
+  -webkit-backdrop-filter: blur(26px) saturate(1.4) var(--sn-tame); backdrop-filter: blur(26px) saturate(1.4) var(--sn-tame);
+}
+:root[data-cols="sheets"][data-look]:not([data-look="none"]) .hub-grid .card:not(.far-card) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-cols="sheets"] .hub-grid .card:not(.far-card) > .glass-pane { display: none; }
+.hub-grid > :is(.people-col, .cal, .todo-slot, .tiles, .panels) > .glass-pane { inset: -8px; --pane-r: 21px; }
+
+:root[data-cols="banners"][data-look]:not([data-look="none"]) .wrap .shead {
+  --band: color-mix(in srgb, var(--accent) 24%, transparent);   /* the season's color, over the glass */
+  position: relative; isolation: isolate; background: linear-gradient(var(--band), var(--band)), var(--glass); box-shadow: 0 0 0 4px var(--glass);
+  -webkit-backdrop-filter: blur(20px) saturate(1.35) var(--sn-tame); backdrop-filter: blur(20px) saturate(1.35) var(--sn-tame);
+}
+:root[data-cols="banners"][data-look]:not([data-look="none"]) .wrap .shead h2 {
+  background: none; border: 0; padding: 0; isolation: auto; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+:root[data-cols="banners"] .wrap .shead h2 > .glass-pane { display: none; }
+.shead > .glass-pane { inset: -4px; --pane-r: 12px; }
+.shead > .glass-pane::after { content: ""; position: absolute; inset: 0; background: var(--band); }
+
+@supports not (-webkit-touch-callout: none) {
+  @media (min-width: 1001px) {
+    :root.glass-panes[data-cols="sheets"][data-look]:not([data-look="none"]) body:not(.is-night) .hub-grid > :is(.people-col, .cal, .todo-slot, .tiles, .panels) > .glass-pane,
+    :root.glass-panes[data-cols="banners"][data-look]:not([data-look="none"]) body:not(.is-night) .wrap .shead > .glass-pane { display: block; }
+    :root.glass-panes[data-cols="sheets"][data-look]:not([data-look="none"]) body:not(.is-night) .hub-grid > :is(.people-col, .cal, .todo-slot, .tiles, .panels)::before { display: none; }
+    :root.glass-panes[data-cols="banners"][data-look]:not([data-look="none"]) body:not(.is-night) .wrap .shead { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+  :root.glass-panes[data-layout="desktop"][data-cols="sheets"][data-look]:not([data-look="none"]) body:not(.is-night) .hub-grid > :is(.people-col, .cal, .todo-slot, .tiles, .panels) > .glass-pane,
+  :root.glass-panes[data-layout="desktop"][data-cols="banners"][data-look]:not([data-look="none"]) body:not(.is-night) .wrap .shead > .glass-pane { display: block; }
+  :root.glass-panes[data-layout="desktop"][data-cols="sheets"][data-look]:not([data-look="none"]) body:not(.is-night) .hub-grid > :is(.people-col, .cal, .todo-slot, .tiles, .panels)::before { display: none; }
+  :root.glass-panes[data-layout="desktop"][data-cols="banners"][data-look]:not([data-look="none"]) body:not(.is-night) .wrap .shead { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (max-width: 1000px) {
+  /* a phone has no gap to paint a sheet in (the column rules above are off there too) */
+  :root:not([data-layout="desktop"])[data-cols="sheets"][data-look]:not([data-look="none"]) .hub-grid > :is(.people-col, .cal, .todo-slot, .tiles, .panels) { isolation: auto; outline: 0; }
+  :root:not([data-layout="desktop"])[data-cols="sheets"][data-look]:not([data-look="none"]) .hub-grid > :is(.people-col, .cal, .todo-slot, .tiles, .panels)::before { display: none; }
+  :root:not([data-layout="desktop"])[data-cols="sheets"][data-look]:not([data-look="none"]) body:not(.is-night) .hub-grid .card {
+    -webkit-backdrop-filter: blur(26px) saturate(1.4) var(--sn-tame); backdrop-filter: blur(26px) saturate(1.4) var(--sn-tame);
+  }
 }
 
 /* ---- drifting leaves (every fall look, in its own colours) ----
