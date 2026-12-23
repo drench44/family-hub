@@ -4147,6 +4147,8 @@ def test_glass_is_one_baked_picture_once_made():
     assert baked, "the panes lost the rule that shows the one picture"
     body = " ".join(baked.group(1).split())
     assert body == "background: var(--sn-baked) 0 0 / 100% 100% no-repeat, var(--ground);", body
+    # the class a scroll puts on what moves, its drawn-on parts too
+    assert ".scroll-held, .scroll-held::before, .scroll-held::after { animation-play-state: paused !important; }" in CSS
     # the probe is a real pane, so it reads the very stack the panes paint; it is never shown and never baked
     assert ".glass-pane.glass-probe { display: none !important; }" in CSS
     assert "probe.className = 'glass-pane glass-probe';" in HUB

@@ -5247,6 +5247,8 @@ body > .season-fx .sn-lights { opacity: calc(.78 + .22 * var(--sn-pm, 1)); }
   background: var(--sn-baked) 0 0 / 100% 100% no-repeat, var(--ground);
 }
 .glass-pane.glass-probe { display: none !important; }
+/* held still while something scrolls (hub.js scrollHold) */
+.scroll-held, .scroll-held::before, .scroll-held::after { animation-play-state: paused !important; }
 /* the pane's corners follow its surface (border-box radius less the 1px edge) */
 .expand > .glass-pane { --pane-r: 8px; }
 .shead h2 > .glass-pane { --pane-r: 999px; }
