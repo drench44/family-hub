@@ -92,6 +92,7 @@ function tickClock() {
   if (typeof farTick === 'function') renderStep('farTick', () => farTick());
   if (typeof picTick === 'function') renderStep('picTick', () => picTick());
   if (typeof nyTick === 'function') renderStep('nyTick', () => nyTick());
+  if (typeof skyTick === 'function') renderStep('skyTick', () => skyTick());
   if (typeof xmasTick === 'function') renderStep('xmasTick', () => xmasTick());
   if (typeof winterTick === 'function') renderStep('winterTick', () => winterTick());
 }
@@ -5202,6 +5203,7 @@ const RENDER_STEPS = {
   renderNow: { label: 'Right now line', panel: false },
   farTick: { label: 'Far view clock', panel: false },
   nyTick: { label: 'New Year countdown', panel: false },
+  skyTick: { label: 'Seasonal light and weather', panel: false },
   xmasTick: { label: 'Christmas countdown', panel: false },
   winterTick: { label: 'Winter and spring touches', panel: false },
   farView: { label: 'Far view', panel: false },
@@ -6407,10 +6409,12 @@ function seasonSnowHtml(depth = 'front') {
   // the photo layer, shown only on a look with window panes and fitted to
   // them (placeSeasonLights), so the strip of window the cards leave open
   // clearly shows snow coming down outside. 'tile': a still dusting for a
-  // Settings preview (class "still").
+  // Settings preview (class "still"). 'more': a second far snow, shown only
+  // while it is really snowing outside (sky.js).
   const P = {
     back: { seed: 7, n: 64, cls: 'back', size: [2, 4.5], speed: [18, 32], amp: [3, 8], sway: [6, 11], o: [0.45, 0.8] },
     front: { seed: 3, n: 28, cls: 'front', size: [5, 9], speed: [40, 65], amp: [8, 18], sway: [5, 9], o: [0.55, 0.9] },
+    more: { seed: 41, n: 64, cls: 'back more', size: [2, 5], speed: [22, 38], amp: [3, 8], sway: [6, 11], o: [0.5, 0.85] },
     pane: { seed: 13, n: 90, cls: 'pane', size: [4, 8.5], speed: [34, 60], amp: [4, 12], sway: [4, 8], o: [0.75, 1] },
     tile: { seed: 7, n: 24, cls: 'still', size: [2, 4.5], speed: [18, 32], amp: [3, 8], sway: [6, 11], o: [0.45, 0.8] },
   }[depth] || null;
@@ -6505,6 +6509,22 @@ function seasonPiecesHtml(kind, depth, { seed, size, time, still, lanes }) {
   return out + '</span>';
 }
 
+// Rain, while it is really raining outside a fall, Thanksgiving or spring look
+// (sky.js): thin streaks far behind the cards, in place of what usually falls.
+function seasonRainHtml(depth = 'back') {
+  if (depth !== 'back') return '';
+  let seed = 31, out = '<span class="sn-rain">';
+  const rnd = (a, b) => {
+    seed = (seed * 16807) % 2147483647;
+    return a + (seed / 2147483647) * (b - a);
+  };
+  for (let i = 0; i < 60; i++) {
+    const dur = rnd(1.8, 3);
+    out += `<span class="sn-streak" style="--x:${rnd(0, 100).toFixed(1)}%;--h:${rnd(44, 84).toFixed(0)}px;--d:${dur.toFixed(2)}s;--dl:-${rnd(0, dur).toFixed(2)}s;--o:${rnd(0.5, 0.85).toFixed(2)}"></span>`;
+  }
+  return out + '</span>';
+}
+
 // Light that belongs to the photo: an empty box in the layer over
 // the cards, filled by placeSeasonLights() for the look being painted.
 function seasonLightsHtml(depth = 'front') {
@@ -6515,7 +6535,7 @@ function seasonLightsHtml(depth = 'front') {
 // the set that belongs to the look being painted.
 function seasonFxHtml(depth = 'front') {
   return seasonLeavesHtml(depth) + seasonHauntHtml(depth) + seasonFlockHtml(depth)
-    + seasonSnowHtml(depth) + (depth === 'back' ? seasonSnowHtml('pane') : '') + seasonFoilHtml(depth) + seasonHeartsHtml(depth) + seasonPetalsHtml(depth) + seasonLightsHtml(depth)
+    + seasonSnowHtml(depth) + (depth === 'back' ? seasonSnowHtml('more') + seasonSnowHtml('pane') + seasonRainHtml() : '') + seasonFoilHtml(depth) + seasonHeartsHtml(depth) + seasonPetalsHtml(depth) + seasonLightsHtml(depth)
     + (depth === 'back' ? '<canvas class="sn-burst"></canvas>'   // newyear.js draws in these two
       : depth === 'front' ? '<span class="sn-burst-glow"></span><span class="sn-sleigh"></span>'   // xmas.js flies the sleigh
         + '<span class="wn-wink"></span><span class="wn-drop"></span>' : '');   // winter.js: a bulb's twinkle, a drop of ice (and spring's robin asks it if the wall is lit)

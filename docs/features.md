@@ -225,7 +225,15 @@ paper hearts drift down between the cards. **Spring** (March to May) has nine lo
 with **Blossom Lane** (the default), Lamb Pasture, Meadow Rainbow, Tulip Fields,
 Garden Gate, Robin's Nest, Forest Falls, Rain Window and Moonlit Blossom. A blossom
 branch lies under the top bar, petals drift between the cards and lean in the wind, rain
-falls outside the Rain Window, and a robin drops by a few times a day. Each look is picked per
+falls outside the Rain Window, and a robin drops by a few times a day.
+
+The looks keep the day's own light: cool and bright around sunrise, warm once the
+sun sets, so slowly that nobody sees it move. With the weather card on they follow the
+real weather too, one thing at a time. Real snow thickens the snow on a Christmas or
+winter look, real rain falls in place of the leaves or petals, and a windy day leans
+whatever is falling.
+
+Each look is picked per
 device in Settings, under **Look**, from live preview tiles, and none is locked
 to its dates: **Follow the calendar** changes them with the season, while
 **Keep one look** holds a favorite all year. Each of the five themes keeps its own
