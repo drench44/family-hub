@@ -3458,6 +3458,45 @@ def test_new_year_static_guards():
     assert "backdrop-filter" not in _css_rule(".ny-moment")
 
 
+def test_the_days_light_and_weather_static_guards():
+    index = (STATIC / "index.html").read_text()
+    assert index.index("sky.js?v=") < index.index("hub.js?v=")
+    # light the picture, never the card: under the glass it took small gray
+    # words below 4.5 to 1. Live glass (a phone, an iPad) would pick it up.
+    assert [s for sels, body, _ in _rules() if "var(--sn-day)" in body for s in sels] == [
+        ':root[data-look]:not([data-look="none"]) body > .season']
+    lit = re.search(r'@supports not \(-webkit-touch-callout: none\) \{\s*/\*[^*]*\*/\s*:root\.glass-panes\[data-look\]'
+                    r':not\(\[data-look="none"\]\) \{\s*--sn-day:([^;]*);', CSS)
+    assert lit and "var(--sn-am" in lit.group(1) and "var(--sn-pm" in lit.group(1)
+    off = (':root:not([data-layout="desktop"])[data-look]:not([data-look="none"]) '
+           '{ --sn-day: linear-gradient(transparent, transparent); }')
+    phone = re.findall(r"@media \(max-width: 1000px\) \{((?:[^{}]|\{[^{}]*\})*)\}", CSS)
+    assert sum(off in block for block in phone) == 1
+    assert CSS.index(off) > lit.start(), "equal weight, so the phone's rule must come later"
+    assert sum(':root:not([data-layout="desktop"]) .sn-streak:nth-child(n+17) { display: none; }' in b for b in phone) == 1
+    assert "body > .season-fx .sn-lights { opacity: calc(.78 + .22 * var(--sn-pm, 1)); }" in CSS
+
+
+def test_real_weather_shows_one_thing_and_keeps_calm_screens_still():
+    warm = (':is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"])'
+            ':not([data-look="spring-rain-window"])')
+    start, _, _ = _last_reduced_motion_selectors()
+    show = f':root[data-sky="rain"]{warm} body:not(.is-night) > .season .sn-rain'
+    assert re.search(r"\n\.sn-rain \{ display: none;", CSS), "no rain unless it rains"
+    assert show + " { display: block; }" in CSS and show + "," in CSS[start:]
+    assert (':root:is([data-look^="christmas-"], [data-look^="winter-"]):not([data-sky="snow"]) '
+            'body > .season .sn-snow.more { display: none; }') in CSS
+    # what the rain replaces, and the wind's lean: awake screens with motion only
+    moving = "\n".join(re.findall(r"@media \(prefers-reduced-motion: no-preference\) \{((?:[^{}]|\{[^{}]*\})*)\}", CSS))
+    awake = "body:not(.is-night) > :is(.season, .season-fx) "
+    assert f':root[data-sky="rain"]{warm} {awake}:is(.sn-leaves, .sn-petals) {{ display: none; }}' in moving
+    # snow clipped to a window must not lean: its clip leans too, into the room
+    falling = awake + ":is(.sn-leaves, .sn-snow:not([data-where]), .sn-petals)"
+    assert f'{falling} {{ transition: transform 12s ease-in-out; }}' in moving
+    assert f':root[data-sky="wind"] {falling} {{ transform: skewX(-9deg); }}' in moving
+    assert CSS.count('[data-sky="wind"]') == 1
+
+
 def test_picture_moment_static_guards():
     index = (STATIC / "index.html").read_text()
     assert index.index("now.js?v=") < index.index("picture.js?v=") < index.index("hub.js?v=")

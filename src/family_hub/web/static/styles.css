@@ -56,6 +56,7 @@
   --sn-frost: transparent; --sn-frost-title: transparent; --sn-drift-shade: transparent; --sn-card-web: transparent;
   --sn-strand: none; --sn-strand-glow: none;
   /* Light's glass and wash (other themes set their own near the end) */
+  --sn-day: linear-gradient(transparent, transparent);
   --sn-wash: linear-gradient(180deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 36%, rgba(255,255,255,.06) 100%);
   --glass: rgba(255,255,255,.66); --glass-edge: rgba(255,255,255,.50);
   --sn-leaf-1: #F58A2E; --sn-leaf-2: #F7B733; --sn-leaf-3: #EE6446; --sn-leaf-4: #FFD56B;
@@ -4518,10 +4519,25 @@ body.integ-off-todos .todo-slot { display: none; }
 :root[data-look]:not([data-look="none"]) body > .season {
   display: block; position: fixed; inset: 0; z-index: -1;
   pointer-events: none; overflow: hidden;
-  background: var(--sn-haze, linear-gradient(transparent, transparent)), var(--sn-wash), var(--sn-scene) var(--sn-pos) / cover no-repeat, var(--ground);
+  background: var(--sn-haze, linear-gradient(transparent, transparent)), var(--sn-day), var(--sn-wash), var(--sn-scene) var(--sn-pos) / cover no-repeat, var(--ground);
   animation: sn-arrive 1.2s ease-out both;
 }
 @keyframes sn-arrive { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---- the day's light and weather (sky.js) ----
+   --sn-am and --sn-pm run 0 to 1 over an hour or more: cool light from above
+   around sunrise, warm light from low down once the sun sets. On the photo only:
+   under the cards' still glass it took small gray words on the dark themes from
+   4.6 to 1 down to 3.7. Live glass (a phone, an iPad) would pick it up, so there
+   the photo stays as it is.
+   The gradients are with the still glass below. */
+body > .season-fx .sn-lights { opacity: calc(.78 + .22 * var(--sn-pm, 1)); }
+/* real wind leans whatever falls; a gust (winter.js) adds to it. Never snow that
+   is clipped to a window: the clip would lean with it, into the room. */
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.is-night) > :is(.season, .season-fx) :is(.sn-leaves, .sn-snow:not([data-where]), .sn-petals) { transition: transform 12s ease-in-out; }
+  :root[data-sky="wind"] body:not(.is-night) > :is(.season, .season-fx) :is(.sn-leaves, .sn-snow:not([data-where]), .sn-petals) { transform: skewX(-9deg); }
+}
 
 /* ---- glass: the wall floats on the photo ----
    Cards, their expand buttons, the section titles and the top bar become
@@ -4595,6 +4611,14 @@ body.integ-off-todos .todo-slot { display: none; }
    re-anchor the fixed copy to .wrap, and the night glass is 94% solid
    anyway. */
 @supports not (-webkit-touch-callout: none) {
+  /* the day's light, only where the glass is a still copy */
+  :root.glass-panes[data-look]:not([data-look="none"]) {
+    --sn-day: linear-gradient(180deg, rgba(204,226,255,calc(var(--sn-am, 0) * .26)), rgba(204,226,255,calc(var(--sn-am, 0) * .06))),
+      linear-gradient(0deg, rgba(255,138,48,calc(var(--sn-pm, 0) * .30)), rgba(255,112,72,calc(var(--sn-pm, 0) * .12)));
+  }
+  @media (max-width: 1000px) {
+    :root:not([data-layout="desktop"])[data-look]:not([data-look="none"]) { --sn-day: linear-gradient(transparent, transparent); }
+  }
   @media (min-width: 1001px) {
     :where(:root.glass-panes[data-look]:not([data-look="none"]) .wrap) .card,
     :where(:root.glass-panes[data-look]:not([data-look="none"]) .wrap) .expand,
@@ -4759,6 +4783,8 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 .look-swatch:is([data-look^="christmas-"], [data-look^="winter-"]) .sn-snow { display: block; }
 :root:is([data-look^="christmas-"], [data-look^="winter-"]) body > .season-fx .sn-snow[data-where],
 :root:is([data-look^="christmas-"], [data-look^="winter-"]) body > .season .sn-snow[data-where="none"] { display: none; }
+/* the second far snow: only while it is really snowing outside (sky.js) */
+:root:is([data-look^="christmas-"], [data-look^="winter-"]):not([data-sky="snow"]) body > .season .sn-snow.more { display: none; }
 /* the window's own heavier snowfall: only once it is fitted to the panes */
 .sn-snow.pane { right: auto; }
 /* against the bright snowy view a white flake vanishes; real snow falling
@@ -4828,6 +4854,19 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 :root[data-look="spring-rain-window"] .sn-snow.pane .sn-flake:nth-child(n+61) { display: none; }
 @media (max-width: 1000px) {
   :root:not([data-layout="desktop"])[data-look="spring-rain-window"] .sn-snow.pane .sn-flake:nth-child(n+21) { display: none; }
+}
+/* ---- real rain on a warm look (sky.js) ----
+   In place of the leaves and petals, never on top of them. */
+.sn-rain { display: none; position: absolute; inset: 0; animation: sn-arrive 6s ease-out both; }
+:root[data-sky="rain"]:is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"]):not([data-look="spring-rain-window"]) body:not(.is-night) > .season .sn-rain { display: block; }
+/* only where the rain itself shows, or the still leaves of a calm screen would vanish */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-sky="rain"]:is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"]):not([data-look="spring-rain-window"]) body:not(.is-night) > :is(.season, .season-fx) :is(.sn-leaves, .sn-petals) { display: none; }
+}
+.sn-streak { position: absolute; left: var(--x); top: 0; width: 2px; height: var(--h); border-radius: 1px;
+  background: linear-gradient(transparent, rgba(255,255,255,.9)); opacity: var(--o); animation: sn-rain var(--d) linear var(--dl) infinite; }
+@media (max-width: 1000px) {
+  :root:not([data-layout="desktop"]) .sn-streak:nth-child(n+17) { display: none; }
 }
 @keyframes sn-rain { from { transform: translate3d(0, -6vh, 0); } to { transform: translate3d(0, 104vh, 0); } }
 
@@ -5546,7 +5585,7 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
    ticks), the far bats go (frozen at the left edge they looked dropped),
    and the webs stay: they never moved. */
 @media (prefers-reduced-motion: reduce) {
-  :root[data-look]:not([data-look="none"]) body > .season, .sn-leaf, .sn-leaf.fall, .sn-leaf b, .sn-leaf.fall b { animation: none; }
+  :root[data-look]:not([data-look="none"]) body > .season, .sn-rain, .sn-streak, .sn-leaf, .sn-leaf.fall, .sn-leaf b, .sn-leaf.fall b { animation: none; }
   .sn-leaf.fall { top: var(--y); }
   .sn-bat, .sn-bat i, .sn-bat b::before, .sn-dangle.visiting i, .sn-crawl.walking b::before, .sn-dangle.walking b::before { animation: none; }
   :root[data-look]:not([data-look="none"]) body > .season .sn-bat { display: none; }
@@ -5559,6 +5598,7 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
   :root[data-look]:not([data-look="none"]) body > .season .sn-foil,
   :root[data-look]:not([data-look="none"]) body > .season .sn-hearts,
   :root[data-look]:not([data-look="none"]) body > .season .sn-petals,
+  :root[data-sky="rain"]:is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"]):not([data-look="spring-rain-window"]) body:not(.is-night) > .season .sn-rain,
   :root[data-look="spring-rain-window"] body:not(.is-night) > .season .sn-snow.pane[data-where="panes"],
   :root[data-look^="newyear-"] body:not(.is-night) > .season .sn-burst { display: none; }
   :root[data-look]:not([data-look="none"]) body > .season-fx { display: none; }

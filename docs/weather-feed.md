@@ -27,6 +27,9 @@ below.** If it doesn't, the feed does not provide it — do not guess a key name
     | python3 -m json.tool
   ```
 
+- A seasonal look reads the weather too (`sky.js`): `conditions`, `sunrise`,
+  `sunset`, and the wind as `wind` (`windAvg`, or `windSpd` without it) with
+  `wind_unit`.
 - The family-hub endpoint `/api/tiles/weather` returns the **trimmed** shape
   (only the keys `weather_tile` copies), not the raw feed — so it is NOT the place
   to look for fields the card doesn't yet use.

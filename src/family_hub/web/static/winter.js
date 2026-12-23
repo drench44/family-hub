@@ -141,9 +141,11 @@ function wnGust(slot) {
   if (!wnPiece('wn-drop')) return;
   const lean = slot % 2 ? 1 : -1;
   for (const el of document.querySelectorAll('body > .season .sn-snow.back, body > .season-fx .sn-snow.front, body > .season .sn-petals')) {
-    if (!el.offsetWidth) continue;
+    // snow clipped to a window stays put: its clip would lean into the room
+    if (!el.offsetWidth || (el.dataset && el.dataset.where)) continue;
     el.animate([0, 9, 6, 11, 0].map((a, i) => ({ transform: `skewX(${a * lean}deg)`, offset: [0, 0.3, 0.5, 0.65, 1][i] })),
-      { duration: 9000, easing: 'ease-in-out' });
+      // on top of the steady lean of a windy day (sky.js), never instead of it
+      { duration: 9000, easing: 'ease-in-out', composite: 'add' });
   }
 }
 

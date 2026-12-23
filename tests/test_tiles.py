@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import time
 
 import httpx
 import pytest
@@ -186,6 +187,7 @@ WX_OK = {
     ],
     "sunrise": "06:15", "sunset": "20:15",
     "moonPhase": "Waxing Crescent", "moonIllum": 29.1,
+    "windAvg": 6.5, "windSpd": 9.0, "windUnit": "mph",
 }
 
 
@@ -208,6 +210,7 @@ def test_weather_maps_wx_json_to_trimmed_shape():
         ],
         "sunrise": "06:15", "sunset": "20:15",
         "moon_phase": "Waxing Crescent", "moon_illum": 29.1,
+        "wind": 6.5, "wind_unit": "mph",
     }
 
 
@@ -226,6 +229,31 @@ def test_weather_missing_keys_become_none_not_crash():
     # phase boundaries and draws a full moon
     assert t["sunrise"] is None and t["sunset"] is None
     assert t["moon_phase"] is None and t["moon_illum"] is None
+    assert t["wind"] is None and t["wind_unit"] is None
+
+
+@pytest.mark.parametrize("age, flag, want", [
+    (60, False, False), (3600, False, True), (3600, None, True), (60, True, True), (None, False, False),
+])
+def test_weather_from_a_feed_that_stopped_being_written_is_stale(age, flag, want):
+    """A dead adapter's last wx.json still says it is fresh."""
+    tiles.reset_caches()
+    feed = {"temp": 60.0, "weatherStale": flag, "ts": None if age is None else time.time() - age}
+    t = run_tile(tiles.weather_tile, lambda req: httpx.Response(200, json=feed))
+    assert t["stale"] is want
+
+
+@pytest.mark.parametrize("feed, want", [
+    ({"windAvg": 0.0, "windSpd": 9.0}, 0.0),   # a calm average is an answer
+    ({"windAvg": None, "windSpd": 9.0}, 9.0),
+    ({"windSpd": 9.0}, 9.0),
+    ({"windAvg": "", "windSpd": 9.0}, 9.0),
+    ({"windAvg": True, "windSpd": "14 mph"}, None),
+])
+def test_weather_wind_is_the_average_or_the_speed_right_now(feed, want):
+    tiles.reset_caches()
+    t = run_tile(tiles.weather_tile, lambda req: httpx.Response(200, json={"temp": 60.0, **feed}))
+    assert t["wind"] == want
 
 
 @pytest.mark.parametrize("raw, want", [
