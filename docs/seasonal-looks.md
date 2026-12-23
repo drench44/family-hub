@@ -369,6 +369,10 @@ A second look at both seasons, after they shipped, found these:
 - **Check the far view too.** The room sees it most of the day. What hangs from
   the top bar moves to the top of the screen there, the clock card is clearer
   glass, and everything that falls passes behind it.
+- **The whole picture shows twice an hour** (`picture.js`): the cards all but
+  go for a few seconds. So the middle of a photo is seen too, not only the
+  strip under the cameras. Look at each new picture that way (Settings, Screen,
+  Show me).
 - **Look at a photo's corners at full size.** Pumpkin Patch shipped with a
   signature in one.
 

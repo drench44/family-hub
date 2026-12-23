@@ -30,6 +30,7 @@ const commonSrc = readFileSync(join(staticDir, 'common.js'), 'utf8');
 const hubSrc = readFileSync(join(staticDir, 'hub.js'), 'utf8');
 const settingsSrc = readFileSync(join(staticDir, 'settings.js'), 'utf8');
 const farSrc = readFileSync(join(staticDir, 'far.js'), 'utf8');
+const picSrc = readFileSync(join(staticDir, 'picture.js'), 'utf8');
 const nySrc = readFileSync(join(staticDir, 'newyear.js'), 'utf8');
 const xmasSrc = readFileSync(join(staticDir, 'xmas.js'), 'utf8');
 const camZoomSrc = readFileSync(join(staticDir, 'camzoom.js'), 'utf8');
@@ -528,6 +529,7 @@ function newHub(opts = {}) {
   vm.runInContext(nySrc, sandbox);
   vm.runInContext(xmasSrc, sandbox);
   vm.runInContext(farSrc, sandbox);
+  vm.runInContext(picSrc, sandbox);
   vm.runInContext(camZoomSrc, sandbox);
   vm.runInContext(hubSrc, sandbox);
   // Dispatch a captured lifecycle event to both window- and document-level
@@ -2020,6 +2022,7 @@ function mountChoresFull(people, adminState = SAMPLE_ADMIN) {
   vm.runInContext(nySrc, sandbox);
   vm.runInContext(xmasSrc, sandbox);
   vm.runInContext(farSrc, sandbox);
+  vm.runInContext(picSrc, sandbox);
   vm.runInContext(camZoomSrc, sandbox);
   vm.runInContext(hubSrc, sandbox);
 
@@ -3625,6 +3628,7 @@ function mountReminders({ surface = 'full', writable = true, lists = [],
   vm.runInContext(nySrc, sandbox);
   vm.runInContext(xmasSrc, sandbox);
   vm.runInContext(farSrc, sandbox);
+  vm.runInContext(picSrc, sandbox);
   vm.runInContext(camZoomSrc, sandbox);
   vm.runInContext(hubSrc, sandbox);
 
@@ -15157,4 +15161,34 @@ test('Screen: the far view starts off, flips here only, and Show me brings it up
   s.sandbox.farEnter = () => { up += 1; assert.equal(s.run('openView'), null, 'Settings is out of the way first'); };
   await s.press('[data-st-far-now]');
   assert.equal(up, 1);
+});
+
+test('Screen: the picture moment starts on, flips here only, and Show me plays it', async () => {
+  const s = await mountSettings({ page: 'screen' });
+  const picks = [], root = s.document.documentElement;
+  s.sandbox.setPicture = (v) => { picks.push(v); root.setAttribute('data-picture', v); };
+  s.sandbox.picReady = () => (root.getAttribute('data-look') || 'none') !== 'none';
+  root.setAttribute('data-look', 'none');
+  await s.press('[data-st-pic]');
+  await s.press('[data-st-pic]');
+  assert.deepEqual(picks, ['off', 'on']);
+  assert.equal(s.el('[data-st-pic-now]'), null, 'no picture to show');
+  root.setAttribute('data-look', 'spring-blossom-lane');
+  await s.press('[data-st-pic]');
+  assert.equal(s.el('[data-st-pic-now]'), null, 'switched off');
+  await s.press('[data-st-pic]');
+  let asked = null;
+  s.sandbox.picEnter = (now, a) => { asked = a; assert.equal(s.run('openView'), null, 'Settings is out of the way first'); };
+  await s.press('[data-st-pic-now]');
+  assert.equal(asked, true);
+});
+
+test('tickClock runs the picture moment once a second, and the clock survives it failing', () => {
+  const { sandbox } = newHub();
+  let ran = 0;
+  sandbox.picTick = () => { ran += 1; };
+  sandbox.tickClock();
+  assert.equal(ran, 1);
+  sandbox.picTick = () => { throw new Error('boom'); };
+  assert.doesNotThrow(() => sandbox.tickClock());
 });
