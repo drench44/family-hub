@@ -340,19 +340,22 @@ def capture_year(browser, url, width, height, zone, turns, scale=1):
     return shoot(ctx, page, check, "!document.getElementById('year-review').classList.contains('hidden')")
 
 
-def capture_settings(browser, url, width, height, zone, group, day, scale=1):
+def capture_settings(browser, url, width, height, zone, group, day, scale=1, theme="dark", look=None):
     """The Settings page on one group, or on its list when group is None."""
     ctx = browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=scale,
                               timezone_id=zone)
     check = set_day(ctx, day, zone)
-    ctx.add_init_script(prefs_script("dark", None))
+    ctx.add_init_script(prefs_script(theme, look))
     page = ctx.new_page()
     page.goto(url)
     page.wait_for_selector(".person-card", timeout=20000)
+    page.wait_for_timeout(1500)   # the season's lights are on before Look takes its live picture
     page.click("#wall-gear")
     page.wait_for_selector(".st")
     if group:
         page.click(f'[data-st-go="{group}"]:visible')
+    if group == "look":   # with the season's photos open under the live picture
+        page.evaluate("document.querySelector('[data-st-looks]').click()")
     page.wait_for_timeout(1500)
     return shoot(ctx, page, check)
 
@@ -511,9 +514,10 @@ def main():
                               capture_year(browser, url, *yc["phone"], zone, 0, scale=2)], yc, "year.jpg")
             if want("settings"):
                 sc = cfg["settings"]
-                side_by_side([capture_settings(browser, url, *sc["wall"], zone, sc["group"], days["everyday"]),
+                side_by_side([capture_settings(browser, url, *sc["wall"], zone, sc["group"], days["everyday"],
+                                               theme=sc["theme"], look=sc["look"]),
                               capture_settings(browser, url, *sc["phone"], zone, None, days["everyday"],
-                                               scale=2)], sc, "settings.jpg")
+                                               scale=2, theme=sc["theme"], look=sc["look"])], sc, "settings.jpg")
             if want("far"):
                 fc = cfg["far"]
                 capture_far(browser, url, zone, fc["theme"], fc["look"], days[fc["day"]]).save(DOCS / "far.jpg", quality=86, optimize=True)

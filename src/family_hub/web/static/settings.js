@@ -107,6 +107,7 @@ const stJson = (method, body) => ({ method, headers: { 'Content-Type': 'applicat
 
 let stPage = null;        // the open group's id; null on a phone's list
 let stSeason = null;      // the season whose looks are shown
+let stLooksOpen = false;  // the season pictures are open under the live picture
 let stPerson = null;      // the person whose row is open
 let stBonus = null;       // the bonus being changed, by its days: 'ms:25', 'lv:new', or null
 let stAsk = null;         // a button waiting for its second tap ('reset')
@@ -356,6 +357,7 @@ function stPaint(force) {
       paintViewportDiag();
     }
   }
+  stPaintSeason();
   // filled in after, never part of the markup: a page that changes every second
   // would be rebuilt under someone's finger
   stPaintLeft();
@@ -373,7 +375,7 @@ function renderSettingsFull(page) {
   const host = document.getElementById('settings-full');
   if (!host) return;
   stPage = page || (phoneLayoutActive() ? null : 'look');
-  stSeason = null; stPerson = null; stBonus = null; stAsk = null; stPwOpen = false;
+  stSeason = null; stLooksOpen = false; stPerson = null; stBonus = null; stAsk = null; stPwOpen = false;
   stFeedback = null; stLockWhy = '';
   host.innerHTML = `<div class="st${stPage ? '' : ' is-index'}">`
     + `<header class="st-top"><button class="st-back st-home" type="button" data-st-home="1">${ST_IC.house}Home</button>`
@@ -525,21 +527,63 @@ function stSeasonShown() {
     || (next && list.find((s) => s.id === next.id)) || list[0] || null;
 }
 
+/* The seasonal look in one line, under the live picture. */
+function stSeasonRow() {
+  const root = document.documentElement, shown = root.getAttribute('data-look');
+  const pin = typeof pinnedLook === 'function' ? pinnedLook() : null;
+  const now = typeof activeSeason === 'function' ? seasonList().find((x) => x.id === activeSeason()) : null;
+  const next = typeof nextSeason === 'function' ? nextSeason() : null;
+  const words = root.getAttribute('data-season') !== 'on' ? 'Off'
+    : (pin ? `${lookName(pin) || 'One look'}, every day`
+      : `Follow the calendar. ${now ? `${now.name} ${oneDay(now) ? 'is' : 'runs'} ${seasonWindowText(now)}` : (next ? `${next.name} starts ${seasonWindowText(next).split(' to ')[0]}` : '')}`);
+  return `<div class="st-lookrow">`
+    + (shown && shown !== 'none' ? `<span class="look-swatch" data-look="${escapeHtml(shown)}" aria-hidden="true"><span class="season"></span></span>` : '')
+    + `<div class="t"><div class="k">Seasonal look</div><div class="s">${escapeHtml(words.trim())}</div></div>`
+    + stBtn(stLooksOpen ? 'Close pictures' : 'Choose pictures', `data-st-looks="1" aria-expanded="${stLooksOpen}"`) + `</div>`;
+}
+
+/* The two parts of the Look page that change with a tap. The rest of the page
+   stays put, so the live picture above them is never loaded again. */
+function stPaintSeason() {
+  if (stPage !== 'look') return stLive(null);
+  const row = stWrite(stPart('lookrow'), stSeasonRow());
+  if (stWrite(stPart('looks'), stLooksOpen ? stLooksHtml() : '') || row) reflectThemeControls();
+  return stLive(stPart('live'));
+}
+
+/* Without preview.js, or in a browser that cannot keep the picture, the rest of
+   Settings carries on and no title promises one. */
+function stLive(box) {
+  const ok = typeof pvMount === 'function' && pvMount(box);
+  if (box && !ok) stPart('livetop').hidden = true;
+}
+
 /* Which button is lit and which tile is marked is reflectThemeControls'
    job (hub.js), so a tap never redraws the pictures. */
-function stLookHtml() {
+function stLooksHtml() {
   const s = stSeasonShown();
   const now = typeof activeSeason === 'function' ? activeSeason() : null;
   const looks = s ? `<div class="st-chips" role="group" aria-label="Season">`
     + seasonList().map((x) => `<button class="st-chip${x.id === s.id ? ' on' : ''}" type="button" data-st-season="${escapeHtml(x.id)}" aria-pressed="${x.id === s.id ? 'true' : 'false'}">`
       + `${escapeHtml(x.name)}${x.id === now ? '<em>in season</em>' : ''}</button>`).join('')
-    + `</div><div class="look-tiles" role="group" aria-label="${escapeHtml(s.name)} looks">`
+    + `</div><p class="st-note">${escapeHtml(s.name)} ${oneDay(s) ? 'is' : 'runs'} ${seasonWindowText(s)}</p>`
+    + `<div class="look-tiles" role="group" aria-label="${escapeHtml(s.name)} looks">`
     + s.looks.map((l) => `<button class="look-tile" type="button" data-look-pick="${escapeHtml(l.id)}" aria-pressed="false">`
       + `<span class="look-swatch" data-look="${escapeHtml(l.id)}" aria-hidden="true">${seasonSceneHtml(l.id)}`
       + '<span class="look-card"><span class="look-mark"></span><span class="look-card-line short"></span><span class="look-card-line"></span></span></span>'
       + `<span class="look-label"><span class="look-name">${escapeHtml(l.name)}</span>`
       + (l.credit ? `<span class="look-credit">${escapeHtml(l.credit)}</span>` : '') + `</span></button>`).join('')
     + `</div>` : '';
+  return `<div class="st-seg long" role="group" aria-label="Seasonal look">`
+    + `<button type="button" data-season-set="off">Off</button>`
+    + `<button type="button" data-season-mode="calendar">Follow the calendar</button>`
+    + `<button type="button" data-season-mode="pick">Keep one look</button></div>`
+    + `<p class="st-note season-idle-note" hidden></p>`
+    + stNote('Follow the calendar changes the look with the dates, and a tap on a picture chooses the one that season uses. Keep one look stays on the picture you tap all year.')
+    + looks;
+}
+
+function stLookHtml() {
   return `<div class="st-cols"><div class="st-stack">`
     + stCard('Theme', stTiles('Theme', 'data-theme-set', ST_THEMES) + stNote('Day and night is Light while the sun is up and Gray after it sets.'), '', 'theme')
     + stCard('Accent color', `<div class="st-acc" role="group" aria-label="Accent color">`
@@ -547,16 +591,10 @@ function stLookHtml() {
       + `</div><p class="st-note look-accent-note">The seasonal look picks the color while it shows.</p>`, '', 'accent')
     + (phoneLayoutActive() ? stCard('Title style', stTiles('Title style', 'data-cols-set', ST_PHONE_COLS, ST_PHONE), '', 'cols')
       : stCard('Column style', stTiles('Column style', 'data-cols-set', ST_COLS, ST_WALL), '', 'cols')) + `</div>`
-    + stCard('Seasonal look',
-      `<div class="st-seg long" role="group" aria-label="Seasonal look">`
-      + `<button type="button" data-season-set="off">Off</button>`
-      + `<button type="button" data-season-mode="calendar">Follow the calendar</button>`
-      + `<button type="button" data-season-mode="pick">Keep one look</button></div>`
-      + `<p class="st-note season-idle-note" hidden></p>`
-      + stNote('Follow the calendar changes the look with the dates, and a tap on a picture chooses the one that season uses. Keep one look stays on the picture you tap all year.')
-      + looks,
-      s ? `${escapeHtml(s.name)} ${oneDay(s) ? 'is' : 'runs'} ${seasonWindowText(s)}` : '', 'season')
-    + `</div>`;
+    + `<section class="st-card" data-st-key="season"><div class="st-live-top" data-st="livetop">`
+    + `<h2 class="st-h"><span class="tick"></span><span class="k">This is how ${phoneLayoutActive() ? 'your phone' : 'the wall'} will look</span><span class="more">changes show here as you tap</span></h2>`
+    + `<div class="st-live-pic" data-st="live" aria-hidden="true" inert></div></div>`
+    + `<div data-st="lookrow"></div><div class="st-looks" data-st="looks"></div></section></div>`;
 }
 
 /* A tap on a look. Keep one look keeps it all year; Follow the calendar
@@ -1592,6 +1630,7 @@ function stClick(t) {
     stAsk = null;
     return stLocal('reset', () => { startScreenOver(); armIdle(); });
   }
+  if (hit('[data-st-looks]')) { stLooksOpen = !stLooksOpen; return stPaint(true); }
   if ((el = hit('[data-st-season]'))) { stSeason = el.dataset.stSeason; return stPaint(true); }
   if ((el = hit('[data-season-set]'))) return stLocal('season', () => setSeason(el.dataset.seasonSet));
   if ((el = hit('[data-season-mode]'))) {

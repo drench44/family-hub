@@ -58,7 +58,8 @@ through together with everyone's own numbers.
   chores and a calendar, and add the rest whenever you like.
 - **Pick the look.** Six themes, six accent colors, six column
   styles and 106 seasonal looks,
-  from falling leaves to northern lights. Each screen keeps its own.
+  from falling leaves to northern lights. Each screen keeps its own,
+  and Settings shows your own wall changing as you tap.
 - **Set your own rules.** Choose what a chore pays, how long a streak earns a
   bonus and how big it is, who earns money, and when the screen dims at night.
 - **Use what you already have.** Google Calendar, iCloud, any calendar link,
@@ -66,7 +67,7 @@ through together with everyone's own numbers.
 - **Change it from the couch.** People, chores and settings are all edited on
   the wall or a phone. No app to install.
 
-![The Settings page: a switch for every card on the wall, and the list of groups on a phone](docs/settings.jpg)
+![The Settings page: a live picture of your own wall that changes as you tap a theme, a color, a column style or a season's photo, and the list of groups on a phone](docs/settings.jpg)
 
 ![Seasonal looks: Christmas (Santa and the Moon, Snow Globe) and Halloween (Haunted Mansion, Pumpkin Path)](docs/seasons.jpg)
 
