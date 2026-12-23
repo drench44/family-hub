@@ -109,18 +109,18 @@ function pvMount(box) {
   frame.title = 'A picture of the main page';
   box.style.setProperty('--pv-w', w);
   box.style.setProperty('--pv-h', h);
+  const fit = () => { if (box.clientWidth) box.style.setProperty('--pv-k', box.clientWidth / w); };
   frame.srcdoc = pvHtml();
   frame.addEventListener('load', () => {
     pvSync();
+    fit();   // the right size before it shows: a busy screen's observer can be seconds away
     box.classList.add('is-ready');
     if (pvDoc()) pvStills(pvDoc());
   });
   box.replaceChildren(frame);
   pvFrame = frame;
   // Settings is drawn before it is shown, so the box has no width yet
-  pvSize = new ResizeObserver(() => {
-    if (box.clientWidth) box.style.setProperty('--pv-k', box.clientWidth / w);
-  });
+  pvSize = new ResizeObserver(fit);
   pvSize.observe(box);
   pvWatch = new MutationObserver(pvSync);
   pvWatch.observe(document.documentElement, { attributes: true });
