@@ -15599,6 +15599,13 @@ test('bakeGlass: with no photo (seasons off) or a photo that will not load, the 
   assert.equal(bad.fetched.length, 2, 'but again after a while');
   bad.runTimers((t) => t.ms === 60000); await turn();
   assert.equal(bad.fetched.length, 3, 'and later each time');
+  bad.stack.image = 'url("http://hub/seasons/glass/b.webp")';
+  await bad.sandbox.bakeGlass(bad.probe);
+  assert.equal(bad.fetched.length, 4);
+  bad.runTimers((t) => t.ms === 120000); await turn();
+  assert.equal(bad.fetched.length, 4, 'the wait for the old look is off');
+  bad.runTimers((t) => t.ms === 30000); await turn();
+  assert.equal(bad.fetched.length, 5, 'and a new look starts with the short wait');
 });
 
 test('bakeGlass: a phone never loads the photo or makes the picture, and a widened window does', async () => {

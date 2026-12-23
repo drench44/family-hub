@@ -7684,6 +7684,7 @@ function glassPanesShow() {
 
 const GLASS_RETRY_MS = 30000;
 let glassRetries = 0;
+let glassRetryTimer = 0;
 let glassPhotos = {};   // the look's photos as data: addresses, so a new tint loads nothing
 
 /* `gentle`: only the day's tint moved, by a hair. The old picture stays up until
@@ -7697,7 +7698,11 @@ async function bakeGlass(probe, gentle) {
   const key = JSON.stringify(stack);
   if (key === glassBakeKey) return;
   glassBakeKey = key;
-  if (!gentle) root.classList.remove('glass-baked');   // the old picture is of another look
+  clearTimeout(glassRetryTimer);   // it was for the stack before this one
+  if (!gentle) {
+    glassRetries = 0;
+    root.classList.remove('glass-baked');   // the old picture is of another look
+  }
   const urls = Array.from(new Set((stack['background-image'].match(/url\("[^"]+"\)/g) || []).map((u) => u.slice(5, -2))));
   if (!urls.length) { root.classList.remove('glass-baked'); return; }   // no photo (seasons off): no panes to paint
   let url = '';
@@ -7728,10 +7733,9 @@ async function bakeGlass(probe, gentle) {
     // try in 30 s, then a minute, up to every 16 minutes.
     console.warn('glass: could not make the still picture of the glass', e);
     root.classList.remove('glass-baked');
-    setTimeout(() => {
-      if (key !== glassBakeKey) return;
+    glassRetryTimer = setTimeout(() => {
       glassBakeKey = '';
-      bakeGlass(probe);
+      bakeGlass(probe, true);   // the same look: the waits go on growing
     }, GLASS_RETRY_MS * 2 ** Math.min(glassRetries, 5));
     glassRetries += 1;
   }
