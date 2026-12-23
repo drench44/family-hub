@@ -1680,6 +1680,7 @@ _SEASON_SHAPE_TOKENS = {
     "newyear-": ([], ["--sn-foil-shade", "--sn-haze"]),
     "winter-": ([], ["--sn-snow", "--sn-snow-shade", "--sn-haze"]),
     "valentine-": ([], ["--sn-haze"]),
+    "spring-": ([], ["--sn-haze"]),
 }
 _THEME_OWNED = ["--ground", "--surface", "--surface-2", "--edge", "--edge-soft",
                 "--ink", "--dim", "--faint", "--shadow", "--glass", "--glass-edge", "--sn-wash"]
@@ -1903,9 +1904,9 @@ def test_the_card_head_fits_a_long_name_and_a_full_streak():
     assert ".chip-wallet { white-space: nowrap; }" in CSS
 
 
-@pytest.mark.parametrize("season, count", [("newyear", 9), ("winter", 11), ("valentine", 3)])
+@pytest.mark.parametrize("season, count", [("newyear", 9), ("winter", 11), ("valentine", 3), ("spring", 9)])
 def test_made_looks_are_credited_as_ai_and_can_be_remade(season, count):
-    """Every New Year's, winter and Valentine's look says it is AI made on its tile, has a CREDITS.md
+    """Every New Year's, winter, Valentine's and spring look says it is AI made on its tile, has a CREDITS.md
     row naming the models and the date, and keeps its prompt and seed in
     art/recipes, so any of them can be made again."""
     theme = (STATIC / "theme.js").read_text()
@@ -1992,12 +1993,55 @@ def test_valentines_garland_hangs_on_the_wall_the_phone_and_the_far_view():
     assert "heart-garland.webp" in hang and "pointer-events: none" in hang and "animation" not in hang
     # room below the bar, on the wall and (a stronger rule there) on a phone
     assert ':where(:root[data-look^="valentine-"]) .topbar { margin-bottom: 22px; }' in CSS
-    assert '[data-look]:is([data-look^="winter-"], [data-look^="valentine-"]) .topbar { margin-bottom: 22px; }' in CSS
+    phone = re.search(r'\[data-look\]:is\(([^()]*)\) \.topbar \{ margin-bottom: 22px; \}   /\* icicles', CSS).group(1)
+    for season in ("winter", "valentine", "spring"):
+        assert f'[data-look^="{season}-"]' in phone
     assert ':where(:root[data-look^="valentine-"]) .far .topbar::after {' in CSS
     # on a phone one wall-size swag would stretch across the bar
     assert '[data-look^="valentine-"] .topbar::after { height: 27px; background-size: 166px 27px; }' in CSS
     for art in ("heart-garland", "paper-heart-red", "paper-heart-pink", "paper-heart-cream"):
         assert (STATIC / f"seasons/{art}.webp").stat().st_size < 60_000
+
+
+def test_springs_petals_and_rain_stay_far_and_stop_when_asked():
+    """Petals and rain fall only in the photo layer, never at night, never with
+    motion off, and the petals never fall inside the Rain Window's room."""
+    assert ':root[data-look^="spring-"]:not([data-look="spring-rain-window"]) body > .season .sn-petals,\n.look-swatch[data-look^="spring-"] .sn-petals { display: block; }' in CSS
+    glows = re.search(r"([^{}]*)body > \.season-fx \.sn-lights \{ display: block; \}", CSS).group(1)
+    assert '[data-look^="spring-"]' in glows, "Moonlit Blossom's lanterns"
+    assert not re.search(r"\.season-fx[^{},]*\.sn-petal", CSS)
+    _, stopped, hidden = _last_reduced_motion_selectors()
+    assert ':root[data-look]:not([data-look="none"]) body > .season .sn-petals' in hidden
+    assert {".sn-petal", ".sn-petal b"} <= stopped
+    assert ':root[data-look]:not([data-look="none"]) body.is-night > .season .sn-petals { display: none; }' in CSS
+    assert ".sn-petals.back .sn-petal:nth-child(n+9) { display: none; }" in CSS
+    for tile in (".sn-petal {", ".sn-petal b {"):
+        assert f".look-swatch .sn-petals.still {tile} animation: none;" in CSS
+    # the rain outranks the rules that hide the snow, so it is named itself
+    rain = ':root[data-look="spring-rain-window"]'
+    shown = f'{rain} body:not(.is-night) > .season .sn-snow.pane[data-where="panes"]'
+    assert f"{shown} {{ display: block; }}" in CSS and shown in hidden
+    assert f"{rain} .sn-snow.pane .sn-flake" in stopped
+
+
+def test_the_spring_blossom_by_the_name_stays_pink():
+    """In a look's green or teal accent the five petals read as a clover."""
+    assert re.search(r'\[data-look\^="spring-"\] \.look-mark \{ --mark: url\("seasons/blossom\.webp"\); --mark-tint: #dc6594; \}', CSS)
+    assert len(re.findall(r"background: var\(--mark-tint, var\(--accent\)\);", CSS)) == 2, "both marks take the tint"
+
+
+def test_springs_branch_hangs_everywhere_and_the_robin_has_its_own_picture():
+    hang = re.search(r':where\(:root\[data-look\^="spring-"\]\) \.topbar::after \{([^}]*)\}', CSS).group(1)
+    assert "blossom-garland.webp" in hang and "pointer-events: none" in hang and "animation" not in hang
+    assert ':where(:root[data-look^="spring-"]) .topbar { margin-bottom: 22px; }' in CSS
+    assert ':where(:root[data-look^="spring-"]) .far .topbar::after {' in CSS
+    assert re.search(r':root\[data-look\^="spring-"\] \.wn-bird b \{ background: url\("seasons/robin\.webp"\)', CSS)
+    from PIL import Image
+    for art in ("blossom-garland", "petal-1", "petal-2", "petal-3", "blossom", "robin"):
+        f = STATIC / f"seasons/{art}.webp"
+        assert f.stat().st_size < 60_000
+        alpha = Image.open(f).convert("RGBA").getchannel("A")
+        assert alpha.getextrema() == (0, 255) and alpha.getpixel((0, 0)) == 0, f"{art} still has its black box"
 
 
 def test_the_tile_foil_holds_still():
@@ -3450,9 +3494,9 @@ def test_winters_small_things_stay_off_words_cameras_night_and_reduced_motion():
     for season in ("christmas-", "newyear-", "halloween-"):
         assert season in lit, f"{season} hangs lights that never twinkle"
     assert strand, "winter.js counts on the strand's left: 16px"
-    assert ':root[data-look^="winter-"] body > .season-fx .wn-drop { display: block; }' in CSS
+    assert ':root:is([data-look^="winter-"], [data-look^="spring-"]) body > .season-fx .wn-drop { display: block; }' in CSS
     # the bird stands in a title row, outside that layer, so it needs its own
-    assert ':root:not([data-look^="winter-"]) .wn-bird, .is-night .wn-bird, .far .wn-bird { display: none; }' in CSS
+    assert ':root:not([data-look^="winter-"], [data-look^="spring-"]) .wn-bird, .is-night .wn-bird, .far .wn-bird { display: none; }' in CSS
     still = CSS[CSS.rindex("@media (prefers-reduced-motion: reduce)"):]
     assert "\n  .wn-bird { display: none; }" in still
     # beside the title it is under, taps pass through, and the card's edge hides it

@@ -41,7 +41,7 @@ function hub({ look = 'winter-aurora', open = false, hidden = false, far = false
       hidden, body: { classList: classes(far ? 'far' : '') },
       documentElement: { getAttribute: () => box.look, style: { setProperty: (k, v) => { props[k] = v; }, removeProperty: (k) => { delete props[k]; } } },
       querySelector: (q) => (q === '.wrap' ? { style: { zoom } } : q === '.topbar' ? { getBoundingClientRect: () => bar } : q === '.wn-bird' ? rows.flatMap((r) => r.kids).find((k) => !k.gone) || null : pieces[q] || null),
-      querySelectorAll: (q) => (q === '.wrap .shead' ? rows : q === 'body > .season .sn-snow.back, body > .season-fx .sn-snow.front' ? snow : []),
+      querySelectorAll: (q) => (q === '.wrap .shead' ? rows : q === 'body > .season .sn-snow.back, body > .season-fx .sn-snow.front, body > .season .sn-petals' ? snow : []),
       createElement: () => {
         const el = { style: {}, kids: [], setAttribute() {}, appendChild: (k) => el.kids.push(k), remove: () => { el.gone = true; } };
         el.animate = (frames, o) => { const a = { name: 'bird', frames, o, cancel: () => a.oncancel() }; plays.push(a); return a; };
@@ -158,6 +158,21 @@ test('the cardinal comes four times a day', () => {
   const seen = run(hub(), at(0), at(23, 59)).filter(([k]) => k === 'bird').map(([, t]) => new Date(t).toTimeString().slice(0, 5));
   assert.deepEqual(seen, ['08:20', '10:50', '13:35', '16:10']);
   assert.equal(run(hub({ look: 'christmas-cabin' }), at(8), at(9)).filter(([k]) => k === 'bird').length, 0);
+});
+
+test('spring keeps the visits and the wind, and leaves the ice and the frost to winter', () => {
+  const h = hub({ look: 'spring-blossom-lane' });
+  const seen = run(h, at(8), at(9)).map(([k]) => k);
+  assert.equal(seen.filter((k) => k === 'bird').length, 1);
+  assert.ok(seen.includes('snow'), 'the petals lean');
+  assert.ok(!seen.includes('drop'));
+  assert.ok(!('--sn-frost-br' in h.props));
+  const low = hub({ look: 'spring-blossom-lane' });
+  low.box.wnBird('a');
+  assert.equal(low.rows[0].kids[0].style.top, '-21px', 'no snow on the edge to stand in');
+  const snowy = hub();
+  snowy.box.wnBird('a');
+  assert.equal(snowy.rows[0].kids[0].style.top, '-19px', 'in winter it stands in the snow');
 });
 
 test('a visit nobody could see waits two minutes, then is skipped', () => {
