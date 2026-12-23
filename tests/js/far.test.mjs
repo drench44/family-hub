@@ -135,6 +135,8 @@ test('any other tap only brings the page back', () => {
   assert.equal(f.tap('.tile').stopped, 0, 'the next tap is an ordinary one');
   f.sandbox.farEnter();
   assert.equal(f.tap('.people-col .person-head').stopped, 0, 'a name still opens the chores');
+  f.sandbox.farEnter();
+  assert.equal(f.tap('.shead-open', '.people-col button').stopped, 1, 'the Chores title only wakes the page');
   assert.equal(f.on(), false);
 });
 

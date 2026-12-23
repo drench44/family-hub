@@ -2463,15 +2463,15 @@ test('chores overlay: no footer link to the retired admin page (all management i
   assert.ok(!choresFull.innerHTML.includes('admin.html'), 'no /admin.html reference in edit mode');
 });
 
-test('renderPeople: the empty-people state points at All chores → Edit, not the retired admin page', () => {
+test('renderPeople: the empty-people state points at Chores → Edit, not the retired admin page', () => {
   const { document, sandbox } = newHub();
   sandbox.renderPeople({ people: [] });
   const html = document.getElementById('people').innerHTML;
   // With no household yet, the wall's only on-screen instruction for adding
-  // people must route to the live path (All chores → Edit), never the dead
+  // people must route to the live path (Chores → Edit), never the dead
   // /admin.html the retirement removed.
   assert.match(html, /empty-hub/, 'the empty-people tile rendered');
-  assert.match(html, /All chores/, 'directs the user to the All chores overlay');
+  assert.match(html, /tap Chores, then Edit/, 'directs the user to the chores overlay');
   assert.match(html, /<button[^>]*data-overlay="chores"/, 'and the button it names is there');
   assert.match(html, /Edit/, 'and to its Edit mode, where people are added');
   assert.ok(!html.includes('admin.html'), 'no reference to the retired admin page');
@@ -3058,7 +3058,7 @@ test('trips: a browsed day shows no Trip button and no banner', async () => {
   assert.ok(!ctx.choresFull.innerHTML.includes('trip-banner'), 'no banner on another day');
 });
 
-test('trips: the wall card header carries the Trip button before All chores, and a tap opens the sheet', async () => {
+test('trips: the wall card header carries the Trip button beside the title, and a tap opens the sheet', async () => {
   const ctx = mountTrips([{ ids: [6], person_ids: [1], start_date: '2026-08-12',
     end_date: '2026-08-19', backup_person_id: null, state: 'now' }]);
   const people = new FakeEl(ctx.registry);
@@ -3069,10 +3069,10 @@ test('trips: the wall card header carries the Trip button before All chores, and
     trips: ctx.read('hubData.trips'), trips_ok: true });
   const html = people.innerHTML;
   assert.ok(html.indexOf('data-trip-open') > -1, 'Trip button on the wall card');
-  assert.ok(html.indexOf('data-trip-open') < html.indexOf('data-overlay="chores"'),
-    'it sits before the All chores button');
+  assert.ok(html.indexOf('data-trip-open') > html.indexOf('data-overlay="chores"'),
+    'it sits after the title');
   assert.match(html, /Away, chores resume Thu Aug 20/, 'the banner shows on the wall card');
-  // the Trip button also wears .expand: the tap must open the sheet, not an overlay
+  // the tap must open the sheet, not the chores view
   const btn = people.querySelector('[data-trip-open]');
   btn.closest = (sel) => (selectorMatches(btn, sel) ? btn : null);
   ctx.read('globalThis.__ov = 0; openOverlay = () => { globalThis.__ov += 1; };');
@@ -3212,39 +3212,58 @@ test('renderChoresFull: a healthy day (and today from the hub payload) shows NO 
     "today's note comes from the hub payload it was painted from");
 });
 
-test('sectionHead emits a .shead with tick, label, and an expand button', () => {
+test('sectionHead: the title itself is the one button, and it opens the overlay', () => {
   const { sandbox } = newHub();
-  const html = sandbox.sectionHead('Chores', { overlay: 'chores', expandLabel: 'All chores' });
-  // the shared section-header shell: a tick + the uppercase-styled <h2> label
+  const html = sandbox.sectionHead('Chores', { overlay: 'chores', opens: 'all chores' });
   assert.match(html, /class="shead"/);
   assert.match(html, /<span class="tick"><\/span>/);
-  assert.match(html, /<h2>Chores<\/h2>/);
-  // the expand button opens the given overlay and carries the ⛶ glyph + label
-  assert.match(html, /class="expand"[^>]*data-overlay="chores"/);
-  assert.match(html, /⛶ All chores/);
+  assert.match(html, /<h2><button class="shead-open" type="button" data-overlay="chores" aria-label="Chores, all chores">Chores<span class="shead-go" aria-hidden="true"><\/span><\/button><\/h2>/);
+  assert.equal(html.match(/<button/g).length, 1, 'no second button to choose between');
+  assert.ok(!html.includes('class="act"'), 'and no empty slot where it was');
 });
 
-test('sectionHead with no overlay/expandLabel emits no expand button', () => {
+test('sectionHead with nothing to open is a plain title, with no arrow', () => {
   const { sandbox } = newHub();
-  const html = sandbox.sectionHead('Plain Section');
-  assert.match(html, /<h2>Plain Section<\/h2>/);
-  assert.ok(!html.includes('class="expand"'), 'no expand button without an overlay');
-  assert.ok(!html.includes('class="act"'), 'no action slot without an overlay');
+  for (const html of [sandbox.sectionHead('Plain Section'), sandbox.sectionHead('Plain Section', { overlay: 'x' }), sandbox.sectionHead('Plain Section', { opens: 'x' })]) {
+    assert.match(html, /<h2>Plain Section<\/h2>/);
+    assert.ok(!/<button|shead-go|class="act"/.test(html));
+  }
 });
 
-test('sectionHead escapes label, expandLabel, and the overlay attribute', () => {
+test('sectionHead escapes the label, what it opens, and the overlay attribute', () => {
   const { sandbox } = newHub();
-  const html = sandbox.sectionHead('A <b>x</b>', { overlay: 'panel:"y"', expandLabel: 'Z<i>' });
-  assert.ok(!html.includes('<b>x</b>'), 'label markup is inert');
-  assert.match(html, /A &lt;b&gt;x&lt;\/b&gt;/);
-  assert.match(html, /data-overlay="panel:&quot;y&quot;"/, 'overlay attribute value is escaped');
-  assert.match(html, /Z&lt;i&gt;/, 'expand label is escaped');
+  const html = sandbox.sectionHead('A <b>"x"</b>', { overlay: 'panel:"y"', opens: 'Z<i>"' });
+  assert.ok(!/<b>|<i>/.test(html), 'markup is inert');
+  assert.match(html, />A &lt;b&gt;&quot;x&quot;&lt;\/b&gt;<span/);
+  assert.match(html, /data-overlay="panel:&quot;y&quot;"/);
+  assert.match(html, /aria-label="A &lt;b&gt;&quot;x&quot;&lt;\/b&gt;, Z&lt;i&gt;&quot;"/);
+});
+
+test('every title opens its own view', () => {
+  const { document, sandbox } = newHub();
+  sandbox.renderCalendar({ date: '2026-08-12', calendar: { status: { ok: true }, events: [] } });
+  const opens = (html) => (html.match(/class="shead-open"[^>]*data-overlay="([^"]*)"/) || [])[1];
+  assert.equal(opens(document.getElementById('cal').innerHTML), 'calendar');
+  assert.equal(opens(sandbox.todoCardHtml([])), 'todos');
+  assert.equal(opens(sandbox.panelHtml({ id: 'solar', label: 'Solar', url: 'http://x.invalid/', vw: 100, vh: 100 })), 'panel:solar');
+});
+
+test('a tap on a title, or on its arrow, opens that view', () => {
+  const ctx = mountTrips([]);
+  ctx.read('globalThis.__ov = []; openOverlay = (k) => { globalThis.__ov.push(k); };');
+  for (const key of ['calendar', 'panel:weather']) {
+    const btn = new FakeEl(ctx.registry);
+    btn.dataset.overlay = key;
+    // the arrow inside it is what a finger may land on
+    ctx.fire({ closest: (sel) => (sel === '.shead-open' ? btn : null) });
+  }
+  assert.equal(JSON.stringify(ctx.read('globalThis.__ov')), '["calendar","panel:weather"]');
 });
 
 // (The UV/AQI banding contract — color follows the number, category is a label
 // — is covered by the weather-card meter tests near the WX_GOOD/WX_WARN fixtures.)
 
-test('renderPeople puts an "All chores" expand button in the #people header', () => {
+test('renderPeople: the Chores title opens all chores', () => {
   const { document, sandbox } = newHub();
   const people = [{
     person: { id: 1, name: 'Sam', color: '#5BC9F0' },
@@ -3259,9 +3278,9 @@ test('renderPeople puts an "All chores" expand button in the #people header', ()
   const host = document.getElementById('people');
   const btn = host.querySelector('[data-overlay="chores"]');
   assert.ok(btn, 'a data-overlay="chores" button rendered in #people');
-  assert.ok(btn.classList.contains('expand'), 'uses the shared .expand button');
+  assert.ok(btn.classList.contains('shead-open'), 'the title is the button');
   assert.match(host.innerHTML, /class="shead"/, 'the header uses the one section-header system');
-  assert.match(host.innerHTML, /All chores/, 'button carries the expected label');
+  assert.match(host.innerHTML, /aria-label="Chores, all chores"/, 'and says what it opens');
   // The person card itself still rendered alongside the new header.
   assert.match(host.innerHTML, /Sam/);
 });
@@ -3424,7 +3443,7 @@ test('renderTodoSlot: iCloud source renders the reminders card with a source chi
   const html = document.getElementById('todo-slot').innerHTML;
 
   // Header still reads "To-Do", now carrying the quiet iCloud source chip.
-  assert.match(html, /<h2>To-Do<\/h2>/);
+  assert.match(html, /<h2><button[^>]*data-overlay="todos"[^>]*>To-Do</);
   assert.match(html, /class="shead-chip">iCloud</);
   // Pressing = overdue + today; a writable row is a tap-to-complete button.
   assert.match(html, /data-reminder="caldav:g\/1"/);
@@ -3824,11 +3843,11 @@ test('initTiles prepends a Cameras header only when cameras exist', () => {
 
   assert.ok(html.startsWith('<div class="shead">'),
     'the shared .shead section header is prepended ahead of the camera tiles');
-  assert.match(html, /<h2>Cameras<\/h2>/, 'the header names the Cameras section');
-  // The Cameras header carries a "Camera page" expand button that opens the
+  assert.match(html, /<h2><button[^>]*>Cameras</, 'the header names the Cameras section');
+  // The Cameras title is a button that opens the
   // 2x2 grid full-screen — the wall's only entry point to the camera page.
-  assert.match(html, /class="expand"[^>]*data-overlay="cameras-page"/,
-    'the Cameras header has a Camera page expand button');
+  assert.match(html, /class="shead-open"[^>]*data-overlay="cameras-page"/,
+    'the Cameras title opens the camera page');
   assert.match(html, /data-cam="cam1"/);
 });
 
@@ -6005,9 +6024,8 @@ test('fetchWeather: keeps the last good card through transient failures, gives u
 
 test('weather card renders temp, condition/feels, UV, AQI, humidity and dew', () => {
   const { html } = renderWeatherHtml(WX_GOOD);
-  // header carries the almanac overlay hook (the "Full forecast" button)
-  assert.match(html, /class="expand"[^>]*data-overlay="panel:weather"/);
-  assert.match(html, /⛶ Full forecast/);
+  // the title opens the almanac
+  assert.match(html, /class="shead-open"[^>]*data-overlay="panel:weather"[^>]*>Weather</);
   // big temp split into whole + ".<frac>°<unit>" (74 | .8°F), in the sky scene
   assert.match(html, /class="temp num">74</);
   assert.match(html, /class="deg num">\.8°F</);
@@ -6543,9 +6561,8 @@ test('fetchClimate: keeps the last good rooms through transient failures, gives 
 
 test('climate card renders one .room tile per INDOOR room with temp + humidity', () => {
   const { html } = renderClimateHtml(CLIMATE);
-  // header carries the full-climate overlay hook (the "Full climate" button)
-  assert.match(html, /class="expand"[^>]*data-overlay="panel:climate"/);
-  assert.match(html, /⛶ Full climate/);
+  // the title opens the full climate view
+  assert.match(html, /class="shead-open"[^>]*data-overlay="panel:climate"[^>]*>House Climate</);
   // one tile per indoor room (Living Room, Bedroom, Garage, Attic) — NOT
   // Outside. (Match the tile class exactly: "roomgrid" must not count.)
   assert.equal((html.match(/<div class="room[" ]/g) || []).length, 4);
@@ -7534,7 +7551,7 @@ test('fleetCardHtml: a down host maps to the crit tier (no separate visual tier 
   assert.match(html, /class="fleet-dot st-crit"/);
 });
 
-test('renderFleet: loading placeholder, offline note, and Console-button gating', () => {
+test('renderFleet: loading placeholder, offline note, and when its title opens the console', () => {
   // boot (null): neutral placeholder, never a flash of "unavailable"
   let r = renderFleetHtml(null);
   assert.match(r.html, /wx-loading/);
@@ -7546,21 +7563,21 @@ test('renderFleet: loading placeholder, offline note, and Console-button gating'
   assert.doesNotMatch(r.html, /data-overlay="panel:fleet"/);
   assert.match(r.html, />Fleet</, 'the header stands even when unavailable');
 
-  // Console button appears ONLY when a 'fleet' links.panels entry exists
+  // the title opens the console ONLY when a 'fleet' links.panels entry exists
   const { document, sandbox } = newHub();
   const slot = document.createElement('div');
   slot._id = 'fleet-slot';
   document.body.appendChild(slot);
   sandbox.renderFleet(FLEET_HEALTHY);
   assert.doesNotMatch(slot.innerHTML, /data-overlay="panel:fleet"/,
-    'no panel configured -> no Console button');
+    'no panel configured -> a plain title');
   vm.runInContext(
     "links = { panels: [{ id: 'fleet', label: 'Fleet Console', "
     + "url: 'http://fleet.invalid/', vw: 1920, vh: 1080, full: 'fit' }] };",
     sandbox);
   sandbox.renderFleet(FLEET_HEALTHY);
   assert.match(slot.innerHTML, /data-overlay="panel:fleet"/);
-  assert.match(slot.innerHTML, /Console/);
+  assert.match(slot.innerHTML, /aria-label="[^"]+, console"/);
 });
 
 test('buildPanels: a configured fleet panels entry is full-screen-only (no always-on iframe embed)', () => {

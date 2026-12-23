@@ -337,20 +337,23 @@ function calStatusNote(cal) {
 }
 
 /* The ONE section header, generated one way for every section (Task 2). Emits
-   the shared `.shead` markup — a tick, the label, and (only when BOTH an overlay
-   key and an expand label are given) a `.expand` button that opens that overlay.
-   The ⛶ glyph is prepended here, so callers pass clean labels. Every
-   config/user-derived value (label, expandLabel, overlay) is escaped — panelHtml
-   feeds config-derived p.label / p.id through here. */
-function sectionHead(label, { overlay, expandLabel, chip, extra } = {}) {
+   the shared `.shead` markup: a tick and the label. With BOTH an overlay key and
+   `opens` (what a tap shows, in words), the label itself is the button that
+   opens that overlay, marked by a small arrow; there is no second button.
+   `opens` is what a screen reader says after the label. Every config/user-derived
+   value (label, opens, overlay) is escaped, as panelHtml feeds config-derived
+   p.label / p.id through here. */
+function sectionHead(label, { overlay, opens, chip, extra } = {}) {
   const chipHtml = chip ? `<span class="shead-chip">${escapeHtml(chip)}</span>` : '';
-  // `extra` is caller-built markup for buttons that sit before the expand
-  // button (the Chores card's ✈ Trip). Never pass data-derived text in it.
-  const act = (overlay && expandLabel)
-    ? `<span class="act">${extra || ''}<button class="expand" type="button"`
-      + ` data-overlay="${escapeHtml(overlay)}">⛶ ${escapeHtml(expandLabel)}</button></span>`
-    : '';
-  return `<div class="shead"><span class="tick"></span><h2>${escapeHtml(label)}</h2>${chipHtml}${act}</div>`;
+  const name = escapeHtml(label);
+  const title = (overlay && opens)
+    ? `<button class="shead-open" type="button" data-overlay="${escapeHtml(overlay)}"`
+      + ` aria-label="${name}, ${escapeHtml(opens)}">${name}<span class="shead-go" aria-hidden="true"></span></button>`
+    : name;
+  // `extra` is caller-built markup for a button with its own job (the Chores
+  // card's ✈ Trip). Never pass data-derived text in it.
+  const act = extra ? `<span class="act">${extra}</span>` : '';
+  return `<div class="shead"><span class="tick"></span><h2>${title}</h2>${chipHtml}${act}</div>`;
 }
 
 function renderCalendar(data, now = Date.now()) {
@@ -358,7 +361,7 @@ function renderCalendar(data, now = Date.now()) {
   const sure = st.ok !== false && !st.degraded && !st.needs_auth;
   indexEvents(data.calendar.events);
   const host = document.getElementById('cal');
-  const html = sectionHead('Calendar', { overlay: 'calendar', expandLabel: 'Month view' })
+  const html = sectionHead('Calendar', { overlay: 'calendar', opens: 'month view' })
     + calStatusNote(data.calendar)
     + '<div class="cal-box"><div class="cal-scroll"><div class="cal-days">'
     + agendaHtml(data.calendar.events, data.date, data.date, 5, 2, data.calendar.window,
@@ -1174,8 +1177,7 @@ function peopleAdminHtml(people, awayPeriods) {
 /* ------------------------------------------------- trips (out of town) */
 
 /* The ✈ Trip button in the Chores card header. It wears .expand so it gets
-   the header-button look (and its glass pane on a seasonal look); the click
-   listener checks data-trip-open BEFORE the generic .expand handler. */
+   the header-button look (and its glass pane on a seasonal look). */
 const TRIP_BTN = `<button class="expand" type="button" data-trip-open="1">✈ Trip</button>`;
 
 /* The people a trip can take: everyone on the wall today, in wall order. */
@@ -1196,9 +1198,9 @@ function renderPeople(data, now = Date.now()) {
   const evening = settleChores(data, now);
   const host = document.getElementById('people');
   if (!data.people.length) {
-    host.innerHTML = sectionHead('Chores', { overlay: 'chores', expandLabel: 'All chores' })
+    host.innerHTML = sectionHead('Chores', { overlay: 'chores', opens: 'all chores' })
       + `<div class="empty-hub">No people yet`
-      + `<div class="empty-sub">tap All chores, then Edit to add your family</div></div>`;
+      + `<div class="empty-sub">tap Chores, then Edit to add your family</div></div>`;
     lastPeople = [];
     return;
   }
@@ -1212,7 +1214,7 @@ function renderPeople(data, now = Date.now()) {
   const awayNote = data.away_ok === false
     ? `<div class="cal-note">away status unavailable</div>` : '';
   host.innerHTML =
-    sectionHead('Chores', { overlay: 'chores', expandLabel: 'All chores', extra: TRIP_BTN })
+    sectionHead('Chores', { overlay: 'chores', opens: 'all chores', extra: TRIP_BTN })
     + yearRowHtml(data.year)
     + tripBlockHtml(data)
     + awayNote
@@ -1385,7 +1387,7 @@ function todoCardHtml(todos, ok = true) {
         const more = g.moreOpen > 0
           // A tap-through to the full list, where the folded items live. Reuses
           // the overlay wiring (data-overlay="todos"); .todo-more is handled
-          // alongside .expand in the click listener.
+          // alongside the titles in the click listener.
           ? `<button class="todo-more" type="button" data-overlay="todos">+${g.moreOpen} more</button>`
           : '';
         return `<div class="todo-grp">`
@@ -1398,7 +1400,7 @@ function todoCardHtml(todos, ok = true) {
   }
   // Header stays OUTSIDE the box (sectionHead); the tier groups are the boxed
   // unit, matching .cal-day/.person-card.
-  return sectionHead('To-Do', { overlay: 'todos', expandLabel: 'Full list', chip: later ? `${later} later` : '' })
+  return sectionHead('To-Do', { overlay: 'todos', opens: 'full list', chip: later ? `${later} later` : '' })
     + `<div class="card todo">`
     + body
     + `</div>`;
@@ -1483,7 +1485,7 @@ function reminderCardHtml(buckets, writable) {
   const chips = [['overdue', true], ['today', false], ['upcoming', false]]
     .map(([bk, lead]) => `<span class="chip${lead ? ' now' : ''}">`
       + `${(b[bk] || []).length} ${bk}</span>`).join('');
-  return sectionHead('To-Do', { overlay: 'todos', expandLabel: 'Full list', chip: 'iCloud' })
+  return sectionHead('To-Do', { overlay: 'todos', opens: 'full list', chip: 'iCloud' })
     + `<div class="card todo">`
     + rows
     + `<div class="foot">${chips}</div>`
@@ -2416,7 +2418,7 @@ function initTiles() {
   if (tilesBuilt || !links.cameras) return;
   const cams = links.cameras || [];
   document.getElementById('tiles').innerHTML = cams.length
-    ? sectionHead('Cameras', { overlay: 'cameras-page', expandLabel: 'Camera page' })
+    ? sectionHead('Cameras', { overlay: 'cameras-page', opens: 'camera page' })
       + cams.map(tileCamera).join('')
     : '';
   tilesBuilt = true;
@@ -3440,7 +3442,7 @@ let panelsBuilt = false;
 
 function panelHtml(p) {
   return `<div class="card panel">`
-    + sectionHead(p.label, { overlay: `panel:${p.id}`, expandLabel: 'Full screen' })
+    + sectionHead(p.label, { overlay: `panel:${p.id}`, opens: 'full screen' })
     + `<div class="panel-view"><iframe class="panel-frame" id="frame-${escapeHtml(p.id)}"`
     + ` title="${escapeHtml(p.label)}" data-vw="${Number(p.vw)}" data-vh="${Number(p.vh)}"`
     + ` data-page-w="${Number(p.page_w || p.vw)}" data-crop="${Number(p.crop_top || 0)}"`
@@ -3481,8 +3483,8 @@ function laundrySlotHtml() {
    the whole surface), slot built UNCONDITIONALLY so a transient outage never
    freezes the card missing until a manual refresh (the same 2026-08-17
    lesson). A 'fleet' links.panels entry is OPTIONAL — it only ever supplies
-   the full-dashboard URL for the "Console" full-screen button (see
-   renderFleet); its absence just means no button, never no card. */
+   the full-dashboard URL the title opens (see
+   renderFleet); its absence just means a plain title, never no card. */
 function fleetSlotHtml() {
   return `<div class="fleet-slot" id="fleet-slot"></div>`;
 }
@@ -3975,7 +3977,7 @@ function renderWeather(wx = weatherData) {
     }
     return;
   }
-  const head = sectionHead('Weather', { overlay: 'panel:weather', expandLabel: 'Full forecast' });
+  const head = sectionHead('Weather', { overlay: 'panel:weather', opens: 'full forecast' });
   // null = not fetched yet (boot): show a neutral placeholder, never the offline
   // note, so the card doesn't flash "unavailable" before the first fetch (T7).
   const body = wx == null
@@ -4145,7 +4147,7 @@ function renderClimate(cl = climateData) {
     }
     return;
   }
-  const head = sectionHead('House Climate', { overlay: 'panel:climate', expandLabel: 'Full climate' });
+  const head = sectionHead('House Climate', { overlay: 'panel:climate', opens: 'full climate' });
   // null = not fetched yet (boot): neutral placeholder, never the offline note (T7).
   const body = cl == null
     ? `<div class="card wx-loading" aria-hidden="true"></div>`
@@ -4794,7 +4796,7 @@ function fleetCardHtml(fl, stale = false) {
    every other section, and takes ``fl.label`` when the tile carries one
    (fleet.label config) — falling back to the generic "Fleet" title when it's
    absent, same as an unnamed panels entry falls back elsewhere. The
-   "Console" expand button only appears when a 'fleet' links.panels entry is
+   title only opens the full dashboard when a 'fleet' links.panels entry is
    configured (the full dashboard has a real URL to open) — per
    adding-a-feature.md's gate, an unconfigured full-screen target must not
    offer a dead button. When the tile reports unavailable (integration off /
@@ -4810,7 +4812,7 @@ function renderFleet(fl = fleetData) {
   const hasConsole = Array.isArray(links && links.panels)
     && links.panels.some((p) => p && p.id === 'fleet');
   const head = sectionHead((fl && fl.label) || 'Fleet',
-    hasConsole ? { overlay: 'panel:fleet', expandLabel: 'Console' } : {});
+    hasConsole ? { overlay: 'panel:fleet', opens: 'console' } : {});
   // null = not fetched yet (boot): neutral placeholder, never the offline
   // note, so the card doesn't flash "unavailable" before the first fetch.
   const body = fl == null
@@ -6049,8 +6051,7 @@ document.addEventListener('click', (e) => {
   const wPay = e.target.closest('[data-wallet-pay]');
   if (wPay) { openWalletPay(wPay.dataset.walletPay); return; }
   // trips: the ✈ Trip button (wall header, chores overlay, people admin), the
-  // banner's Back early / Cancel trip and Edit. Before the generic .expand
-  // handler, since the wall's Trip button wears .expand for its look.
+  // banner's Back early / Cancel trip and Edit.
   if (e.target.closest('[data-trip-open]')) { openTripEditor(null); return; }
   const tripEnd = e.target.closest('[data-trip-end]');
   if (tripEnd) { endTrip(tripIds(tripEnd.dataset.tripEnd)); return; }
@@ -6205,12 +6206,12 @@ document.addEventListener('click', (e) => {
   }
   if (chore) return;
   // The wall To-Do card's "+N more" tap-through opens the full list, same as
-  // the header's Full-list expand — it just carries its own compact styling.
+  // the header's title; it just carries its own compact styling.
   const tmore = e.target.closest('.todo-more');
   if (tmore) { openOverlay(tmore.dataset.overlay); return; }
   if (e.target.closest('.cal-more')) { calMoreTap(); return; }
-  const expand = e.target.closest('.expand');
-  if (expand) { openOverlay(expand.dataset.overlay); return; }
+  const title = e.target.closest('.shead-open');
+  if (title) { openOverlay(title.dataset.overlay); return; }
   const tile = e.target.closest('.tile');
   if (tile) { openOverlay(tile.dataset.overlay); return; }
   const head = e.target.closest('.person-head');
