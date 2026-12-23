@@ -259,6 +259,15 @@
     // lights, a tree), `size` is a glow's width as a fraction of the photo.
     // `indoor` looks keep the snow outside: it falls only in `panes` (window
     // glass), or not at all when there is no window.
+    // one day inside winter, so it is listed first
+    { id: "valentine", name: "Valentine's Day", from: [2, 14], to: [2, 14], looks: [
+      { id: "valentine-pink-lake", name: "Pink Lake", blurb: "Roses and a lantern on a dock at sunset", credit: "Made with FLUX.2 (AI)", default: true,
+        light: { lamps: [[0.507, 0.757, 0.06]] } },
+      { id: "valentine-rose-window", name: "Rose Window", blurb: "Roses and chocolates by a snowy window", credit: "Made with FLUX.2 (AI)",
+        light: { lamps: [[0.93, 0.27, 0.1], [0.487, 0.83, 0.03]] } },
+      { id: "valentine-paper-hearts", name: "Paper Hearts", blurb: "Strings of paper hearts and coffee for two", credit: "Made with FLUX.2 (AI)",
+        light: { size: 0.016, twinkle: [[0.19, 0.009], [0.214, 0.055], [0.261, 0.078], [0.372, 0.104], [0.432, 0.091], [0.474, 0.111], [0.525, 0.078], [0.59, 0.069], [0.61, 0.048], [0.729, 0.107], [0.781, 0.098], [0.859, 0.006]] } },
+    ] },
     { id: "winter", name: "Winter", from: [1, 3], to: [2, 29], looks: [
       { id: "winter-moonlit-forest", name: "Moonlit Forest", blurb: "A full moon over a silent snowy forest", credit: "Made with FLUX.2 (AI)", default: true },
       { id: "winter-northern-lights", name: "Northern Lights", blurb: "Green and violet lights over a frozen lake", credit: "Made with FLUX.2 (AI)" },

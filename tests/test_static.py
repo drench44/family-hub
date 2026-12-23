@@ -1679,6 +1679,7 @@ _SEASON_SHAPE_TOKENS = {
     "christmas-": ([], ["--sn-snow", "--sn-snow-shade", "--sn-haze"]),
     "newyear-": ([], ["--sn-foil-shade", "--sn-haze"]),
     "winter-": ([], ["--sn-snow", "--sn-snow-shade", "--sn-haze"]),
+    "valentine-": ([], ["--sn-haze"]),
 }
 _THEME_OWNED = ["--ground", "--surface", "--surface-2", "--edge", "--edge-soft",
                 "--ink", "--dim", "--faint", "--shadow", "--glass", "--glass-edge", "--sn-wash"]
@@ -1902,9 +1903,9 @@ def test_the_card_head_fits_a_long_name_and_a_full_streak():
     assert ".chip-wallet { white-space: nowrap; }" in CSS
 
 
-@pytest.mark.parametrize("season, count", [("newyear", 9), ("winter", 11)])
+@pytest.mark.parametrize("season, count", [("newyear", 9), ("winter", 11), ("valentine", 3)])
 def test_made_looks_are_credited_as_ai_and_can_be_remade(season, count):
-    """Every New Year's and winter look says it is AI made on its tile, has a CREDITS.md
+    """Every New Year's, winter and Valentine's look says it is AI made on its tile, has a CREDITS.md
     row naming the models and the date, and keeps its prompt and seed in
     art/recipes, so any of them can be made again."""
     theme = (STATIC / "theme.js").read_text()
@@ -1968,6 +1969,35 @@ def test_each_season_with_a_strand_of_lights_hangs_it(prefix):
               if "halloween-" in m.group(1)]
     assert len(shared) >= 6
     assert all(f'[data-look^="{prefix}"]' in s for s in shared), f"a strand rule leaves out {prefix}"
+
+
+def test_valentines_hearts_stay_far_still_when_asked_and_few_on_a_phone():
+    """The hearts fall only in the photo layer, so none crosses a word. They go
+    when the wall is dim or motion is off, and a phone gets fewer."""
+    assert ':root[data-look^="valentine-"] body > .season .sn-hearts,' in CSS
+    assert not re.search(r"\.season-fx[^{},]*\.sn-heart", CSS)
+    _, stopped, hidden = _last_reduced_motion_selectors()
+    far = ':root[data-look]:not([data-look="none"]) body > .season .sn-hearts'
+    assert far in hidden and {".sn-heart", ".sn-heart b"} <= stopped
+    assert ':root[data-look]:not([data-look="none"]) body.is-night > .season .sn-hearts { display: none; }' in CSS
+    assert ".sn-hearts.back .sn-heart:nth-child(n+7) { display: none; }" in CSS
+    for tile in (".sn-heart {", ".sn-heart b {"):
+        assert f".look-swatch .sn-hearts.still {tile} animation: none;" in CSS
+    glows = re.search(r"([^{}]*)body > \.season-fx \.sn-lights \{ display: block; \}", CSS).group(1)
+    assert '[data-look^="valentine-"]' in glows
+
+
+def test_valentines_garland_hangs_on_the_wall_the_phone_and_the_far_view():
+    hang = re.search(r':where\(:root\[data-look\^="valentine-"\]\) \.topbar::after \{([^}]*)\}', CSS).group(1)
+    assert "heart-garland.webp" in hang and "pointer-events: none" in hang and "animation" not in hang
+    # room below the bar, on the wall and (a stronger rule there) on a phone
+    assert ':where(:root[data-look^="valentine-"]) .topbar { margin-bottom: 22px; }' in CSS
+    assert '[data-look]:is([data-look^="winter-"], [data-look^="valentine-"]) .topbar { margin-bottom: 22px; }' in CSS
+    assert ':where(:root[data-look^="valentine-"]) .far .topbar::after {' in CSS
+    # on a phone one wall-size swag would stretch across the bar
+    assert '[data-look^="valentine-"] .topbar::after { height: 27px; background-size: 166px 27px; }' in CSS
+    for art in ("heart-garland", "paper-heart-red", "paper-heart-pink", "paper-heart-cream"):
+        assert (STATIC / f"seasons/{art}.webp").stat().st_size < 60_000
 
 
 def test_the_tile_foil_holds_still():
