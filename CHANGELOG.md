@@ -12,6 +12,12 @@ fragments, and anything under `## [Unreleased]`, into a dated version via
 
 ## [Unreleased]
 
+## [1.63.1] — 2026-12-23
+
+### Changed
+
+- On the wall the washer and dryer are a little smaller and each room's humidity sits beside its temperature, so the whole House Climate card fits on a 1080 screen, even with a season's lights up. Phones keep the full size.
+
 ## [1.63.0] — 2026-12-23
 
 ### Added

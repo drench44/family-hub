@@ -4112,3 +4112,23 @@ def test_hanging_strings_have_room_above_the_buttons():
     assert phone, "the phone's full size strings lost their room"
     for season in ("christmas", "newyear", "halloween", "winter", "summer", "july"):
         assert f'"{season}-"' in phone.group(1), f"{season} hangs into the buttons on a phone"
+
+
+def test_house_climate_fits_the_wall():
+    """The owner's wall is 1080 tall and a season's lights take 20px of it. The
+    laundry doors and the rooms give the room back on the wall only: a phone
+    keeps the full doors and a humidity line of its own."""
+    wall = re.search(r"@media \(min-width: 1001px\) \{\n  /\* sized so the whole house climate card.*?\n\}", CSS, re.S)
+    assert wall, "the wall's fit rules moved"
+    wall = wall.group(0)
+    assert ".ln-door { width: 104px; height: 104px; }" in wall
+    assert ".thermo { height: 40px; }" in wall
+    assert ".room .rk { grid-area: 2 / 1 / 3 / 3; }" in wall
+    assert ".room .rh { grid-area: 1 / 2;" in wall, "humidity shares the temperature's line"
+    assert ".rmain { display: grid; grid-template-columns: minmax(0, 1fr) auto;" in wall
+    before, later = CSS.split(wall)
+    for sel in (".ln-door", ".thermo", ".rmain", ".room .rh", ".room .rk"):
+        rule = re.compile(rf"(?m)^\s*{re.escape(sel)} \{{([^}}]*)\}}")
+        assert not rule.search(later), f"a later {sel} rule would undo the fit"
+        # outside the wall's block only the full-size rule is left, so a phone keeps it
+        assert not re.search(r"display: grid|grid-area|104px|height: 40px", "".join(rule.findall(before))), sel
