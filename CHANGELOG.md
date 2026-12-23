@@ -12,6 +12,12 @@ fragments, and anything under `## [Unreleased]`, into a dated version via
 
 ## [Unreleased]
 
+## [1.63.2] — 2026-12-23
+
+### Fixed
+
+- The live picture in Settings, Look is the right size from the moment it shows, on a slow screen too.
+
 ## [1.63.1] — 2026-12-23
 
 ### Changed
