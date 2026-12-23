@@ -40,6 +40,7 @@ UI_FILES = ("src/family_hub/web/static/styles.css",
             "src/family_hub/web/static/newyear.js",
             "src/family_hub/web/static/xmas.js",
             "src/family_hub/web/static/winter.js",
+            "src/family_hub/web/static/days.js",
             "src/family_hub/web/static/sky.js",
             "src/family_hub/web/static/camzoom.js")
 

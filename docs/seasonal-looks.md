@@ -26,6 +26,14 @@ looks). The year is covered. A new season follows the checklist at the
 end of section 2. A holiday that sits inside
 a broad season (Halloween and Thanksgiving inside fall, Valentine's Day inside winter, Easter inside spring, July inside summer) is listed in
 `SEASONS` before it, since the first matching window wins.
+**Special days** live in one list, `SPECIAL_DAYS` in `days.js`: the first day of
+fall, Halloween night and Thanksgiving Day. Each adds one thing and nothing
+else changes. `dayTick` writes the name on `<html data-day>` only while a look
+of that season paints, and `styles.css` does the rest, so a new day is one row
+there and its rules here. Extra pieces go after the usual ones (the nth-child
+rules place by count), never more than double. A piece for empty space goes
+through `cornerSpot`, which measures the columns: on a real wall the free space
+moves with the day's chores, and a fixed spot ended up under a camera.
 **Looks are not locked to their dates** (the owner: "themes shouldn't be
 locked by date"). Settings has Off / Follow the calendar / Keep one look: Keep one look
 pins the tapped look every day of the year (`fh.lookPin`), and Follow the
