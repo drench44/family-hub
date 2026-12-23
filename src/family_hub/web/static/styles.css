@@ -5239,6 +5239,16 @@ body > .season-fx .sn-lights { opacity: calc(.78 + .22 * var(--sn-pm, 1)); }
      the haze stays below the cap; the spare normals cover it (a short list repeats). */
   background-blend-mode: normal, normal, var(--sn-cap-mode), normal, normal, normal, normal, normal, normal;
 }
+/* One still picture of that whole stack (hub.js bakeGlass), once it is made:
+   one plain layer where there were six and a blend (the cap's mode is third
+   in the list above, and this has no third layer). The probe pane is never
+   shown; it keeps the stack above for hub.js to read. */
+:root.glass-baked .glass-pane:not(.glass-probe)::before {
+  background: var(--sn-baked) 0 0 / 100% 100% no-repeat, var(--ground);
+}
+.glass-pane.glass-probe { display: none !important; }
+/* held still while something scrolls (hub.js scrollHold) */
+.scroll-held, .scroll-held::before, .scroll-held::after { animation-play-state: paused !important; }
 /* the pane's corners follow its surface (border-box radius less the 1px edge) */
 .expand > .glass-pane { --pane-r: 8px; }
 .shead h2 > .glass-pane { --pane-r: 999px; }

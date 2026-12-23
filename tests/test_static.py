@@ -4137,3 +4137,25 @@ def test_house_climate_fits_the_wall():
         assert not rule.search(later), f"a later {sel} rule would undo the fit"
         # outside the wall's block only the full-size rule is left, so a phone keeps it
         assert not re.search(r"display: grid|grid-area|104px|height: 40px", "".join(rule.findall(before))), sel
+
+
+def test_glass_is_one_baked_picture_once_made():
+    """A blended layer on a screen-sized fixed box, once per card, cost the wall's
+    Firefox about ten times everything else it drew. Once hub.js has made one
+    picture of the stack, the panes must paint only that."""
+    baked = re.search(r":root\.glass-baked \.glass-pane:not\(\.glass-probe\)::before \{([^}]*)\}", CSS)
+    assert baked, "the panes lost the rule that shows the one picture"
+    body = " ".join(baked.group(1).split())
+    assert body == "background: var(--sn-baked) 0 0 / 100% 100% no-repeat, var(--ground);", body
+    # the class a scroll puts on what moves, its drawn-on parts too
+    assert ".scroll-held, .scroll-held::before, .scroll-held::after { animation-play-state: paused !important; }" in CSS
+    # the probe is a real pane, so it reads the very stack the panes paint; it is never shown and never baked
+    assert ".glass-pane.glass-probe { display: none !important; }" in CSS
+    assert "probe.className = 'glass-pane glass-probe';" in HUB
+    assert CSS.index(".glass-pane::before {") < baked.start(), "the picture must come after the stack it replaces"
+    # the front season layer is dealt out as the last child of <body>: the probe goes in before the page
+    assert "document.body.insertBefore(probe, document.querySelector('.wrap'));" in HUB
+    # the picture is the browser's own painting of the same CSS: every background longhand goes in
+    for prop in ("background-image", "background-position", "background-size", "background-repeat",
+                 "background-blend-mode", "background-color"):
+        assert f"'{prop}'" in HUB[HUB.index("const GLASS_STACK"):HUB.index("let glassBakeKey")], prop

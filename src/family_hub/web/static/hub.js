@@ -6802,6 +6802,14 @@ const SPIDER_DROP_SPEED = [130, 260];
 // any layout question).
 const SPIDER_IDLE_MS = 30000;
 const snSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function snDeadline(ms) {
+  let left = ms;
+  while (left > 0) {
+    const held = scrollHeldMs();
+    await snSleep(left);
+    left = scrollHeldMs() - held;
+  }
+}
 const snRnd = (a, b) => a + Math.random() * (b - a);
 
 // Shared by both spiders: where it is, whether it should be moving at all,
@@ -6873,7 +6881,8 @@ function snMotion(el) {
           { duration: Math.max(1, Math.round(ms)), easing });
         // a stalled timeline (occluded window, a compositor hiccup) leaves
         // `finished` pending for good: take the deadline and move on
-        await Promise.race([anim.finished, snSleep(Math.round(ms) + 500)]);
+        // (time spent held still for a scroll does not count)
+        await Promise.race([anim.finished, snDeadline(Math.round(ms) + 500)]);
       } catch (e) {
         console.warn('season: a spider move was cut short; it carries on from where it should be', e);
       } finally {
@@ -7616,8 +7625,216 @@ function watchGlassPanes() {
   document.documentElement.classList.add('glass-panes');
 }
 
+/* ---- one still picture of the glass ----
+   A pane's fixed ::before is as big as the screen and paints six layers, one
+   of them blended (the tone cap). A blended layer cannot be drawn straight to
+   the screen: the browser first draws it apart, at the layer's full size, for
+   every card and title, in every frame that redraws them, and a scroll
+   redraws them all. Measured in the wall's Firefox (drawing on the CPU): about
+   3 s a frame with the blend, 0.3 s without it.
+   Every variable in that stack lives on :root, so all panes paint the very
+   same picture. It is made once: an SVG that holds the same CSS, painted by
+   the browser itself, so the result is its own. The panes then show that one
+   picture (styles.css, :root.glass-baked). A hidden probe pane keeps the live
+   stack to read from; when the look or theme changes it, the panes go back to
+   painting the stack themselves until the new picture is ready. */
+const GLASS_STACK = ['background-image', 'background-position', 'background-size', 'background-repeat',
+  'background-blend-mode', 'background-color'];
+let glassBakeKey = '';
+let glassBakeUrl = '';
+
+/* `ns` = the SVG and HTML namespace names (glassNames). An SVG picture may
+   not load a file, so each photo goes in as a data: address (`data`). */
+function glassBakeSvg(stack, data, ns) {
+  let css = GLASS_STACK.map((k) => `${k}:${stack[k]}`).join(';');
+  Object.keys(data).forEach((u) => { css = css.split(`url("${u}")`).join(`url("${data[u]}")`); });
+  const attr = css.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  return `<svg xmlns="${ns.svg}" width="100%" height="100%">`
+    + '<foreignObject width="100%" height="100%">'
+    + `<div xmlns="${ns.html}" style="width:100%;height:100%;${attr}"></div>`
+    + '</foreignObject></svg>';
+}
+
+// asked of the browser, so this file names no web address
+function glassNames() {
+  const div = document.createElement('div');
+  div.innerHTML = '<svg></svg>';
+  return { svg: div.firstChild.namespaceURI, html: div.namespaceURI };
+}
+
+function glassDataUrl(blob) {
+  return new Promise((done, fail) => {
+    const r = new FileReader();
+    r.onload = () => done(r.result);
+    r.onerror = () => fail(r.error);
+    r.readAsDataURL(blob);
+  });
+}
+
+/* Where the panes are what shows: wide screens and the wall layout (the same
+   test as styles.css, "still glass on wide screens"). A phone keeps the live
+   blur, so it must not load a photo and make a picture it never shows. Never
+   in Safari (GestureEvent is its alone, on every Apple device): it can call an
+   SVG picture ready before the photo inside it is, and nobody has checked it. */
+const GLASS_WIDE = '(min-width: 1001px)';
+function glassPanesShow() {
+  if (typeof GestureEvent !== 'undefined') return false;
+  return document.documentElement.dataset.layout === 'desktop' || window.matchMedia(GLASS_WIDE).matches;
+}
+
+const GLASS_RETRY_MS = 30000;
+let glassRetries = 0;
+let glassRetryTimer = 0;
+let glassPhotos = {};   // the look's photos as data: addresses, so a new tint loads nothing
+
+/* `gentle`: only the day's tint moved, by a hair. The old picture stays up until
+   the new one is ready; the live stack in between is the slow part. */
+async function bakeGlass(probe, gentle) {
+  if (!glassPanesShow()) return;
+  const root = document.documentElement;
+  const cs = getComputedStyle(probe, '::before');
+  const stack = {};
+  GLASS_STACK.forEach((k) => { stack[k] = cs.getPropertyValue(k); });
+  const key = JSON.stringify(stack);
+  if (key === glassBakeKey) return;
+  glassBakeKey = key;
+  clearTimeout(glassRetryTimer);   // it was for the stack before this one
+  if (!gentle) {
+    glassRetries = 0;
+    root.classList.remove('glass-baked');   // the old picture is of another look
+  }
+  const urls = Array.from(new Set((stack['background-image'].match(/url\("[^"]+"\)/g) || []).map((u) => u.slice(5, -2))));
+  if (!urls.length) { root.classList.remove('glass-baked'); return; }   // no photo (seasons off): no panes to paint
+  let url = '';
+  try {
+    const data = {};
+    await Promise.all(urls.map(async (u) => {
+      if (glassPhotos[u]) { data[u] = glassPhotos[u]; return; }
+      const r = await fetch(u);
+      if (!r.ok) throw new Error(`${r.status} for ${u}`);
+      data[u] = await glassDataUrl(await r.blob());
+    }));
+    url = URL.createObjectURL(new Blob([glassBakeSvg(stack, data, glassNames())], { type: 'image/svg+xml' }));
+    const img = new Image();
+    img.src = url;
+    await img.decode();   // loaded before the panes switch to it
+    if (key !== glassBakeKey) { URL.revokeObjectURL(url); return; }   // the look changed meanwhile
+    glassPhotos = data;
+    glassRetries = 0;
+    root.style.setProperty('--sn-baked', `url("${url}")`);
+    root.classList.add('glass-baked');
+    const old = glassBakeUrl;
+    glassBakeUrl = url;
+    if (old) setTimeout(() => URL.revokeObjectURL(old), 5000);
+  } catch (e) {
+    if (url) URL.revokeObjectURL(url);
+    if (key !== glassBakeKey) return;   // another look is being made already
+    // the panes paint the stack themselves: same look, slower scroll. Another
+    // try in 30 s, then a minute, up to every 16 minutes.
+    console.warn('glass: could not make the still picture of the glass', e);
+    root.classList.remove('glass-baked');
+    glassRetryTimer = setTimeout(() => {
+      glassBakeKey = '';
+      bakeGlass(probe, true);   // the same look: the waits go on growing
+    }, GLASS_RETRY_MS * 2 ** Math.min(glassRetries, 5));
+    glassRetries += 1;
+  }
+}
+
+function watchGlassBake() {
+  const root = document.documentElement;
+  // no panes (watchGlassPanes found no MutationObserver), or a browser too old to make the picture
+  if (typeof MutationObserver !== 'function' || typeof Blob !== 'function' || typeof FileReader !== 'function'
+    || typeof Image !== 'function' || typeof getComputedStyle !== 'function' || typeof window.matchMedia !== 'function'
+    || !document.body || !root.classList.contains('glass-panes')) return;
+  const probe = document.createElement('i');
+  probe.className = 'glass-pane glass-probe';
+  probe.setAttribute('aria-hidden', 'true');
+  document.body.insertBefore(probe, document.querySelector('.wrap'));
+  // look, theme, accent and layout are all attributes of <html>, and so is the
+  // day's tint (its style). Some are written again every second unchanged.
+  new MutationObserver((records) => {
+    const real = records.filter((r) => r.oldValue !== root.getAttribute(r.attributeName));
+    if (real.length) bakeGlass(probe, real.every((r) => r.attributeName === 'style'));
+  }).observe(root, { attributes: true, attributeOldValue: true });
+  const wide = window.matchMedia(GLASS_WIDE);
+  if (wide.addEventListener) wide.addEventListener('change', () => bakeGlass(probe));   // a tablet turned, a window widened
+  bakeGlass(probe);
+}
+
+/* ---- while anything scrolls, the looping motion holds still ----
+   Snow, lights, creatures and the laundry drum each ask for a new frame, and
+   the drum (SVG) also has the page rebuild its drawing, 60 times a second,
+   and a scroll then has to share every frame with them. They stop where they
+   are when a scroll starts and carry on from the same spot when it has
+   rested: nothing jumps, and at rest nothing is different.
+   A CSS animation is stopped by a class on its own element, never by pause()
+   and play(): those take it away from animation-play-state for good, and the
+   leaves and fog would then move on through the night, which stops them with
+   that property. A creature's scripted move (el.animate) has no such property,
+   so it is paused itself, and no body slides on while its legs are frozen.
+   (Setting the speed to 0 was tried: Firefox still draws it as moving, and a
+   scroll was nearly three times slower than with a real pause.) */
+const SCROLL_REST_MS = 180;
+let scrollHeld = null;      // what lets go of each one, for the scroll in progress
+let scrollRestTimer = 0;
+let scrollHeldAt = 0;
+let scrollHeldBefore = 0;   // all holds until now, in ms
+
+/* How long motion has been held since the page opened: a script that waits for
+   a move by the clock (snMotion.go) must wait that much longer. */
+function scrollHeldMs() {
+  return scrollHeldBefore + (scrollHeld ? Date.now() - scrollHeldAt : 0);
+}
+
+function scrollTry(fn) {
+  try { return fn(); } catch (e) { console.warn('season: a move would not hold still for the scroll', e); return null; }
+}
+
+/* Stops one animation and returns what lets it go again. */
+function scrollStop(a) {
+  if ('animationName' in a) {   // a CSS animation
+    const el = a.effect.target;
+    el.classList.add('scroll-held');
+    return () => el.classList.remove('scroll-held');
+  }
+  a.pause();
+  return () => { if (a.playState === 'paused') a.play(); };   // not one that is gone meanwhile
+}
+
+/* What to hold: every endless loop on the page, and anything at all that moves
+   in the season layers (a creature's one-off walk belongs with its legs). */
+function scrollHoldList() {
+  if (typeof document.getAnimations !== 'function') return [];
+  return document.getAnimations().filter((a) => {
+    if (a.playState !== 'running' || !a.effect) return false;
+    const el = a.effect.target;
+    if (el && el.closest && el.closest('.season, .season-fx')) return true;
+    return !!a.effect.getComputedTiming && a.effect.getComputedTiming().iterations === Infinity;
+  });
+}
+
+function scrollHold() {
+  if (!scrollHeld) {
+    scrollHeldAt = Date.now();
+    scrollHeld = scrollHoldList().map((a) => scrollTry(() => scrollStop(a))).filter(Boolean);
+  }
+  clearTimeout(scrollRestTimer);
+  scrollRestTimer = setTimeout(() => {
+    const held = scrollHeld;
+    scrollHeldBefore = scrollHeldMs();
+    scrollHeld = null;
+    held.forEach(scrollTry);
+  }, SCROLL_REST_MS);
+}
+
+// scroll does not bubble, so catch it on the way down: the page, the phone's
+// .wrap and every panel that scrolls
+document.addEventListener('scroll', scrollHold, { capture: true, passive: true });
+
 watchGlassPanes();
-mountSeasonScene();
+mountSeasonScene();   // the season's front layer must stay the last child of <body>
+watchGlassBake();
 watchSeasonLights();
 watchCalendarRoom();
 // once only: two loops on one element would fight over its transform

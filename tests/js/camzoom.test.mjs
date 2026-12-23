@@ -11,8 +11,12 @@ const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)),
   '..', '..', 'src', 'family_hub', 'web', 'static', 'camzoom.js'), 'utf8');
 
 // A player page: 1000x500, showing a 16:8 picture that fills it unless told otherwise.
-function player({ w = 1000, h = 500, vw = 1600, vh = 800 } = {}) {
-  const heard = {}, props = {}, resize = [];
+// `firefox`: that browser's rule for a <video controls>, as measured on Firefox
+// ESR: a finger landing or lifting on it (and the click) never reaches the
+// page, only its moves do. Anything else on the page hears everything.
+const KEPT_BY_FIREFOX = ['pointerdown', 'pointerup', 'click', 'dblclick'];
+function player({ w = 1000, h = 500, vw = 1600, vh = 800, firefox = false, ios = false } = {}) {
+  const heard = {}, props = {}, resize = [], pads = [];
   const video = vw === null ? null : { videoWidth: vw, videoHeight: vh, controls: true };
   const doc = {
     documentElement: { clientWidth: w, clientHeight: h, style: { setProperty: (k, v) => { props[k] = v; } } },
@@ -20,11 +24,20 @@ function player({ w = 1000, h = 500, vw = 1600, vh = 800 } = {}) {
     createElement: () => ({}),
     querySelector: (s) => (s === 'video' ? video : null),
     addEventListener: (t, fn, o) => { heard[t] = fn; assert.equal(o.capture, true); assert.equal(o.passive, false); },
+    body: { appendChild: (el) => pads.push(el) },
     defaultView: { addEventListener: (t, fn) => { if (t === 'resize') resize.push(fn); } },
+  };
+  if (firefox) doc.defaultView.mozInnerScreenX = 0;
+  doc.defaultView.CSS = { supports: (k, v) => ios && k === '-webkit-touch-callout' && v === 'none' };
+  // the pad's own rule says how much of the view it covers
+  const padOver = (y) => {
+    const m = /\.cam-zoom-pad \{[^}]*inset: 0 0 (\d+)px 0;/.exec(doc.head.css);
+    return pads.some((el) => el.className === 'cam-zoom-pad') && !!m && y < h - Number(m[1]);
   };
   const fire = (type, x, y, more = {}) => {
     const e = { pointerId: 1, isPrimary: (more.pointerId || 1) === 1, clientX: x, clientY: y, stopped: 0,
       preventDefault() { this.stopped += 1; }, stopPropagation() {}, ...more };
+    if (firefox && KEPT_BY_FIREFOX.includes(type) && video && video.controls && !padOver(y)) return e;
     heard[type](e);
     return e;
   };
@@ -32,7 +45,7 @@ function player({ w = 1000, h = 500, vw = 1600, vh = 800 } = {}) {
     const m = /^translate\((.+)px, (.+)px\) scale\((.+)\)$/.exec(props['--cam-zoom']);
     return m ? { x: +m[1], y: +m[2], s: +m[3] } : props['--cam-zoom'];
   };
-  return { doc, video, fire, at, resize, tap: (x, y) => { fire('pointerdown', x, y); fire('pointerup', x, y); } };
+  return { doc, video, fire, at, resize, pads, tap: (x, y) => { fire('pointerdown', x, y); fire('pointerup', x, y); } };
 }
 
 function open(...players) {
@@ -374,4 +387,85 @@ test('a tall picture on a wide screen stays centered sideways', () => {
   open(p);
   zoomIn(p);
   near(p.at(), { s: 2, x: -500, y: -250 });
+});
+
+test('Firefox keeps presses on a video with controls to itself: a pad takes the pinch', () => {
+  const p = player({ firefox: true });
+  const { host } = open(p);
+  assert.equal(p.pads.length, 1, 'one pad in the player page');
+  zoomIn(p);
+  near(p.at(), { s: 2, x: -500, y: -250 });
+  assert.equal(host.children.length, 1, 'and the way back is offered');
+  p.fire('pointerdown', 500, 250);
+  p.fire('pointermove', 600, 250);
+  p.fire('pointerup', 600, 250);
+  near(p.at(), { s: 2, x: -400, y: -250 }, 'a drag');
+  host.children[0].click();
+  p.tap(500, 250);
+  p.tap(500, 250);
+  assert.equal(p.at().s, 2.5, 'a double tap');
+});
+
+test('in Firefox the strip at the bottom stays the video\'s, for its control bar', () => {
+  const p = player({ firefox: true });
+  open(p);
+  pinch(p, [[450, 480], [550, 480]], [[400, 480], [600, 480]]);
+  assert.equal(p.at(), 'none', 'the pad is not over the controls');
+  zoomIn(p);
+  assert.equal(p.video.controls, false);
+  p.fire('pointerdown', 500, 480);
+  p.fire('pointermove', 600, 480);
+  near(p.at(), { s: 2, x: -400, y: -250 }, 'zoomed, the controls are off and the whole view drags');
+});
+
+test('a browser that passes presses on to the page gets no pad', () => {
+  const p = player();
+  open(p);
+  assert.equal(p.pads.length, 0);
+});
+
+test('a Firefox error page with no body still loads without a pad', () => {
+  const p = player({ firefox: true, vw: null });
+  delete p.doc.body;
+  open(p);
+  assert.equal(p.pads.length, 0);
+});
+
+test('an iPhone gets the pad too, clear of its controls along the top and the bottom', () => {
+  const p = player({ ios: true });
+  open(p);
+  assert.equal(p.pads.length, 1);
+  assert.equal(p.pads[0].className, 'cam-zoom-pad both');
+  assert.match(p.doc.head.css, /\.cam-zoom-pad\.both \{ top: 64px; \}/);
+  const wall = player({ firefox: true });
+  open(wall);
+  assert.equal(wall.pads[0].className, 'cam-zoom-pad', 'the wall keeps the whole top');
+  zoomIn(p);
+  near(p.at(), { s: 2, x: -500, y: -250 });
+});
+
+test('a tap on the pad starts a video that is waiting, and never touches one that plays', async () => {
+  const p = player({ ios: true });
+  const { warns } = open(p);
+  let plays = 0;
+  p.video.play = () => { plays += 1; return Promise.reject(new Error('no')); };
+  p.video.paused = false;
+  p.tap(500, 250);
+  assert.equal(plays, 0);
+  p.video.paused = true;
+  p.fire('pointerdown', 500, 250); p.fire('pointermove', 600, 250); p.fire('pointerup', 600, 250);
+  assert.equal(plays, 0, 'a drag is not a tap');
+  p.tap(200, 250);
+  assert.equal(plays, 1);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(warns.length, 1, 'a video that will not start is said, not hidden');
+  zoomIn(p);
+  p.tap(200, 250);
+  assert.equal(plays, 1, 'zoomed in, a tap is only a tap');
+  const other = player();
+  open(other);
+  other.video.paused = true;
+  other.video.play = () => { plays += 1; };
+  other.tap(500, 250);
+  assert.equal(plays, 1, 'without a pad the video hears the tap itself');
 });

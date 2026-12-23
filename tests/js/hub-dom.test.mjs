@@ -15406,3 +15406,271 @@ test('the extra snow and the rain are drawn once, in the far layer only', () => 
   assert.equal(far.split('class="sn-streak"').length - 1, 60);
   for (const other of [near, tile]) assert.doesNotMatch(other, /sn-streak|back more/);
 });
+
+// ---- smooth scrolling: the looping motion holds still, and the glass is one picture ----
+
+function fakeTarget(inSeason) {
+  const classes = new Set();
+  return { classes, closest: (sel) => (inSeason && /\.season\b/.test(sel) ? {} : null),
+    classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) } };
+}
+function cssAnimation({ times = Infinity, season = false, playState = 'running' } = {}) {
+  const target = fakeTarget(season);
+  return { animationName: 'x', playState, target, effect: { target, getComputedTiming: () => ({ iterations: times }) },
+    held: () => target.classes.has('scroll-held'),
+    pause() { assert.fail('pause() takes a CSS animation away from the night rules for good'); },
+    play() { assert.fail('and so does play()'); } };
+}
+function scriptedMove({ season = true } = {}) {
+  return { playState: 'running', effect: { target: fakeTarget(season), getComputedTiming: () => ({ iterations: 1 }) },
+    pause() { this.playState = 'paused'; }, play() { this.playState = 'running'; } };
+}
+
+test('a scroll holds every loop and season move still, then lets them go on', () => {
+  const { document, fire, runTimers } = newHub();
+  const loop = cssAnimation(), tick = cssAnimation({ times: 1 }), leaf = cssAnimation({ times: 1, season: true });
+  const resting = cssAnimation({ playState: 'paused' });
+  const walk = scriptedMove(), toast = scriptedMove({ season: false }), gone = scriptedMove();
+  let asked = 0;
+  document.getAnimations = () => { asked += 1; return [loop, tick, leaf, resting, walk, toast, gone]; };
+  const held = () => [loop, tick, leaf, resting].map((a) => a.held());
+  fire('scroll');
+  fire('scroll');
+  fire('scroll');
+  assert.equal(asked, 1, 'the list is made once for a scroll, not on every scroll event');
+  assert.deepEqual(held(), [true, false, true, false], 'a one-off outside the season layers, and what CSS has paused, are left alone');
+  assert.deepEqual([walk.playState, toast.playState], ['paused', 'running']);
+  gone.playState = 'idle';   // its creature left meanwhile
+  runTimers((t) => t.ms === 180);
+  assert.deepEqual(held(), [false, false, false, false]);
+  assert.deepEqual([walk.playState, gone.playState], ['running', 'idle']);
+  fire('scroll');
+  assert.equal(asked, 2, 'the next scroll holds again');
+  assert.deepEqual(held(), [true, false, true, false]);
+});
+
+test('one animation that refuses does not leave the others frozen', () => {
+  const { document, fire, runTimers, sandbox } = newHub();
+  const warned = [];
+  sandbox.console = { warn: (...a) => warned.push(a.join(' ')), log() {}, error() {} };
+  const no = () => { throw new Error('gone'); };
+  const stuck = Object.assign(scriptedMove(), { pause: no }), limp = Object.assign(scriptedMove(), { play: no });
+  const good = scriptedMove();
+  document.getAnimations = () => [stuck, limp, good];
+  fire('scroll');
+  assert.equal(good.playState, 'paused');
+  runTimers((t) => t.ms === 180);
+  assert.equal(good.playState, 'running');
+  assert.equal(warned.length, 2);
+});
+
+test('snDeadline: time held still for a scroll does not count, so a spider is not cut short mid-move', async () => {
+  const { document, fire, runTimers, sandbox } = newHub();
+  let now = 1000000;
+  sandbox.Date = class extends Date { static now() { return now; } };
+  document.getAnimations = () => [];
+  let late = false;
+  sandbox.snDeadline(700).then(() => { late = true; });
+  fire('scroll');
+  now += 700;
+  const turn = () => new Promise((r) => setImmediate(r));
+  runTimers((t) => t.ms === 700); await turn();
+  assert.equal(late, false, 'all of it was spent held');
+  assert.match(readFileSync(join(staticDir, 'hub.js'), 'utf8'), /Promise\.race\(\[anim\.finished, snDeadline\(Math\.round\(ms\) \+ 500\)\]\)/, 'and a move waits by it, with half a second to spare');
+  runTimers((t) => t.ms === 180);   // the scroll rests
+  now += 700;
+  runTimers((t) => t.ms === 700); await turn();
+  assert.equal(late, true);
+});
+
+test('the scroll listener is passive and hears every scroller, and an old browser just scrolls', () => {
+  const { document, sandbox, fire } = newHub();
+  const src = readFileSync(join(staticDir, 'hub.js'), 'utf8');
+  assert.match(src, /document\.addEventListener\('scroll', scrollHold, \{ capture: true, passive: true \}\);/);
+  assert.equal(document.getAnimations, undefined);
+  fire('scroll');   // no getAnimations: nothing to hold, nothing thrown
+  assert.equal(sandbox.scrollHoldList().length, 0);
+});
+
+test('glassBakeSvg: the same stack, with the photo inside it, as one SVG picture', () => {
+  const { sandbox } = newHub();
+  const stack = {
+    'background-image': 'linear-gradient(rgba(1, 2, 3, 0.5), rgba(1, 2, 3, 0.5)), url("http://hub/seasons/glass/a.webp")',
+    'background-position': '0% 0%, 50% 35%', 'background-size': 'auto, cover', 'background-repeat': 'repeat, no-repeat',
+    'background-blend-mode': 'normal, darken', 'background-color': 'rgb(10, 13, 20)',
+  };
+  const svg = sandbox.glassBakeSvg(stack, { 'http://hub/seasons/glass/a.webp': 'data:image/webp;base64,AAAA' }, { svg: 'svg-names', html: 'html-names' });
+  assert.match(svg, /^<svg xmlns="svg-names" width="100%" height="100%"><foreignObject width="100%" height="100%"><div xmlns="html-names" style="/);
+  assert.ok(svg.includes('url(&quot;data:image/webp;base64,AAAA&quot;)'), 'the photo travels inside the picture: an SVG image may not load a file');
+  assert.ok(!svg.includes('http://hub/'), 'no outside address is left in it');
+  for (const part of ['background-blend-mode:normal, darken', 'background-size:auto, cover', 'background-position:0% 0%, 50% 35%',
+    'background-repeat:repeat, no-repeat', 'background-color:rgb(10, 13, 20)', 'width:100%;height:100%']) {
+    assert.ok(svg.includes(part), part);
+  }
+  assert.equal(svg.split('"').length % 2, 1, 'every quote inside the style is escaped');
+});
+
+// A page that can bake: the probe pane's ::before reports `stack.image`.
+function bakery({ fetchOk = true } = {}) {
+  const hub = newHub();
+  const { sandbox, document } = hub;
+  const classes = new Set(['glass-panes']);
+  const root = document.documentElement;
+  root.classList = { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c) };
+  root.dataset = {};
+  const stack = { image: 'linear-gradient(red, red), url("http://hub/seasons/glass/a.webp")' };
+  const made = [], fetched = [], warned = [], revoked = [], hold = {}, wide = { on: true };
+  sandbox.window.matchMedia = (q) => { assert.equal(q, '(min-width: 1001px)'); return { matches: wide.on }; };
+  Object.assign(sandbox, {
+    getComputedStyle: (el, pseudo) => {
+      assert.equal(pseudo, '::before');
+      return { getPropertyValue: (k) => (k === 'background-image' ? stack.image : `value of ${k}`) };
+    },
+    fetch: async (u) => { fetched.push(u); return { ok: fetchOk, status: fetchOk ? 200 : 404, blob: async () => ({}) }; },
+    FileReader: class { readAsDataURL() { this.result = 'data:image/webp;base64,AAAA'; this.onload(); } },
+    Blob: class { constructor(parts, o) { this.text = parts.join(''); this.type = o.type; } },
+    Image: class { decode() { return hold.decode ? hold.decode() : Promise.resolve(); } },
+    URL: { createObjectURL: (b) => { made.push(b); return `blob:picture-${made.length}`; }, revokeObjectURL: (u) => revoked.push(u) },
+    console: { warn: (...a) => warned.push(a.join(' ')), log() {}, error() {} },
+    glassNames: () => ({ svg: 'svg-names', html: 'html-names' }),   // the fake page parses no markup
+  });
+  return { ...hub, classes, root, stack, made, fetched, warned, revoked, hold, wide, probe: { className: 'glass-pane glass-probe' } };
+}
+
+test('bakeGlass: the panes get one picture of their stack, made once per look', async () => {
+  const b = bakery();
+  await b.sandbox.bakeGlass(b.probe);
+  assert.ok(b.classes.has('glass-baked'));
+  assert.equal(b.root.style.getPropertyValue('--sn-baked'), 'url("blob:picture-1")');
+  assert.equal(b.made[0].type, 'image/svg+xml');
+  assert.ok(b.made[0].text.includes('data:image/webp;base64,AAAA'));
+  assert.deepEqual(b.fetched, ['http://hub/seasons/glass/a.webp']);
+  await b.sandbox.bakeGlass(b.probe);
+  assert.equal(b.made.length, 1, 'nothing changed: not made again');
+});
+
+test('bakeGlass: a new look drops the old picture at once and shows the new one only when it is ready', async () => {
+  const b = bakery();
+  await b.sandbox.bakeGlass(b.probe);
+  let ready;
+  b.hold.decode = () => new Promise((ok) => { ready = ok; });
+  b.stack.image = 'url("http://hub/seasons/glass/b.webp")';
+  const second = b.sandbox.bakeGlass(b.probe);
+  assert.ok(!b.classes.has('glass-baked'), 'the panes paint the new stack themselves while the picture is made');
+  await new Promise((r) => setImmediate(r));
+  assert.ok(!b.classes.has('glass-baked'));
+  ready();
+  await second;
+  assert.ok(b.classes.has('glass-baked'));
+  assert.equal(b.root.style.getPropertyValue('--sn-baked'), 'url("blob:picture-2")');
+});
+
+test('bakeGlass: a picture that arrives after the look changed again is thrown away', async () => {
+  const b = bakery();
+  let ready;
+  b.hold.decode = () => new Promise((ok) => { ready = ok; });
+  const first = b.sandbox.bakeGlass(b.probe);
+  await new Promise((r) => setImmediate(r));
+  b.stack.image = 'none';   // seasons switched off meanwhile
+  await b.sandbox.bakeGlass(b.probe);
+  ready();
+  await first;
+  assert.ok(!b.classes.has('glass-baked'), 'a picture of the old look must never cover the new one');
+  assert.equal(b.root.style.getPropertyValue('--sn-baked'), undefined);
+  assert.deepEqual(b.revoked, ['blob:picture-1']);
+});
+
+test('bakeGlass: with no photo (seasons off) or a photo that will not load, the panes keep their own stack', async () => {
+  const off = bakery();
+  off.stack.image = 'linear-gradient(red, red)';
+  await off.sandbox.bakeGlass(off.probe);
+  assert.ok(!off.classes.has('glass-baked'));
+  assert.deepEqual([off.fetched, off.warned], [[], []]);
+
+  const bad = bakery({ fetchOk: false });
+  await bad.sandbox.bakeGlass(bad.probe);
+  assert.ok(!bad.classes.has('glass-baked'));
+  assert.equal(bad.warned.length, 1, 'said once, in the console');
+  assert.match(bad.warned[0], /glass: could not make the still picture/);
+  await bad.sandbox.bakeGlass(bad.probe);
+  assert.equal(bad.fetched.length, 1, 'not again on every little change of the page');
+  const turn = () => new Promise((r) => setImmediate(r));
+  bad.runTimers((t) => t.ms === 30000); await turn();
+  assert.equal(bad.fetched.length, 2, 'but again after a while');
+  bad.runTimers((t) => t.ms === 60000); await turn();
+  assert.equal(bad.fetched.length, 3, 'and later each time');
+  bad.stack.image = 'url("http://hub/seasons/glass/b.webp")';
+  await bad.sandbox.bakeGlass(bad.probe);
+  assert.equal(bad.fetched.length, 4);
+  bad.runTimers((t) => t.ms === 120000); await turn();
+  assert.equal(bad.fetched.length, 4, 'the wait for the old look is off');
+  bad.runTimers((t) => t.ms === 30000); await turn();
+  assert.equal(bad.fetched.length, 5, 'and a new look starts with the short wait');
+});
+
+test('bakeGlass: a phone never loads the photo or makes the picture, and a widened window does', async () => {
+  const b = bakery();
+  b.wide.on = false;
+  await b.sandbox.bakeGlass(b.probe);
+  assert.deepEqual([b.fetched, b.made, b.classes.has('glass-baked')], [[], [], false]);
+  b.root.dataset.layout = 'desktop';   // the wall layout on a narrow window shows the panes
+  await b.sandbox.bakeGlass(b.probe);
+  assert.equal(b.made.length, 1);
+
+  const pad = bakery();   // Safari: an iPad is wide, and still keeps the live blur
+  pad.sandbox.GestureEvent = class {};
+  await pad.sandbox.bakeGlass(pad.probe);
+  assert.equal(pad.fetched.length, 0);
+  delete pad.sandbox.GestureEvent;
+  await pad.sandbox.bakeGlass(pad.probe);
+  assert.equal(pad.made.length, 1);
+});
+
+test('bakeGlass: a new tint keeps the old picture up and loads nothing; a picture that will not open is let go', async () => {
+  const b = bakery();
+  await b.sandbox.bakeGlass(b.probe);
+  let ready;
+  b.hold.decode = () => new Promise((ok) => { ready = ok; });
+  b.stack.image = 'linear-gradient(blue, blue), url("http://hub/seasons/glass/a.webp")';
+  const tint = b.sandbox.bakeGlass(b.probe, true);
+  assert.ok(b.classes.has('glass-baked'), 'dawn must not fall back to the slow stack at every step');
+  await new Promise((r) => setImmediate(r));
+  ready();
+  await tint;
+  assert.equal(b.root.style.getPropertyValue('--sn-baked'), 'url("blob:picture-2")');
+  assert.equal(b.fetched.length, 1, 'the photo is at hand');
+  b.runTimers((t) => t.ms === 5000);
+  assert.deepEqual(b.revoked, ['blob:picture-1'], 'the picture it replaced is let go');
+  b.hold.decode = () => Promise.reject(new Error('no'));
+  b.stack.image = 'url("http://hub/seasons/glass/a.webp")';
+  await b.sandbox.bakeGlass(b.probe, true);
+  assert.ok(!b.classes.has('glass-baked'), 'an old tint does not stay for good');
+  assert.ok(b.revoked.includes('blob:picture-3'), 'and the failed one is not kept in memory');
+  b.stack.image = 'none';
+  await b.sandbox.bakeGlass(b.probe, true);
+  assert.ok(!b.classes.has('glass-baked'));
+});
+
+test('watchGlassBake: bakes at once, on a real change of <html>, and when the window gets wide', async () => {
+  const b = bakery();
+  let seen, opts, turned;
+  const asked = [];
+  Object.assign(b.sandbox, { bakeGlass: (p, gentle) => asked.push([p.className, gentle]),
+    MutationObserver: class { constructor(fn) { seen = fn; } observe(el, o) { opts = o; } } });
+  b.sandbox.window.matchMedia = () => ({ matches: true, addEventListener: (t, fn) => { assert.equal(t, 'change'); turned = fn; } });
+  const attrs = { 'data-look': 'b', 'data-theme-choice': 'auto', style: '--sn-am: .5' };
+  b.root.getAttribute = (k) => attrs[k];
+  b.sandbox.document.body.insertBefore = () => {};
+  b.sandbox.watchGlassBake();
+  assert.deepEqual(asked, [['glass-pane glass-probe', undefined]]);
+  assert.equal(opts.attributes && opts.attributeOldValue, true);
+  seen([{ attributeName: 'data-theme-choice', oldValue: 'auto' }]);
+  assert.equal(asked.length, 1, 'the same value written again, every second, is nothing new');
+  seen([{ attributeName: 'style', oldValue: '--sn-am: .4' }, { attributeName: 'data-theme-choice', oldValue: 'auto' }]);
+  assert.equal(asked[1][1], true, 'a tint is a gentle change');
+  seen([{ attributeName: 'style', oldValue: '--sn-am: .4' }, { attributeName: 'data-look', oldValue: 'a' }]);
+  assert.equal(asked[2][1], false, 'a look is not');
+  turned();
+  assert.equal(asked.length, 4);
+  assert.match(readFileSync(join(staticDir, 'hub.js'), 'utf8'), /\nwatchGlassBake\(\);\n/, 'and the page starts it');
+});
