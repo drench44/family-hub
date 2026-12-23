@@ -97,6 +97,7 @@ test('the page gets the light at once and writes again only when it moves', () =
   const p = page();
   p.box.skyTick(at(21));
   assert.deepEqual(p.props, { '--sn-am': 0, '--sn-pm': 1 });
+  assert.ok('data-eve' in p.attrs, 'evening');
   const n = p.writes();
   for (let s = 0; s < 60; s++) p.box.skyTick(at(21, 1, s));
   assert.equal(p.writes(), n);
@@ -145,8 +146,10 @@ test('the page follows the real sun and keeps moving through the day', () => {
   assert.deepEqual(p.props, { '--sn-am': 1, '--sn-pm': 0 });
   p.box.skyTick(at(12, 30));
   assert.deepEqual(p.props, { '--sn-am': 0, '--sn-pm': 0 });
+  assert.ok(!('data-eve' in p.attrs), 'no fireflies at noon');
   p.box.skyTick(at(17, 30));   // 7 and 7 would still say 0
   assert.deepEqual(p.props, { '--sn-am': 0, '--sn-pm': 1 });
+  assert.ok('data-eve' in p.attrs, 'evening');
 });
 
 test('a weather feed that drops out does not move the light', () => {

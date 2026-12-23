@@ -1,5 +1,5 @@
 /* New Year's, the parts that move. Two things, only while a New Year's look
-   paints:
+   paints (the first also on a Fourth of July look, in its own colors):
 
    - A soft firework in the open sky behind the cards, about once a minute.
      One at a time, behind the cards (only its light crosses them), none while
@@ -15,6 +15,7 @@ const NY_COUNT_S = 60;
 const NY_PARTY_S = 22;
 const NY_GREET_UNTIL = 4;          // o'clock on January 1
 const NY_COLORS = ['#FFD27A', '#FFE9B8', '#FFB648', '#FF8A7A', '#9CC4FF'];
+const JULY_COLORS = ['#FF6B66', '#FFF4E2', '#7FB2FF'];   // red, white and blue, the sky only
 
 /* What the clock calls for at `now`: null, the countdown, the party, or the
    greeting for the rest of the night. This screen's own clock and time zone. */
@@ -33,6 +34,11 @@ function nyPhase(now) {
 }
 
 const nyLook = () => String(document.documentElement.getAttribute('data-look') || '').startsWith('newyear-');
+/* Which fireworks this look's sky has: New Year's, July's, or null for none. */
+function nySkyColors() {
+  const look = String(document.documentElement.getAttribute('data-look') || '');
+  return look.startsWith('newyear-') ? NY_COLORS : look.startsWith('july-') ? JULY_COLORS : null;
+}
 const nyStill = () => {
   try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
 };
@@ -295,8 +301,9 @@ function nyBurst(canvas) {
   canvas.style.width = canvas.style.height = `${Math.round(half * 2)}px`;
   canvas.width = canvas.height = Math.round(half * 2 * dpr);
   const g = canvas.getContext('2d');
-  // mostly gold, now and then red or blue
-  const color = NY_COLORS[Math.random() < 0.75 ? Math.floor(Math.random() * 3) : 3 + Math.floor(Math.random() * 2)];
+  // mostly gold, now and then red or blue; July takes its three evenly
+  const colors = nySkyColors() || NY_COLORS;
+  const color = colors[colors.length === 3 || Math.random() < 0.75 ? Math.floor(Math.random() * 3) : 3 + Math.floor(Math.random() * 2)];
   const sprite = sparkGlow(color);
   const f = { x: half, y: half, reach, rays: burstRays(72) };
   nyGlow(spot, reach, color);
@@ -320,7 +327,7 @@ function nyBurst(canvas) {
 /* Is the sky on a lit screen, with nothing over it? CSS hides the canvas for
    every other look, when the wall is dim and for reduced motion. */
 function nySkyClear(canvas) {
-  return !document.hidden && nyLook() && !surfaceOpen()
+  return !document.hidden && !!nySkyColors() && !surfaceOpen()
     && typeof canvas.checkVisibility === 'function' && canvas.checkVisibility();
 }
 

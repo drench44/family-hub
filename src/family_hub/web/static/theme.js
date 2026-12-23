@@ -254,6 +254,33 @@
   // window may wrap the new year (from Dec 1 to Feb 28 works). Dates are
   // [month, day], both 1-based.
   var SEASONS = [
+    // five days inside summer, so listed first
+    { id: "july", name: "Fourth of July", from: [7, 1], to: [7, 5], looks: [
+      { id: "july-lake-fireworks", name: "Lake Fireworks", blurb: "Red, white and blue mirrored in the lake", credit: "Made with FLUX.2 (AI)", default: true,
+        light: { lamps: [[0.495, 0.9, 0.04]] } },
+      { id: "july-town-fireworks", name: "Town Fireworks", blurb: "Fireworks over a small town at dusk", credit: "Made with FLUX.2 (AI)",
+        light: { lamps: [[0.04, 0.929, 0.04], [0.133, 0.94, 0.04], [0.2, 0.945, 0.05], [0.31, 0.95, 0.05], [0.5, 0.94, 0.06], [0.6, 0.95, 0.05], [0.73, 0.961, 0.05], [0.862, 0.95, 0.05]] } },
+      { id: "july-porch-bunting", name: "Porch Bunting", blurb: "Bunting and geraniums on a white front porch", credit: "Made with FLUX.2 (AI)" },
+      { id: "july-sparkler-table", name: "Sparkler Table", blurb: "Sparklers and berries at a backyard table", credit: "Made with FLUX.2 (AI)",
+        light: { fire: [[0.345, 0.39, 0.06]], size: 0.014, twinkle: [[0.085, 0.355], [0.16, 0.385], [0.23, 0.405], [0.38, 0.455], [0.412, 0.46], [0.447, 0.48], [0.478, 0.487], [0.507, 0.5], [0.535, 0.507], [0.573, 0.51], [0.605, 0.51], [0.63, 0.51], [0.66, 0.507], [0.685, 0.505], [0.708, 0.5]] } },
+      { id: "july-beach-fireworks", name: "Beach Fireworks", blurb: "Fireworks over the sea and a driftwood fire", credit: "Made with FLUX.2 (AI)",
+        light: { fire: [[0.5, 0.78, 0.1]] } },
+    ] },
+    { id: "summer", name: "Summer", from: [6, 1], to: [8, 31], looks: [
+      { id: "summer-lake-dock", name: "Lake Dock", blurb: "A lantern on the dock as the sun goes down", credit: "Made with FLUX.2 (AI)", default: true,
+        light: { lamps: [[0.39, 0.85, 0.06]] } },
+      { id: "summer-firefly-meadow", name: "Firefly Meadow", blurb: "Fireflies over tall grass at the edge of the woods", credit: "Made with FLUX.2 (AI)" },
+      { id: "summer-beach-morning", name: "Beach Morning", blurb: "Dune grass and a quiet turquoise sea", credit: "Made with FLUX.2 (AI)" },
+      { id: "summer-sunflower-field", name: "Sunflower Field", blurb: "Sunflowers under a wide blue sky", credit: "Made with FLUX.2 (AI)" },
+      { id: "summer-porch-lemonade", name: "Porch Lemonade", blurb: "Lemonade on the porch, ferns overhead", credit: "Made with FLUX.2 (AI)" },
+      { id: "summer-campfire-lake", name: "Campfire Lake", blurb: "Two chairs by the fire at a purple dusk", credit: "Made with FLUX.2 (AI)",
+        light: { fire: [[0.5, 0.8, 0.08]] } },
+      { id: "summer-backyard-lights", name: "Backyard Lights", blurb: "String lights over the picnic table", credit: "Made with FLUX.2 (AI)",
+        light: { size: 0.01, twinkle: [[0.047, 0.27], [0.112, 0.335], [0.179, 0.367], [0.229, 0.394], [0.279, 0.406], [0.324, 0.419], [0.387, 0.432], [0.418, 0.443], [0.457, 0.431], [0.525, 0.46], [0.572, 0.45], [0.61, 0.435], [0.658, 0.415], [0.694, 0.393], [0.73, 0.4], [0.767, 0.313], [0.838, 0.265], [0.93, 0.2]] } },
+      { id: "summer-lavender-sunset", name: "Lavender Sunset", blurb: "Rows of lavender under a pink sky", credit: "Made with FLUX.2 (AI)" },
+      { id: "summer-mountain-wildflowers", name: "Mountain Wildflowers", blurb: "A bright alpine meadow under the snow line", credit: "Made with FLUX.2 (AI)" },
+      { id: "summer-coast-lighthouse", name: "Coast Lighthouse", blurb: "A white lighthouse over a calm blue sea", credit: "Made with FLUX.2 (AI)" },
+    ] },
     // `default: true` marks the look a device gets before it picks one.
     // `credit` is shown on the Settings tile (full attribution lives in
     // static/seasons/CREDITS.md). Ids are storage keys and image file names:

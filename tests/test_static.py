@@ -1742,6 +1742,8 @@ _SEASON_SHAPE_TOKENS = {
     "valentine-": ([], ["--sn-haze"]),
     "spring-": ([], ["--sn-haze"]),
     "easter-": ([], ["--sn-haze"]),
+    "summer-": ([], ["--sn-haze"]),
+    "july-": ([], ["--sn-haze"]),
 }
 _THEME_OWNED = ["--ground", "--surface", "--surface-2", "--edge", "--edge-soft",
                 "--ink", "--dim", "--faint", "--shadow", "--glass", "--glass-edge", "--sn-wash",
@@ -1966,9 +1968,9 @@ def test_the_card_head_fits_a_long_name_and_a_full_streak():
     assert ".chip-wallet { white-space: nowrap; }" in CSS
 
 
-@pytest.mark.parametrize("season, count", [("newyear", 9), ("winter", 11), ("valentine", 3), ("spring", 9), ("easter", 4)])
+@pytest.mark.parametrize("season, count", [("newyear", 9), ("winter", 11), ("valentine", 3), ("spring", 9), ("easter", 4), ("summer", 10), ("july", 5)])
 def test_made_looks_are_credited_as_ai_and_can_be_remade(season, count):
-    """Every New Year's, winter, Valentine's, spring and Easter look says it is AI made on its tile, has a CREDITS.md
+    """Every New Year's, winter, Valentine's, spring, Easter, summer and July look says it is AI made on its tile, has a CREDITS.md
     row naming the models and the date, and keeps its prompt and seed in
     art/recipes, so any of them can be made again."""
     theme = (STATIC / "theme.js").read_text()
@@ -1981,11 +1983,12 @@ def test_made_looks_are_credited_as_ai_and_can_be_remade(season, count):
         for needle in ("FLUX.2 klein 4B", "Apache 2.0", "SeedVR2"):
             assert needle in row, f"{look}.webp's credit row must name {needle}"
         assert re.search(r"generated 20\d\d-\d\d-\d\d ", row), f"{look}.webp's credit row must say when"
-    recipe = STATIC.parents[3] / "art" / "recipes" / f"{season}-looks.json"
+    recipe = STATIC.parents[3] / "art" / "recipes" / f"{'summer' if season == 'july' else season}-looks.json"
     if not (STATIC.parents[3] / "art").is_dir():
         pytest.skip("no art/ here (a staged deploy tree)")
     import json
     pics = json.loads(recipe.read_text())["pictures"]
+    pics = [p for p in pics if p["output"].startswith(f"{season}-")]   # summer and July share one
     assert sorted(p["output"] for p in pics) == sorted(looks)
     assert all(p["seed"] and p["prompt"] for p in pics)
 
@@ -2022,7 +2025,7 @@ def test_newyear_foil_and_lights_are_switched_on_and_painted():
         assert f"var({tok})" in (STATIC / "hub.js").read_text()
 
 
-@pytest.mark.parametrize("prefix", ["christmas-", "newyear-", "halloween-"])
+@pytest.mark.parametrize("prefix", ["christmas-", "newyear-", "halloween-", "summer-", "july-"])
 def test_each_season_with_a_strand_of_lights_hangs_it(prefix):
     """The strand needs its art AND its prefix in every shared rule: the bulbs,
     their glow, the room below the bar, and the rules that hold it still."""
@@ -3550,6 +3553,57 @@ def test_evening_moves_the_highlight_to_tomorrow():
     assert ".cal-day.is-next .cal-dayname { color: var(--accent-text); }" in CSS
 
 
+def test_summers_seeds_and_fireflies_stay_far_still_when_asked_and_few_on_a_phone():
+    """Both live only in the photo layer, behind every card, go when the wall is
+    dim or motion is off, and thin out on a phone. Fireflies wait for dusk."""
+    _, stopped, hidden = _last_reduced_motion_selectors()
+    look = ':root[data-look]:not([data-look="none"])'
+    assert not re.search(r"\.season-fx[^{},]*\.sn-(seed|fl[yi])", CSS)
+    assert {f"{look} body > .season .sn-seeds", f"{look} body > .season .sn-flies"} <= hidden
+    assert {".sn-seed", ".sn-seed b", ".sn-fly", ".sn-fly b"} <= stopped
+    for one, most in ((".sn-seeds.back .sn-seed", 6), (".sn-flies.back .sn-fly", 13)):
+        assert f"{one}:nth-child(n+{most}) {{ display: none; }}" in CSS
+    for layer in (".sn-seeds", ".sn-flies"):
+        assert f"{layer} {{ display: none; position: absolute; inset: 0;" in CSS, "no other season shows them"
+        assert f"{look} body.is-night > .season {layer} {{ display: none; }}" in CSS
+    for still in (".sn-seeds.still .sn-seed", ".sn-seeds.still .sn-seed b", ".sn-flies.still .sn-fly", ".sn-flies.still .sn-fly b"):
+        assert f".look-swatch {still} {{ animation: none;" in CSS
+    assert "opacity: var(--sn-dusk, var(--sn-pm, 0));" in _css_rule(".sn-flies")
+    # a Settings picture answers for its own look, never for the wall's
+    assert ".look-swatch { --sn-dusk: 0; }" in CSS
+    dusk = re.search(r":root:is\(([^()]*)\) \{ --sn-dusk: 1; \}", CSS).group(1)
+    assert f".look-swatch:is({dusk}) {{ --sn-dusk: 1; }}" in CSS
+    # by day a daylight picture draws none at all: 36 of them moving unseen is waste
+    assert f":root:not([data-eve], {dusk}) body > .season .sn-flies {{ display: none; }}" in CSS
+    named = re.findall(r'data-look="([^"]+)"', dusk)
+    assert named == ["summer-lake-dock", "summer-firefly-meadow", "summer-campfire-lake", "summer-backyard-lights",
+                     "july-lake-fireworks", "july-town-fireworks", "july-sparkler-table", "july-beach-fireworks"]
+    # and what turns them on, on the wall and in Settings
+    both = ':is([data-look^="summer-"], [data-look^="july-"])'
+    assert f":root{both} body > .season .sn-flies,\n.look-swatch{both} .sn-flies {{ display: block; }}" in CSS
+    on = re.search(r":root:is\(([^()]*)\) body > \.season \.sn-seeds,\n\.look-swatch:is\(([^()]*)\) \.sn-seeds \{ display: block; \}", CSS)
+    assert on and on.group(1) == on.group(2)
+    assert re.findall(r'data-look="([^"]+)"', on.group(1)) == [
+        "summer-sunflower-field", "summer-porch-lemonade", "summer-lavender-sunset", "summer-mountain-wildflowers"]
+
+
+def test_summer_and_july_are_in_the_rules_the_seasons_share():
+    """Each of these is a list of seasons in one selector: a season left out just
+    looks plainer, with nothing broken to notice."""
+    both = ('[data-look^="summer-"]', '[data-look^="july-"]')
+    glow = re.search(r"([^{}]*)body > \.season-fx \.sn-lights \{ display: block; \}", CSS).group(1)
+    burst = re.search(r"([^{}]*)body > \.season-fx \.sn-burst-glow \{ display: block; \}", CSS).group(1)
+    far = re.findall(r":where\(:root:is\(([^()]*)\)\) \.far \.topbar::(?:before|after)", CSS)
+    assert len(far) == 2, "the far view's string is two rules"
+    for season in both:
+        assert season in glow, f"{season}: the photo's own lights never glow"
+        assert all(season in f for f in far), f"{season}: no string on the far view"
+    assert both[1] in burst and both[0] not in burst
+    for season, art in (("summer", "lights-summer-strand.svg"), ("july", "lights-july-strand.svg")):
+        assert f':root[data-look^="{season}-"] {{ --sn-strand: url("seasons/{art}")' in CSS
+    assert ':root[data-look^="summer-"] .wn-bird b { background: url("seasons/finch.webp")' in CSS
+
+
 def test_new_year_static_guards():
     index = (STATIC / "index.html").read_text()
     assert index.index("streak.js?v=") < index.index("newyear.js?v=") < index.index("far.js?v="), "it draws with streak.js's fireworks"
@@ -3563,9 +3617,10 @@ def test_new_year_static_guards():
     # week's fireworks are off then
     assert ".is-night > .ny-moment { filter: none; }" in CSS
     assert '.sn-burst { display: none; position: absolute; }' in CSS
-    assert ':root[data-look^="newyear-"] body:not(.is-night) > .season .sn-burst { display: block; }' in CSS
+    assert ':root:is([data-look^="newyear-"], [data-look^="july-"]) body:not(.is-night) > .season .sn-burst { display: block; }' in CSS
     _, _, hidden = _last_reduced_motion_selectors()
-    assert ':root[data-look^="newyear-"] body:not(.is-night) > .season .sn-burst' in hidden
+    for look in ("newyear-", "july-"):
+        assert f':root[data-look^="{look}"] body:not(.is-night) > .season .sn-burst' in hidden
     assert "backdrop-filter" not in _css_rule(".ny-moment")
 
 
@@ -3589,7 +3644,7 @@ def test_the_days_light_and_weather_static_guards():
 
 
 def test_real_weather_shows_one_thing_and_keeps_calm_screens_still():
-    warm = (':is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"], [data-look^="easter-"])'
+    warm = (':is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"], [data-look^="easter-"], [data-look^="summer-"], [data-look^="july-"])'
             ':not([data-look="spring-rain-window"])')
     start, _, _ = _last_reduced_motion_selectors()
     show = f':root[data-sky="rain"]{warm} body:not(.is-night) > .season .sn-rain'
@@ -3600,9 +3655,9 @@ def test_real_weather_shows_one_thing_and_keeps_calm_screens_still():
     # what the rain replaces, and the wind's lean: awake screens with motion only
     moving = "\n".join(re.findall(r"@media \(prefers-reduced-motion: no-preference\) \{((?:[^{}]|\{[^{}]*\})*)\}", CSS))
     awake = "body:not(.is-night) > :is(.season, .season-fx) "
-    assert f':root[data-sky="rain"]{warm} {awake}:is(.sn-leaves, .sn-petals) {{ display: none; }}' in moving
+    assert f':root[data-sky="rain"]{warm} {awake}:is(.sn-leaves, .sn-petals, .sn-seeds, .sn-flies) {{ display: none; }}' in moving
     # snow clipped to a window must not lean: its clip leans too, into the room
-    falling = awake + ":is(.sn-leaves, .sn-snow:not([data-where]), .sn-petals)"
+    falling = awake + ":is(.sn-leaves, .sn-snow:not([data-where]), .sn-petals, .sn-seeds)"
     assert f'{falling} {{ transition: transform 12s ease-in-out; }}' in moving
     assert f':root[data-sky="wind"] {falling} {{ transform: skewX(-9deg); }}' in moving
     assert CSS.count('[data-sky="wind"]') == 1
@@ -3655,12 +3710,16 @@ def test_winters_small_things_stay_off_words_cameras_night_and_reduced_motion():
     assert ".wn-wink, .wn-drop { display: none;" in CSS
     lit = re.search(r"([^{}]*) body > \.season-fx \.wn-wink \{ display: block; \}", CSS).group(1)
     strand = re.search(r"([^{}]*)\.topbar::before,[^{}]*\{\s*content: \"\"; position: absolute; left: 16px", CSS)
-    for season in ("christmas-", "newyear-", "halloween-"):
+    for season in ("christmas-", "newyear-", "halloween-", "summer-", "july-"):
         assert season in lit, f"{season} hangs lights that never twinkle"
     assert strand, "winter.js counts on the strand's left: 16px"
-    assert ':root:is([data-look^="winter-"], [data-look^="spring-"], [data-look^="easter-"]) body > .season-fx .wn-drop { display: block; }' in CSS
+    assert ':root:is([data-look^="winter-"], [data-look^="spring-"], [data-look^="easter-"], [data-look^="summer-"]) body > .season-fx .wn-drop { display: block; }' in CSS
+    # wnBird asks the drop whether the look is showing, so each season with a bird
+    # needs both (summer's finch never came without it)
+    birds = re.search(r":root:not\(([^()]*)\) \.wn-bird, \.is-night", CSS).group(1)
+    assert f":root:is({birds}) body > .season-fx .wn-drop {{ display: block; }}" in CSS
     # the bird stands in a title row, outside that layer, so it needs its own
-    assert ':root:not([data-look^="winter-"], [data-look^="spring-"], [data-look^="easter-"]) .wn-bird, .is-night .wn-bird, .far .wn-bird { display: none; }' in CSS
+    assert ':root:not([data-look^="winter-"], [data-look^="spring-"], [data-look^="easter-"], [data-look^="summer-"]) .wn-bird, .is-night .wn-bird, .far .wn-bird { display: none; }' in CSS
     still = CSS[CSS.rindex("@media (prefers-reduced-motion: reduce)"):]
     assert "\n  .wn-bird { display: none; }" in still
     # beside the title it is under, taps pass through, and the card's edge hides it
@@ -3676,7 +3735,7 @@ def test_winters_small_things_stay_off_words_cameras_night_and_reduced_motion():
     assert "WN_BULBS = { w: 230, h: 42," in js
     assert "bottom right / var(--sn-frost-br, 150px) auto" in CSS
     assert ".wrap .card.person-card { --sn-frost-br: 150px; }" in CSS, "frost would grow over the bonus line"
-    for art, most in (("icicles", 60_000), ("cardinal", 15_000)):
+    for art, most in (("icicles", 60_000), ("cardinal", 15_000), ("finch", 15_000), ("dandelion-seed", 8_000)):
         assert (STATIC / f"seasons/{art}.webp").stat().st_size < most
 
 
@@ -3704,7 +3763,7 @@ def test_hanging_strings_have_room_above_the_buttons():
     room = {m.group(1): int(m.group(2)) for m in re.finditer(
         r"\n:where\(:root(\S.*?)\) \.topbar \{ margin-bottom: (\d+)px; \}", CSS)}
     for season, need in (("christmas", 30), ("newyear", 30), ("halloween", 30), ("winter", 30),
-                         ("valentine", 30), ("easter", 30), ("spring", 26)):
+                         ("valentine", 30), ("easter", 30), ("summer", 30), ("july", 30), ("spring", 26)):
         got = [px for sel, px in room.items() if f'"{season}-"' in sel]
         assert got and min(got) >= need, f"{season} hangs into the buttons on the wall"
     # and the strings themselves stay the size that room was measured for
@@ -3717,5 +3776,5 @@ def test_hanging_strings_have_room_above_the_buttons():
     assert "/ 179px 34px round" in CSS, "the eggs would stretch"
     phone = re.search(r"\[data-look\]:is\(([^()]*)\) \.topbar \{ margin-bottom: 30px; \}", CSS)
     assert phone, "the phone's full size strings lost their room"
-    for season in ("christmas", "newyear", "halloween", "winter"):
+    for season in ("christmas", "newyear", "halloween", "winter", "summer", "july"):
         assert f'"{season}-"' in phone.group(1), f"{season} hangs into the buttons on a phone"

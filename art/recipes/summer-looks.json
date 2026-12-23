@@ -1,0 +1,88 @@
+{
+ "what": "summer-looks",
+ "generator": {
+  "model": "FLUX.2 klein 4B (gen.py klein)",
+  "width": 1536,
+  "height": 864,
+  "upscale": "SeedVR2 7B (gen.py upscale), seed 1"
+ },
+ "finish": "Seasonal look backgrounds. Finish: cut to 'crop' where one is given (fractions, left top right bottom, so the subject sits in the open strip under the cameras), then scripts/prep-season-photo.py (webp plus glass copy).",
+ "pictures": [
+  {
+   "output": "summer-lake-dock",
+   "seed": 24002,
+   "prompt": "A wooden dock reaching into a still mountain lake at summer dusk, a lit lantern and a folded blanket at the end of the dock, tall grass at the left and right edges, pine silhouettes, a deep blue, peach and gold sky reflected in the water. The main subject sits low in the bottom third of the picture, with calm open space above it. Photorealistic, wide landscape photograph, sharp natural detail, soft depth, gentle rich summer color, 16:9, no people, no readable text, no logos, no watermark, no frame."
+  },
+  {
+   "output": "summer-firefly-meadow",
+   "seed": 24102,
+   "prompt": "A tall grass meadow with wildflowers at the edge of a dark leafy wood at late summer dusk, dozens of tiny warm glowing fireflies floating low over the grass, a deep blue sky with the first stars. The main subject sits low in the bottom third of the picture, with calm open space above it. Photorealistic, wide landscape photograph, sharp natural detail, soft depth, gentle rich summer color, 16:9, no people, no readable text, no logos, no watermark, no frame."
+  },
+  {
+   "output": "summer-beach-morning",
+   "seed": 24202,
+   "prompt": "A quiet sandy beach in early summer morning light, soft foam from a gentle wave, a few shells and dune grass in the foreground, calm turquoise water and a wide pale blue sky. The main subject sits low in the bottom third of the picture, with calm open space above it. Photorealistic, wide landscape photograph, sharp natural detail, soft depth, gentle rich summer color, 16:9, no people, no readable text, no logos, no watermark, no frame."
+  },
+  {
+   "output": "summer-sunflower-field",
+   "seed": 24302,
+   "prompt": "A field of big yellow sunflowers in full bloom along the bottom of the picture, rolling green hills behind, warm late afternoon sun and a wide clear blue sky. The main subject sits low in the bottom third of the picture, with calm open space above it. Photorealistic, wide landscape photograph, sharp natural detail, soft depth, gentle rich summer color, 16:9, no people, no readable text, no logos, no watermark, no frame."
+  },
+  {
+   "output": "summer-porch-lemonade",
+   "seed": 24401,
+   "prompt": "A friendly front porch in summer, a glass pitcher of lemonade with ice and lemon slices on a small wooden table, a porch swing, hanging ferns and a green lawn in bright afternoon light. The main subject sits low in the bottom third of the picture, with calm open space above it. Photorealistic, wide landscape photograph, sharp natural detail, soft depth, gentle rich summer color, 16:9, no people, no readable text, no logos, no watermark, no frame."
+  },
+  {
+   "output": "summer-campfire-lake",
+   "seed": 24503,
+   "prompt": "A small campfire with a ring of stones on a lake shore at dusk, two empty camp chairs and a canoe pulled up on the pebbles, pines and a purple and orange sky reflected in still water. The main subject sits low in the bottom third of the picture, with calm open space above it. Photorealistic, wide landscape photograph, sharp natural detail, soft depth, gentle rich summer color, 16:9, no people, no readable text, no logos, no watermark, no frame."
+  },
+  {
+   "output": "summer-backyard-lights",
+   "seed": 24602,
+   "prompt": "A backyard on a warm summer evening, a wooden picnic table with a watermelon and a jar of flowers, warm string lights hung between trees, green lawn, a deep blue dusk sky. The main subject sits low in the bottom third of the picture, with calm open space above it. Photorealistic, wide landscape photograph, sharp natural detail, soft depth, gentle rich summer color, 16:9, no people, no readable text, no logos, no watermark, no frame."
+  },
+  {
+   "output": "summer-lavender-sunset",
+   "seed": 24702,
+   "prompt": "Rows of blooming purple lavender running toward low hills at sunset, golden light on the flowers, a soft pink and orange sky. The main subject sits low in the bottom third of the picture, with calm open space above it. Photorealistic, wide landscape photograph, sharp natural detail, soft depth, gentle rich summer color, 16:9, no people, no readable text, no logos, no watermark, no frame."
+  },
+  {
+   "output": "summer-mountain-wildflowers",
+   "seed": 24802,
+   "prompt": "An alpine meadow full of red, purple and yellow summer wildflowers along the bottom, a snow capped mountain far behind, clear bright blue sky. The main subject sits low in the bottom third of the picture, with calm open space above it. Photorealistic, wide landscape photograph, sharp natural detail, soft depth, gentle rich summer color, 16:9, no people, no readable text, no logos, no watermark, no frame."
+  },
+  {
+   "output": "summer-coast-lighthouse",
+   "seed": 24901,
+   "prompt": "A white lighthouse on a green headland above a calm summer sea, pink and purple wildflowers in the foreground, a wide blue sky with a few small clouds. The main subject sits low in the bottom third of the picture, with calm open space above it. Photorealistic, wide landscape photograph, sharp natural detail, soft depth, gentle rich summer color, 16:9, no people, no readable text, no logos, no watermark, no frame."
+  },
+  {
+   "output": "july-lake-fireworks",
+   "seed": 26002,
+   "prompt": "Fireworks in red, white and blue bursting high over a calm lake at night, their colors reflected in the water, dark pine hills, a small wooden dock with one lantern at the bottom. The main subject sits low in the bottom third of the picture, with calm open space above it. Photorealistic, wide landscape photograph, sharp natural detail, soft depth, warm festive summer color, 16:9, no people, no readable text, no logos, no watermark, no frame."
+  },
+  {
+   "output": "july-town-fireworks",
+   "seed": 26102,
+   "prompt": "Fireworks in red, gold and white high above a small American town at dusk, a white church steeple, leafy trees and warm lit house windows low along the bottom. The main subject sits low in the bottom third of the picture, with calm open space above it. Photorealistic, wide landscape photograph, sharp natural detail, soft depth, warm festive summer color, 16:9, no people, no readable text, no logos, no watermark, no frame.",
+   "after": "crop to the top 1655 of 1728 rows before prep"
+  },
+  {
+   "output": "july-porch-bunting",
+   "seed": 26201,
+   "prompt": "A white farmhouse front porch with red, white and blue fabric bunting hung on the railing, pots of red geraniums, a green lawn, golden evening light. The main subject sits low in the bottom third of the picture, with calm open space above it. Photorealistic, wide landscape photograph, sharp natural detail, soft depth, warm festive summer color, 16:9, no people, no readable text, no logos, no watermark, no frame."
+  },
+  {
+   "output": "july-sparkler-table",
+   "seed": 26303,
+   "prompt": "A wooden picnic table outdoors at dusk with a mason jar of lit sparklers, a bowl of strawberries and blueberries, a red checkered cloth, blurred warm string lights and a deep blue sky behind. The main subject sits low in the bottom third of the picture, with calm open space above it. Photorealistic, wide landscape photograph, sharp natural detail, soft depth, warm festive summer color, 16:9, no people, no readable text, no logos, no watermark, no frame."
+  },
+  {
+   "output": "july-beach-fireworks",
+   "seed": 26402,
+   "prompt": "Fireworks in red, white and blue over the ocean at night seen from a quiet beach, a small driftwood campfire low in the foreground, colors shining on the wet sand. The main subject sits low in the bottom third of the picture, with calm open space above it. Photorealistic, wide landscape photograph, sharp natural detail, soft depth, warm festive summer color, 16:9, no people, no readable text, no logos, no watermark, no frame."
+  }
+ ]
+}
