@@ -41,7 +41,7 @@ function hub({ look = 'winter-aurora', open = false, hidden = false, far = false
       hidden, body: { classList: classes(far ? 'far' : '') },
       documentElement: { getAttribute: () => box.look, style: { setProperty: (k, v) => { props[k] = v; }, removeProperty: (k) => { delete props[k]; } } },
       querySelector: (q) => (q === '.wrap' ? { style: { zoom } } : q === '.topbar' ? { getBoundingClientRect: () => bar } : q === '.wn-bird' ? rows.flatMap((r) => r.kids).find((k) => !k.gone) || null : pieces[q] || null),
-      querySelectorAll: (q) => (q === '.wrap .shead' ? rows : q === 'body > .season .sn-snow.back, body > .season-fx .sn-snow.front, body > .season .sn-petals' ? snow : []),
+      querySelectorAll: (q) => (q === '.wrap .shead' ? rows : q === 'body > .season .sn-snow.back, body > .season-fx .sn-snow.front, body > .season .sn-petals, body > .season .sn-seeds' ? snow : []),
       createElement: () => {
         const el = { style: {}, kids: [], setAttribute() {}, appendChild: (k) => el.kids.push(k), remove: () => { el.gone = true; } };
         el.animate = (frames, o) => { const a = { name: 'bird', frames, o, cancel: () => a.oncancel() }; plays.push(a); return a; };
@@ -168,6 +168,10 @@ test('spring keeps the visits and the wind, and leaves the ice and the frost to 
   assert.ok(!seen.includes('drop'));
   assert.ok(!('--sn-frost-br' in h.props));
   assert.equal(run(hub({ look: 'easter-egg-tree' }), at(8), at(9)).filter(([k]) => k === 'bird').length, 1, 'Easter has its rabbit');
+  const summer = run(hub({ look: 'summer-lake-dock' }), at(8), at(9)).map(([k]) => k);
+  assert.equal(summer.filter((k) => k === 'bird').length, 1, 'summer has its finch');
+  assert.ok(summer.includes('snow') && !summer.includes('drop'), 'the seeds lean, no ice drips');
+  assert.equal(run(hub({ look: 'july-porch-bunting' }), at(8), at(9)).filter(([k]) => k === 'bird').length, 0);
   const low = hub({ look: 'spring-blossom-lane' });
   low.box.wnBird('a');
   assert.equal(low.rows[0].kids[0].style.top, '-21px', 'no snow on the edge to stand in');

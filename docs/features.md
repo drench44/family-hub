@@ -187,7 +187,7 @@ Phones never use it.
 
 ## Seasonal looks
 
-*77 looks from fall leaves to cherry blossom.*
+*92 looks from fall leaves to cherry blossom.*
 
 Tap the gear, open **Look** and pick **Follow the calendar**: a real photograph
 fills the screen and the dashboard floats on it as frosted glass in your theme's
@@ -228,7 +228,12 @@ branch lies under the top bar, petals drift between the cards and lean in the wi
 falls outside the Rain Window, and a robin drops by a few times a day. **Easter** takes the
 Thursday to Sunday of Easter, whenever it falls that year, with **Bunny Garden** (the
 default), Egg Meadow, Porch Basket and Egg Tree. A string of painted eggs hangs under the
-top bar, and a small rabbit pops up where the robin would.
+top bar, and a small rabbit pops up where the robin would. **Summer** (June to August) has
+ten looks with **Lake Dock** as the default, warm globe lights under the top bar,
+fireflies behind the cards (from evening, or all day on the dusk pictures), dandelion
+seeds over the fields, and a yellow finch that drops by. The **Fourth of July**
+takes July 1 to 5 with five looks, red, white and blue lights, the same
+fireflies, and a soft firework in the sky about once a minute.
 
 The looks keep the day's own light: cool and bright around sunrise, warm once the
 sun sets, so slowly that nobody sees it move. With the weather card on they follow the

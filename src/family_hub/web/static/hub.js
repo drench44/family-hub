@@ -5205,7 +5205,7 @@ const RENDER_STEPS = {
   nyTick: { label: 'New Year countdown', panel: false },
   skyTick: { label: 'Seasonal light and weather', panel: false },
   xmasTick: { label: 'Christmas countdown', panel: false },
-  winterTick: { label: 'Winter, spring and Easter touches', panel: false },
+  winterTick: { label: 'Small seasonal touches', panel: false },
   farView: { label: 'Far view', panel: false },
   picTick: { label: 'Picture moment', panel: false },
   renderIntegrations: { label: 'Cards on and off', panel: false },
@@ -6476,8 +6476,8 @@ function seasonFoilHtml(depth = 'front') {
   return out + '</span>';
 }
 
-// Cut-out pieces that fall far behind the cards: Valentine's paper hearts and
-// spring's petals. A few, slow, in the photo layer only, so they show in the
+// Cut-out pieces that fall far behind the cards: Valentine's paper hearts,
+// spring's petals and summer's dandelion seeds. A few, slow, in the photo layer only, so they show in the
 // gaps between the cards and never cross a word. Most ride the wall's open
 // lanes (its edges and the gaps between columns), since the cards hide the
 // rest. Seeded like the snow.
@@ -6488,6 +6488,34 @@ function seasonHeartsHtml(depth = 'back') {
 function seasonPetalsHtml(depth = 'back') {
   return seasonPiecesHtml('petal', depth,
     { seed: 23, size: [15, 24], time: [36, 60], still: [8, 13], lanes: [20.6, 76.2, 42.8, 99.1, 0.7, 52, 20.9, 88, 76, 42.6, 33, 98.8, 62, 20.4, 10, 76.4, 48, 0.9, 43, 70] });
+}
+// Summer's dandelion seeds, over its fields and the porch.
+function seasonSeedsHtml(depth = 'back') {
+  return seasonPiecesHtml('seed', depth,
+    { seed: 29, size: [20, 32], time: [58, 90], still: [12, 18], lanes: [20.7, 76.3, 42.8, 99, 0.8, 58, 20.9, 42.6, 88, 34] });
+}
+// Summer's fireflies: points that wander and light up, each on its own time, low
+// in the photo. Two in three live in the wall's open lanes, the rest anywhere,
+// for a phone and for the moment the cards step aside. Seeded like the snow.
+function seasonFliesHtml(depth = 'back') {
+  if (depth !== 'back' && depth !== 'tile') return '';
+  let seed = 37;
+  const rnd = (a, b) => {
+    seed = (seed * 16807) % 2147483647;
+    return a + (seed / 2147483647) * (b - a);
+  };
+  const lanes = [20.7, 42.8, 76.3, 1, 99], tile = depth === 'tile';
+  let out = `<span class="sn-flies ${tile ? 'still' : 'back'}">`;
+  for (let i = 0; i < (tile ? 9 : 36); i++) {
+    const x = !tile && i % 3 ? lanes[i % 5] + rnd(-0.7, 0.7) : rnd(4, 96);
+    const vars = [`--x:${x.toFixed(1)}%`, `--y:${rnd(46, 94).toFixed(1)}%`, `--s:${(tile ? rnd(8, 14) : rnd(20, 34)).toFixed(0)}px`];
+    if (!tile) {
+      vars.push(`--d:${rnd(16, 30).toFixed(1)}s`, `--sw:${rnd(5, 11).toFixed(1)}s`, `--dl:-${rnd(0, 30).toFixed(1)}s`);
+      for (const p of ['a', 'b', 'c']) vars.push(`--${p}x:${rnd(-26, 26).toFixed(0)}px`, `--${p}y:${rnd(-58, 24).toFixed(0)}px`);
+    }
+    out += `<span class="sn-fly" style="${vars.join(';')}"><b></b></span>`;
+  }
+  return out + '</span>';
 }
 function seasonPiecesHtml(kind, depth, { seed, size, time, still, lanes }) {
   if (depth !== 'back' && depth !== 'tile') return '';
@@ -6509,7 +6537,7 @@ function seasonPiecesHtml(kind, depth, { seed, size, time, still, lanes }) {
   return out + '</span>';
 }
 
-// Rain, while it is really raining outside a fall, Thanksgiving or spring look
+// Rain, while it is really raining outside a fall, Thanksgiving, spring or summer look
 // (sky.js): thin streaks far behind the cards, in place of what usually falls.
 function seasonRainHtml(depth = 'back') {
   if (depth !== 'back') return '';
@@ -6535,13 +6563,13 @@ function seasonLightsHtml(depth = 'front') {
 // the set that belongs to the look being painted.
 function seasonFxHtml(depth = 'front') {
   return seasonLeavesHtml(depth) + seasonHauntHtml(depth) + seasonFlockHtml(depth)
-    + seasonSnowHtml(depth) + (depth === 'back' ? seasonSnowHtml('more') + seasonSnowHtml('pane') + seasonRainHtml() : '') + seasonFoilHtml(depth) + seasonHeartsHtml(depth) + seasonPetalsHtml(depth) + seasonLightsHtml(depth)
+    + seasonSnowHtml(depth) + (depth === 'back' ? seasonSnowHtml('more') + seasonSnowHtml('pane') + seasonRainHtml() : '') + seasonFoilHtml(depth) + seasonHeartsHtml(depth) + seasonPetalsHtml(depth) + seasonSeedsHtml(depth) + seasonFliesHtml(depth) + seasonLightsHtml(depth)
     + (depth === 'back' ? '<canvas class="sn-burst"></canvas>'   // newyear.js draws in these two
       : depth === 'front' ? '<span class="sn-burst-glow"></span><span class="sn-sleigh"></span>'   // xmas.js flies the sleigh
-        + '<span class="wn-wink"></span><span class="wn-drop"></span>' : '');   // winter.js: a bulb's twinkle, a drop of ice (and the robin and the rabbit ask it if the wall is lit)
+        + '<span class="wn-wink"></span><span class="wn-drop"></span>' : '');   // winter.js: a bulb's twinkle, a drop of ice (and the robin, the rabbit and the finch ask it if the wall is lit)
 }
 
-/* ---- The photo's own lights glow (Christmas, New Year's, Valentine's, winter, spring) ----
+/* ---- The photo's own lights glow (Christmas, New Year's, Valentine's, winter, spring, summer, July) ----
    A look's `light` (theme.js) says where its lit windows, fire and string
    lights are, as fractions of the photo. The photo layer paints the photo at
    cover size anchored at --sn-pos, so a point maps through that same crop:
@@ -6714,7 +6742,8 @@ function seasonSceneHtml(lookId = '') {
   const snow = /^(christmas|winter)-/.test(String(lookId)) ? seasonSnowHtml('tile')
     : String(lookId).startsWith('newyear-') ? seasonFoilHtml('tile')
       : String(lookId).startsWith('valentine-') ? seasonHeartsHtml('tile')
-        : /^(spring|easter)-/.test(String(lookId)) && lookId !== 'spring-rain-window' ? seasonPetalsHtml('tile') : '';   // no petals indoors
+        : /^(spring|easter)-/.test(String(lookId)) && lookId !== 'spring-rain-window' ? seasonPetalsHtml('tile')   // no petals indoors
+          : /^(summer|july)-/.test(String(lookId)) ? seasonFliesHtml('tile') + (lookId.startsWith('summer-') ? seasonSeedsHtml('tile') : '') : '';   // styles.css shows the right one
   return `<span class="season" aria-hidden="true">${seasonLeavesHtml()}${seasonHauntHtml('back')}${seasonFlockHtml('back')}${snow}</span>`;
 }
 

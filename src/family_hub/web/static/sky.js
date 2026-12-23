@@ -8,7 +8,7 @@
      thickens the snow on a Christmas or winter look, real rain swaps the leaves
      or petals of a warm look for rain, real wind leans whatever is falling.
 
-   It is two numbers (--sn-am, --sn-pm) and one word (data-sky) on the page;
+   It is two numbers (--sn-am, --sn-pm) and two marks (data-sky, data-eve) on the page;
    styles.css does the rest. Rain and the extra snow fall behind the cards only. skyLight, skyWeather
    and skyMph are pure; skyTick reads hub.js at call time. */
 
@@ -65,6 +65,8 @@ function skyTick(now = Date.now()) {
     skyLit = `${am} ${pm}`;
     root.style.setProperty('--sn-am', am);
     root.style.setProperty('--sn-pm', pm);
+    // the fireflies of a daylight picture are not even drawn until evening
+    if (pm > 0) root.setAttribute('data-eve', ''); else root.removeAttribute('data-eve');
   }
   if (!weatherData) return;       // the first answer is not in yet
   const next = skyWeather(weatherData);

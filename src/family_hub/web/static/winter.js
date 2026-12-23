@@ -1,5 +1,6 @@
 /* Winter's small moving things, and the twinkle on every strand of lights.
-   Spring borrows the bird (a robin) and the wind (its petals lean). One at a
+   Spring borrows the bird (a robin) and the wind (its petals lean), and summer
+   does too (a yellow finch, dandelion seeds). One at a
    time and rare, so the wall feels alive without asking to be watched:
 
    - about once a minute, one bulb on the lights flares and settles (any season
@@ -140,7 +141,7 @@ function wnDrip(slot) {
 function wnGust(slot) {
   if (!wnPiece('wn-drop')) return;
   const lean = slot % 2 ? 1 : -1;
-  for (const el of document.querySelectorAll('body > .season .sn-snow.back, body > .season-fx .sn-snow.front, body > .season .sn-petals')) {
+  for (const el of document.querySelectorAll('body > .season .sn-snow.back, body > .season-fx .sn-snow.front, body > .season .sn-petals, body > .season .sn-seeds')) {
     // snow clipped to a window stays put: its clip would lean into the room
     if (!el.offsetWidth || (el.dataset && el.dataset.where)) continue;
     el.animate([0, 9, 6, 11, 0].map((a, i) => ({ transform: `skewX(${a * lean}deg)`, offset: [0, 0.3, 0.5, 0.65, 1][i] })),
@@ -211,7 +212,7 @@ function wnDue(name, slot) {
 
 /* Once a second, from the clock. */
 function winterTick(now = Date.now()) {
-  const winter = wnLook().startsWith('winter-'), mild = winter || /^(spring|easter)-/.test(wnLook());
+  const winter = wnLook().startsWith('winter-'), mild = winter || /^(spring|easter|summer)-/.test(wnLook());
   const frost = winter ? `${wnFrost(now)}px` : '';
   if (frost !== wnFrostWas) {
     wnFrostWas = frost;
