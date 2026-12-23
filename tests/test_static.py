@@ -3159,6 +3159,19 @@ def test_winter_gets_the_snow_and_frost_of_christmas_and_none_of_its_lights():
     assert "winter-" in clipped, "the weather card clips, so a drift on it would be cut in half"
 
 
+def test_only_the_total_at_the_top_is_a_circle():
+    """Two totals in circles beside each person's circle read as random numbers
+    (owner, 2026-12-22), so a person's own number stays a plain figure."""
+    css = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
+    seen = 0
+    for sels, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        for sel in sels.split(","):
+            if re.search(r"\.now-(who|whos|count)\b.*[\s>]i(::?[\w-]+)?$", sel.strip()):
+                seen += 1
+                assert not re.search(r"background|border|outline|box-shadow", body), sel.strip()
+    assert seen >= 2, "the rules for a person's number moved; point this test at them"
+
+
 def test_no_text_is_smaller_than_twelve_pixels():
     """The wall is read from across a kitchen. The exceptions are the numbers
     struck on the 26px gold seal (a drawing) and the phone's tab labels, where
