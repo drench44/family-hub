@@ -50,6 +50,15 @@
   --sn-scene: none; --sn-pos: center;
   /* none, not unset: an unset var() would void the whole glass background */
   --sn-glass: none;
+  /* how far the photo behind a card may go toward the words' own color: the
+     light themes set a darkest, the dark themes a brightest (near the end) */
+  --sn-cap: #5C606A; --sn-cap-mode: lighten;
+  /* the same bound for live glass (phones, iPads), as part of its blur: on the
+     light themes black comes up to (1-c)/(1+c) and white stays white, on the
+     dark themes everything comes down */
+  --sn-tame: contrast(.51) brightness(1.325);
+  /* the Panels column style's tray (column separation, below) */
+  --tray: transparent; --tray-edge: transparent;
   /* decorations on the wall itself (Christmas and winter frost and drifts, Halloween
      webs, a season's strand of lights): nothing until a season sets them */
   --sn-snow: transparent; --sn-snow-shade: transparent; --sn-drift: none;
@@ -3034,44 +3043,44 @@ body.integ-off-todos .todo-slot { display: none; }
 
 /* ==================== column separation ==================== */
 /* The Columns control stamps data-cols on <html>. "none" (default) is the flat
-   layout; "wells" wraps each column's stack in a soft tinted panel; "lines"
+   layout; "wells" (Panels in Settings) puts a soft tray behind each column; "lines"
    draws thin vertical rules between the columns. */
-:root[data-cols="wells"] .hub-grid { gap: 16px; }
-:root[data-cols="wells"] .people-col,
-:root[data-cols="wells"] .cal,
-:root[data-cols="wells"] .todo-slot,
-:root[data-cols="wells"] .tiles,
-:root[data-cols="wells"] .panels {
-  background: color-mix(in srgb, var(--ink) 4%, var(--ground));
-  border: 1px solid var(--edge-soft);
-  border-radius: 18px;
-  padding: 15px 15px 20px;
+/* Panels: the tray is painted AROUND the column (a spread shadow in the 24px
+   gap), so the cards keep their full width. It used to be padding, which took
+   32px off every chores card. See-through over a season's photo. */
+:root[data-cols="wells"] {
+  --tray: color-mix(in srgb, var(--ink) 7%, var(--ground)); --tray-edge: color-mix(in srgb, var(--ink) 11%, var(--ground));
 }
+:root[data-cols="wells"]:is([data-theme="dark"], [data-theme="grey"]) { --tray: color-mix(in srgb, #000 45%, var(--ground)); --tray-edge: var(--edge-soft); }
+:root[data-cols="wells"][data-theme="black"] { --tray: #070708; --tray-edge: var(--edge); }
+:root[data-cols="wells"][data-look]:not([data-look="none"]) { --tray: color-mix(in srgb, var(--ground) 36%, transparent); --tray-edge: var(--glass-edge); }
+:root[data-cols="wells"] :is(.people-col, .cal, .todo-slot, .tiles, .panels) {
+  background: var(--tray); border-radius: 13px;
+  box-shadow: 0 0 0 8px var(--tray), 0 0 0 9px var(--tray-edge);
+}
+/* a look with no hanging string leaves 6px under its glass bar, and the bar
+   would cover the trays' top edge. The two margins collapse, so this is the
+   whole gap. */
+:root[data-cols="wells"]:is([data-look^="fall-"], [data-look^="thanksgiving-"]) .hub-grid { margin-top: 14px; }
 
 /* "lines": one thin vertical rule in each of the three gaps between the four
    columns. Each rule is a pseudo-element on a column that spans BOTH grid rows
    (people, tiles, panels); align-self:stretch overrides the grid's
    align-items:start so those columns fill the full grid height and the three
    rules render at equal length (not each column's own content height), sitting
-   centered in the 24px gap. Decorative only (pointer-events off so it never
-   intercepts a touch on the wall). */
-:root[data-cols="lines"] .people-col,
-:root[data-cols="lines"] .tiles,
-:root[data-cols="lines"] .panels { position: relative; align-self: stretch; }
+   centered in the 24px gap. The camera column is itself a grid, so its rows
+   must stay packed at the top or the stretch spreads them down the wall.
+   Decorative only (pointer-events off so it never intercepts a touch). */
+:root[data-cols="lines"] :is(.people-col, .tiles, .panels) { position: relative; align-self: stretch; align-content: start; }
 :root[data-cols="lines"] .people-col::after,
-:root[data-cols="lines"] .tiles::before,
-:root[data-cols="lines"] .panels::before {
-  content: "";
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  width: 1px;
-  background: var(--edge-soft);
-  pointer-events: none;
+:root[data-cols="lines"] :is(.tiles, .panels)::before {
+  content: ""; position: absolute; top: 4px; bottom: 4px; width: 2px; pointer-events: none;
+  background: color-mix(in srgb, var(--ink) 22%, var(--ground));
 }
-:root[data-cols="lines"] .people-col::after { right: -12px; }
-:root[data-cols="lines"] .tiles::before { left: -12px; }
-:root[data-cols="lines"] .panels::before { left: -12px; }
+:root[data-cols="lines"][data-look]:not([data-look="none"]) .people-col::after,
+:root[data-cols="lines"][data-look]:not([data-look="none"]) :is(.tiles, .panels)::before { background: color-mix(in srgb, var(--ink) 50%, transparent); }
+:root[data-cols="lines"] .people-col::after { right: -13px; }
+:root[data-cols="lines"] :is(.tiles, .panels)::before { left: -13px; }
 
 /* ==================== wall-only column density ==================== */
 /* operator, 2026-08-24: "compact a little so more fits on my hp screen". The
@@ -3220,8 +3229,10 @@ body.integ-off-todos .todo-slot { display: none; }
      (one stacked flex column) the "lines" rules would hang stray 1px ticks off
      a full-width section, so neutralize them here */
   :root:not([data-layout="desktop"])[data-cols="lines"] .people-col::after,
-  :root:not([data-layout="desktop"])[data-cols="lines"] .tiles::before,
-  :root:not([data-layout="desktop"])[data-cols="lines"] .panels::before { display: none; }
+  :root:not([data-layout="desktop"])[data-cols="lines"] :is(.tiles, .panels)::before { display: none; }
+  /* and no trays: a phone has one column and no gap to paint them in */
+  :root:not([data-layout="desktop"])[data-cols="wells"] :is(.people-col, .cal, .todo-slot, .tiles, .panels) { background: none; border-radius: 0; box-shadow: none; }
+  :root:not([data-layout="desktop"])[data-cols="wells"]:is([data-look^="fall-"], [data-look^="thanksgiving-"]) .hub-grid { margin-top: 0; }
   /* the wall's under-calendar to-do card has no phone equivalent — the
      dedicated To-Dos tab already covers phones (operator, 2026-08-14) */
   :root:not([data-layout="desktop"]) .todo-slot { display: none; }
@@ -3598,19 +3609,33 @@ body.integ-off-todos .todo-slot { display: none; }
 :root[data-theme="soft"] {
   --glass:rgba(247,243,235,.68); --glass-edge:rgba(255,251,242,.50);
   --sn-wash:linear-gradient(180deg, rgba(250,242,226,.30) 0%, rgba(250,242,226,.04) 36%, rgba(250,242,226,.12) 100%);
+  --sn-cap:#625C52; --sn-tame:contrast(.65) brightness(1.212);
 }
 :root[data-theme="dark"] {
   --glass:rgba(18,25,40,.56); --glass-edge:rgba(150,180,240,.16);
   --sn-wash:linear-gradient(180deg, rgba(6,14,34,.56) 0%, rgba(6,14,34,.30) 40%, rgba(6,14,34,.46) 100%);
+  --sn-cap:#B2B8C6; --sn-cap-mode:darken; --sn-tame:brightness(.72);
 }
 :root[data-theme="grey"] {
   --glass:rgba(31,31,33,.54); --glass-edge:rgba(255,255,255,.12);
   --sn-wash:linear-gradient(180deg, rgba(12,12,14,.52) 0%, rgba(12,12,14,.28) 40%, rgba(12,12,14,.42) 100%);
+  --sn-cap:#B2B2B6; --sn-cap-mode:darken; --sn-tame:brightness(.65);
 }
 :root[data-theme="black"] {
   --glass:rgba(8,8,10,.62); --glass-edge:rgba(255,255,255,.10);
   --sn-wash:linear-gradient(180deg, rgba(0,0,0,.66) 0%, rgba(0,0,0,.42) 40%, rgba(0,0,0,.58) 100%);
+  --sn-cap:#C8C8CC; --sn-cap-mode:darken; --sn-tame:brightness(1);
 }
+/* Small gray words over a photo. The grays are picked for a solid card; over a
+   sunny picture on a dark theme, or a night one on a light theme, they sank to
+   2 to 1. Stronger while a look paints, and --sn-cap holds back the part of the
+   photo that would wash them out (--sn-tame does it for live glass). All 77
+   looks stay above 4.5 to 1. */
+:root[data-theme="light"][data-look]:not([data-look="none"]) { --dim:#414A5E; --faint:#485064; }
+:root[data-theme="soft"][data-look]:not([data-look="none"]) { --dim:#453F34; --faint:#4D463B; }
+:root[data-theme="dark"][data-look]:not([data-look="none"]) { --dim:#C2CAD8; --faint:#B6BFCE; }
+:root[data-theme="grey"][data-look]:not([data-look="none"]) { --dim:#CACACE; --faint:#BEBEC4; }
+:root[data-theme="black"][data-look]:not([data-look="none"]) { --dim:#C4C4CA; --faint:#B4B4BB; }
 
 /* ---- Aspen Grove: sunlit gold under a blue sky (NPS, public domain) ---- */
 :root[data-look="fall-aspen-grove"][data-theme][data-accent],
@@ -4601,7 +4626,7 @@ body > .season-fx .sn-lights { opacity: calc(.78 + .22 * var(--sn-pm, 1)); }
 :where(:root[data-look]:not([data-look="none"]) .wrap) .card,
 :where(:root[data-look]:not([data-look="none"]) .wrap) .expand {
   background: var(--glass); border-color: var(--glass-edge);
-  -webkit-backdrop-filter: blur(26px) saturate(1.4); backdrop-filter: blur(26px) saturate(1.4);
+  -webkit-backdrop-filter: blur(26px) saturate(1.4) var(--sn-tame); backdrop-filter: blur(26px) saturate(1.4) var(--sn-tame);
 }
 /* At night the dim filter on the page's children makes .wrap a backdrop root,
    so the glass stops blurring and the photo showed through sharp and busy.
@@ -4616,7 +4641,7 @@ body > .season-fx .sn-lights { opacity: calc(.78 + .22 * var(--sn-pm, 1)); }
 :where(:root[data-look]:not([data-look="none"]) .wrap) .shead h2 {
   color: var(--ink); background: var(--glass); border: 1px solid var(--glass-edge);
   padding: 5px 12px; border-radius: 999px;
-  -webkit-backdrop-filter: blur(20px) saturate(1.35); backdrop-filter: blur(20px) saturate(1.35);
+  -webkit-backdrop-filter: blur(20px) saturate(1.35) var(--sn-tame); backdrop-filter: blur(20px) saturate(1.35) var(--sn-tame);
 }
 /* z-index: backdrop-filter makes the bar its own stacking context, which traps
    its hanging lights inside it; without lifting the bar, the glass cards later
@@ -4625,7 +4650,7 @@ body > .season-fx .sn-lights { opacity: calc(.78 + .22 * var(--sn-pm, 1)); }
   position: relative; z-index: 30;
   background: var(--glass); border: 1px solid var(--glass-edge); border-radius: 16px;
   margin: 10px 0 6px; padding: 8px 14px;
-  -webkit-backdrop-filter: blur(26px) saturate(1.4); backdrop-filter: blur(26px) saturate(1.4);
+  -webkit-backdrop-filter: blur(26px) saturate(1.4) var(--sn-tame); backdrop-filter: blur(26px) saturate(1.4) var(--sn-tame);
 }
 @media (max-width: 1000px) {
   /* the phone's top row is already full (wordmark, mark, live, clock, gear):
@@ -4637,8 +4662,8 @@ body > .season-fx .sn-lights { opacity: calc(.78 + .22 * var(--sn-pm, 1)); }
   :root:not([data-layout="desktop"])[data-look]:not([data-look="none"]) .season-mark { display: none; }
   :root:not([data-layout="desktop"])[data-look]:not([data-look="none"]) .wordmark { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   /* a strand of lights needs room to hang on the phone too */
-  :root:not([data-layout="desktop"])[data-look]:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"]) .topbar { margin-bottom: 22px; }
-  :root:not([data-layout="desktop"])[data-look]:is([data-look^="winter-"], [data-look^="valentine-"], [data-look^="spring-"], [data-look^="easter-"]) .topbar { margin-bottom: 22px; }   /* icicles, hearts, blossom, eggs */
+  :root:not([data-layout="desktop"])[data-look]:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="winter-"]) .topbar { margin-bottom: 30px; }   /* full size there too, with the icicles */
+  :root:not([data-layout="desktop"])[data-look]:is([data-look^="valentine-"], [data-look^="spring-"], [data-look^="easter-"]) .topbar { margin-bottom: 22px; }   /* hearts, blossom, eggs */
 }
 
 /* ---- still glass on wide screens ----
@@ -4709,8 +4734,13 @@ body > .season-fx .sn-lights { opacity: calc(.78 + .22 * var(--sn-pm, 1)); }
 }
 .glass-pane::before {
   content: ""; position: fixed; inset: 0; pointer-events: none;
-  background: linear-gradient(var(--glass), var(--glass)), var(--sn-haze, linear-gradient(transparent, transparent)),
-    var(--sn-wash), var(--sn-glass) var(--sn-pos) / cover no-repeat, var(--ground);
+  background: linear-gradient(var(--glass), var(--glass)), var(--sn-wash), linear-gradient(var(--sn-cap), var(--sn-cap)),
+    var(--sn-haze, linear-gradient(transparent, transparent)), var(--sn-glass) var(--sn-pos) / cover no-repeat, var(--ground);
+  /* min(photo, cap) on a dark theme and max on a light one, so a photo that
+     already suits the theme is untouched.
+     Modes count layers from the top and a haze can be one to three layers, so
+     the haze stays below the cap; the spare normals cover it (a short list repeats). */
+  background-blend-mode: normal, normal, var(--sn-cap-mode), normal, normal, normal, normal, normal, normal;
 }
 /* the pane's corners follow its surface (border-box radius less the 1px edge) */
 .expand > .glass-pane { --pane-r: 8px; }
@@ -5040,15 +5070,17 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
   animation: sn-strand 3.8s ease-in-out infinite alternate;
 }
 @keyframes sn-strand { from { opacity: .45; } to { opacity: 1; } }
-/* room for the bulbs to hang clear of the section titles below */
-:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .topbar { margin-bottom: 22px; }
+/* room for the bulbs to hang clear of the section titles and buttons below. Every
+   string gets this room: at 22px the bulbs, icicles, hearts and eggs all ran 3 to
+   6px into the buttons (owner, 2026-12-22), blossoms just touched them. */
+:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .topbar { margin-bottom: 30px; }
 /* a dark kitchen at night: the bulbs hold still */
 :where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .is-night .topbar::before { animation: none; opacity: .5; }
 
 /* ---- Winter on the interface: icicles, a drop, a cardinal (winter.js) ----
    A row of small icicles hangs where the holidays had their lights. They are
    still; one drop at a time falls from a tip when it is thawing outside. */
-:where(:root[data-look^="winter-"]) .topbar { margin-bottom: 22px; }
+:where(:root[data-look^="winter-"]) .topbar { margin-bottom: 30px; }
 :where(:root[data-look^="winter-"]) .topbar::after {
   content: ""; position: absolute; left: 16px; right: 16px; top: calc(100% - 5px); height: 34px; pointer-events: none;
   background: url("seasons/icicles.webp") 0 0 / 400px 34px round no-repeat;
@@ -5073,7 +5105,7 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 :root:not([data-look^="winter-"], [data-look^="spring-"], [data-look^="easter-"]) .wn-bird, .is-night .wn-bird, .far .wn-bird { display: none; }
 
 /* ---- Spring on the interface: a blossom branch, still, and the robin ---- */
-:where(:root[data-look^="spring-"]) .topbar { margin-bottom: 22px; }
+:where(:root[data-look^="spring-"]) .topbar { margin-bottom: 26px; }
 :where(:root[data-look^="spring-"]) .topbar::after {
   content: ""; position: absolute; left: 16px; right: 16px; top: calc(100% - 8px); height: 34px; pointer-events: none;
   background: url("seasons/blossom-garland.webp") 0 0 / 403px 34px round no-repeat;
@@ -5086,10 +5118,10 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 }
 
 /* ---- Easter on the interface: a string of painted eggs, still, and the rabbit ---- */
-:where(:root[data-look^="easter-"]) .topbar { margin-bottom: 22px; }
+:where(:root[data-look^="easter-"]) .topbar { margin-bottom: 30px; }
 :where(:root[data-look^="easter-"]) .topbar::after {
-  content: ""; position: absolute; left: 16px; right: 16px; top: calc(100% - 5px); height: 36px; pointer-events: none;
-  background: url("seasons/egg-garland.webp") 0 0 / 189px 36px round no-repeat;
+  content: ""; position: absolute; left: 16px; right: 16px; top: calc(100% - 5px); height: 34px; pointer-events: none;
+  background: url("seasons/egg-garland.webp") 0 0 / 179px 34px round no-repeat;
   filter: drop-shadow(0 1px 1px rgba(40,30,50,.45));
 }
 :root[data-look^="easter-"] .wn-bird b { background: url("seasons/bunny.webp") center / contain no-repeat; }
@@ -5098,7 +5130,7 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 }
 
 /* ---- Valentine's on the interface: a garland of felt hearts, still ---- */
-:where(:root[data-look^="valentine-"]) .topbar { margin-bottom: 22px; }
+:where(:root[data-look^="valentine-"]) .topbar { margin-bottom: 30px; }
 :where(:root[data-look^="valentine-"]) .topbar::after {
   content: ""; position: absolute; left: 16px; right: 16px; top: calc(100% - 5px); height: 36px; pointer-events: none;
   background: url("seasons/heart-garland.webp") 0 0 / 221px 36px round no-repeat;
