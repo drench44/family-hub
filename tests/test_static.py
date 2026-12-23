@@ -1920,11 +1920,12 @@ def test_season_art_files_exist_and_are_credited():
 
 AI_LOOKS = ["christmas-santa-moon", "christmas-north-pole", "christmas-morning", "christmas-stockings",
             "christmas-main-street", "christmas-gingerbread", "christmas-santas-sleigh", "christmas-ornament",
-            "christmas-snow-globe", "christmas-toy-train", "christmas-lit-house", "christmas-cabin-eve"]
+            "christmas-snow-globe", "christmas-toy-train", "christmas-lit-house", "christmas-cabin-eve",
+            "christmas-santa-lantern", "christmas-reindeer", "christmas-workshop", "christmas-market"]
 
 
 def test_generated_christmas_looks_are_credited_honestly_and_santa_moon_is_the_default():
-    """The twelve FLUX.2 looks (docs/seasonal-looks.md, section 5) say plainly
+    """The FLUX.2 looks (docs/seasonal-looks.md, section 5) say plainly
     that they are AI pictures: the tile credit, and a CREDITS.md row naming the
     model, its licence, the upscaler and the date. Santa Moon is the season's
     one default."""
@@ -1936,8 +1937,9 @@ def test_generated_christmas_looks_are_credited_honestly_and_santa_moon_is_the_d
         assert "FLUX.2 (AI)" in entry, f"{look}'s tile credit must say it is AI made"
         row = next((ln for ln in credits.splitlines() if ln.startswith(f"| `{look}.webp`")), None)
         assert row, f"{look}.webp has no CREDITS.md row"
-        for needle in ("FLUX.2 klein 4B", "Black Forest Labs", "Apache 2.0", "SeedVR2", "2026-11-26"):
+        for needle in ("FLUX.2 klein 4B", "Black Forest Labs", "Apache 2.0", "SeedVR2"):
             assert needle in row, f"{look}.webp's credit row must name {needle}"
+        assert re.search(r"generated 2026-1[12]-\d\d", row), f"{look}.webp's credit row has no date"
     xmas = theme[theme.index('{ id: "christmas"'):theme.index('{ id: "thanksgiving"')]
     assert re.findall(r'id: "([^"]+)"[^\n]*default: true', xmas) == ["christmas-santa-moon"]
 
@@ -1971,7 +1973,7 @@ def test_the_card_head_fits_a_long_name_and_a_full_streak():
 
 
 @pytest.mark.parametrize("season, count", [("newyear", 9), ("winter", 11), ("valentine", 3), ("spring", 9), ("easter", 4), ("summer", 10), ("july", 5),
-                                           ("halloween", 11), ("thanksgiving", 6), ("fall", 3)])
+                                           ("halloween", 11), ("thanksgiving", 6), ("fall", 3), ("christmas", 16)])
 def test_made_looks_are_credited_as_ai_and_can_be_remade(season, count):
     """Every New Year's, winter, Valentine's, spring, Easter, summer, July and autumn look we made says it is AI made on its tile, has a CREDITS.md
     row naming the models and the date, and keeps its prompt and seed in
@@ -1979,7 +1981,7 @@ def test_made_looks_are_credited_as_ai_and_can_be_remade(season, count):
     theme = (STATIC / "theme.js").read_text()
     credits = (STATIC / "seasons" / "CREDITS.md").read_text()
     looks = [l for l in _look_ids() if l.startswith(f"{season}-")]
-    if season in ("halloween", "thanksgiving", "fall"):    # real photos and paintings too
+    if season in ("halloween", "thanksgiving", "fall", "christmas"):    # real photos and paintings too
         looks = [l for l in looks if "(AI)" in re.search(r'id: "%s"[^\n]*' % l, theme).group(0)]
     assert len(looks) == count
     for look in looks:
@@ -1996,6 +1998,26 @@ def test_made_looks_are_credited_as_ai_and_can_be_remade(season, count):
     pics = [p for p in pics if p["output"].startswith(f"{season}-")]   # summer and July share one
     assert sorted(p["output"] for p in pics) == sorted(looks)
     assert all(p["seed"] and p["prompt"] for p in pics)
+    # a crop is part of the picture: the light points were placed after it
+    assert all(0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1 for x0, y0, x1, y1 in (p["crop"] for p in pics if "crop" in p))
+
+
+def test_a_retired_christmas_look_leaves_no_photo_behind():
+    looks = set(_look_ids())
+    photos = {f.stem for f in (STATIC / "seasons").glob("christmas-*.webp")}
+    assert photos and photos == {l for l in looks if l.startswith("christmas-")}
+    credited = set(re.findall(r"^\| `(christmas-[a-z0-9-]+)\.webp`", (STATIC / "seasons" / "CREDITS.md").read_text(), re.M))
+    assert credited == photos
+
+
+def test_words_on_a_looks_accent_are_readable():
+    pairs = []
+    for look in _look_ids():
+        mine = re.findall(r'\n:root\[data-look="%s"\][^{}]*\{\s*--accent:(#[0-9A-Fa-f]{6}); --accent-ink:(#[0-9A-Fa-f]{6});' % look, CSS)
+        assert len(mine) == 2, f"{look} needs an accent for dark themes and one for light"
+        pairs += mine
+    for accent, ink in pairs:
+        assert _contrast_ratio(accent, ink) >= 4.0, f"{ink} on {accent}"
 
 
 def test_newyear_foil_stands_down_at_night_and_with_reduced_motion_and_thins_on_a_phone():

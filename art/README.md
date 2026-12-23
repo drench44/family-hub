@@ -9,7 +9,7 @@ ones; each was learned the hard way.
 
 | What | Where it ends up | Recipe | Finish step |
 |---|---|---|---|
-| Christmas looks (12) | `static/seasons/christmas-*.webp` | `recipes/christmas-looks.json` | `scripts/prep-season-photo.py` |
+| Christmas looks (16) | `static/seasons/christmas-*.webp` | `recipes/christmas-looks.json` | `scripts/prep-season-photo.py` (with `--crop` and, for the moon, `art/add_sleigh.py` first, when the recipe has a `crop` or `sleigh`) |
 | New Year's looks (9) | `static/seasons/newyear-*.webp` | `recipes/newyear-looks.json` | `scripts/prep-season-photo.py` |
 | Winter looks (11) | `static/seasons/winter-*.webp` | `recipes/winter-looks.json` | `scripts/prep-season-photo.py` |
 | Halloween looks (11), Thanksgiving looks (6), fall looks (3) | `static/seasons/halloween-*.webp`, `thanksgiving-*.webp`, `fall-*.webp` (the AI ones in `CREDITS.md`) | `recipes/halloween-looks.json`, `thanksgiving-looks.json`, `fall-looks.json` | `scripts/prep-season-photo.py` |
