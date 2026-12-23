@@ -3292,14 +3292,50 @@ test('one person\'s screen: opens on them, never with chores off, and lets the c
   ctx.read('closeOverlay(); hubData = { date: "2026-08-14", people: _people };');
   ctx.read('openOverlay("person:1")');
   assert.equal(ctx.read('openView'), 'person:1');
-  assert.match(full.innerHTML, /class="pv" data-person="1"/);
+  assert.match(full.innerHTML, /class="solo" data-person="1"/);
   ctx.read('modalShown = () => false');   // the fake page has no closed modals
   assert.equal(ctx.read('momentBlocked()'), false);
   assert.equal(ctx.read('openView = "calendar"; momentBlocked()'), true, 'any other view still holds it back');
   ctx.read('closeOverlay(); openOverlay("person:999")');
   assert.equal(ctx.read('openView'), null, 'someone who is gone opens nothing');
+  assert.equal(ctx.read('hasClassOn("overlay", "open")'), false, 'and leaves no blank screen up');
   ctx.read('featureEnabled = () => false; openOverlay("person:1")');
   assert.equal(ctx.read('openView'), null, 'chores are off');
+});
+
+test('one person\'s screen follows every poll: a tick shows, a failed poll says so, nobody left goes home', async () => {
+  const ctx = mountTrips([]);
+  const full = new FakeEl(ctx.registry);
+  full._id = 'person-full';
+  ctx.registry['person-full'] = full;
+  ctx.read('closeOverlay(); hubData = { date: "2026-08-14", people: _people }; hubDataAt = Date.now(); openOverlay("person:1");');
+  ctx.read('for (const f of Object.keys(RENDER_STEPS)) if (f !== "renderPersonFull" && typeof globalThis[f] === "function") globalThis[f] = () => {};'
+    + ' stPolled = stRefresh = nowBeat = paintConnWord = () => {};');
+  const answer = async (people) => {
+    ctx.sandbox._next = people;
+    ctx.read('j = async () => { if (!_next) throw new Error("down"); return { date: "2026-08-14", people: _next }; };');
+    await ctx.read('poll()');
+  };
+  const p = SAMPLE_PEOPLE[0];
+  await answer([{ ...p, chores: [{ ...p.chores[0], done: true }] }]);
+  assert.match(full.innerHTML, /All done today/);
+  assert.equal(ctx.read('renderFailed.has("renderPersonFull")'), false);
+  await answer(null);
+  assert.match(full.innerHTML, /This may be out of date/);
+  await answer([]);
+  assert.equal(ctx.read('openView'), null);
+});
+
+test('the money that floats up uses the row in front', () => {
+  const ctx = mountTrips([]);
+  const got = [];
+  const row = (name) => ({ querySelector: () => ({ textContent: '+30¢' }), appendChild: () => got.push(name) });
+  let open = true;
+  ctx.document.querySelector = (s) => (s.startsWith('#overlay-content ') ? (open ? row('screen') : null) : row('card'));
+  ctx.sandbox.floatMoney(10);
+  open = false;
+  ctx.sandbox.floatMoney(10);
+  assert.deepEqual(got, ['screen', 'card']);
 });
 
 // (The UV/AQI banding contract — color follows the number, category is a label
@@ -10743,7 +10779,8 @@ test('poll: every render step has a plain name, and every name is a step', () =>
   const steps = [...(hubSrc + farSrc).matchAll(/renderStep\('(\w+)'/g)].map((m) => m[1]);
   assert.ok(steps.length >= 10, 'found the render steps');
   const named = vm.runInContext('Object.keys(RENDER_STEPS)', sandbox);
-  assert.deepEqual([...steps].sort(), [...named].sort(),
+  // a step may run from two places (an answer, and a failed one)
+  assert.deepEqual([...new Set(steps)].sort(), [...named].sort(),
     'a step missing here would never show in the header count');
 });
 

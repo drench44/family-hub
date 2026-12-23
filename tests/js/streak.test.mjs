@@ -167,6 +167,7 @@ function stage(people, over = {}) {
     ...over,
   };
   vm.createContext(box);
+  vm.runInContext(src('person.js'), box);   // personOf: one person's screen lets it play
   vm.runInContext(block, box);
   const go = () => { box.soonPlayMoment(); while (timers.length) timers.shift()(); };
   return { box, els, scenes, store, go, open: () => box.modalShown('streak-moment') };
@@ -249,6 +250,12 @@ test('soonPlayMoment: the later ask wins, so the confetti gets its second', () =
   s.box.soonPlayMoment(600);
   assert.deepEqual([...s.box.waits], [600, 1100]);
   s.go();
+  assert.equal(s.scenes.length, 1);
+});
+
+test('plays over one person\'s screen, where the last chore may just have been ticked', () => {
+  const s = stage([kid(1, M('b1'))]);
+  s.box.openView = 'person:1'; s.go();
   assert.equal(s.scenes.length, 1);
 });
 

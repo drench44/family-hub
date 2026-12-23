@@ -10,15 +10,16 @@ process.env.TZ = 'America/Los_Angeles';
 const dir = join(dirname(fileURLToPath(import.meta.url)), '../../src/family_hub/web/static');
 
 function hub() {
-  const host = { innerHTML: '' };
+  const host = { innerHTML: '', contains: () => true, querySelector: () => null };
   const box = {
     host, closed: 0, rows: [],
-    document: { documentElement: { getAttribute: () => null }, getElementById: (id) => (id === 'person-full' ? box.host : null) },
-    window: {},
+    document: { body: { dataset: { conn: 'up' } }, activeElement: null, documentElement: { getAttribute: () => null }, getElementById: (id) => (id === 'person-full' ? box.host : null) },
+    window: {}, on: true,
   };
   vm.createContext(box);
   for (const f of ['common.js', 'person.js']) vm.runInContext(readFileSync(join(dir, f), 'utf8'), box);
-  vm.runInContext(`var hubData = null, openView = null;
+  vm.runInContext(`var hubData = null, openView = null, hubDataAt = Date.now(), NOW_HUB_STALE_MS = 300000;
+    function featureEnabled() { return on; }
     function closeOverlay() { closed += 1; openView = null; }
     function choreRowHtml(ch, first, opts) { rows.push([ch.id, first, opts.day]); return '<button class="chore-row" data-chore="' + ch.id + '"></button>'; }`, box);
   return box;
@@ -46,9 +47,9 @@ test('the streak is the wallet count toward its goal, or the plain one with no g
 test('the ring says the count in words and draws no arc at zero', () => {
   const { personRingHtml } = hub();
   assert.match(personRingHtml(person()), /aria-label="46 days in a row toward 100"/);
-  assert.match(personRingHtml(person()), /pv-fill/);
+  assert.match(personRingHtml(person()), /solo-fill/);
   const none = personRingHtml(person({ reward: reward({ streak: 0 }) }));
-  assert.doesNotMatch(none, /pv-fill/);
+  assert.doesNotMatch(none, /solo-fill/);
   assert.match(personRingHtml(person({ streak: 1, reward: undefined })), /aria-label="1 day in a row"/);
 });
 
@@ -57,13 +58,13 @@ test('the week names each day, and today is never called missed', () => {
   const said = [...personWeekHtml(person(), DAY).matchAll(/aria-label="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(said, ['Thursday, all done', 'Friday, some done', 'Saturday, missed', 'Sunday, no chores',
     'Monday, all done', 'Tuesday, saved by a shield', 'Today, not started']);
-  assert.equal([...personWeekHtml(person(), '').matchAll(/pv-day/g)].length, 7, 'no date still draws the week');
+  assert.equal([...personWeekHtml(person(), '').matchAll(/solo-day/g)].length, 7, 'no date still draws the week');
 });
 
 test('every badge gets its own seal, and none means no box', () => {
   const { personBadgesHtml } = hub();
   const two = personBadgesHtml(reward({ badges: [{ at: 100, times: 2 }, { at: 1000, times: 1 }] }));
-  assert.equal([...two.matchAll(/class="pv-seal"/g)].length, 2);
+  assert.equal([...two.matchAll(/class="solo-seal"/g)].length, 2);
   assert.match(two, /100 days, 2 times/);
   assert.match(two, /<i class="long">1000</);
   for (const r of [reward({ badges: [] }), reward({ badges: undefined }), { error: true }, undefined]) assert.equal(personBadgesHtml(r), '');
@@ -71,7 +72,7 @@ test('every badge gets its own seal, and none means no box', () => {
 
 test('the line beside the name says what is left', () => {
   const { personViewHtml } = hub();
-  const said = (p) => /class="pv-said([^"]*)">([^<]*)</.exec(personViewHtml(p, { day: DAY })).slice(1);
+  const said = (p) => /class="solo-said([^"]*)">([^<]*)</.exec(personViewHtml(p, { day: DAY })).slice(1);
   assert.deepEqual(said(person()), ['', '1 of 2 left today']);
   assert.deepEqual(said(person({ chores: [{ id: 7, done: true }] })), [' is-done', 'All done today']);
   assert.deepEqual(said(person({ chores: [] })), ['', 'No chores today']);
@@ -89,9 +90,12 @@ test('the chores are the same tappable rows as the card, on the hub\'s day', () 
 
 test('a failed wallet says so, and streak only shows no money', () => {
   const { personViewHtml } = hub();
-  assert.match(personViewHtml(person({ reward: { error: true } }), { day: DAY }), /Wallet unavailable right now/);
+  const failed = personViewHtml(person({ reward: { error: true } }), { day: DAY });
+  assert.match(failed, /Wallet unavailable right now/);
+  assert.match(failed, /Streak unavailable right now/);
+  assert.doesNotMatch(failed, /solo-count/, 'never the other streak number in its place');
   assert.doesNotMatch(personViewHtml(person({ reward: reward({ earns: false }) }), { day: DAY }), /wallet-line|\$/);
-  assert.doesNotMatch(personViewHtml(person({ reward: undefined }), { day: DAY }), /wallet-line|pv-seals|saves/);
+  assert.doesNotMatch(personViewHtml(person({ reward: undefined }), { day: DAY }), /wallet-line|solo-seals|saves/);
   assert.match(personViewHtml(person(), { day: DAY, awayOk: false }), /away status unavailable/);
 });
 
@@ -118,4 +122,52 @@ test('each poll repaints the open person, and a deleted one goes home', () => {
   h.hubData.people = [];
   h.renderPersonFull();
   assert.equal(h.closed, 1);
+});
+
+test('a shield question and the celebration can be answered from here', () => {
+  const out = hub().personViewHtml(person({ reward: reward({ moment: { id: 'x', at: 100, gold: true },
+    shield_offer: { day: '2026-10-06', state: 'saved', streak: 46 } }) }), { day: DAY });
+  assert.match(out, /data-shield-choice=/);
+  assert.match(out, /data-moment="1"/);
+});
+
+test('an out of date screen says so and drops the green, and comes back clean', () => {
+  const h = hub();
+  h.hubData = { date: DAY, away_ok: false, people: [person({ chores: [{ id: 7, done: true }] })] };
+  h.openView = 'person:1';
+  h.renderPersonFull();
+  assert.match(h.host.innerHTML, /solo-said is-done/);
+  assert.match(h.host.innerHTML, /away status unavailable/);
+  assert.doesNotMatch(h.host.innerHTML, /out of date/);
+  h.document.body.dataset.conn = 'down';
+  h.renderPersonFull();
+  assert.match(h.host.innerHTML, /This may be out of date/);
+  assert.doesNotMatch(h.host.innerHTML, /is-done/);
+  h.document.body.dataset.conn = 'up';
+  h.hubDataAt = Date.now() - 6 * 60000;
+  h.renderPersonFull();
+  assert.match(h.host.innerHTML, /This may be out of date/, 'an old answer counts too');
+});
+
+test('chores switched off sends the screen home', () => {
+  const h = hub();
+  h.hubData = { date: DAY, people: [person()] };
+  h.openView = 'person:1';
+  h.on = false;
+  h.renderPersonFull();
+  assert.equal(h.closed, 1);
+});
+
+test('a keyboard keeps its place through a repaint', () => {
+  const h = hub();
+  const asked = [];
+  h.hubData = { date: DAY, people: [person()] };
+  h.openView = 'person:1';
+  h.document.activeElement = { dataset: { chore: '8' } };
+  h.host.querySelector = (s) => ({ focus: () => asked.push(s) });
+  h.renderPersonFull();
+  assert.deepEqual(asked, ['.chore-row[data-chore="8"]']);
+  h.document.activeElement = { dataset: {} };
+  h.renderPersonFull();
+  assert.equal(asked.length, 1, 'nothing was focused, nothing is');
 });
