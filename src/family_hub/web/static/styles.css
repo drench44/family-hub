@@ -233,6 +233,15 @@ button, input, select, textarea { font-family: inherit; }
 .shead h2 { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: .18em;
             text-transform: uppercase; color: var(--dim); }
 .shead .act { margin-left: auto; }
+/* the title is the button. The row keeps one height with or without ✈ Trip, so
+   the columns' first cards line up. */
+.shead:has(.shead-open) { min-height: 35px; }
+.shead-open { appearance: none; cursor: pointer; font: inherit; letter-spacing: inherit; text-transform: inherit;
+  color: inherit; background: none; border: 0; padding: 0; position: relative; display: inline-flex; align-items: center; gap: 8px; }
+.shead-open::after { content: ""; position: absolute; inset: -14px -16px; }   /* a finger-sized target around the word */
+.shead-open:hover, .shead-open:active { color: var(--ink); }
+.shead-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 5px; border-radius: 6px; }
+.shead-go { width: 8px; height: 8px; margin: 0 3px 0 -3px; border: solid var(--accent-text); border-width: 2px 2px 0 0; transform: rotate(45deg); }
 .expand { appearance: none; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600;
   letter-spacing: .04em; color: var(--dim); background: var(--surface); border: 1px solid var(--edge);
   padding: 6px 12px; border-radius: 9px; display: inline-flex; align-items: center; gap: 6px; }
@@ -2314,8 +2323,8 @@ body.overlay-open { overflow: hidden; }
 .padmin-away-item { font-size: 15px; color: var(--ink); padding: 2px 0; }
 .padmin-away-backup-name { color: var(--dim); font-size: 14px; }
 
-/* Trips (out of town). The ✈ Trip button rides in the Chores header next to
-   All chores (it wears .expand for the look); the banner sits over the person
+/* Trips (out of town). The ✈ Trip button rides in the Chores header
+   (it wears .expand for the look); the banner sits over the person
    cards while a trip is running or planned. Static: no animation, nothing for
    reduced motion to guard. */
 .shead .act { display: inline-flex; align-items: center; gap: 8px; }
@@ -2343,7 +2352,6 @@ body.overlay-open { overflow: hidden; }
 .trip-summary { font-size: 15px; color: var(--dim); line-height: 1.4; }
 @media (max-width: 1000px) {
   /* phone: thumb-sized targets for the trip controls */
-  /* both header buttons match, so Trip doesn't stand taller than All chores */
   .shead .act .expand, .trip-banner .padmin-btn { min-height: 44px; }
 }
 
@@ -5106,7 +5114,7 @@ body > .season-fx .sn-lights { opacity: calc(.78 + .22 * var(--sn-pm, 1)); }
 }
 
 /* ---- glass: the wall floats on the photo ----
-   Cards, their expand buttons, the section titles and the top bar become
+   Cards, the Trip button, the section titles and the top bar become
    frosted glass while a look paints. None of these is position:fixed or
    sticky (backdrop-filter on those breaks taps on iOS; see CLAUDE.md). At
    night the glass goes nearly solid instead (the .is-night rule below). */
@@ -6258,6 +6266,7 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
    so their video never restarts. */
 .far-card { display: none; }
 .far .topbar, .far .shead .act { visibility: hidden; }
+.far .shead-go { visibility: hidden; }
 .far .wrap { padding-bottom: 12px; display: flow-root; }   /* it all fits in 1080 */
 .far :is(.cal, .todo-slot, .panels, .camgrid, .tiles .shead, .tiles .tile:nth-of-type(n+3)) { display: none !important; }
 /* !important: the wall writes its own columns inline (applyWallLayout) */

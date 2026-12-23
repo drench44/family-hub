@@ -678,9 +678,9 @@ def test_no_backdrop_filter_on_fixed_elements():
 
 def test_one_card_and_section_header_system_styled():
     """Task 2's headline global constraint: a single .card box treatment and a
-    single .shead section header (with its tick + expand button) are the source
+    single .shead section header (with its tick + title button) are the source
     of truth every section uses. Pin that they're all styled."""
-    for cls in (".card", ".shead", ".tick", ".expand"):
+    for cls in (".card", ".shead", ".tick", ".expand", ".shead-open", ".shead-go"):
         assert _css_rule(cls).strip(), f"{cls} is unstyled"
     # the one card carries the shared surface/border/radius/shadow
     card = _css_rule(".card")
@@ -688,6 +688,9 @@ def test_one_card_and_section_header_system_styled():
         ".card must use the shared surface/edge tokens"
     assert "border-radius" in card and "var(--shadow)" in card, \
         ".card must carry the one radius + the soft shadow"
+    # the title button: a finger-sized target, and one row height so columns line up
+    assert re.search(r"\.shead-open::after \{ content: \"\"; position: absolute; inset: -14px -16px; \}", CSS)
+    assert ".shead:has(.shead-open) { min-height: 35px; }" in CSS
     # the old ad-hoc section-header classes were removed, not left as dead CSS
     for dead in (".panel-head", ".panel-expand", ".sec-head"):
         assert not re.search(rf"{re.escape(dead)}(?![\w-])", CSS), \
@@ -3145,7 +3148,7 @@ def test_settled_trim_stays_off_the_words():
     left, bottom, size = map(int, low.groups())
     assert size - left <= 18 and size - bottom <= 18, "it stays inside the card's padding, clear of the last line"
     todo = re.search(r"\.card\.todo::before \{\s*top: -(\d+)px; right: (\d+)%;", CSS)
-    assert todo and 30 <= int(todo.group(2)) <= 40, "the To-Do leaf hangs clear of the Full list button"
+    assert todo and 30 <= int(todo.group(2)) <= 40, "the To-Do leaf hangs clear of the title"
     assert "linear-gradient(to bottom right, var(--sn-frost-title) 45%, var(--sn-frost) 60%)" in CSS
     pairs = re.findall(r"--sn-frost: rgba\([\d,]+,(\.\d+)\); --sn-frost-title: rgba\([\d,]+,(\.\d+)\)", CSS)
     assert len(pairs) == 2, "dark and light themes each set both"
