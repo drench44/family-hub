@@ -1334,6 +1334,7 @@ button.person-name:focus-visible { outline: 2px solid var(--accent); outline-off
 .solo-said.is-done { color: var(--good-text); }
 .solo-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; align-items: start; }
 .solo-side { display: grid; gap: 20px; }
+.solo > .cal-note { margin-bottom: 14px; }
 .solo .card { padding: 18px 24px; }
 .solo h3 { margin: 0 0 10px; font-size: 16px; font-weight: 600; color: var(--dim); }
 .solo .chore-row { min-height: 64px; font-size: 24px; }
