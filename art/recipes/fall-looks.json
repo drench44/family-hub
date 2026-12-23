@@ -1,0 +1,27 @@
+{
+ "what": "fall-looks",
+ "generator": {
+  "model": "FLUX.2 klein 4B (gen.py klein)",
+  "width": 1536,
+  "height": 864,
+  "upscale": "SeedVR2 7B (gen.py upscale), seed 1"
+ },
+ "finish": "Seasonal look backgrounds. Finish: cut to 'crop' where one is given (fractions, left top right bottom, so the subject sits in the open strip under the cameras), then scripts/prep-season-photo.py (webp plus glass copy).",
+ "pictures": [
+  {
+   "output": "fall-lake-cabin",
+   "seed": 5130,
+   "prompt": "A log cabin with glowing windows on the shore of a still mountain lake at dusk, blazing red and gold trees reflected in the water, a wooden dock with a lantern and a red canoe, light mist. Warm autumn atmosphere, peaceful and inviting, brilliant red, amber and gold leaves, soft golden light, gently falling leaves, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft glowing background in the upper area, no people, no text, no logos."
+  },
+  {
+   "output": "fall-apple-orchard",
+   "seed": 5141,
+   "prompt": "An apple orchard at golden hour, trees heavy with red apples, wooden crates and wicker baskets full of apples, an old green wagon, rolling hills of autumn color behind. Warm autumn atmosphere, peaceful and inviting, brilliant red, amber and gold leaves, soft golden light, gently falling leaves, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft glowing background in the upper area, no people, no text, no logos."
+  },
+  {
+   "output": "fall-reading-nook",
+   "seed": 5150,
+   "prompt": "A cozy window seat with plaid blankets, a steaming mug, a stack of old books and small pumpkins, a big window looking out on brilliant red and gold maple trees in soft rain. Warm autumn atmosphere, peaceful and inviting, brilliant red, amber and gold leaves, soft golden light, gently falling leaves, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft glowing background in the upper area, no people, no text, no logos."
+  }
+ ]
+}

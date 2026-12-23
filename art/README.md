@@ -12,12 +12,14 @@ ones; each was learned the hard way.
 | Christmas looks (12) | `static/seasons/christmas-*.webp` | `recipes/christmas-looks.json` | `scripts/prep-season-photo.py` |
 | New Year's looks (9) | `static/seasons/newyear-*.webp` | `recipes/newyear-looks.json` | `scripts/prep-season-photo.py` |
 | Winter looks (11) | `static/seasons/winter-*.webp` | `recipes/winter-looks.json` | `scripts/prep-season-photo.py` |
+| Halloween looks (11), Thanksgiving looks (6), fall looks (3) | `static/seasons/halloween-*.webp`, `thanksgiving-*.webp`, `fall-*.webp` (the AI ones in `CREDITS.md`) | `recipes/halloween-looks.json`, `thanksgiving-looks.json`, `fall-looks.json` | `scripts/prep-season-photo.py` |
 | Summer and July looks (15) | `static/seasons/summer-*.webp`, `july-*.webp` | `recipes/summer-looks.json` | `scripts/prep-season-photo.py` |
 | Easter looks (4) | `static/seasons/easter-*.webp` | `recipes/easter-looks.json` | `scripts/prep-season-photo.py` |
 | Spring looks (9) | `static/seasons/spring-*.webp` | `recipes/spring-looks.json` | `scripts/prep-season-photo.py` |
 | Valentine's looks (3) | `static/seasons/valentine-*.webp` | `recipes/valentine-looks.json` | `scripts/prep-season-photo.py` |
 | Santa's sleigh (an outline CSS colors) | `static/seasons/sleigh.webp` | `recipes/christmas-trim.json` | `art/finish_trim.py` |
 | Winter trim (icicles, the cardinal) | `static/seasons/icicles.webp`, `cardinal.webp` | `recipes/winter-trim.json` | `art/finish_trim.py` |
+| Fall trim (the leaf and harvest garlands, ground fog, the eyes) | `static/seasons/leaf-garland.webp`, `harvest-garland.webp`, `ground-fog.webp`, `eyes.webp` | `recipes/fall-trim.json` | `art/finish_trim.py` |
 | Summer trim (the finch, the dandelion seed) | `static/seasons/finch.webp`, `dandelion-seed.webp` | `recipes/summer-trim.json` | `art/finish_trim.py` |
 | Easter trim (the string of eggs, the rabbit, the egg by the name) | `static/seasons/egg-garland.webp`, `bunny.webp`, `easter-egg.webp` | `recipes/easter-trim.json` | `art/finish_trim.py` |
 | Spring trim (the branch, three petals, the blossom by the name, the robin) | `static/seasons/blossom-garland.webp`, `petal-*.webp`, `blossom.webp`, `robin.webp` | `recipes/spring-trim.json` | `art/finish_trim.py` |

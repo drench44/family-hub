@@ -1,0 +1,42 @@
+{
+ "what": "thanksgiving-looks",
+ "generator": {
+  "model": "FLUX.2 klein 4B (gen.py klein)",
+  "width": 1536,
+  "height": 864,
+  "upscale": "SeedVR2 7B (gen.py upscale), seed 1"
+ },
+ "finish": "Seasonal look backgrounds. Finish: cut to 'crop' where one is given (fractions, left top right bottom, so the subject sits in the open strip under the cameras), then scripts/prep-season-photo.py (webp plus glass copy).",
+ "pictures": [
+  {
+   "output": "thanksgiving-harvest-table",
+   "seed": 29302,
+   "prompt": "A long rustic wooden table set for a harvest dinner seen from a low angle, three lit taper candles in brass holders, a golden pie, small pumpkins, pears and red cranberries arranged along the lower center of the frame, linen runner, soft steam rising from the pie. Warm farmhouse kitchen blurred behind, copper pots and a window with late afternoon amber light on the left edge, dried wheat and autumn branches on the right edge. Warm grateful Thanksgiving afternoon, deep cranberry red, brass and amber colors, cozy candlelight, cinematic photograph, shallow depth of field, rich real detail, wide 16:9 landscape, soft warm blurred background in the upper and middle area, no people, no text, no letters, no logos."
+  },
+  {
+   "output": "thanksgiving-pie-window",
+   "seed": 29701,
+   "prompt": "Two golden pies cooling on a wooden kitchen counter in the lower center of the frame, a lit candle in a brass holder, small pumpkins and cinnamon sticks beside them, copper pots hanging at the far left and right edges, a wide window behind with red and gold maple trees in soft sunset light filling the upper half. Warm Thanksgiving atmosphere, cozy and abundant, amber, russet, cranberry and brass, golden evening light, cinematic photograph, rich detail, wide 16:9 landscape, no people, no text, no logos."
+  },
+  {
+   "output": "thanksgiving-harvest-porch",
+   "seed": 29403,
+   "prompt": "A farmhouse front porch in late November at golden hour, heirloom pumpkins, squash, corn stalks and a basket of apples gathered on the steps in the lower center of the frame, a lit lantern beside them, fallen maple leaves on the boards. Weathered wood porch posts at the left and right edges, a harvest wreath on the door softly out of focus in the middle, low warm sunlight raking across. Welcoming Thanksgiving evening, burnt orange, cranberry and brass colors, cinematic photograph, rich real detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no letters, no logos."
+  },
+  {
+   "output": "thanksgiving-farmhouse",
+   "seed": 5090,
+   "prompt": "A white farmhouse with a wide porch at golden sunset, every window glowing, pumpkins and mums stacked on the steps, lanterns along the path, maple trees blazing red and gold, wood smoke rising from the chimney. Warm Thanksgiving atmosphere, grateful, cozy and abundant, glowing with holiday spirit, amber, russet, cranberry and warm gold colors, golden evening light, many glowing windows and lanterns, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft glowing background in the upper area, no people, no text, no logos."
+  },
+  {
+   "output": "thanksgiving-barn-lights",
+   "seed": 5100,
+   "prompt": "A big red barn with its doors open at dusk, hundreds of warm string lights hanging inside over hay bales and heaps of pumpkins, golden fields and glowing autumn hills beyond. Warm Thanksgiving atmosphere, grateful, cozy and abundant, glowing with holiday spirit, amber, russet, cranberry and warm gold colors, golden evening light, many glowing windows and lanterns, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft glowing background in the upper area, no people, no text, no logos."
+  },
+  {
+   "output": "thanksgiving-village-bridge",
+   "seed": 5120,
+   "prompt": "A covered wooden bridge with lanterns leading to a small New England village with a white church steeple, glowing windows, red and gold trees reflected in a still river at sunset. Warm Thanksgiving atmosphere, grateful, cozy and abundant, glowing with holiday spirit, amber, russet, cranberry and warm gold colors, golden evening light, many glowing windows and lanterns, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft glowing background in the upper area, no people, no text, no logos."
+  }
+ ]
+}
