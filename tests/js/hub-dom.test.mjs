@@ -3239,6 +3239,15 @@ test('sectionHead escapes the label, what it opens, and the overlay attribute', 
   assert.match(html, /aria-label="A &lt;b&gt;&quot;x&quot;&lt;\/b&gt;, Z&lt;i&gt;&quot;"/);
 });
 
+test('every title opens its own view', () => {
+  const { document, sandbox } = newHub();
+  sandbox.renderCalendar({ date: '2026-08-12', calendar: { status: { ok: true }, events: [] } });
+  const opens = (html) => (html.match(/class="shead-open"[^>]*data-overlay="([^"]*)"/) || [])[1];
+  assert.equal(opens(document.getElementById('cal').innerHTML), 'calendar');
+  assert.equal(opens(sandbox.todoCardHtml([])), 'todos');
+  assert.equal(opens(sandbox.panelHtml({ id: 'solar', label: 'Solar', url: 'http://x.invalid/', vw: 100, vh: 100 })), 'panel:solar');
+});
+
 test('a tap on a title, or on its arrow, opens that view', () => {
   const ctx = mountTrips([]);
   ctx.read('globalThis.__ov = []; openOverlay = (k) => { globalThis.__ov.push(k); };');

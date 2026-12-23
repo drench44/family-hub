@@ -691,6 +691,8 @@ def test_one_card_and_section_header_system_styled():
     # the title button: a finger-sized target, and one row height so columns line up
     assert re.search(r"\.shead-open::after \{ content: \"\"; position: absolute; inset: -14px -16px; \}", CSS)
     assert ".shead:has(.shead-open) { min-height: 35px; }" in CSS
+    assert re.search(r"(?m)^\.shead-open \{[^}]*position: relative", CSS), "the tap area would spread over the whole column"
+    assert re.search(r"(?m)^\.shead-go \{[^}]*border-width: 2px 2px 0 0", CSS), "the arrow that says it opens"
     # the old ad-hoc section-header classes were removed, not left as dead CSS
     for dead in (".panel-head", ".panel-expand", ".sec-head"):
         assert not re.search(rf"{re.escape(dead)}(?![\w-])", CSS), \

@@ -88,8 +88,8 @@ function wnStrip(h) {
   return b.bottom < 30 ? null : { x: b.left + 16 * z, y: b.bottom - 5 * z, w: b.width - 32 * z, h: h * z };
 }
 
-/* The empty stretches of the title rows: between a title and its button, down
-   to the top edge of the card below. */
+/* The empty stretches of the title rows: past a title, up to its button if it
+   has one, down to the top edge of the card below. */
 function wnGaps() {
   const out = [];
   for (const row of document.querySelectorAll('.wrap .shead')) {
