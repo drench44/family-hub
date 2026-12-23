@@ -95,6 +95,7 @@ function tickClock() {
   if (typeof skyTick === 'function') renderStep('skyTick', () => skyTick());
   if (typeof xmasTick === 'function') renderStep('xmasTick', () => xmasTick());
   if (typeof winterTick === 'function') renderStep('winterTick', () => winterTick());
+  if (typeof dayTick === 'function') renderStep('dayTick', () => dayTick());
 }
 let lookCheckedDay = null;
 
@@ -5206,6 +5207,7 @@ const RENDER_STEPS = {
   skyTick: { label: 'Seasonal light and weather', panel: false },
   xmasTick: { label: 'Christmas countdown', panel: false },
   winterTick: { label: 'Small seasonal touches', panel: false },
+  dayTick: { label: 'Special days', panel: false },
   farView: { label: 'Far view', panel: false },
   picTick: { label: 'Picture moment', panel: false },
   renderIntegrations: { label: 'Cards on and off', panel: false },
@@ -6347,12 +6349,14 @@ function pickedLook(seasonId) {
 // from styles.css. Six leaves, two of them the slender shape. Spans rather
 // than divs so the same markup can sit inside a Settings tile <button>.
 // `depth` is 'front' (over the cards) or 'back' (behind the glass, so the
-// cards blur them): two layers read as depth.
-function seasonLeavesHtml(depth = 'front') {
+// cards blur them): two layers read as depth. `extra` adds three more that
+// only the first day of fall shows (days.js); a tile never asks for them.
+function seasonLeavesHtml(depth = 'front', extra = false) {
   const leaf = (cls) => `<span class="sn-leaf ${cls}"><b></b></span>`;
   return `<span class="sn-leaves ${depth}">`
     + leaf('fall') + leaf('fall slender') + leaf('fall') + leaf('fall')
     + leaf('fall slender') + leaf('fall')
+    + (extra ? leaf('extra fall') + leaf('extra fall slender') + leaf('extra fall') : '')
     + '</span>';
 }
 
@@ -6364,20 +6368,24 @@ function seasonLeavesHtml(depth = 'front') {
 // small far bats and a band of ground fog. Each bat is three boxes: the outer span crosses the screen,
 // <i> rises and dips, <b> beats its wings. The dangling spider's <i> is the
 // whole hanging thing, thread (its ::before) and body (<b>) together, so it
-// swings from the top of the screen in one piece.
-function seasonHauntHtml(depth = 'front') {
+// swings from the top of the screen in one piece. `extra` adds the bats that
+// only Halloween night shows (days.js): at most twice as many as usual.
+function seasonHauntHtml(depth = 'front', extra = false) {
   const bat = '<span class="sn-bat"><i><b></b></i></span>';
+  const more = extra ? bat.replace('sn-bat', 'sn-bat extra').repeat(3) : '';
   if (depth === 'back') {
     return '<span class="sn-haunt back">'
       + '<span class="sn-web"></span><span class="sn-web"></span>'
       + bat + bat + bat
       + '<span class="sn-fog"></span>'
+      + more
       + '</span>';
   }
   return '<span class="sn-haunt front">'
     + bat + bat + bat + bat
     + '<span class="sn-dangle"><i><b></b></i></span>'
     + '<span class="sn-crawl"><b></b></span>'
+    + more
     + '</span>';
 }
 
@@ -6563,9 +6571,10 @@ function seasonLightsHtml(depth = 'front') {
 // Everything that moves in a season layer, for every season: CSS shows only
 // the set that belongs to the look being painted.
 function seasonFxHtml(depth = 'front') {
-  return seasonLeavesHtml(depth) + seasonHauntHtml(depth) + seasonFlockHtml(depth)
+  return seasonLeavesHtml(depth, true) + seasonHauntHtml(depth, true) + seasonFlockHtml(depth)
     + seasonSnowHtml(depth) + (depth === 'back' ? seasonSnowHtml('more') + seasonSnowHtml('pane') + seasonRainHtml() : '') + seasonFoilHtml(depth) + seasonHeartsHtml(depth) + seasonPetalsHtml(depth) + seasonSeedsHtml(depth) + seasonFliesHtml(depth) + seasonLightsHtml(depth)
-    + (depth === 'back' ? '<canvas class="sn-burst"></canvas>'   // newyear.js draws in these two
+    + (depth === 'back' ? '<span class="sn-corner"><i></i><b></b></span>'   // days.js: Thanksgiving's pie and its steam
+        + '<canvas class="sn-burst"></canvas>'   // newyear.js draws in these two
       : depth === 'front' ? '<span class="sn-burst-glow"></span><span class="sn-sleigh"></span>'   // xmas.js flies the sleigh
         + '<span class="wn-wink"></span><span class="wn-drop"></span><span class="sn-eyes"></span>' : '');   // winter.js: a bulb's twinkle, a drop of ice (and the robin, the rabbit and the finch ask it if the wall is lit), Halloween's eyes
 }
@@ -7024,7 +7033,9 @@ async function spiderDrop() {
     if (!m.showing()) { leave(); await snSleep(SPIDER_IDLE_MS); continue; }
     const { w, h } = m.bounds();
     if (!w || !h) { await snSleep(SPIDER_IDLE_MS); continue; }
-    await snSleep(snRnd(40000, 110000));
+    // twice as often on Halloween night (days.js)
+    const eager = document.documentElement.getAttribute('data-day') === 'halloween-night' ? 0.5 : 1;
+    await snSleep(snRnd(40000, 110000) * eager);
     if (!m.showing()) { leave(); continue; }
     // a fresh spot along the top each visit, never down the front of a camera
     // (its whole width, plus room for sn-dangle-sway's swing)
