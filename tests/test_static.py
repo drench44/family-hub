@@ -3150,8 +3150,10 @@ def test_winter_gets_the_snow_and_frost_of_christmas_and_none_of_its_lights():
     assert '.look-swatch[data-look^="winter-"] .look-mark,' in CSS, "winter's Settings tiles lose their snowflake"
     glows = re.search(r"([^{}]*)body > \.season-fx \.sn-lights \{ display: block; \}", CSS).group(1)
     assert "winter-" in glows, "the cozy cabin's windows never glow"
-    strands = [ln for ln in CSS.splitlines() if "--sn-strand" in ln or ".topbar::" in ln]
+    strands = [ln for ln in CSS.splitlines() if "--sn-strand" in ln]
     assert strands and not any("winter-" in ln for ln in strands)
+    hung = [b for sel, b in re.findall(r"([^{}]*)\{([^{}]*)\}", CSS) if 'winter-"' in sel and ".topbar::" in sel and "url(" in b]
+    assert hung and all("icicles.webp" in b for b in hung), "winter hangs ice where the lights were"
     assert re.search(r'\[data-look\^="winter-"\] \.season-mark,[^{]*\{ --mark: url\("seasons/snowflake\.svg"\)', CSS)
     clipped = re.search(r":where\(:root:is\(([^)]*)\) \.wrap\) \.card\.wx::before \{ display: none; \}", CSS).group(1)
     assert "winter-" in clipped, "the weather card clips, so a drift on it would be cut in half"
@@ -3390,6 +3392,40 @@ def test_far_view_static_guards():
     # the names farTap knows a chore, a folded row and a person by
     for cls in ("chore-row", "fold-row", "person-head"):
         assert re.search(r'(class="|const cls = `)' + cls + r'\b', HUB) and f".people-col .{cls}" in js, cls
+
+
+def test_winters_small_things_stay_off_words_cameras_night_and_reduced_motion():
+    index = (STATIC / "index.html").read_text()
+    assert index.index("winter.js?v=") < index.index("hub.js?v=")
+    assert "winterTick()" in HUB
+    # the twinkle and the drop live in the front layer, which night and reduced
+    # motion already take away
+    assert '<span class="wn-wink"></span><span class="wn-drop"></span>\' : \'\')' in HUB
+    assert ".wn-wink, .wn-drop { display: none;" in CSS
+    lit = re.search(r"([^{}]*) body > \.season-fx \.wn-wink \{ display: block; \}", CSS).group(1)
+    strand = re.search(r"([^{}]*)\.topbar::before,[^{}]*\{\s*content: \"\"; position: absolute; left: 16px", CSS)
+    for season in ("christmas-", "newyear-", "halloween-"):
+        assert season in lit, f"{season} hangs lights that never twinkle"
+    assert strand, "winter.js counts on the strand's left: 16px"
+    assert ':root[data-look^="winter-"] body > .season-fx .wn-drop { display: block; }' in CSS
+    # the bird stands in a title row, outside that layer, so it needs its own
+    assert ':root:not([data-look^="winter-"]) .wn-bird, .is-night .wn-bird, .far .wn-bird { display: none; }' in CSS
+    still = CSS[CSS.rindex("@media (prefers-reduced-motion: reduce)"):]
+    assert "\n  .wn-bird { display: none; }" in still
+    # beside the title it is under, taps pass through, and the card's edge hides it
+    assert ".shead:has(> .wn-bird) { position: relative; }" in CSS
+    assert ".wn-bird { position: absolute; width: 60px; height: 58px; overflow: hidden; pointer-events: none; }" in CSS
+    # sizes winter.js repeats
+    assert CSS.count("left: 16px; right: 16px; top: calc(100% - 5px); height: 34px;") == 1
+    assert "left: 16px; right: 16px; top: calc(100% - 5px); height: 42px;" in CSS
+    assert "var(--sn-strand) 0 0 / auto 42px round" in CSS
+    js = (STATIC / "winter.js").read_text()
+    assert "WN_TIPS = { w: 400, h: 34," in js and "/ 400px 34px round no-repeat" in CSS
+    assert "WN_BULBS = { w: 230, h: 42," in js
+    assert "bottom right / var(--sn-frost-br, 150px) auto" in CSS
+    assert ".wrap .card.person-card { --sn-frost-br: 150px; }" in CSS, "frost would grow over the bonus line"
+    for art, most in (("icicles", 60_000), ("cardinal", 15_000)):
+        assert (STATIC / f"seasons/{art}.webp").stat().st_size < most
 
 
 def test_the_sleigh_flies_only_for_christmas_and_not_when_dim_or_still():
