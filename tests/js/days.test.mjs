@@ -11,14 +11,16 @@ const dir = join(dirname(fileURLToPath(import.meta.url)), '../../src/family_hub/
 const at = (y, m, d, h = 12, min = 0) => new Date(y, m - 1, d, h, min).getTime();
 const rect = (left, top, right, bottom) => ({ left, top, right, bottom, width: right - left, height: bottom - top });
 
-function hub({ look = 'thanksgiving-harvest-table', columns = [], phone = false } = {}) {
+function hub({ look = 'thanksgiving-harvest-table', columns = [], phone = false, birthday = '' } = {}) {
   const attrs = { 'data-look': look }, style = {}, classes = new Set();
-  const corner = { classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) }, style: { setProperty: (k, v) => { style[k] = v; } } };
+  const corner = { classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) }, style: { setProperty: (k, v) => { style[k] = v; } }, setAttribute: (k, v) => { style[k] = v; } };
   const box = {
     Date, Math, String, columns, phone, asked: 0,
-    window: { innerHeight: 1080 },
+    far: false, window: { innerWidth: 1920, innerHeight: 1080 },
     phoneLayoutActive: () => box.phone,
+    birthday, bdayGreeting: () => box.birthday,
     document: {
+      body: { classList: { contains: (c) => c === 'far' && box.far } },
       documentElement: { getAttribute: (k) => attrs[k] ?? null, setAttribute: (k, v) => { attrs[k] = v; }, removeAttribute: (k) => { delete attrs[k]; } },
       querySelector: (q) => (q === 'body > .season .sn-corner' ? corner : null),
       querySelectorAll: (q) => {
@@ -77,7 +79,7 @@ test('a day only counts while a look of its own season paints', () => {
 
 test('the pie takes the column with the most room, shrinks to fit, or stays away', () => {
   const { box } = hub();
-  const spot = (...a) => { const s = box.cornerSpot(...a); return s && { x: s.x, k: +s.k.toFixed(2) }; };
+  const spot = (...a) => { const s = box.cornerSpot(...a); if (s) assert.equal(s.y, 0); return s && { x: s.x, k: +s.k.toFixed(2) }; };
   const col = (left, right, bottom) => ({ left, right, bottom });
   assert.deepEqual(spot([col(24, 384, 750), col(408, 808, 1004), col(832, 1452, 1300)], 1080), { x: 204, k: 1 });
   assert.deepEqual(spot([col(24, 384, 900)], 1080), { x: 204, k: 0.61 });
@@ -98,7 +100,7 @@ test('on Thanksgiving Day the wall measures its columns now and then, and stacke
   assert.equal(h.box.asked, 1, 'not every second');
   h.box.columns = [cal, todo, [rect(24, 100, 384, 1060)], cams];
   h.box.dayTick(t + 5000);
-  assert.ok(!h.classes.has('on'), 'the calendar ends high, but the to-dos stand under it');
+  assert.deepEqual([h.style['--cx'], h.style['--ck']], ['608px', '0.80'], 'the calendar ends high, but the to-dos stand under it: only a peek');
   h.box.columns = [chores, rect(408, 100, 1052, 1060)];   // the far view's card is a column itself
   h.box.dayTick(t - 3600000);
   assert.equal(h.style['--cx'], '204px');
@@ -110,21 +112,80 @@ test('on Thanksgiving Day the wall measures its columns now and then, and stacke
   for (const s of [5, 6]) assert.throws(() => h.box.dayTick(t + s * 1000), 'a broken step keeps failing, so the header can say so');
 });
 
-test('no pie on a phone, on any other day, or with another season\'s look', () => {
+test('a day\'s own piece peeks over the edge when every column is full; a season\'s stays away', () => {
+  const { box } = hub();
+  const peek = (cols, top) => { const s = box.cornerSpot(cols, 1080, top); return s && { ...s }; };
+  const full = [{ left: 24, right: 384, bottom: 1066 }, { left: 408, right: 808, bottom: 1012 }, { left: 832, right: 1452, bottom: 1700 }];
+  assert.equal(peek(full), null);
+  assert.deepEqual(peek(full, 228), { x: 608, k: 0.8, y: 122 }, '60 of its 182 pixels show, 8 clear of the card');
+  assert.deepEqual(peek([{ left: 0, right: 400, bottom: 1032 }], 228), { x: 200, k: 0.8, y: 142 });
+  assert.equal(peek([{ left: 0, right: 400, bottom: 1033 }], 228), null, 'a sliver is not a cake');
+  assert.equal(peek([{ left: 0, right: 239, bottom: 1012 }], 228), null, 'too narrow');
+  assert.equal(peek([full[1], { left: 24, right: 384, bottom: 900 }], 228).y, 0, 'room to stand beats a peek');
+  for (const cols of [[[24, 1025], [408, 1000]], [[408, 1000], [24, 1025]]]) assert.equal(peek(cols.map(([l, b]) => ({ left: l, right: l + 360, bottom: b })), 228).x, 588, 'the roomier gap, in any order');
+  assert.equal(peek([{ left: 0, right: 400, bottom: 930 }], 150).y, 0, 'it never floats above the edge');
+  const h = hub({ columns: [[rect(408, 100, 808, 1012)]] });
+  h.box.dayTick(at(2026, 11, 26));
+  assert.deepEqual([h.style['data-piece'], h.style['--ck'], h.style['--cy']], ['pie', '0.80', '60px']);
+  h.box.dayTick(at(2026, 11, 27));
+  assert.ok(!h.classes.has('on'), 'the wheat waits for room');
+});
+
+test('each season has its piece, and a day or a birthday brings its own', () => {
+  const { box } = hub();
+  assert.deepEqual(['fall-aspen-grove', 'halloween-treehouse', 'thanksgiving-pie-window', 'christmas-santa-moon', 'winter-x', 'valentine-x', 'spring-x', 'easter-x', 'summer-x', 'july-x', 'newyear-x', 'none', '', null]
+    .map((l) => box.cornerPiece(l, '', false)), ['pumpkins', 'lantern', 'wheat', 'gifts', 'pine', 'roses', 'tulips', 'eggs', 'lemonade', 'lemonade', 'hats', '', '', '']);
+  assert.equal(box.cornerPiece('thanksgiving-pie-window', 'thanksgiving', false), 'pie');
+  assert.equal(box.cornerPiece('thanksgiving-pie-window', 'thanksgiving', true), 'cake');
+  assert.equal(box.cornerPiece('newyear-x', '', true), 'cake');
+  assert.equal(box.cornerPiece('none', '', true), '', 'looks off means nothing extra');
+});
+
+test('the piece changes the moment its reason does, not at the next measuring', () => {
+  const h = hub({ columns: [[rect(24, 100, 384, 500)]], look: 'fall-aspen-grove' });
+  const t = at(2026, 10, 5);
+  h.box.dayTick(t);
+  assert.equal(h.style['data-piece'], 'pumpkins');
+  h.box.birthday = 'Happy birthday, Ava';
+  h.box.dayTick(t + 1000);
+  assert.equal(h.style['data-piece'], 'cake');
+  h.attrs['data-look'] = 'none';
+  h.box.dayTick(t + 2000);
+  assert.ok(!h.classes.has('on'));
+  assert.equal(h.box.asked, 2, 'nothing to place, nothing to measure');
+  delete h.box.bdayGreeting;
+  h.attrs['data-look'] = 'fall-aspen-grove';
+  h.box.dayTick(t + 3000);
+  assert.equal(h.style['data-piece'], 'pumpkins', 'days.js works without bday.js');
+});
+
+test('the far view and a new window size place the piece again at once', () => {
+  const h = hub({ columns: [[rect(24, 100, 384, 500)]], look: 'fall-aspen-grove' });
+  const t = at(2026, 10, 5);
+  h.box.dayTick(t);
+  h.box.columns = [[rect(1066, 100, 1896, 500)]];
+  h.box.far = true;
+  h.box.dayTick(t + 1000);
+  assert.equal(h.style['--cx'], '1481px');
+  for (const [i, k] of ['innerWidth', 'innerHeight'].entries()) {
+    h.box.window[k] -= 100;
+    h.box.dayTick(t + 2000 + i * 1000);
+    assert.equal(h.box.asked, 3 + i, k);
+  }
+  h.box.dayTick(t + 4000);
+  assert.equal(h.box.asked, 4, 'and then it rests');
+});
+
+test('no piece on a phone, and the pie only on its day', () => {
   const chores = [[rect(24, 100, 384, 500)]];
   const p = hub({ columns: chores, phone: true });
   p.box.dayTick(at(2026, 11, 26));
-  assert.ok(!p.classes.has('on'));
-  for (const [t, look] of [[at(2026, 11, 25), 'thanksgiving-harvest-table'], [at(2026, 11, 26), 'fall-aspen-grove']]) {
-    const h = hub({ columns: chores, look });
-    h.box.dayTick(t);
-    assert.ok(!h.classes.has('on') && h.box.asked === 0);
-  }
+  assert.ok(!p.classes.has('on') && p.box.asked === 0);
   const h = hub({ columns: chores });
   h.box.dayTick(at(2026, 11, 26) - 1000 * 43201);
   h.box.dayTick(at(2026, 11, 26, 0, 0));
-  assert.ok(h.classes.has('on'), 'there the moment the day starts');
+  assert.equal(h.style['data-piece'], 'pie', 'there the moment the day starts');
   h.box.dayTick(at(2026, 11, 27, 0, 0) - 1000);
   h.box.dayTick(at(2026, 11, 27, 0, 0));
-  assert.ok(!h.classes.has('on'), 'gone the moment the day is');
+  assert.equal(h.style['data-piece'], 'wheat', 'gone the moment the day is');
 });

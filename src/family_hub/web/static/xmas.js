@@ -48,7 +48,8 @@ let sleighFlown = '';
 function xmasTick(now = Date.now()) {
   const el = document.getElementById('clock-sleeps');
   if (el) {
-    const words = xmasGreeting(now);
+    // a birthday takes the spot for the day (bday.js); the far view has room for both
+    const words = typeof bdayGreeting === 'function' && bdayGreeting(now) ? '' : xmasGreeting(now);
     if (el.textContent !== words) {
       el.textContent = words;
       el.title = xmasGreeting(now, true);

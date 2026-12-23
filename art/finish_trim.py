@@ -53,7 +53,7 @@ def level(im, dark):
     return Image.fromarray(out)
 
 
-def solid(im, width, dark=62, strip=False, gaps=False, trapped=False):
+def solid(im, width, dark=62, strip=False, gaps=False, trapped=False, specks=0):
     """The object with its outline cut clean: what black reaches from the corner is background."""
     edge = [im.getpixel((x, y)) for x in (0, im.width - 1) for y in (0, im.height - 1)]
     if max(max(p) for p in edge) > dark:
@@ -77,6 +77,12 @@ def solid(im, width, dark=62, strip=False, gaps=False, trapped=False):
         for y, x in np.argwhere(np.asarray(pure.filter(ImageFilter.MinFilter(9))) == 255):
             if lit.getpixel((int(x), int(y))) == 0:
                 ImageDraw.floodfill(lit, (int(x), int(y)), 128)
+    if specks:                                       # a piece with no black in it: the last black flecks go too
+        flecks = np.asarray(big).max(axis=2) <= 22
+        flecks[(side - im.height) // 2 + round(im.height * specks):] = False
+        rows = np.asarray(lit).copy()
+        rows[flecks] = 128
+        lit = Image.fromarray(rows)
     alpha = lit.point(lambda v: 0 if v == 128 else 255).filter(ImageFilter.MinFilter(5)).filter(ImageFilter.GaussianBlur(2))
     box = alpha.getbbox()
     if box is None:
@@ -120,11 +126,15 @@ def main():
     ap.add_argument("--strip", action="store_true", help="with --solid: a piece that runs edge to edge keeps its shape, so it repeats")
     ap.add_argument("--level", action="store_true", help="with --strip: a garland that sags is pulled straight first, and the gaps between its cords stay open")
     ap.add_argument("--trapped", action="store_true", help="with --solid: black shut in between parts of the piece is background too (look closely after: it also opens a black patch inside the piece)")
+    ap.add_argument("--specks", type=float, nargs="?", const=1, default=0, metavar="DOWN_TO",
+                    help="with --solid: nothing in the piece is black, so every black fleck is background; a fraction stops partway down (above the soil in a pot)")
     a = ap.parse_args()
     if a.level and not a.strip:
         ap.error("--level only works with --strip")
-    if (a.strip or a.trapped or a.dark != ap.get_default("dark")) and not a.solid:
-        ap.error("--strip, --trapped and --dark only work with --solid")
+    if (a.strip or a.trapped or a.specks or a.dark != ap.get_default("dark")) and not a.solid:
+        ap.error("--strip, --trapped, --specks and --dark only work with --solid")
+    if not 0 <= a.specks <= 1:
+        ap.error("--specks takes a fraction from 0 to 1")
     if not 0 <= a.floor < 0.75:
         ap.error("--floor must be 0 or more and under 0.75, or the background turns solid")
     im = Image.open(a.source).convert("RGB")
@@ -133,7 +143,7 @@ def main():
         ap.error("--crop takes fractions of the picture, 0 to 1, left before right and top before bottom")
     im = im.crop((round(x0 * im.width), round(y0 * im.height), round(x1 * im.width), round(y1 * im.height)))
     if a.solid:
-        save(solid(level(im, a.dark) if a.level else im, a.width, a.dark, a.strip, a.level, a.trapped), a)
+        save(solid(level(im, a.dark) if a.level else im, a.width, a.dark, a.strip, a.level, a.trapped, a.specks), a)
         return
     px = np.asarray(im).astype(np.float32) / 255
     alpha = np.clip((px.max(axis=2) - a.floor) / (0.75 - a.floor), 0, 1)

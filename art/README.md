@@ -21,6 +21,7 @@ ones; each was learned the hard way.
 | Winter trim (icicles, the cardinal) | `static/seasons/icicles.webp`, `cardinal.webp` | `recipes/winter-trim.json` | `art/finish_trim.py` |
 | Fall trim (the leaf and harvest garlands, ground fog, the eyes) | `static/seasons/leaf-garland.webp`, `harvest-garland.webp`, `ground-fog.webp`, `eyes.webp` | `recipes/fall-trim.json` | `art/finish_trim.py` |
 | Special day trim (Thanksgiving Day's pie and steam) | `static/seasons/pie.webp`, `steam.webp` | `recipes/day-trim.json` | `art/finish_trim.py` |
+| Corner pieces (one for each season, and a birthday's cake and balloons) | `static/seasons/corner-*.webp` | `recipes/corner-pieces.json` | `art/finish_trim.py --solid` |
 | Summer trim (the finch, the dandelion seed) | `static/seasons/finch.webp`, `dandelion-seed.webp` | `recipes/summer-trim.json` | `art/finish_trim.py` |
 | Easter trim (the string of eggs, the rabbit, the egg by the name) | `static/seasons/egg-garland.webp`, `bunny.webp`, `easter-egg.webp` | `recipes/easter-trim.json` | `art/finish_trim.py` |
 | Spring trim (the branch, three petals, the blossom by the name, the robin) | `static/seasons/blossom-garland.webp`, `petal-*.webp`, `blossom.webp`, `robin.webp` | `recipes/spring-trim.json` | `art/finish_trim.py` |
