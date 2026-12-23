@@ -16,7 +16,7 @@ before adding Halloween, Christmas, winter, spring, or anything else.
 **Shipped so far:** fall (Sep 1 to Nov 30, nine looks), Halloween (Oct 1
 to Oct 31, sixteen looks), Thanksgiving (Nov 1 to Nov 30, twelve looks; AI-made pictures
 joined the photos and paintings in all three on 2026-12-22, and four weak ones retired),
-Christmas (Dec 1 to Dec 26, twenty looks: eight real photos and paintings, and twelve AI-made pictures, see section 5),
+Christmas (Dec 1 to Dec 26, eighteen looks: a real photo, a painting and sixteen AI-made pictures, see section 5),
 New Year's (Dec 27 to Jan 2, nine AI-made looks), winter (Jan 3 to the end
 of February, eleven AI-made looks, Christmas's snow and frost with no lights),
 Valentine's Day (Feb 14 only, three AI-made looks), spring (Mar 1 to May 31,
@@ -580,8 +580,8 @@ This repo is public and MIT licensed, so every file must be redistributable.
 
 **AI-made pictures from a permissively licensed model (Christmas, New Year's, winter, Valentine's Day, spring, Easter, summer, July, fall, Halloween and Thanksgiving so far)**
 - Allowed since 2026-11-26, made on the owner's request, because the
-  public-domain Christmas photos were not festive enough. The twelve looks
-  that begin `christmas-santa-moon` were made with FLUX.2 klein 4B (Black
+  public-domain Christmas photos were not festive enough. The first looks,
+  `christmas-santa-moon` and its neighbors, were made with FLUX.2 klein 4B (Black
   Forest Labs, Apache 2.0) and upscaled with SeedVR2 (Apache 2.0), both run
   locally. Only a model whose licence lets us redistribute its outputs
   qualifies (Apache 2.0 or similar). Check the licence of the exact model
@@ -592,6 +592,13 @@ This repo is public and MIT licensed, so every file must be redistributable.
   [`art/recipes/`](../art/recipes/), and [`art/README.md`](../art/README.md)
   has the requirements (festive, red, green and gold, lit windows) and the
   steps to remake or add one.
+- Put the subject where the wall is empty: low on the left, a fifth of the
+  frame wide. The cards cover the middle, so a Santa or a sleigh in the center
+  shows as a red blur. The first four Christmas pictures did, and were remade
+  on 2026-12-22. Phones still find it, because `--sn-pos` points at it.
+  When it lands too far right, crop the left and top away
+  (`prep-season-photo.py --crop`, kept as `crop` in the recipe) and place the
+  light points after it.
 - Check every image for AI flaws before it goes on the sheet: no people, no
   text or logos, no duplicated or impossible objects (extra legs, melted
   hands, mugs that merge into the table, a lamp with two bulbs).

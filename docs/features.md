@@ -187,7 +187,7 @@ Phones never use it.
 
 ## Seasonal looks
 
-*108 looks from fall leaves to cherry blossom.*
+*106 looks from fall leaves to cherry blossom.*
 
 Tap the gear, open **Look** and pick **Follow the calendar**: a photograph, a painting or a picture made for the season fills the screen and the dashboard floats on it as frosted glass in your theme's
 colors, leaves fall at two depths (over the cards and softly behind them), and a
@@ -208,9 +208,9 @@ Cranberry Bog, Corn Shocks, Hudson Autumn and Monet's Wheat Stacks. Candles glow
 of wheat, little pumpkins and cranberries hangs under the top bar, leaves fall in each
 photo's colors, and a skein of geese crosses the sky now and then. On Thanksgiving Day a
 pie steams in the empty space under the shortest column.
-**Christmas** runs to December 26 with twenty looks, from festive scenes like
-**Santa and the Moon** (the default), North Pole, Christmas Morning, a
-gingerbread house and a snow globe to quiet cabins and firesides: windows and
+**Christmas** runs to December 26 with eighteen looks, from festive scenes like
+**Santa and the Moon** (the default), Santa's Lantern, Reindeer, Santa's Workshop, a
+Christmas market and a snow globe to a quiet cabin and a 1916 painting: windows and
 string lights twinkle and snow drifts past. The clock counts the sleeps until
 Christmas, and Santa's sleigh crosses under the top bar at 6 and 8 in the
 evening, and every half hour from 5 on Christmas Eve. **New Year's** (Dec 27 to Jan 2)
