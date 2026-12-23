@@ -3458,6 +3458,20 @@ def test_new_year_static_guards():
     assert "backdrop-filter" not in _css_rule(".ny-moment")
 
 
+def test_picture_moment_static_guards():
+    index = (STATIC / "index.html").read_text()
+    assert index.index("now.js?v=") < index.index("picture.js?v=") < index.index("hub.js?v=")
+    look = ':root[data-look]:not([data-look="none"])'
+    assert f"{look} body.pic .hub-grid > * {{ opacity: .04; transition: opacity 1.6s ease-in-out; }}" in CSS
+    # the chores can still be made out: a tap there checks one off
+    assert f"{look} body.pic .hub-grid > .people-col {{ opacity: .18; }}" in CSS
+    assert not re.search(r"\.pic [^{}]*\{[^}]*(pointer-events|visibility|display|filter|transform)", CSS)
+    start, _, _ = _last_reduced_motion_selectors()
+    assert f"{look} .hub-grid > *, {look} body.pic .hub-grid > * {{ transition: none; }}" in CSS[start:]
+    js = (STATIC / "picture.js").read_text()
+    assert "preventDefault" not in js and "stopPropagation" not in js
+
+
 def test_far_view_static_guards():
     index = (STATIC / "index.html").read_text()
     assert index.index("now.js?v=") < index.index("far.js?v=") < index.index("hub.js?v=")
