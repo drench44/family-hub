@@ -304,6 +304,7 @@ button, input, select, textarea { font-family: inherit; }
 /* "3 sleeps" until Christmas (xmas.js) */
 .clock .clock-sleeps { color: var(--accent-text); margin-right: 14px; font-size: 20px; font-weight: 650; }
 .clock .clock-sleeps[hidden] { display: none; }
+#clock-bday:not([hidden]) { display: inline-block; vertical-align: bottom; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ============================ layout ========================== */
 .hub-grid {
@@ -3206,11 +3207,14 @@ body.integ-off-todos .todo-slot { display: none; }
      any trouble brings the word back */
   :root:not([data-layout="desktop"]) .clock .clock-sleeps { font-size: 14px; margin-right: 8px; }
   :root:not([data-layout="desktop"]) [data-conn="up"]:not([data-render="partial"]) .topbar:has(.clock-sleeps:not([hidden])) .conn { display: none; }
+  :root:not([data-layout="desktop"]) #clock-bday:not([hidden]) { max-width: 36vw; font-size: 13px; line-height: 1.15; text-align: right; white-space: normal;
+    display: -webkit-inline-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; vertical-align: middle; }
   /* on the day the greeting stands in for the name: there is no room for both */
   :root:not([data-layout="desktop"]) .topbar:has(.clock-sleeps.day:not([hidden])) .wordmark { display: none; }
 }
 @media (max-width: 380px) {
   :root:not([data-layout="desktop"]) .topbar:has(.clock-sleeps:not([hidden])) .wordmark { display: none; }
+  :root:not([data-layout="desktop"]) #clock-bday:not([hidden]) { max-width: 29vw; font-size: 12px; }
 }
 @media (max-width: 1000px) {
   :root:not([data-layout="desktop"]) .topbar { gap: 8px; }
@@ -5859,23 +5863,41 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 .sn-haunt.back .sn-bat.extra:nth-child(8) { --y: 44%; --s: 32px; --d: 50s; --dl: -7s; --rise: -8vh; --flap: .3s; }
 .sn-haunt.back .sn-bat.extra:nth-child(9) { --y: 72%; --s: 24px; --d: 56s; --dl: -40s; --rise: -14vh; --flap: .28s; }
 
-/* Thanksgiving Day's pie, on the bottom edge of the screen under the column
-   with the most room (days.js cornerTick), and one soft wisp of steam. Behind
-   the cards, still but for the steam. */
+/* A piece on the bottom edge of the screen under the column with the most room
+   (days.js cornerTick): one for each season, a pie with a wisp of steam on
+   Thanksgiving Day, a cake and balloons on a birthday. Behind the cards, and
+   still but for the steam and the balloons. */
 .sn-corner { display: none; position: absolute; left: var(--cx, 0); bottom: 0; width: 300px; height: 230px; margin-left: -150px; overflow: hidden;
-  transform: scale(var(--ck, 1)); transform-origin: 50% 100%; }
-:root[data-day="thanksgiving"] body > .season .sn-corner.on { display: block; }
-/* seated on the edge like a pie on the counter in front of the picture: its foot
-   is cut off, a shadow holds it down, and its color is brought to the photo's */
+  transform: translateY(var(--cy, 0)) scale(var(--ck, 1)); transform-origin: 50% 100%; }
+:root[data-look]:not([data-look="none"]) body > .season .sn-corner.on { display: block; }
+/* seated on the edge like a thing on the counter in front of the picture: a
+   shadow holds it down, and its color is brought to the photo's */
 .sn-corner::before { content: ""; position: absolute; left: 0; right: 0; bottom: -34px; height: 90px;
   background: radial-gradient(50% 50% at 50% 50%, rgba(12,6,2,.62), rgba(12,6,2,.34) 55%, transparent); }
-.sn-corner i { position: absolute; left: 50%; bottom: -91px; width: 291px; height: 291px; margin-left: -145px;
-  background: url("seasons/pie.webp") 50% 50% / contain no-repeat; filter: brightness(.84) sepia(.14); }
-.sn-corner b { position: absolute; left: 50%; bottom: 96px; width: 80px; height: 130px; margin-left: -40px; opacity: 0;
+.sn-corner i { position: absolute; left: 50%; width: var(--pw); height: var(--pw); margin-left: calc(var(--pw) / -2);
+  background: 50% 50% / contain no-repeat; filter: brightness(.88); }
+.sn-corner[data-piece="pumpkins"] i { --pw: 290px; bottom: -61px; background-image: url("seasons/corner-pumpkins.webp"); }
+.sn-corner[data-piece="lantern"] i { --pw: 212px; bottom: -5px; background-image: url("seasons/corner-lantern.webp"); }
+.sn-corner[data-piece="wheat"] i { --pw: 226px; bottom: -5px; background-image: url("seasons/corner-wheat.webp"); }
+.sn-corner[data-piece="gifts"] i { --pw: 262px; bottom: -44px; background-image: url("seasons/corner-gifts.webp"); }
+.sn-corner[data-piece="hats"] i { --pw: 270px; bottom: -38px; background-image: url("seasons/corner-hats.webp"); }
+.sn-corner[data-piece="pine"] i { --pw: 270px; bottom: -31px; background-image: url("seasons/corner-pine.webp"); }
+.sn-corner[data-piece="roses"] i { --pw: 226px; bottom: -6px; background-image: url("seasons/corner-roses.webp"); }
+.sn-corner[data-piece="tulips"] i { --pw: 230px; bottom: -5px; background-image: url("seasons/corner-tulips.webp"); }
+.sn-corner[data-piece="eggs"] i { --pw: 268px; bottom: -32px; background-image: url("seasons/corner-eggs.webp"); }
+.sn-corner[data-piece="lemonade"] i { --pw: 222px; bottom: -5px; background-image: url("seasons/corner-lemonade.webp"); }
+.sn-corner b { display: none; position: absolute; left: 50%; }
+.sn-corner[data-piece="pie"] i { --pw: 291px; bottom: -91px; background-image: url("seasons/pie.webp"); filter: brightness(.84) sepia(.14); }
+.sn-corner[data-piece="pie"] b { display: block; bottom: 96px; width: 80px; height: 130px; margin-left: -40px; opacity: 0;
   background: url("seasons/steam.webp") 50% 100% / contain no-repeat; -webkit-mask: linear-gradient(#000 60%, transparent); mask: linear-gradient(#000 60%, transparent);
   animation: sn-steam 8s ease-in-out infinite; }
+/* the balloons are tied behind the cake */
+.sn-corner[data-piece="cake"] i { --pw: 216px; bottom: -29px; margin-left: -138px; z-index: 1; background-image: url("seasons/corner-cake.webp"); filter: brightness(.94); }
+.sn-corner[data-piece="cake"] b { display: block; bottom: 26px; width: 196px; height: 196px; margin-left: -40px; transform-origin: 50% 100%;
+  background: url("seasons/corner-balloons.webp") 50% 50% / contain no-repeat; animation: sn-balloons 7s ease-in-out infinite alternate; }
+@keyframes sn-balloons { from { transform: rotate(-2deg); } to { transform: rotate(2.4deg); } }
 @keyframes sn-steam { 0% { opacity: 0; transform: translate3d(0, 14px, 0); } 35% { opacity: .85; } 100% { opacity: 0; transform: translate3d(6px, -18px, 0); } }
-.is-night .sn-corner b { animation: none; }
+.is-night .sn-corner[data-piece] b { animation: none; }
 
 /* a spider on its thread. The span drops and climbs; everything hanging
    (the thread, drawn as ::before, and the spider) lives inside <i>, which
@@ -6170,7 +6192,7 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
   .sn-leaf.fall { top: var(--y); }
   .sn-bat, .sn-bat i, .sn-bat b::before, .sn-dangle.visiting i, .sn-crawl.walking b::before, .sn-dangle.walking b::before { animation: none; }
   :root[data-look]:not([data-look="none"]) body > .season .sn-bat { display: none; }
-  .sn-flock, .sn-goose b::before, .sn-fog, .sn-corner b { animation: none; }
+  .sn-flock, .sn-goose b::before, .sn-fog, .sn-corner[data-piece="pie"] b, .sn-corner[data-piece="cake"] b { animation: none; }
   :root[data-look]:not([data-look="none"]) body > .season .sn-flock { display: none; }
   :where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"])) .topbar::before { animation: none; }
   :where(:root[data-day="halloween-night"][data-look^="halloween-"]) .topbar::before { animation: none; }

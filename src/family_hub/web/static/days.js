@@ -9,10 +9,11 @@
    - first-fall: a few more leaves, all day.
    - halloween-night: October 31 from 5pm, more bats, the lights breathe
      slowly, and the spider visits twice as often (hub.js spiderDrop).
-   - thanksgiving: a warmer light, and a pie steaming in the empty space under
-     the shortest column (cornerTick finds it).
+   - thanksgiving: a warmer light, and the season's piece in the empty space
+     (cornerTick finds it) is a steaming pie.
 
-   dayName and cornerSpot are pure; the rest reads the page. */
+   A birthday (bday.js) can fall in any season, so it is not in the list; it
+   only takes over the piece. dayName, cornerPiece and cornerSpot are pure; the rest reads the page. */
 
 /* The date fall starts here: the September equinox, Meeus' mean formula, good
    to about a quarter of an hour. */
@@ -39,18 +40,43 @@ function dayName(now, look) {
 /* ---- a piece in the empty space ----
    A cutout stands on the bottom edge of the screen under the column with the
    most room below its last card, and nowhere when none has enough: it is
-   there to fill dead space, never to sit under words. */
+   there to fill dead space, never to sit under words. Each season has one. A
+   day's own piece (the pie, a birthday cake) comes once a year, so when every
+   column is full its top still peeks up over the edge. */
 const CORNER_MS = 5000, CORNER_AIR = 40, CORNER_W = 300, CORNER_H = 230, CORNER_LEAST = 0.55;
+const CORNER_PEEK = 0.8, CORNER_PEEK_LEAST = 48;   // its size, and the least room it peeks into
 
-/* Where it goes: { x, k } (its middle, and its size against the full 300 by 230), or null.
-   `columns` are { left, right, bottom } on the screen. */
-function cornerSpot(columns, height) {
-  let best = null;
+const CORNER_PIECES = {
+  'fall-': 'pumpkins', 'halloween-': 'lantern', 'thanksgiving-': 'wheat', 'christmas-': 'gifts', 'newyear-': 'hats', 'winter-': 'pine',
+  'valentine-': 'roses', 'spring-': 'tulips', 'easter-': 'eggs', 'summer-': 'lemonade', 'july-': 'lemonade',
+};
+/* How far up its box each day's piece reaches, so a peek shows the piece and not the air over it. */
+const CORNER_TOPS = { pie: 150, cake: 228 };
+
+/* Which piece goes with `look` on special day `day`: its name, or ''. */
+function cornerPiece(look, day, birthday) {
+  const l = String(look || '');
+  if (!l || l === 'none') return '';
+  if (birthday) return 'cake';
+  if (day === 'thanksgiving') return 'pie';
+  const season = Object.keys(CORNER_PIECES).find((p) => l.startsWith(p));
+  return season ? CORNER_PIECES[season] : '';
+}
+
+/* Where it goes: { x, k, y } (its middle, its size against the full 300 by 230,
+   and how far below the edge it sits), or null. `columns` are { left, right,
+   bottom } on the screen; `top` lets it peek. */
+function cornerSpot(columns, height, top) {
+  let best = null, peek = null;
   for (const c of columns) {
-    const k = Math.min(1, (height - c.bottom - CORNER_AIR) / CORNER_H, (c.right - c.left) / CORNER_W);
-    if (k >= CORNER_LEAST && (!best || k > best.k)) best = { x: Math.round((c.left + c.right) / 2), k };
+    const room = height - c.bottom, x = Math.round((c.left + c.right) / 2);
+    const k = Math.min(1, (room - CORNER_AIR) / CORNER_H, (c.right - c.left) / CORNER_W);
+    if (k >= CORNER_LEAST && (!best || k > best.k)) best = { x, k, y: 0 };
+    if (top && room >= CORNER_PEEK_LEAST && c.right - c.left >= CORNER_W * CORNER_PEEK && (!peek || room > peek.room)) {
+      peek = { x, k: CORNER_PEEK, y: Math.max(0, Math.round(top * CORNER_PEEK - (room - 8))), room };
+    }
   }
-  return best;
+  return best || (peek && { x: peek.x, k: peek.k, y: peek.y });
 }
 
 /* Every column on the wall and how far down its cards reach. */
@@ -66,20 +92,27 @@ function cornerColumns() {
   return out.map((c) => ({ ...c, bottom: Math.max(...out.filter((o) => o.left < c.right && o.right > c.left).map((o) => o.bottom)) }));
 }
 
-let cornerDue = 0;
+let cornerDue = 0, cornerWas = '';
 function cornerTick(now) {
-  if (now < cornerDue && cornerDue - now <= CORNER_MS) return;
+  const root = document.documentElement;
+  // a phone scrolls its one column, so it has no empty space to fill
+  const piece = phoneLayoutActive() ? '' : cornerPiece(root.getAttribute('data-look'), root.getAttribute('data-day'),
+    typeof bdayGreeting === 'function' && !!bdayGreeting(now));
+  // another piece, view or window size measures again at once, or the old spot could be under words
+  const was = [piece, document.body.classList.contains('far'), window.innerWidth, window.innerHeight].join();
+  if (was === cornerWas && now < cornerDue && cornerDue - now <= CORNER_MS) return;
   const el = document.querySelector('body > .season .sn-corner');
   if (!el) return;
-  // a phone scrolls its one column, so it has no empty space to fill
-  const spot = document.documentElement.getAttribute('data-day') === 'thanksgiving' && !phoneLayoutActive()
-    ? cornerSpot(cornerColumns(), window.innerHeight) : null;
+  const spot = piece ? cornerSpot(cornerColumns(), window.innerHeight, CORNER_TOPS[piece]) : null;
   if (spot) {
+    el.setAttribute('data-piece', piece);
     el.style.setProperty('--cx', `${spot.x}px`);
     el.style.setProperty('--ck', spot.k.toFixed(2));
+    el.style.setProperty('--cy', `${spot.y}px`);
   }
   el.classList.toggle('on', !!spot);
   // last, so a step that breaks fails every second and stays in the header's count
+  cornerWas = was;
   cornerDue = now + CORNER_MS;
 }
 
@@ -90,7 +123,6 @@ function dayTick(now = Date.now()) {
   if ((root.getAttribute('data-day') || '') !== name) {
     if (name) root.setAttribute('data-day', name);
     else root.removeAttribute('data-day');
-    cornerDue = 0;
   }
   cornerTick(now);
 }
