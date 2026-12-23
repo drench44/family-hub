@@ -12921,14 +12921,19 @@ test('right now: the chores count is big, with each person in their own color', 
   const [item] = sandbox.nowItems({ hub: { date: 'D', people }, on: () => true, today: 'D' }, new Date(2026, 11, 21, 17).getTime());
   assert.deepEqual([...item.who].map((w) => w.n), [3, 1], 'goals are in a person\'s own number, in the family\'s order');
   const html = sandbox.nowHtml([item]);
-  assert.match(html, /<b><i class="now-num">3<\/i> chores <i class="now-num">1<\/i> goal left<\/b>/);
-  assert.match(html, /style="--pc:#3E9BE8"><i>3<\/i> M&lt;i&gt;lo</);
+  assert.match(html, /<b><i class="now-num">4<\/i> left to do<\/b>/, 'chores and goals are one total');
+  assert.equal(html.match(/now-num/g).length, 1, 'and it is the only number in a circle');
+  assert.equal(html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), '4 left to do M&lt;i&gt;lo 3 Ava 1', 'and nothing else is said');
+  assert.match(html, /style="--pc:#3E9BE8">M&lt;i&gt;lo <i>3<\/i><\/span>/, 'the name comes before its share');
   assert.doesNotMatch(html, /red;x/, 'a bad color never reaches the style');
   assert.match(html, /aria-label="3 chores, 1 goal left. M&lt;i&gt;lo 3, Ava 1"/);
   assert.match(html, /<button class="now-item now-count" type="button" data-now="chores"/, 'a tap still opens the chores');
   const many = sandbox.nowHtml([{ ...item, who: [], text: 'for 4 people' }]);
   assert.match(many, /aria-label="3 chores, 1 goal left for 4 people"/);
   assert.match(many, /now-text">for 4 people</);
+  const only = (counts, name) => sandbox.nowHtml([{ ...item, counts, who: [{ name, n: counts[0][0] }] }]);
+  assert.match(only([[2, 'chores']], 'Ava'), /<i class="now-num">2<\/i> chores left<\/b><span class="now-whos"><span[^>]*>Ava<\/span>/, 'one person is not counted twice');
+  assert.match(only([[1, 'goal']], 'Ava'), /<i class="now-num">1<\/i> goal left</);
 });
 
 test('right now: offline says since when, ahead of everything', () => {

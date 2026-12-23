@@ -118,13 +118,18 @@ function nowItems({ hub, laundry, fleet, on, today, hubStale, fleetStale, down, 
     .slice(0, 3).map((x) => x.item);
 }
 
-/* Chores left, made to stand out: the number in a filled circle, then each
-   person's own count in their color. Read aloud it is still one sentence. */
+/* What is left, made to stand out: ONE number in a filled circle, then each
+   name with its share after it in plain figures. Chores and goals are one
+   total: two totals in circles beside the names' circles read as random
+   numbers (owner, 2026-12-22). One person's share is the total, so only the
+   name shows. Read aloud it still says how many are chores and goals. */
 function nowCountHtml(i) {
   const say = `${i.title}${i.who.length ? `. ${i.who.map((w) => `${w.name} ${w.n}`).join(', ')}` : ` ${i.text}`}`;
+  const total = i.counts.reduce((n, [c]) => n + c, 0);
+  const what = i.counts.length > 1 ? 'left to do' : `${i.counts[0][1]} left`;
   return `<button class="now-item now-count" type="button" data-now="${i.go}" aria-label="${escapeHtml(say)}">`
-    + `<b>${i.counts.map(([n, word]) => `<i class="now-num">${n}</i> ${word}`).join(' ')} left</b>`
-    + (i.who.length ? `<span class="now-whos">${i.who.map((w) => `<span class="now-who" style="--pc:${safeColor(w.color)}"><i>${w.n}</i> ${escapeHtml(w.name)}</span>`).join('')}</span>` : '')
+    + `<b><i class="now-num">${total}</i> ${what}</b>`
+    + (i.who.length ? `<span class="now-whos">${i.who.map((w) => `<span class="now-who" style="--pc:${safeColor(w.color)}">${escapeHtml(w.name)}${i.who.length > 1 ? ` <i>${w.n}</i>` : ''}</span>`).join('')}</span>` : '')
     + (i.text ? `<span class="now-text">${escapeHtml(i.text)}</span>` : '') + '</button>';
 }
 
