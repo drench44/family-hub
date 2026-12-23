@@ -1,0 +1,32 @@
+{
+ "what": "easter-looks",
+ "generator": {
+  "model": "FLUX.2 klein 4B (gen.py klein)",
+  "width": 1536,
+  "height": 864,
+  "upscale": "SeedVR2 7B (gen.py upscale), seed 1"
+ },
+ "finish": "Seasonal look backgrounds. Finish: cut to 'crop' where one is given (fractions, left top right bottom, so the subject sits in the open strip under the cameras), then scripts/prep-season-photo.py (webp plus glass copy).",
+ "pictures": [
+  {
+   "output": "easter-bunny-garden",
+   "seed": 21103,
+   "prompt": "One small brown wild rabbit sitting in the grass beside pink and yellow tulips and a few painted Easter eggs, a cottage garden with a white picket fence and blossoming trees behind in warm morning light. The main subject sits low in the bottom third of the picture, with calm open space above it. Photorealistic, wide landscape photograph, sharp natural detail, soft depth, gentle rich spring color, 16:9, no people, no readable text, no logos, no watermark, no frame."
+  },
+  {
+   "output": "easter-egg-meadow",
+   "seed": 21002,
+   "prompt": "Painted Easter eggs in pastel blue, pink, yellow and green resting in dewy green grass among daisies and small spring flowers, a wide soft sunrise meadow and a big pale morning sky behind. The main subject sits low in the bottom third of the picture, with calm open space above it. Photorealistic, wide landscape photograph, sharp natural detail, soft depth, gentle rich spring color, 16:9, no people, no readable text, no logos, no watermark, no frame."
+  },
+  {
+   "output": "easter-porch-basket",
+   "seed": 21203,
+   "prompt": "A woven Easter basket full of painted eggs and ribbon on the wooden steps of a friendly front porch, pots of daffodils and hyacinths beside it, a green front lawn and a blossoming cherry tree in morning sun behind. The main subject sits low in the bottom third of the picture, with calm open space above it. Photorealistic, wide landscape photograph, sharp natural detail, soft depth, gentle rich spring color, 16:9, no people, no readable text, no logos, no watermark, no frame."
+  },
+  {
+   "output": "easter-egg-tree",
+   "seed": 21502,
+   "prompt": "Budding spring branches hung with delicate painted Easter eggs on thin ribbons, seen in a sunny garden, fresh green lawn with daffodils along the bottom, soft blue sky. The main subject sits low in the bottom third of the picture, with calm open space above it. Photorealistic, wide landscape photograph, sharp natural detail, soft depth, gentle rich spring color, 16:9, no people, no readable text, no logos, no watermark, no frame."
+  }
+ ]
+}

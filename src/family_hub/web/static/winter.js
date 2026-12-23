@@ -211,7 +211,7 @@ function wnDue(name, slot) {
 
 /* Once a second, from the clock. */
 function winterTick(now = Date.now()) {
-  const winter = wnLook().startsWith('winter-'), mild = winter || wnLook().startsWith('spring-');
+  const winter = wnLook().startsWith('winter-'), mild = winter || /^(spring|easter)-/.test(wnLook());
   const frost = winter ? `${wnFrost(now)}px` : '';
   if (frost !== wnFrostWas) {
     wnFrostWas = frost;

@@ -167,6 +167,7 @@ test('spring keeps the visits and the wind, and leaves the ice and the frost to 
   assert.ok(seen.includes('snow'), 'the petals lean');
   assert.ok(!seen.includes('drop'));
   assert.ok(!('--sn-frost-br' in h.props));
+  assert.equal(run(hub({ look: 'easter-egg-tree' }), at(8), at(9)).filter(([k]) => k === 'bird').length, 1, 'Easter has its rabbit');
   const low = hub({ look: 'spring-blossom-lane' });
   low.box.wnBird('a');
   assert.equal(low.rows[0].kids[0].style.top, '-21px', 'no snow on the edge to stand in');
