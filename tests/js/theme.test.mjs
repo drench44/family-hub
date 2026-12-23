@@ -875,6 +875,19 @@ test('house looks: a pale light accent warns', () => {
   assert.match((win.warned || []).join(), /pale for white text/);
 });
 
+test('the picture moment is on until this screen turns it off, and Start over forgets it', () => {
+  const fresh = loadTheme();
+  assert.equal(fresh.root.getAttribute('data-picture'), 'on');
+  fresh.win.setPicture('maybe');
+  assert.equal(fresh.localStorage.getItem('fh.picture'), null);
+  fresh.win.setPicture('off');
+  assert.equal(fresh.root.getAttribute('data-picture'), 'off');
+  assert.equal(loadTheme({ storage: { 'fh.picture': 'off' } }).root.getAttribute('data-picture'), 'off');
+  fresh.win.startScreenOver();
+  assert.equal(fresh.root.getAttribute('data-picture'), 'on');
+  assert.equal(fresh.localStorage.getItem('fh.picture'), null);
+});
+
 test('the far view is off until this screen turns it on, and Start over forgets it', () => {
   const fresh = loadTheme();
   assert.equal(fresh.root.getAttribute('data-far-view'), 'off');

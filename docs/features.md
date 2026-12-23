@@ -162,6 +162,17 @@ of each card, and tomorrow takes the highlight once today is over. A tap opens a
 folded line, and a chore just ticked stays put for a moment so the next tap
 lands right. Every card keeps its place. Its switch is in Settings.
 
+## The whole picture, for a moment
+
+*Twice an hour, the wall steps aside.*
+
+With a seasonal look on, and nobody at the wall for five minutes, the cards fade
+for a few seconds so the whole picture shows, with its lights and whatever is
+falling. The far view steps aside the same way. A touch brings the cards straight back and still does its job, so a
+chore is never two taps. It waits when a load is done, an event is close or
+something is wrong, and it rests at night, on phones and with reduced motion.
+Turn it off for a screen under **Settings**, **Screen**.
+
 ## Far view
 
 *Read the wall from across the room.*
@@ -297,7 +308,7 @@ today.
 Tap the gear. Groups sit on the left and open on the right (on a phone, a list
 first, then the group), and each one says who it changes. **Look** and
 **Screen** are only for the device you are holding: theme, accent color, column
-style, seasonal look, going home when idle, the far view, and the big-wall
+style, seasonal look, going home when idle, the far view, the picture moment, and the big-wall
 layout. The rest are for the whole family: **What's on the wall** (a switch for
 every card), **People and chores**, the **Chore wallet**,
 **Calendars and lists**, **Dimming** and an optional **Parent PIN**. **Backups**,
