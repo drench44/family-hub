@@ -6802,6 +6802,14 @@ const SPIDER_DROP_SPEED = [130, 260];
 // any layout question).
 const SPIDER_IDLE_MS = 30000;
 const snSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function snDeadline(ms) {
+  let left = ms;
+  while (left > 0) {
+    const held = scrollHeldMs();
+    await snSleep(left);
+    left = scrollHeldMs() - held;
+  }
+}
 const snRnd = (a, b) => a + Math.random() * (b - a);
 
 // Shared by both spiders: where it is, whether it should be moving at all,
@@ -6873,7 +6881,8 @@ function snMotion(el) {
           { duration: Math.max(1, Math.round(ms)), easing });
         // a stalled timeline (occluded window, a compositor hiccup) leaves
         // `finished` pending for good: take the deadline and move on
-        await Promise.race([anim.finished, snSleep(Math.round(ms) + 500)]);
+        // (time spent held still for a scroll does not count)
+        await Promise.race([anim.finished, snDeadline(Math.round(ms) + 500)]);
       } catch (e) {
         console.warn('season: a spider move was cut short; it carries on from where it should be', e);
       } finally {
@@ -7662,16 +7671,24 @@ function glassDataUrl(blob) {
   });
 }
 
-/* Where the panes are what shows: wide screens and the wall layout, never iOS
-   (the same tests as styles.css, "still glass on wide screens"). A phone keeps
-   the live blur, so it must not load a photo and make a picture it never shows. */
+/* Where the panes are what shows: wide screens and the wall layout (the same
+   test as styles.css, "still glass on wide screens"). A phone keeps the live
+   blur, so it must not load a photo and make a picture it never shows. Never
+   in Safari (GestureEvent is its alone, on every Apple device): it can call an
+   SVG picture ready before the photo inside it is, and nobody has checked it. */
 const GLASS_WIDE = '(min-width: 1001px)';
 function glassPanesShow() {
-  if (typeof CSS !== 'undefined' && CSS.supports && CSS.supports('-webkit-touch-callout', 'none')) return false;
+  if (typeof GestureEvent !== 'undefined') return false;
   return document.documentElement.dataset.layout === 'desktop' || window.matchMedia(GLASS_WIDE).matches;
 }
 
-async function bakeGlass(probe) {
+const GLASS_RETRY_MS = 30000;
+let glassRetries = 0;
+let glassPhotos = {};   // the look's photos as data: addresses, so a new tint loads nothing
+
+/* `gentle`: only the day's tint moved, by a hair. The old picture stays up until
+   the new one is ready; the live stack in between is the slow part. */
+async function bakeGlass(probe, gentle) {
   if (!glassPanesShow()) return;
   const root = document.documentElement;
   const cs = getComputedStyle(probe, '::before');
@@ -7680,30 +7697,43 @@ async function bakeGlass(probe) {
   const key = JSON.stringify(stack);
   if (key === glassBakeKey) return;
   glassBakeKey = key;
-  root.classList.remove('glass-baked');   // the old picture is of another look
+  if (!gentle) root.classList.remove('glass-baked');   // the old picture is of another look
   const urls = Array.from(new Set((stack['background-image'].match(/url\("[^"]+"\)/g) || []).map((u) => u.slice(5, -2))));
-  if (!urls.length) return;   // no photo (seasons off): no panes to paint
+  if (!urls.length) { root.classList.remove('glass-baked'); return; }   // no photo (seasons off): no panes to paint
+  let url = '';
   try {
     const data = {};
     await Promise.all(urls.map(async (u) => {
+      if (glassPhotos[u]) { data[u] = glassPhotos[u]; return; }
       const r = await fetch(u);
       if (!r.ok) throw new Error(`${r.status} for ${u}`);
       data[u] = await glassDataUrl(await r.blob());
     }));
-    const url = URL.createObjectURL(new Blob([glassBakeSvg(stack, data, glassNames())], { type: 'image/svg+xml' }));
+    url = URL.createObjectURL(new Blob([glassBakeSvg(stack, data, glassNames())], { type: 'image/svg+xml' }));
     const img = new Image();
     img.src = url;
     await img.decode();   // loaded before the panes switch to it
     if (key !== glassBakeKey) { URL.revokeObjectURL(url); return; }   // the look changed meanwhile
+    glassPhotos = data;
+    glassRetries = 0;
     root.style.setProperty('--sn-baked', `url("${url}")`);
     root.classList.add('glass-baked');
     const old = glassBakeUrl;
     glassBakeUrl = url;
     if (old) setTimeout(() => URL.revokeObjectURL(old), 5000);
   } catch (e) {
-    // the panes keep painting the stack themselves: same look, slower scroll
+    if (url) URL.revokeObjectURL(url);
+    if (key !== glassBakeKey) return;   // another look is being made already
+    // the panes paint the stack themselves: same look, slower scroll. Another
+    // try in 30 s, then a minute, up to every 16 minutes.
     console.warn('glass: could not make the still picture of the glass', e);
-    if (key === glassBakeKey) glassBakeKey = '';   // try again on the next change
+    root.classList.remove('glass-baked');
+    setTimeout(() => {
+      if (key !== glassBakeKey) return;
+      glassBakeKey = '';
+      bakeGlass(probe);
+    }, GLASS_RETRY_MS * 2 ** Math.min(glassRetries, 5));
+    glassRetries += 1;
   }
 }
 
@@ -7717,8 +7747,12 @@ function watchGlassBake() {
   probe.className = 'glass-pane glass-probe';
   probe.setAttribute('aria-hidden', 'true');
   document.body.insertBefore(probe, document.querySelector('.wrap'));
-  // look, theme, accent and layout are all attributes of <html>
-  new MutationObserver(() => bakeGlass(probe)).observe(root, { attributes: true });
+  // look, theme, accent and layout are all attributes of <html>, and so is the
+  // day's tint (its style). Some are written again every second unchanged.
+  new MutationObserver((records) => {
+    const real = records.filter((r) => r.oldValue !== root.getAttribute(r.attributeName));
+    if (real.length) bakeGlass(probe, real.every((r) => r.attributeName === 'style'));
+  }).observe(root, { attributes: true, attributeOldValue: true });
   const wide = window.matchMedia(GLASS_WIDE);
   if (wide.addEventListener) wide.addEventListener('change', () => bakeGlass(probe));   // a tablet turned, a window widened
   bakeGlass(probe);
@@ -7730,12 +7764,39 @@ function watchGlassBake() {
    and a scroll then has to share every frame with them. They stop where they
    are when a scroll starts and carry on from the same spot when it has
    rested: nothing jumps, and at rest nothing is different.
-   Stopped through the animation objects, not a CSS rule: that reaches a
-   creature's scripted move (el.animate) as well as its CSS legs, so no body
-   slides on while its legs are frozen, and it restyles only what moves. */
+   A CSS animation is stopped by a class on its own element, never by pause()
+   and play(): those take it away from animation-play-state for good, and the
+   leaves and fog would then move on through the night, which stops them with
+   that property. A creature's scripted move (el.animate) has no such property,
+   so it is paused itself, and no body slides on while its legs are frozen.
+   (Setting the speed to 0 was tried: Firefox still draws it as moving, and a
+   scroll was nearly three times slower than with a real pause.) */
 const SCROLL_REST_MS = 180;
-let scrollHeld = null;      // the animations stopped for the scroll in progress
+let scrollHeld = null;      // what lets go of each one, for the scroll in progress
 let scrollRestTimer = 0;
+let scrollHeldAt = 0;
+let scrollHeldBefore = 0;   // all holds until now, in ms
+
+/* How long motion has been held since the page opened: a script that waits for
+   a move by the clock (snMotion.go) must wait that much longer. */
+function scrollHeldMs() {
+  return scrollHeldBefore + (scrollHeld ? Date.now() - scrollHeldAt : 0);
+}
+
+function scrollTry(fn) {
+  try { return fn(); } catch (e) { console.warn('season: a move would not hold still for the scroll', e); return null; }
+}
+
+/* Stops one animation and returns what lets it go again. */
+function scrollStop(a) {
+  if ('animationName' in a) {   // a CSS animation
+    const el = a.effect.target;
+    el.classList.add('scroll-held');
+    return () => el.classList.remove('scroll-held');
+  }
+  a.pause();
+  return () => { if (a.playState === 'paused') a.play(); };   // not one that is gone meanwhile
+}
 
 /* What to hold: every endless loop on the page, and anything at all that moves
    in the season layers (a creature's one-off walk belongs with its legs). */
@@ -7751,15 +7812,15 @@ function scrollHoldList() {
 
 function scrollHold() {
   if (!scrollHeld) {
-    scrollHeld = scrollHoldList();
-    scrollHeld.forEach((a) => a.pause());
+    scrollHeldAt = Date.now();
+    scrollHeld = scrollHoldList().map((a) => scrollTry(() => scrollStop(a))).filter(Boolean);
   }
   clearTimeout(scrollRestTimer);
   scrollRestTimer = setTimeout(() => {
     const held = scrollHeld;
+    scrollHeldBefore = scrollHeldMs();
     scrollHeld = null;
-    // only what is still waiting: one whose element was redrawn meanwhile is gone
-    held.forEach((a) => { if (a.playState === 'paused') a.play(); });
+    held.forEach(scrollTry);
   }, SCROLL_REST_MS);
 }
 

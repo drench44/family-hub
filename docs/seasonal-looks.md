@@ -560,8 +560,10 @@ the cards, kept few, small and slow (see Motion below).
 - **While anything scrolls, the loops hold still** (`hub.js`, `scrollHold`):
   snow, lights, creatures and the laundry drum stop where they are and go on
   from the same spot about a fifth of a second after the scroll rests. They
-  are stopped through their animation objects, so a creature's scripted move
-  stops with its CSS legs. Nothing is different at rest.
+  are stopped by a class on the element (`scroll-held`), and a creature's
+  scripted move by pausing it. Never `pause()` a CSS animation: that takes it
+  away from `animation-play-state` for good, which is what stops the leaves and
+  fog at night. Nothing is different at rest.
 - Each near leaf gets a small soft drop shadow so it lifts off a photo of the
   same colour. Never blur a moving layer: a blurred moving element makes the
   wall's small GPU (an i3 iGPU) re-blur it every frame.

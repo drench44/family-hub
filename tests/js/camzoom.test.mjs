@@ -459,6 +459,9 @@ test('a tap on the pad starts a video that is waiting, and never touches one tha
   assert.equal(plays, 1);
   await new Promise((r) => setImmediate(r));
   assert.equal(warns.length, 1, 'a video that will not start is said, not hidden');
+  zoomIn(p);
+  p.tap(200, 250);
+  assert.equal(plays, 1, 'zoomed in, a tap is only a tap');
   const other = player();
   open(other);
   other.video.paused = true;
