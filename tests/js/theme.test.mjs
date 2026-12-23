@@ -845,7 +845,7 @@ test('house looks join their season first, and one can be the default', () => {
 test('a malformed house look is skipped with a warning, and nothing it carries reaches CSS', () => {
   const bad = [
     HOUSE({ id: 'fall-house-x' }),                                   // wrong prefix for its season
-    HOUSE({ id: 'christmas-glowing-cabin' }),                        // id already used
+    HOUSE({ id: 'christmas-cabin-eve' }),                        // id already used
     HOUSE({ id: 'christmas-house-a', season: 'easter' }),            // no such season
     HOUSE({ id: 'christmas-house-b', file: 'x.webp"); background:red; ("' }),
     HOUSE({ id: 'christmas-house-c', pos: 'center; color:red' }),
@@ -859,7 +859,7 @@ test('a malformed house look is skipped with a warning, and nothing it carries r
   for (const id of ['fall-house-x', 'christmas-house-a', 'christmas-house-b', 'christmas-house-c', 'christmas-house-d', 'christmas-house-e', 'christmas-house-f']) {
     assert.ok(!ids.includes(id), `${id} must be skipped`);
   }
-  assert.equal(ids.filter((id) => id === 'christmas-glowing-cabin').length, 1, 'a duplicate id never doubles a look');
+  assert.equal(ids.filter((id) => id === 'christmas-cabin-eve').length, 1, 'a duplicate id never doubles a look');
   assert.equal(win.houseLooksCss(), '', 'no CSS from any of them');
   assert.equal((win.warned || []).length, bad.length, 'each one says why it was skipped');
 });

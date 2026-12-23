@@ -4354,50 +4354,6 @@ body.integ-off-todos .todo-slot { display: none; }
     radial-gradient(40% 40% at 0% 0%, rgba(255,214,150,.08), transparent 70%);
 }
 
-/* ---- Glowing Cabin: lit windows in a snowy wood at dusk (USFWS, public domain) ---- */
-:root[data-look="christmas-glowing-cabin"][data-theme][data-accent],
-.look-swatch[data-look="christmas-glowing-cabin"] {
-  --accent:#F2C46B; --accent-ink:#2A1C00; --accent-soft:rgba(242,196,107,.18);
-  --sn-scene:url("seasons/christmas-glowing-cabin.webp"); --sn-glass:url("seasons/glass/christmas-glowing-cabin.webp"); --sn-pos:center 55%;
-}
-:root[data-look="christmas-glowing-cabin"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
-:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="christmas-glowing-cabin"] {
-  --accent:#866013; --accent-ink:#FFFFFF; --accent-soft:rgba(134,96,19,.13);
-}
-
-/* ---- Cabin Window: snowy woods through a log cabin window (USFWS, public domain) ---- */
-:root[data-look="christmas-cabin-window"][data-theme][data-accent],
-.look-swatch[data-look="christmas-cabin-window"] {
-  --accent:#8CCCA6; --accent-ink:#0B2A18; --accent-soft:rgba(140,204,166,.18);
-  --sn-scene:url("seasons/christmas-cabin-window.webp"); --sn-glass:url("seasons/glass/christmas-cabin-window.webp"); --sn-pos:center 50%;
-}
-:root[data-look="christmas-cabin-window"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
-:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="christmas-cabin-window"] {
-  --accent:#246444; --accent-ink:#FFFFFF; --accent-soft:rgba(36,100,68,.13);
-}
-
-/* ---- Fireside: a lit hearth between two trees (Erin Scott, The White House, public domain) ---- */
-:root[data-look="christmas-fireside"][data-theme][data-accent],
-.look-swatch[data-look="christmas-fireside"] {
-  --accent:#F18C95; --accent-ink:#2A0A0E; --accent-soft:rgba(241,140,149,.18);
-  --sn-scene:url("seasons/christmas-fireside.webp"); --sn-glass:url("seasons/glass/christmas-fireside.webp"); --sn-pos:center 60%;
-}
-:root[data-look="christmas-fireside"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
-:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="christmas-fireside"] {
-  --accent:#A52B38; --accent-ink:#FFFFFF; --accent-soft:rgba(165,43,56,.13);
-}
-
-/* ---- Fairy Lights: a tree strung with warm lights (Joanna Kosinska, CC0) ---- */
-:root[data-look="christmas-fairy-lights"][data-theme][data-accent],
-.look-swatch[data-look="christmas-fairy-lights"] {
-  --accent:#EBC77B; --accent-ink:#241A00; --accent-soft:rgba(235,199,123,.18);
-  --sn-scene:url("seasons/christmas-fairy-lights.webp"); --sn-glass:url("seasons/glass/christmas-fairy-lights.webp"); --sn-pos:center 50%;
-}
-:root[data-look="christmas-fairy-lights"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
-:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="christmas-fairy-lights"] {
-  --accent:#866013; --accent-ink:#FFFFFF; --accent-soft:rgba(134,96,19,.13);
-}
-
 /* ---- Christmas Tree: a decorated tree aglow (Evelyn, CC0) ---- */
 :root[data-look="christmas-tree"][data-theme][data-accent],
 .look-swatch[data-look="christmas-tree"] {
@@ -4406,17 +4362,6 @@ body.integ-off-todos .todo-slot { display: none; }
 }
 :root[data-look="christmas-tree"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
 :root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="christmas-tree"] {
-  --accent:#A52B38; --accent-ink:#FFFFFF; --accent-soft:rgba(165,43,56,.13);
-}
-
-/* ---- Woodsmoke: an old cabin in falling snow (Ryan Graybill, CC0) ---- */
-:root[data-look="christmas-woodsmoke"][data-theme][data-accent],
-.look-swatch[data-look="christmas-woodsmoke"] {
-  --accent:#F0939A; --accent-ink:#2A0A0E; --accent-soft:rgba(240,147,154,.18);
-  --sn-scene:url("seasons/christmas-woodsmoke.webp"); --sn-glass:url("seasons/glass/christmas-woodsmoke.webp"); --sn-pos:center 45%;
-}
-:root[data-look="christmas-woodsmoke"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
-:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="christmas-woodsmoke"] {
   --accent:#A52B38; --accent-ink:#FFFFFF; --accent-soft:rgba(165,43,56,.13);
 }
 
@@ -4431,26 +4376,59 @@ body.integ-off-todos .todo-slot { display: none; }
   --accent:#866013; --accent-ink:#FFFFFF; --accent-soft:rgba(134,96,19,.13);
 }
 
-/* ---- Pink Dawn: a snowy patrol cabin at sunrise (Yellowstone NPS, public domain) ---- */
-:root[data-look="christmas-pink-dawn"][data-theme][data-accent],
-.look-swatch[data-look="christmas-pink-dawn"] {
-  --accent:#F18C95; --accent-ink:#2A0A0E; --accent-soft:rgba(241,140,149,.18);
-  --sn-scene:url("seasons/christmas-pink-dawn.webp"); --sn-glass:url("seasons/glass/christmas-pink-dawn.webp"); --sn-pos:center 60%;
-}
-:root[data-look="christmas-pink-dawn"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
-:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="christmas-pink-dawn"] {
-  --accent:#A52B38; --accent-ink:#FFFFFF; --accent-soft:rgba(165,43,56,.13);
-}
-
 /* ---- Santa and the Moon: santa's sleigh crossing a full moon over a glowing village (made with FLUX.2, AI) ---- */
 :root[data-look="christmas-santa-moon"][data-theme][data-accent],
 .look-swatch[data-look="christmas-santa-moon"] {
   --accent:#F2C46B; --accent-ink:#2A1C00; --accent-soft:rgba(242,196,107,.18);
-  --sn-scene:url("seasons/christmas-santa-moon.webp"); --sn-glass:url("seasons/glass/christmas-santa-moon.webp"); --sn-pos:50% 50%;
+  --sn-scene:url("seasons/christmas-santa-moon.webp"); --sn-glass:url("seasons/glass/christmas-santa-moon.webp"); --sn-pos:0% 50%;
 }
 :root[data-look="christmas-santa-moon"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
 :root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="christmas-santa-moon"] {
   --accent:#866013; --accent-ink:#FFFFFF; --accent-soft:rgba(134,96,19,.13);
+}
+
+/* ---- Santa's Lantern: Santa walking down to the village through fresh snow (made with FLUX.2, AI) ---- */
+:root[data-look="christmas-santa-lantern"][data-theme][data-accent],
+.look-swatch[data-look="christmas-santa-lantern"] {
+  --accent:#FFAB9E; --accent-ink:#3E0F08; --accent-soft:rgba(255,171,158,.18);
+  --sn-scene:url("seasons/christmas-santa-lantern.webp"); --sn-glass:url("seasons/glass/christmas-santa-lantern.webp"); --sn-pos:0% 50%;
+}
+:root[data-look="christmas-santa-lantern"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="christmas-santa-lantern"] {
+  --accent:#AD3322; --accent-ink:#FFFFFF; --accent-soft:rgba(173,51,34,.13);
+}
+
+/* ---- Reindeer: two reindeer waiting by a warm stable (made with FLUX.2, AI) ---- */
+:root[data-look="christmas-reindeer"][data-theme][data-accent],
+.look-swatch[data-look="christmas-reindeer"] {
+  --accent:#9CCBFF; --accent-ink:#06243F; --accent-soft:rgba(156,203,255,.18);
+  --sn-scene:url("seasons/christmas-reindeer.webp"); --sn-glass:url("seasons/glass/christmas-reindeer.webp"); --sn-pos:0% 50%;
+}
+:root[data-look="christmas-reindeer"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="christmas-reindeer"] {
+  --accent:#1E5CA6; --accent-ink:#FFFFFF; --accent-soft:rgba(30,92,166,.13);
+}
+
+/* ---- Santa's Workshop: toys on the bench and lanterns over a frosty window (made with FLUX.2, AI) ---- */
+:root[data-look="christmas-workshop"][data-theme][data-accent],
+.look-swatch[data-look="christmas-workshop"] {
+  --accent:#FFBC74; --accent-ink:#331B00; --accent-soft:rgba(255,188,116,.18);
+  --sn-scene:url("seasons/christmas-workshop.webp"); --sn-glass:url("seasons/glass/christmas-workshop.webp"); --sn-pos:50% 50%;
+}
+:root[data-look="christmas-workshop"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="christmas-workshop"] {
+  --accent:#965209; --accent-ink:#FFFFFF; --accent-soft:rgba(150,82,9,.13);
+}
+
+/* ---- Christmas Market: striped stalls and strings of lights over wet cobbles (made with FLUX.2, AI) ---- */
+:root[data-look="christmas-market"][data-theme][data-accent],
+.look-swatch[data-look="christmas-market"] {
+  --accent:#FFA791; --accent-ink:#3F1206; --accent-soft:rgba(255,167,145,.18);
+  --sn-scene:url("seasons/christmas-market.webp"); --sn-glass:url("seasons/glass/christmas-market.webp"); --sn-pos:50% 50%;
+}
+:root[data-look="christmas-market"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="christmas-market"] {
+  --accent:#AA3A1C; --accent-ink:#FFFFFF; --accent-soft:rgba(170,58,28,.13);
 }
 
 /* ---- North Pole: a candy-striped workshop and a tall tree under the northern lights (made with FLUX.2, AI) ---- */
@@ -4468,7 +4446,7 @@ body.integ-off-todos .todo-slot { display: none; }
 :root[data-look="christmas-morning"][data-theme][data-accent],
 .look-swatch[data-look="christmas-morning"] {
   --accent:#F18C95; --accent-ink:#2A0A0E; --accent-soft:rgba(241,140,149,.18);
-  --sn-scene:url("seasons/christmas-morning.webp"); --sn-glass:url("seasons/glass/christmas-morning.webp"); --sn-pos:28% 50%;
+  --sn-scene:url("seasons/christmas-morning.webp"); --sn-glass:url("seasons/glass/christmas-morning.webp"); --sn-pos:12% 50%;
 }
 :root[data-look="christmas-morning"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
 :root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="christmas-morning"] {
@@ -4512,7 +4490,7 @@ body.integ-off-todos .todo-slot { display: none; }
 :root[data-look="christmas-santas-sleigh"][data-theme][data-accent],
 .look-swatch[data-look="christmas-santas-sleigh"] {
   --accent:#F18C95; --accent-ink:#2A0A0E; --accent-soft:rgba(241,140,149,.18);
-  --sn-scene:url("seasons/christmas-santas-sleigh.webp"); --sn-glass:url("seasons/glass/christmas-santas-sleigh.webp"); --sn-pos:48% 50%;
+  --sn-scene:url("seasons/christmas-santas-sleigh.webp"); --sn-glass:url("seasons/glass/christmas-santas-sleigh.webp"); --sn-pos:6% 50%;
 }
 :root[data-look="christmas-santas-sleigh"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
 :root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="christmas-santas-sleigh"] {
@@ -4534,7 +4512,7 @@ body.integ-off-todos .todo-slot { display: none; }
 :root[data-look="christmas-snow-globe"][data-theme][data-accent],
 .look-swatch[data-look="christmas-snow-globe"] {
   --accent:#F2C46B; --accent-ink:#2A1C00; --accent-soft:rgba(242,196,107,.18);
-  --sn-scene:url("seasons/christmas-snow-globe.webp"); --sn-glass:url("seasons/glass/christmas-snow-globe.webp"); --sn-pos:50% 50%;
+  --sn-scene:url("seasons/christmas-snow-globe.webp"); --sn-glass:url("seasons/glass/christmas-snow-globe.webp"); --sn-pos:6% 50%;
 }
 :root[data-look="christmas-snow-globe"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
 :root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="christmas-snow-globe"] {
@@ -5976,7 +5954,7 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 .look-swatch .sn-snow.still .sn-flake { animation-name: sn-snowfall-tile; animation-play-state: paused; }
 .look-swatch .sn-snow.still .sn-flake b { animation-play-state: paused; }
 /* an indoor look's tile keeps the snow outside too: none in the room */
-.look-swatch:is([data-look="christmas-cabin-window"], [data-look="christmas-tree"], [data-look="christmas-fireside"], [data-look="christmas-morning"], [data-look="christmas-stockings"], [data-look="christmas-gingerbread"], [data-look="christmas-ornament"], [data-look="christmas-snow-globe"], [data-look="christmas-toy-train"], [data-look="winter-frosted-window"]) .sn-snow { display: none; }
+.look-swatch:is([data-look="christmas-tree"], [data-look="christmas-morning"], [data-look="christmas-stockings"], [data-look="christmas-gingerbread"], [data-look="christmas-ornament"], [data-look="christmas-snow-globe"], [data-look="christmas-toy-train"], [data-look="christmas-workshop"], [data-look="winter-frosted-window"]) .sn-snow { display: none; }
 @keyframes sn-snowfall-tile { from { transform: translate3d(0, -6px, 0); } to { transform: translate3d(0, 134px, 0); } }
 .look-swatch .sn-web:nth-child(1) { --s: 92px; left: -34px; top: -38px; }
 .look-swatch .sn-web:nth-child(2) { --s: 78px; right: -30px; bottom: -30px; }

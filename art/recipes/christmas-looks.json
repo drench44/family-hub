@@ -10,9 +10,20 @@
  "pictures": [
   {
    "output": "christmas-santa-moon",
-   "candidate": "christmas2-santa-moon-b",
-   "seed": 2001,
-   "prompt": "A snowy village of cozy cottages all strung with colorful Christmas lights at night, a giant glowing full moon with the small silhouette of Santa's sleigh and reindeer flying across it, snow-covered pines, glowing windows, wreaths on every door. Magical Christmas Eve atmosphere, joyful and festive, glowing with holiday spirit, classic red, green and warm gold colors, countless twinkling Christmas lights, gentle sparkling snowfall, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft glowing background in the upper area, no people, no text, no logos."
+   "candidate": "x-moon-e-2",
+   "seed": 8802,
+   "prompt": "Night sky over a snowy old village. On the left third of the picture an enormous full moon glows in an empty sky, with thin clouds below it. The right two thirds of the sky are plain dark blue with stars. Along the bottom, small snow covered half timbered houses with glowing yellow windows and colored Christmas lights on the roofs, and a big lit Christmas tree with wrapped presents in the snow at the lower center. Deep blue starry sky, gentle snow. Cinematic photograph, magical, rich real detail, wide 16:9 landscape, no people, no figures, no animals, no signs, no writing, no letters, no logos.",
+   "sleigh": [
+    0.199,
+    0.28,
+    0.155
+   ],
+   "crop": [
+    0.1,
+    0.07,
+    1.0,
+    0.97
+   ]
   },
   {
    "output": "christmas-north-pole",
@@ -22,9 +33,9 @@
   },
   {
    "output": "christmas-morning",
-   "candidate": "christmas2-christmas-morning-a",
-   "seed": 9939,
-   "prompt": "A cozy living room on Christmas morning: a tall fully decorated Christmas tree glowing with lights, red and gold ornaments, a shining star on top, heaps of wrapped presents in red, green and gold paper with big bows, red stockings hung on a stone fireplace with a crackling fire, garland and candles on the mantel, frosted window with falling snow. Magical Christmas Eve atmosphere, joyful and festive, glowing with holiday spirit, classic red, green and warm gold colors, countless twinkling Christmas lights, gentle sparkling snowfall, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft glowing background in the upper area, no people, no text, no logos. Only one single fireplace in the whole room, exactly one stone hearth."
+   "candidate": "x-presents-one-6",
+   "seed": 7206,
+   "prompt": "Christmas morning in a cozy ordinary family living room: a tall decorated Christmas tree with warm lights on the left, a big pile of wrapped presents in red, green and gold paper spread across the wooden floor along the whole bottom of the frame, one stone fireplace with a crackling fire and red stockings on the right side, a plain warm cream wall with a snowy window in the middle. Only one fireplace. Clear warm indoor air. Joyful and festive, classic red, green and warm gold colors, cinematic photograph, rich detail, wide 16:9 landscape, calm softly blurred middle, no people, no text, no logos."
   },
   {
    "output": "christmas-stockings",
@@ -46,9 +57,15 @@
   },
   {
    "output": "christmas-santas-sleigh",
-   "candidate": "christmas2-sleigh-reindeer-a",
-   "seed": 9979,
-   "prompt": "A shiny red Santa's sleigh piled high with wrapped presents and a big sack of toys, parked in deep snow in a glowing pine forest, harness bells and lanterns glowing, trees covered in twinkling lights, magical golden sparkles drifting in the air. Magical Christmas Eve atmosphere, joyful and festive, glowing with holiday spirit, classic red, green and warm gold colors, countless twinkling Christmas lights, gentle sparkling snowfall, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft glowing background in the upper area, no people, no text, no logos. The sleigh is a classic Santa sleigh sitting on two curved metal runners like skis, no wheels at all, and plain brown sacks with no print or writing."
+   "candidate": "x-sleigh-one-5",
+   "seed": 7405,
+   "prompt": "One single red Santa sleigh on curved golden ski runners, its seat piled with wrapped presents, seen from the side, resting on fresh snow in the lower left corner of the frame. The rest of the ground is empty untouched snow all the way to the right edge, nothing else on it. Tall snowy fir trees strung with colored lights behind and along the right edge, deep blue starry night sky. Magical Christmas Eve atmosphere, joyful and festive, classic red, green and warm gold colors, countless twinkling Christmas lights, gentle sparkling snowfall, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, calm softly blurred middle and right side, no text, no logos.",
+   "crop": [
+    0.085,
+    0.085,
+    1,
+    1
+   ]
   },
   {
    "output": "christmas-ornament",
@@ -58,9 +75,15 @@
   },
   {
    "output": "christmas-snow-globe",
-   "candidate": "christmas2-snow-globe-b",
-   "seed": 2081,
-   "prompt": "A large glass snow globe on a windowsill containing a tiny snowy Christmas village with a lit tree, snow swirling inside, glowing with warm light, behind it a window with a snowy night and colorful Christmas lights on the houses outside. Magical Christmas Eve atmosphere, joyful and festive, glowing with holiday spirit, classic red, green and warm gold colors, countless twinkling Christmas lights, gentle sparkling snowfall, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft glowing background in the upper area, no people, no text, no logos."
+   "candidate": "x-globe-left-5",
+   "seed": 7135,
+   "prompt": "A glass snow globe with a tiny glowing village inside, standing on a wooden windowsill in the far lower left corner of the frame, whole globe in view, taking up only the left fifth of the picture, a pine garland with red berries and warm fairy lights along the sill. Frosty dark window with colored lights blurred outside, red candles at the right edge. Magical Christmas Eve atmosphere, joyful and festive, classic red, green and warm gold colors, countless twinkling Christmas lights, gentle sparkling snowfall, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, calm softly blurred middle and right side, no text, no logos.",
+   "crop": [
+    0.14,
+    0.14,
+    1,
+    1
+   ]
   },
   {
    "output": "christmas-toy-train",
@@ -79,6 +102,48 @@
    "candidate": "christmas2-cabin-christmas-eve-a",
    "seed": 2110,
    "prompt": "A snow-covered log cabin on Christmas Eve, its roofline and porch wrapped in colorful twinkling lights, a big wreath with a red bow on the door, a decorated Christmas tree glowing in the front window, lanterns along the path, pines strung with lights, a starry sky with a shooting star. Magical Christmas Eve atmosphere, joyful and festive, glowing with holiday spirit, classic red, green and warm gold colors, countless twinkling Christmas lights, gentle sparkling snowfall, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft glowing background in the upper area, no people, no text, no logos."
+  },
+  {
+   "output": "christmas-santa-lantern",
+   "candidate": "x-santa-left-5",
+   "seed": 7115,
+   "prompt": "Santa Claus in his red coat, a small full figure seen from behind, walking through fresh snow in the far lower left corner of the frame with a sack over his shoulder and a glowing lantern, taking up only the left fifth of the picture. A distant snowy village with warm lit windows along the bottom and right, tall snowy fir trees with colored lights at the right edge, deep blue night sky. Magical Christmas Eve atmosphere, joyful and festive, classic red, green and warm gold colors, countless twinkling Christmas lights, gentle sparkling snowfall, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, calm softly blurred middle and right side, no text, no logos.",
+   "crop": [
+    0.095,
+    0.095,
+    1,
+    1
+   ]
+  },
+  {
+   "output": "christmas-reindeer",
+   "candidate": "x-reindeer-left-4",
+   "seed": 7124,
+   "prompt": "Two reindeer with red harness bells standing side by side in fresh snow in the far lower left corner of the frame, small full bodies, taking up only the left fifth of the picture. A wooden stable with warm glowing windows and string lights at the right edge, snowy fir trees with colored lights, deep blue night sky with stars. Magical Christmas Eve atmosphere, joyful and festive, classic red, green and warm gold colors, countless twinkling Christmas lights, gentle sparkling snowfall, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, calm softly blurred middle and right side, no text, no logos.",
+   "crop": [
+    0.095,
+    0.095,
+    1,
+    1
+   ]
+  },
+  {
+   "output": "christmas-workshop",
+   "candidate": "x-workshop-b-6",
+   "seed": 7606,
+   "prompt": "The inside of a cozy toymaker's workshop at Christmas, a long wooden workbench across the lower part of the frame with painted wooden trains, drums, spinning tops, building blocks and a few wrapped presents with red ribbon, tall shelves full of wooden toys and teddy bears along the left and right edges, brass lanterns and warm string lights hanging from the beams, a small decorated Christmas tree on each side, one arched window in the center showing a snowy blue evening outside. Warm dry indoor air, clean wooden floor and bench, golden light. Cinematic photograph, rich real detail, wide 16:9 landscape, no people, no faces, no signs, no writing, no letters, no logos."
+  },
+  {
+   "output": "christmas-market",
+   "candidate": "x-market-c-6",
+   "seed": 8206,
+   "prompt": "Close wooden Christmas market stalls at blue hour with no one around, red and white striped awnings along the left and right edges, pine garlands, glass ornaments, plain gingerbread hearts, candles and wreaths on the counters, warm golden lanterns, many strings of warm lights crossing overhead, a tall lit Christmas tree standing directly behind a low snowy hedge in the center, wet cobbles with golden reflections, light snow on the awnings, deep blue evening sky. Cinematic photograph, magical, rich real detail, wide 16:9 landscape, no people, no figures, no animals, no signs, no writing, no letters, no logos.",
+   "crop": [
+    0,
+    0.03,
+    0.95,
+    0.98
+   ]
   }
  ]
 }
