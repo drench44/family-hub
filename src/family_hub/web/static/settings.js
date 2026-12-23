@@ -490,21 +490,26 @@ async function stLoadHealth() {
 
 /* ---- This screen > Look ---- */
 
-const ST_THEMES = [['light', 'Light'], ['soft', 'Soft'], ['dark', 'Blue'], ['grey', 'Gray'], ['black', 'Black']];
-const ST_ACCENTS = [['cyan', 'Cyan'], ['violet', 'Violet'], ['amber', 'Amber'], ['green', 'Green']];
-const ST_COLS = [['none', 'Plain'], ['wells', 'Panels'], ['lines', 'Lines']];
+const ST_THEMES = [['light', 'Light'], ['soft', 'Soft'], ['dark', 'Blue'], ['grey', 'Gray'], ['black', 'Black'], ['daynight', 'Day and night']];
+const ST_ACCENTS = [['green', 'Green'], ['cyan', 'Cyan'], ['violet', 'Violet'], ['orchid', 'Orchid'], ['slate', 'Slate'], ['amber', 'Amber']];
+const ST_COLS = [['none', 'Plain'], ['wells', 'Panels'], ['lines', 'Lines'], ['spotlight', 'Spotlight'], ['sheets', 'Sheets'], ['banners', 'Banners']];
+// a small wall: four columns, each a title and its cards
+const ST_WALL = [3, 2, 2, 3].map((n) => `<b><i></i>${'<s></s>'.repeat(n)}</b>`).join('');
+// a phone stacks its cards in one column, so only the title styles show there
+const ST_PHONE_COLS = ST_COLS.filter(([id]) => id === 'none' || id === 'banners');
+const ST_PHONE = '<b><i></i><s></s></b>'.repeat(2);
 
 function stLookVal() {
   const el = document.documentElement;
-  const theme = (ST_THEMES.find(([id]) => id === el.getAttribute('data-theme')) || ['', ''])[1];
+  const theme = (ST_THEMES.find(([id]) => id === (el.getAttribute('data-theme-choice') || el.getAttribute('data-theme'))) || ['', ''])[1];
   const shown = lookName(el.getAttribute('data-look'));
   return [theme, shown].filter(Boolean).join(', ');
 }
 
-function stTiles(label, attr, list) {
+function stTiles(label, attr, list, pic = '<b></b><b></b><b></b>') {
   return `<div class="st-tiles" data-n="${list.length}" role="group" aria-label="${label}">`
     + list.map(([id, words]) => `<button class="st-tile" type="button" ${attr}="${id}" aria-pressed="false">`
-      + `<span class="pv" aria-hidden="true"><b></b><b></b><b></b><span class="ck">${ST_IC.check}</span></span><span class="lb">${words}</span></button>`).join('')
+      + `<span class="pv" aria-hidden="true">${pic}<span class="ck">${ST_IC.check}</span></span><span class="lb">${words}</span></button>`).join('')
     + `</div>`;
 }
 
@@ -536,11 +541,12 @@ function stLookHtml() {
       + (l.credit ? `<span class="look-credit">${escapeHtml(l.credit)}</span>` : '') + `</span></button>`).join('')
     + `</div>` : '';
   return `<div class="st-cols"><div class="st-stack">`
-    + stCard('Theme', stTiles('Theme', 'data-theme-set', ST_THEMES), '', 'theme')
+    + stCard('Theme', stTiles('Theme', 'data-theme-set', ST_THEMES) + stNote('Day and night is Light while the sun is up and Gray after it sets.'), '', 'theme')
     + stCard('Accent color', `<div class="st-acc" role="group" aria-label="Accent color">`
       + ST_ACCENTS.map(([id, words]) => `<button type="button" data-c="${id}" aria-pressed="false"><i>${ST_IC.check}</i>${words}</button>`).join('')
       + `</div><p class="st-note look-accent-note">The seasonal look picks the color while it shows.</p>`, '', 'accent')
-    + `<div class="st-wide">${stCard('Column style', stTiles('Column style', 'data-cols-set', ST_COLS), '', 'cols')}</div></div>`
+    + (phoneLayoutActive() ? stCard('Title style', stTiles('Title style', 'data-cols-set', ST_PHONE_COLS, ST_PHONE), '', 'cols')
+      : stCard('Column style', stTiles('Column style', 'data-cols-set', ST_COLS, ST_WALL), '', 'cols')) + `</div>`
     + stCard('Seasonal look',
       `<div class="st-seg long" role="group" aria-label="Seasonal look">`
       + `<button type="button" data-season-set="off">Off</button>`

@@ -702,7 +702,7 @@ SWATCH_HEXES = ["#FA4352", "#F64E06", "#BE7A05", "#978B04",
 # The two card surfaces a person's name/border/checks are drawn on (Task 1):
 # light theme's card is white, dark theme's card is this near-black navy.
 LIGHT_SURFACE = "#FFFFFF"
-DARK_SURFACE = "#141A26"
+DARK_SURFACE = "#142340"
 MIN_CONTRAST = 3.0   # WCAG AA-large bar; the person name is 18px bold
 
 
@@ -1018,7 +1018,7 @@ def test_swatch_palette_present():
 def test_swatch_hexes_meet_dual_theme_contrast():
     """Person-color swatches are painted as name text, card border, and check
     fill directly on the card surface, which is #FFFFFF in light theme and
-    #141A26 in dark theme (Task 1). Every offered hex must stay legible
+    #142340 in the Blue theme, the palest dark card. Every offered hex must stay legible
     (WCAG contrast >= 3:1, the AA-large bar for the 18px bold name) against
     BOTH grounds, so nothing picked in the admin editor goes illegible when
     the wall's theme flips."""
@@ -1066,19 +1066,23 @@ def test_theme_tokens_base_on_root_no_override_orphans():
     @media/[data-theme]/[data-accent] block. Proves light is the base."""
     root = _root_tokens()
     assert "--accent" in root and "--ink" in root, "expected theme tokens on :root"
-    orphans = sorted(_override_tokens() - root)
+    # two belong to one part of the page, and that part's own plain rule is their base
+    scoped = {"--dot": r'\n\.st-acc \[data-c="green"\] \{ --dot: ', "--band": r'\n:root\[data-cols="banners"\] \.wrap \.shead \{\s*--band: '}
+    for token, base in scoped.items():
+        assert re.search(base, CSS), f"{token} lost its plain base rule"
+    orphans = sorted(_override_tokens() - root - set(scoped))
     assert orphans == [], \
         f"tokens defined only in a dark/accent override, not on :root: {orphans}"
 
 
 def test_display_controls_are_in_settings_and_the_gear_opens_it():
-    """Settings > Look has the five themes, the four accents and the three
-    column styles. The blue-navy dark keeps its stored value "dark" (called
+    """Settings > Look has the five themes and Day and night, the six accents and
+    the six column styles. The blue-navy dark keeps its stored value "dark" (called
     Blue) so nobody's saved choice changes. The wall must be re-themable
     without a phone, so the gear is on the page and opens Settings."""
     index = (STATIC / "index.html").read_text()
     look = SETTINGS[SETTINGS.index("/* ---- This screen > Look"):SETTINGS.index("/* ---- Whole family > What's on the wall")]
-    for word in ("light", "soft", "dark", "grey", "black", "cyan", "violet", "amber", "green", "none", "wells", "lines"):
+    for word in ("light", "soft", "dark", "grey", "black", "cyan", "violet", "amber", "green", "daynight", "orchid", "slate", "none", "wells", "lines", "spotlight", "sheets", "banners"):
         assert f"'{word}'" in look or f"{word}:" in look, f"Settings > Look lost {word}"
     for attr in ("data-theme-set", "data-c=", "data-cols-set"):
         assert attr in look, attr
@@ -1101,17 +1105,17 @@ def test_non_light_modes_have_working_accent_overrides():
     overrides at 0,3,0 or the accent picker is dead in that mode: grey/black use
     dark-family values, soft uses light-family values. (Light is the bare :root,
     which the base :root[data-accent] rules already win over, so it needs none.)"""
-    for accent in ("violet", "amber", "green"):
+    for accent in ("violet", "amber", "green", "orchid", "slate"):
         for mode in ("dark", "grey", "black", "soft"):
             assert f':root[data-theme="{mode}"][data-accent="{accent}"]' in CSS, \
                 f"{mode} missing the {accent} accent override (picker would be dead)"
 
 
-def test_columns_control_offers_none_wells_and_lines():
+def test_every_column_style_offered_is_styled():
     """Every column style offered visibly does something."""
     offered = re.search(r"const ST_COLS = \[(.*?)\];", SETTINGS, re.S).group(1)
-    assert re.findall(r"\['(\w+)'", offered) == ["none", "wells", "lines"]
-    for v in ("wells", "lines"):
+    assert re.findall(r"\['(\w+)'", offered) == ["none", "wells", "lines", "spotlight", "sheets", "banners"]
+    for v in ("wells", "lines", "spotlight", "sheets", "banners"):
         assert f'data-cols="{v}"' in CSS, f"{v} must have consuming CSS"
 
 
@@ -1125,8 +1129,8 @@ def test_column_styles_never_move_or_narrow_a_card():
     """Panels used to pad its columns, which took 32px off every chores card, and
     Lines stretched the camera grid until the first camera started halfway down
     the wall. Trays paint in the gap, and a stretched column packs from the top."""
-    rules = re.findall(r"([^{}]*\[data-cols=\"(?:wells|lines)\"\][^{}]*)\{([^}]*)\}", CSS)
-    assert len(rules) >= 8
+    rules = re.findall(r"([^{}]*:root[^{}]*\[data-cols=\"(?:wells|lines|spotlight|sheets)\"\][^{}]*)\{([^}]*)\}", CSS)
+    assert len(rules) >= 20
     for sel, body in rules:
         if "::" not in sel:
             assert not re.search(r"(^|[;\s])(padding|margin(?!-top)|gap|column-gap|width|min-width|max-width|border(?!-radius))(-[a-z]+)*\s*:", body), f"{sel.strip()} takes room from the cards"
@@ -1135,14 +1139,126 @@ def test_column_styles_never_move_or_narrow_a_card():
     # the phone has no gap to paint in: both styles are off there
     off = [s for s, b in rules if 'not([data-layout="desktop"])' in s and ("display: none" in b or "box-shadow: none" in b)]
     for need in ('[data-cols="lines"] .people-col::after', '[data-cols="lines"] :is(.tiles, .panels)::before',
-                 '[data-cols="wells"] :is(.people-col, .cal, .todo-slot, .tiles, .panels)'):
+                 ':is([data-cols="wells"], [data-cols="spotlight"], [data-cols="sheets"]) .hub-grid > :is(.people-col, .cal, .todo-slot, .tiles, .panels)'):
         assert any(need in s for s in off), f"{need} still shows on a phone"
     assert ':root[data-cols="lines"] :is(.people-col, .tiles, .panels) { position: relative; align-self: stretch; align-content: start; }' in CSS
     assert "background: color-mix(in srgb, var(--ink) 22%, var(--ground));" in CSS, "the lines faded away again"
     assert "box-shadow: 0 0 0 8px var(--tray), 0 0 0 9px var(--tray-edge);" in CSS
     # a look with no string leaves 6px under the bar, which would cover the trays' top 9px
-    assert ':root[data-cols="wells"]:is([data-look^="fall-"], [data-look^="thanksgiving-"]) .hub-grid { margin-top: 14px; }' in CSS
+    assert ':root:is([data-cols="wells"], [data-cols="spotlight"], [data-cols="sheets"]):is([data-look^="fall-"], [data-look^="thanksgiving-"]) .hub-grid { margin-top: 14px; }' in CSS
+    # Banners are wider than their column by paint alone
+    band = re.search(r':root\[data-cols="banners"\] \.wrap \.shead \{([^}]*)\}', CSS).group(1)
+    assert "margin" not in band and "width" not in band and "box-shadow: 0 0 0 4px" in band
     assert "--tray: color-mix(in srgb, var(--ground) 36%, transparent)" in CSS, "a solid tray hides the season's photo"
+
+
+def test_sheets_flattens_cards_on_the_wall_and_never_on_a_phone():
+    """Sheets works through three tokens the one .card rule reads, so a card with a
+    look of its own keeps it. A phone has no sheet behind its cards: the tokens go
+    back to unset there, or every card would lose its box."""
+    toks = ("--card-bg", "--card-edge", "--card-shadow")
+    card = re.search(r"\n\.card \{([^}]*)\}", CSS).group(1)
+    for t, own in zip(toks, ("--surface", "--edge", "--shadow")):
+        assert f"var({t}, var({own}))" in card
+    phone = re.search(r':root:not\(\[data-layout="desktop"\]\)\[data-cols="sheets"\] \.hub-grid, [^{]*\.card \+ \.card \{([^}]*)\}', CSS).group(1)
+    for t in toks:
+        assert f"{t}: initial" in phone, t
+    assert ':root[data-cols="sheets"] .hub-grid :is(.shead, .expand) { --card-bg: initial; --card-edge: initial; }' in CSS, "the buttons went flat too"
+    # the far view's clock sits straight on the grid with no sheet behind it: it
+    # lost its glass and its words ran over the photo (seen in a picture, 2026-12-23)
+    assert ':root[data-cols="sheets"] .hub-grid > .far-card { --card-bg: initial; --card-edge: initial; --card-shadow: initial; }' in CSS
+    assert ':root[data-cols="sheets"] .hub-grid .card:not(.far-card) > .glass-pane { display: none; }' in CSS
+
+
+def test_sheets_and_banners_have_glass_over_a_photo():
+    """The still copy needs a pane in the markup, and the live blur must be off
+    wherever the pane shows, or the wall blurs the same surface twice."""
+    assert ".wrap .shead," in HUB and ".hub-grid > :is(.people-col, .cal, .todo-slot, .tiles, .panels)" in HUB
+    for lead in ("    :root.glass-panes[data-cols", '  :root.glass-panes[data-layout="desktop"][data-cols'):
+        for style in ("sheets", "banners"):
+            assert re.search(re.escape(lead) + rf'="{style}"\][^{{]*body:not\(\.is-night\)[^{{]*> \.glass-pane[^{{]*\{{ display: block; \}}', CSS), (lead, style)
+        assert re.search(re.escape(lead) + r'="sheets"\][^{]*::before \{ display: none; \}', CSS), lead
+        assert re.search(re.escape(lead) + r'="banners"\][^{]*\.shead \{ background: none; box-shadow: none; -webkit-backdrop-filter: none;', CSS), lead
+
+
+def test_each_column_style_paints_what_its_name_says():
+    """Any one of these could be deleted and the style still sat in the picker,
+    doing nothing or half of it (a review broke 18 of them, one was caught)."""
+    cols = ".hub-grid > :is(.people-col, .cal, .todo-slot, .tiles, .panels)"
+    photo = '[data-look]:not([data-look="none"])'
+    phone = ':root:not([data-layout="desktop"])'
+    for sel, wants in {
+        # Sheets: the tray is the card, the cards are flat, over a photo too
+        ':root[data-cols="sheets"]': ("--tray: var(--surface)",),
+        ':root[data-cols="sheets"] .hub-grid': ("--card-bg: transparent", "--card-edge: transparent", "--card-shadow: none"),
+        ':root:is([data-cols="wells"], [data-cols="sheets"]) ' + cols: ("background: var(--tray)", "0 0 0 8px var(--tray)"),
+        f':where(:root{photo} .wrap) .card,\n:where(:root{photo} .wrap) .expand': ("background: var(--card-bg, var(--glass))", "border-color: var(--card-edge, var(--glass-edge))"),
+        cols + " > .glass-pane": ("inset: -8px", "--pane-r: 21px"),
+        # Spotlight: only the chores
+        ':root[data-cols="spotlight"] .hub-grid > .people-col': ("background: var(--tray)", "0 0 0 8px var(--tray)", "outline: 2px solid var(--tray-edge)"),
+        # Banners
+        ':root[data-cols="banners"] .wrap .shead': ("background: var(--band)",),
+        ':root[data-cols="banners"] .wrap .shead h2': ("color: var(--ink)", "font-size: 15px"),
+        ':root[data-cols="banners"] .wrap .shead h2 > .glass-pane': ("display: none",),
+        ".shead > .glass-pane": ("inset: -4px",),
+        ".shead > .glass-pane::after": ("background: var(--band)",),
+        # a phone paints no sheet and no outline
+        f'  {phone}:is([data-cols="wells"], [data-cols="spotlight"], [data-cols="sheets"]) {cols}': ("background: none", "box-shadow: none", "outline: 0"),
+        f'  {phone}[data-cols="sheets"]{photo} {cols}': ("isolation: auto", "outline: 0"),
+        f'  {phone}[data-cols="sheets"]{photo} {cols}::before': ("display: none",),
+        # the pictures in Settings
+        '.st-tiles:is([data-n="3"], [data-n="6"])': ("repeat(3, ",),
+        '.st-tiles[data-n="2"]': ("repeat(2, ",),
+    }.items():
+        bodies = re.findall(r"\n" + re.escape(sel) + r" \{([^}]*)\}", CSS)
+        assert bodies, f"{sel} is gone"
+        for want in wants:
+            assert any(want in b for b in bodies), f"{sel} lost {want}"
+
+
+def _theme_block(theme):
+    if theme == "light":
+        return re.search(r"\n:root \{(.*?)\n\}", CSS, re.S).group(1)
+    return re.search(rf'\n:root\[data-theme="{theme}"\] \{{(.*?)\n\}}', CSS, re.S).group(1)
+
+
+def _accent_hex(theme, accent):
+    """The accent a theme really paints, read the way the cascade picks it."""
+    if accent == "cyan":
+        return re.search(r"--accent:\s*(#\w{6})", _theme_block(theme)).group(1)
+    sel = f':root[data-accent="{accent}"]' if theme == "light" else f':root[data-theme="{theme}"][data-accent="{accent}"]'
+    return re.search(r"\n(?::root\[[^\n]*, )?" + re.escape(sel) + r"[^{\n]*\{\s*--accent:(#\w{6})", CSS).group(1)
+
+
+def test_accents_show_on_every_card_and_their_dots_tell_the_truth():
+    """Shapes need 3 to 1 against the card (Amber was 2.8 on Light, Green and Cyan
+    under 3 on Soft), and each dot in Settings is the color the wall will use."""
+    for theme in ("light", "soft", "dark", "grey", "black"):
+        card = re.search(r"--surface:\s*(#\w{6})", _theme_block(theme)).group(1)
+        run = re.search(r"--run:\s*(#\w{6})", _theme_block(theme)).group(1)
+        assert _contrast_ratio(run, card) >= 3, f"the running ring on {theme}"
+        for accent in ("green", "cyan", "violet", "orchid", "slate", "amber"):
+            hx = _accent_hex(theme, accent)
+            assert _contrast_ratio(hx, card) >= 3, f"{accent} on {theme}"
+            lead = {"light": "\n", "soft": '\n:root[data-theme="soft"] '}.get(theme, '\n:root:is([data-theme="dark"], [data-theme="grey"], [data-theme="black"]) ')
+            dot = re.search(re.escape(f'{lead}.st-acc [data-c="{accent}"] {{ --dot: ') + r"(#\w{6})", CSS)
+            if dot is None:   # a theme with no dot of its own shows Light's
+                assert theme == "soft" and hx == _accent_hex("light", accent), f"{accent} on {theme} has the wrong dot"
+            else:
+                assert dot.group(1) == hx, f"{accent} on {theme}"
+
+
+def test_a_running_load_is_not_the_accent():
+    """In Green the washer's running ring was the very green that means done."""
+    ring = re.search(r"\n\.ln-arc \{([^}]*)\}", CSS).group(1)
+    assert "stroke: var(--run)" in ring and "--accent" not in ring
+
+
+def test_settings_theme_tiles_wear_their_themes_colors():
+    for theme in ("light", "soft", "dark", "grey", "black"):
+        tile = re.search(rf'\.st-tile\[data-theme-set="{theme}"\]\s*\{{ --g: (#\w+); --s: (#\w+); --e: (#\w+); --i: (#\w+);', CSS).groups()
+        own = tuple(re.search(rf"{t}:\s*(#\w{{6}})", _theme_block(theme)).group(1) for t in ("--ground", "--surface", "--edge", "--ink"))
+        assert tile == own, theme
 
 
 def test_small_gray_words_stay_readable_over_any_photo():
@@ -2845,8 +2961,8 @@ def test_wide_screens_use_still_glass_not_a_live_blur():
         "the pane is hidden by default, never takes a tap, and clips the fixed copy to its surface"
     night = re.search(r':where\(:root\[data-look\]:not\(\[data-look="none"\]\) \.is-night \.wrap\) '
                       r':is\(\.card, \.expand, \.shead h2\),\s*:where\(:root\[data-look\]:not\(\[data-look="none"\]\) '
-                      r'\.is-night\) \.topbar \{\s*background: linear-gradient\(var\(--glass\), var\(--glass\)\), '
-                      r'var\(--ground\);\s*\}', CSS)
+                      r'\.is-night\) \.topbar \{\s*background: var\(--card-bg, linear-gradient\(var\(--glass\), var\(--glass\)\), '
+                      r'var\(--ground\)\);\s*\}', CSS)
     assert night and night.start() > sup, "at night the glass must drop the fixed copy, after the wide rules"
     assert ".is-night .glass-pane { display: none !important; }" in CSS
     assert ".look-swatch" not in block, "the Settings tiles paint their own photo; keep them out of still glass"
@@ -2878,7 +2994,8 @@ def test_every_glass_surface_gets_its_pane():
     """hub.js gives every glass surface a pane at boot and again whenever a
     render replaces it (cards are rebuilt with innerHTML all the time), with
     the same surface list the CSS styles."""
-    assert "const GLASS_SURFACES = '.wrap .card, .wrap .expand, .wrap .shead h2, .topbar';" in HUB
+    assert "const GLASS_COLUMNS = '.hub-grid > :is(.people-col, .cal, .todo-slot, .tiles, .panels)';" in HUB
+    assert "const GLASS_SURFACES = '.wrap .card, .wrap .expand, .wrap .shead, .wrap .shead h2, .topbar, ' + GLASS_COLUMNS;" in HUB
     assert "new MutationObserver(" in HUB and "ensureGlassPanes(document.body)" in HUB
     assert re.search(r"watchGlassPanes\(\);\s*mountSeasonScene\(\);", HUB), "panes are watched from boot"
     # an <i>, never a div/span: the surfaces' :first-of-type rules must not shift
@@ -2889,9 +3006,25 @@ def test_phones_and_ios_keep_the_live_blur():
     """Outside the wide-screen block the glass still blurs live: phones and
     iOS/iPadOS have no still copy to fall back on (iOS ignores fixed
     backgrounds), so losing the blur there would leave bare see-through
-    cards. And the blur is switched off nowhere else."""
-    sup = CSS.index("@supports not (-webkit-touch-callout: none) {")
-    outside = CSS[:sup] + CSS[CSS.index("\n}\n", sup):]
+    cards. And the blur is switched off nowhere else, but for the two parts
+    whose glass moved to something bigger behind them: a card on its sheet,
+    and a title on its banner."""
+    outside = CSS
+    for _ in range(2):   # the shared surfaces, then Sheets and Banners
+        sup = outside.index("@supports not (-webkit-touch-callout: none) {")
+        outside = outside[:sup] + outside[outside.index("\n}\n", sup) + 3:]
+    look = '[data-look]:not([data-look="none"])'
+    moved = [(f':root[data-cols="sheets"]{look} .hub-grid .card:not(.far-card)',
+              f':root[data-cols="sheets"]{look} .hub-grid > :is(.people-col, .cal, .todo-slot, .tiles, .panels)::before'),
+             (f':root[data-cols="banners"]{look} .wrap .shead h2', f':root[data-cols="banners"]{look} .wrap .shead')]
+    for part, bigger in moved:
+        off = re.search(r"\n" + re.escape(part) + r" \{[^}]*backdrop-filter: none;[^}]*\}", outside)
+        assert off, part
+        assert re.search(r"\n" + re.escape(bigger) + r" \{[^}]*backdrop-filter: blur\(", outside), f"{bigger} has no blur to stand in"
+        outside = outside.replace(off.group(0), "\n")
+    # a phone shows no sheet, so its cards get their own blur back
+    phone = re.search(r':root:not\(\[data-layout="desktop"\]\)\[data-cols="sheets"\][^{}]*body:not\(\.is-night\) \.hub-grid \.card \{[^}]*backdrop-filter: blur\(', outside)
+    assert phone, "a phone in Sheets has bare see-through cards"
     for target in (".card", ".expand", ".shead h2", ".topbar"):
         assert re.search(r"\) " + re.escape(target) + r"[^{]*\{[^}]*backdrop-filter:\s*blur\(", outside), \
             f"{target} lost its live blur outside the wide-screen block"
