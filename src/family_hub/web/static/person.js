@@ -1,0 +1,106 @@
+/* One person, big: a tap on a name opens their day on the whole screen. Their
+   chores (one tap each, the same rows as the card), streak, week, wallet and
+   badges. It draws from the /api/hub answer already on the page, so it asks
+   the server for nothing, and every poll repaints it.
+
+   personStreak, personBadgesHtml, personWeekHtml and personViewHtml are pure;
+   the rest reads hub.js at call time. */
+
+/* The number the big ring shows, and how full it is (0 to 1). With the chore
+   wallet on it is the wallet's count toward its goal; a person who only keeps a
+   streak, or a hub with no wallet, has no goal, so the ring is plain. */
+function personStreak(p) {
+  const r = p.reward && !p.reward.error ? p.reward : null;
+  const n = Math.max(0, Math.floor(Number(r ? r.streak : p.streak)) || 0);
+  const goal = r && r.earns !== false ? Math.max(0, Math.floor(Number(r.goal)) || 0) : 0;
+  return { n, goal, part: goal ? Math.min(1, n / goal) : 0 };
+}
+
+const PERSON_RING_R = 54;
+
+function personRingHtml(p) {
+  const { n, goal, part } = personStreak(p);
+  const round = 2 * Math.PI * PERSON_RING_R;
+  const say = `${n} ${n === 1 ? 'day' : 'days'} in a row${goal ? ` toward ${goal}` : ''}`;
+  return `<div class="pv-ring" role="img" aria-label="${say}">`
+    + `<svg viewBox="0 0 120 120" aria-hidden="true"><circle class="pv-track" cx="60" cy="60" r="${PERSON_RING_R}"/>`
+    + (part > 0 ? `<circle class="pv-fill" cx="60" cy="60" r="${PERSON_RING_R}" stroke-dasharray="${(round * part).toFixed(1)} ${round.toFixed(1)}"/>` : '')
+    + `</svg><span class="pv-count num">${n}</span>`
+    + `<span class="pv-goal">${goal ? `of ${goal} days` : n === 1 ? 'day in a row' : 'days in a row'}</span></div>`;
+}
+
+const PERSON_DAY_WORDS = {
+  done: 'all done', partial: 'some done', none: 'missed', rest: 'no chores', away: 'away', saved: 'saved by a shield',
+};
+
+/* The last seven days, each with its weekday letter. `day` is the hub's date,
+   the last cell. */
+function personWeekHtml(p, day) {
+  const saved = p.reward && !p.reward.error ? p.reward.outcomes7 : null;
+  const [y, m, d] = String(day || '').split('-').map(Number);
+  const week = Array.isArray(p.week) ? p.week : [];
+  return `<div class="pv-week">` + week.map((st, i) => {
+    const at = new Date(y, m - 1, d - (week.length - 1 - i));
+    const name = Number.isNaN(at.getTime()) ? '' : at.toLocaleDateString('en-US', { weekday: 'long' });
+    const last = i === week.length - 1;
+    const shown = saved && saved[i] === 'saved' ? 'saved' : String(st);
+    const words = last && shown === 'none' ? 'not started' : PERSON_DAY_WORDS[shown] || '';
+    return `<span class="pv-day" role="img" aria-label="${escapeHtml([last ? 'Today' : name, words].filter(Boolean).join(', '))}">`
+      + `<i class="ws-cell ws-${escapeHtml(shown)}${last ? ' ws-today' : ''}"></i><b aria-hidden="true">${escapeHtml(name.slice(0, 1))}</b></span>`;
+  }).join('') + `</div>`;
+}
+
+/* Every badge, each its own seal. Empty when there are none yet. */
+function personBadgesHtml(r) {
+  const list = r && !r.error && Array.isArray(r.badges) ? r.badges : [];
+  if (!list.length) return '';
+  return `<section class="card"><h3>Badges</h3><div class="pv-seals">` + list.map((b) => {
+    const at = Math.floor(Number(b.at)) || 0, times = Math.floor(Number(b.times)) || 1;
+    return `<span class="pv-seal"><i class="${at > 999 ? 'long' : ''}">${at}</i>${at} days${times > 1 ? `, ${times} times` : ''}</span>`;
+  }).join('') + `</div></section>`;
+}
+
+function personViewHtml(p, opts = {}) {
+  const { nameById = null, day = '', awayOk = true } = opts;
+  const first = (p.person.name || '').split(' ')[0];
+  const r = p.reward && !p.reward.error ? p.reward : null;
+  const left = p.chores.filter((ch) => !ch.done).length;
+  const said = p.away ? 'Away ✈️'
+    : !p.chores.length ? 'No chores today'
+      : !left ? 'All done today' : `${left} of ${p.chores.length} left today`;
+  const max = r ? Math.max(0, Number(r.shield_max) || 0) : 0;
+  const held = r ? Math.min(max, Math.max(0, Number(r.shields) || 0)) : 0;
+  const wallet = walletLineHtml(p.reward, p.person.id);
+  return `<div class="pv" data-person="${Number(p.person.id)}" style="--pc:${safeColor(p.person.color)}">`
+    + `<header class="pv-head"><h2 class="pname" style="--pn:${safeColor(p.person.color)}">${escapeHtml(p.person.name)}</h2>`
+    + `<p class="pv-said${p.chores.length && !left && !p.away ? ' is-done' : ''}">${said}</p></header>`
+    + (awayOk === false ? `<div class="cal-note">away status unavailable</div>` : '')
+    + `<div class="pv-cols"><section class="card"><h3>Today</h3>`
+    + momentReplayHtml(p.reward, p.person.id)
+    + shieldOfferHtml(p.reward, p.person.id)
+    + (p.chores.length
+      ? p.chores.map((ch) => choreRowHtml(ch, first, { nameById, day })).join('')
+      : `<div class="cal-empty">${p.away ? 'Nothing to do while away' : 'Nothing today'}</div>`)
+    + `</section><div class="pv-side"><section class="card pv-streak"><h3>Streak</h3>${personRingHtml(p)}${personWeekHtml(p, day)}`
+    + (max ? `<p class="pv-shields">${Array.from({ length: max }, (_, i) => SHIELD_SVG(i < held)).join('')} ${held} of ${max} saves</p>` : '')
+    + `</section>`
+    + (wallet ? `<section class="card">${wallet}</section>` : '')
+    + personBadgesHtml(p.reward)
+    + `</div></div></div>`;
+}
+
+const personOf = (view) => (String(view || '').startsWith('person:') ? view.slice(7) : null);
+
+/* Paint the open person from the newest poll. Someone deleted while their
+   screen was up has nothing to show, so the screen goes home. */
+function renderPersonFull() {
+  const pid = personOf(openView);
+  const host = document.getElementById('person-full');
+  if (pid === null || !host || !hubData) return;
+  const p = hubData.people.find((x) => String(x.person.id) === pid);
+  if (!p) { closeOverlay(); return; }
+  host.innerHTML = personViewHtml(p, {
+    nameById: new Map(hubData.people.map((x) => [x.person.id, x.person.name])),
+    day: hubData.date, awayOk: hubData.away_ok,
+  });
+}

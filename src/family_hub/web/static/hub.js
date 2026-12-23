@@ -919,7 +919,12 @@ function personCardHtml(p, opts = {}) {
   // --pc drives the done check + strike color: completion wears YOUR color
   return `<div class="card person-card${editing ? ' is-editing' : ''}${mood}" data-person="${p.person.id}" style="--pc:${safeColor(p.person.color)}${near ? `;--near:${8 - near.days}` : ''}">`
     + `<div class="person-head">`
-    + `<span class="person-name pname" style="--pn:${safeColor(p.person.color)}">${escapeHtml(p.person.name)}</span>`
+    // today's name opens that person big (person.js); in the editor, or on
+    // another day, it is only a name
+    + (live
+      ? `<button type="button" class="person-name pname" data-overlay="person:${Number(p.person.id)}" style="--pn:${safeColor(p.person.color)}"`
+        + ` aria-label="${escapeHtml(p.person.name)}, open their day"><span>${escapeHtml(p.person.name)}</span></button>`
+      : `<span class="person-name pname" style="--pn:${safeColor(p.person.color)}">${escapeHtml(p.person.name)}</span>`)
     + streak
     + weekStripHtml(p.week, wallet ? p.reward.outcomes7 : null)
     + `</div>`
@@ -1220,6 +1225,7 @@ function renderPeople(data, now = Date.now()) {
     + awayNote
     + data.people.map((p) => personCardHtml(p, { readonly: false, editing: false, nameById, day: data.date,
       eveningNow: evening ? now : undefined })).join('');
+  renderPersonFull();   // someone's own screen, when it is open
   fireCelebrations(data.people);
   lastPeople = data.people;
 }
@@ -2084,11 +2090,11 @@ function markMomentSeen(id) {
   } catch (e) { /* storage blocked: once per page load */ }
 }
 
-/* Something the celebration must not cover. All chores is fine: it is where
-   the last chore may just have been ticked. */
+/* Something the celebration must not cover. All chores and one person's screen
+   are fine: the last chore may just have been ticked there. */
 function momentBlocked() {
   return Object.keys(MODAL_CLOSERS).some(modalShown)
-    || (overlayOpen() && (openView !== 'chores' || choreState.editing))
+    || (overlayOpen() && personOf(openView) === null && (openView !== 'chores' || choreState.editing))
     || isTextField(document.activeElement)
     || document.visibilityState === 'hidden';
 }
@@ -3165,6 +3171,7 @@ function openOverlay(view) {
   // (e.g. openView === 'chores') fires against a host that was never opened.
   if (view === 'chores' && !featureEnabled('chores')) return;
   if (view === 'todos' && !featureEnabled('todos')) return;
+  if (personOf(view) !== null && !featureEnabled('chores')) return;
   const content = document.getElementById('overlay-content');
   content.innerHTML = '';
   dropFittedRefit();   // the view it re-scaled is gone
@@ -3234,6 +3241,10 @@ function openOverlay(view) {
     choreState.day = data_date;
     choreState.editing = false;   // always open in check-off mode
     renderChoresFull(hubData ? hubData.people : null);  // instant paint, today
+  } else if (personOf(view) !== null) {
+    content.innerHTML = `<div class="overlay-panel"><div id="person-full"></div></div>`;
+    renderPersonFull();   // what the last poll brought; every poll repaints it
+    if (openView === null) return;   // that person is gone
   } else if (view === 'todos') {
     content.innerHTML = `<div class="overlay-panel"><div id="todos-full"></div></div>`;
     todoState.source = todoSourceOf(hubData);
@@ -5503,7 +5514,9 @@ async function jParent(url, opts, message) {
 
 /* A small "+30¢" that floats up from a row that just earned it. */
 function floatMoney(id) {
-  const row = document.querySelector(`.chore-row[data-chore="${id}"]`);
+  const at = `.chore-row[data-chore="${id}"]`;
+  // the full-screen view covers the card, so the row in front is the one to use
+  const row = document.querySelector(`#overlay-content ${at}`) || document.querySelector(at);
   const tag = row && row.querySelector('.chore-money:not(.chore-goal)');
   if (!tag) return;
   const f = document.createElement('span');
@@ -6215,7 +6228,11 @@ document.addEventListener('click', (e) => {
   const tile = e.target.closest('.tile');
   if (tile) { openOverlay(tile.dataset.overlay); return; }
   const head = e.target.closest('.person-head');
-  if (head) { openOverlay('chores'); return; }
+  if (head) {   // the whole strip opens what the name in it opens
+    const who = head.querySelector('[data-overlay]');
+    if (who) openOverlay(who.dataset.overlay);
+    return;
+  }
   const day = e.target.closest('.cal-day');
   if (day && !openView) { openOverlay('calendar'); return; }
   if (e.target.closest('#overlay-home')) { closeAllOverlays(); }
