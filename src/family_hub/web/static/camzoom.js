@@ -10,7 +10,14 @@
    would cover the video's own controls. Only the <video> is transformed, so
    positions read from the player page never shift under a gesture. The
    controls are part of the <video> and would be blown up and cut off with it,
-   so they are hidden until it is back to the full view. */
+   so they are hidden until it is back to the full view.
+
+   Firefox keeps every press on a <video controls> to itself: the page gets
+   the finger's moves but never its landing or lifting (pointerdown, pointerup,
+   touch and click), so a pinch there did nothing at all. In that browser a
+   clear pad inside the player page takes the touches instead. It stops short
+   of the strip at the bottom, which stays the video's, for its control bar
+   (while zoomed the controls are off, and so is that rule). */
 
 const CAM_ZOOM_MAX = 6;
 const CAM_ZOOM_TAP = 2.5;          // what a double tap zooms to
@@ -46,6 +53,13 @@ function camZoomTo(z, s, fx, fy, tx, ty) {
   const next = Math.min(CAM_ZOOM_MAX, Math.max(1, s));
   const k = next / z.s;
   return { s: next, x: tx - (fx - z.x) * k, y: ty - (fy - z.y) * k };
+}
+
+/* True in Firefox (Gecko), the browser that keeps presses on a video with
+   controls from the page. There is no way to ask it; this window property is
+   Gecko's alone. */
+function camKeepsPresses(doc) {
+  return !!doc.defaultView && 'mozInnerScreenX' in doc.defaultView && !!doc.body;
 }
 
 /* One zoom per open camera. The warm stream and its HD twin are two iframes
@@ -96,8 +110,14 @@ function camZoom(host, onUse) {
     const css = doc.createElement('style');
     css.textContent = 'html, body { overflow: hidden; }'
       + ' html, body, video-stream, video { touch-action: none; }'
-      + ' video { transform-origin: 0 0; transform: var(--cam-zoom, none); }';
+      + ' video { transform-origin: 0 0; transform: var(--cam-zoom, none); }'
+      + ` .cam-zoom-pad { position: fixed; z-index: 1; inset: 0 0 ${CAM_ZOOM_CONTROLS_PX}px 0; touch-action: none; }`;
     doc.head.appendChild(css);
+    if (camKeepsPresses(doc)) {
+      const pad = doc.createElement('div');
+      pad.className = 'cam-zoom-pad';
+      doc.body.appendChild(pad);
+    }
     docs.push(doc);
     paint(doc);
 

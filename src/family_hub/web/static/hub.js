@@ -7616,8 +7616,148 @@ function watchGlassPanes() {
   document.documentElement.classList.add('glass-panes');
 }
 
+/* ---- one still picture of the glass ----
+   A pane's fixed ::before is as big as the screen and paints six layers, one
+   of them blended (the tone cap). A blended layer cannot be drawn straight to
+   the screen: the browser first draws it apart, at the layer's full size, for
+   every card and title, in every frame that redraws them, and a scroll
+   redraws them all. Measured in the wall's Firefox (drawing on the CPU): about
+   3 s a frame with the blend, 0.3 s without it.
+   Every variable in that stack lives on :root, so all panes paint the very
+   same picture. It is made once: an SVG that holds the same CSS, painted by
+   the browser itself, so the result is its own. The panes then show that one
+   picture (styles.css, :root.glass-baked). A hidden probe pane keeps the live
+   stack to read from; when the look or theme changes it, the panes go back to
+   painting the stack themselves until the new picture is ready. */
+const GLASS_STACK = ['background-image', 'background-position', 'background-size', 'background-repeat',
+  'background-blend-mode', 'background-color'];
+let glassBakeKey = '';
+let glassBakeUrl = '';
+
+/* `ns` = the SVG and HTML namespace names (glassNames). An SVG picture may
+   not load a file, so each photo goes in as a data: address (`data`). */
+function glassBakeSvg(stack, data, ns) {
+  let css = GLASS_STACK.map((k) => `${k}:${stack[k]}`).join(';');
+  Object.keys(data).forEach((u) => { css = css.split(`url("${u}")`).join(`url("${data[u]}")`); });
+  const attr = css.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  return `<svg xmlns="${ns.svg}" width="100%" height="100%">`
+    + '<foreignObject width="100%" height="100%">'
+    + `<div xmlns="${ns.html}" style="width:100%;height:100%;${attr}"></div>`
+    + '</foreignObject></svg>';
+}
+
+// asked of the browser, so this file names no web address
+function glassNames() {
+  const div = document.createElement('div');
+  div.innerHTML = '<svg></svg>';
+  return { svg: div.firstChild.namespaceURI, html: div.namespaceURI };
+}
+
+function glassDataUrl(blob) {
+  return new Promise((done, fail) => {
+    const r = new FileReader();
+    r.onload = () => done(r.result);
+    r.onerror = () => fail(r.error);
+    r.readAsDataURL(blob);
+  });
+}
+
+async function bakeGlass(probe) {
+  const root = document.documentElement;
+  const cs = getComputedStyle(probe, '::before');
+  const stack = {};
+  GLASS_STACK.forEach((k) => { stack[k] = cs.getPropertyValue(k); });
+  const key = JSON.stringify(stack);
+  if (key === glassBakeKey) return;
+  glassBakeKey = key;
+  root.classList.remove('glass-baked');   // the old picture is of another look
+  const urls = Array.from(new Set((stack['background-image'].match(/url\("[^"]+"\)/g) || []).map((u) => u.slice(5, -2))));
+  if (!urls.length) return;   // no photo (seasons off): no panes to paint
+  try {
+    const data = {};
+    await Promise.all(urls.map(async (u) => {
+      const r = await fetch(u);
+      if (!r.ok) throw new Error(`${r.status} for ${u}`);
+      data[u] = await glassDataUrl(await r.blob());
+    }));
+    const url = URL.createObjectURL(new Blob([glassBakeSvg(stack, data, glassNames())], { type: 'image/svg+xml' }));
+    const img = new Image();
+    img.src = url;
+    await img.decode();   // loaded before the panes switch to it
+    if (key !== glassBakeKey) { URL.revokeObjectURL(url); return; }   // the look changed meanwhile
+    root.style.setProperty('--sn-baked', `url("${url}")`);
+    root.classList.add('glass-baked');
+    const old = glassBakeUrl;
+    glassBakeUrl = url;
+    if (old) setTimeout(() => URL.revokeObjectURL(old), 5000);
+  } catch (e) {
+    // the panes keep painting the stack themselves: same look, slower scroll
+    console.warn('glass: could not make the still picture of the glass', e);
+    if (key === glassBakeKey) glassBakeKey = '';   // try again on the next change
+  }
+}
+
+function watchGlassBake() {
+  const root = document.documentElement;
+  // no panes (watchGlassPanes found no MutationObserver), or a browser too old to make the picture
+  if (typeof MutationObserver !== 'function' || typeof Blob !== 'function' || typeof FileReader !== 'function'
+    || typeof Image !== 'function' || typeof getComputedStyle !== 'function'
+    || !document.body || !root.classList.contains('glass-panes')) return;
+  const probe = document.createElement('i');
+  probe.className = 'glass-pane glass-probe';
+  probe.setAttribute('aria-hidden', 'true');
+  document.body.insertBefore(probe, document.querySelector('.wrap'));
+  // look, theme, accent and layout are all attributes of <html>
+  new MutationObserver(() => bakeGlass(probe)).observe(root, { attributes: true });
+  bakeGlass(probe);
+}
+
+/* ---- while anything scrolls, the looping motion holds still ----
+   Snow, lights, creatures and the laundry drum each ask for a new frame, and
+   the drum (SVG) also has the page rebuild its drawing, 60 times a second,
+   and a scroll then has to share every frame with them. They stop where they
+   are when a scroll starts and carry on from the same spot when it has
+   rested: nothing jumps, and at rest nothing is different.
+   Stopped through the animation objects, not a CSS rule: that reaches a
+   creature's scripted move (el.animate) as well as its CSS legs, so no body
+   slides on while its legs are frozen, and it restyles only what moves. */
+const SCROLL_REST_MS = 180;
+let scrollHeld = null;      // the animations stopped for the scroll in progress
+let scrollRestTimer = 0;
+
+/* What to hold: every endless loop on the page, and anything at all that moves
+   in the season layers (a creature's one-off walk belongs with its legs). */
+function scrollHoldList() {
+  if (typeof document.getAnimations !== 'function') return [];
+  return document.getAnimations().filter((a) => {
+    if (a.playState !== 'running' || !a.effect) return false;
+    const el = a.effect.target;
+    if (el && el.closest && el.closest('.season, .season-fx')) return true;
+    return !!a.effect.getComputedTiming && a.effect.getComputedTiming().iterations === Infinity;
+  });
+}
+
+function scrollHold() {
+  if (!scrollHeld) {
+    scrollHeld = scrollHoldList();
+    scrollHeld.forEach((a) => a.pause());
+  }
+  clearTimeout(scrollRestTimer);
+  scrollRestTimer = setTimeout(() => {
+    const held = scrollHeld;
+    scrollHeld = null;
+    // only what is still waiting: one whose element was redrawn meanwhile is gone
+    held.forEach((a) => { if (a.playState === 'paused') a.play(); });
+  }, SCROLL_REST_MS);
+}
+
+// scroll does not bubble, so catch it on the way down: the page, the phone's
+// .wrap and every panel that scrolls
+document.addEventListener('scroll', scrollHold, { capture: true, passive: true });
+
 watchGlassPanes();
-mountSeasonScene();
+mountSeasonScene();   // the season's front layer must stay the last child of <body>
+watchGlassBake();
 watchSeasonLights();
 watchCalendarRoom();
 // once only: two loops on one element would fight over its transform
