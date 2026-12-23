@@ -1121,6 +1121,66 @@ def test_wells_column_separation_is_styled():
     assert 'data-cols="wells"' in CSS, "the Wells columns option has no visible effect"
 
 
+def test_column_styles_never_move_or_narrow_a_card():
+    """Panels used to pad its columns, which took 32px off every chores card, and
+    Lines stretched the camera grid until the first camera started halfway down
+    the wall. Trays paint in the gap, and a stretched column packs from the top."""
+    rules = re.findall(r"([^{}]*\[data-cols=\"(?:wells|lines)\"\][^{}]*)\{([^}]*)\}", CSS)
+    assert len(rules) >= 8
+    for sel, body in rules:
+        if "::" not in sel:
+            assert not re.search(r"(^|[;\s])(padding|margin(?!-top)|gap|column-gap|width|min-width|max-width|border(?!-radius))(-[a-z]+)*\s*:", body), f"{sel.strip()} takes room from the cards"
+        if "align-self: stretch" in body:
+            assert "align-content: start" in body, "a stretched grid spreads its rows down the wall"
+    # the phone has no gap to paint in: both styles are off there
+    off = [s for s, b in rules if 'not([data-layout="desktop"])' in s and ("display: none" in b or "box-shadow: none" in b)]
+    for need in ('[data-cols="lines"] .people-col::after', '[data-cols="lines"] :is(.tiles, .panels)::before',
+                 '[data-cols="wells"] :is(.people-col, .cal, .todo-slot, .tiles, .panels)'):
+        assert any(need in s for s in off), f"{need} still shows on a phone"
+    assert ':root[data-cols="lines"] :is(.people-col, .tiles, .panels) { position: relative; align-self: stretch; align-content: start; }' in CSS
+    assert "background: color-mix(in srgb, var(--ink) 22%, var(--ground));" in CSS, "the lines faded away again"
+    assert "box-shadow: 0 0 0 8px var(--tray), 0 0 0 9px var(--tray-edge);" in CSS
+    # a look with no string leaves 6px under the bar, which would cover the trays' top 9px
+    assert ':root[data-cols="wells"]:is([data-look^="fall-"], [data-look^="thanksgiving-"]) .hub-grid { margin-top: 14px; }' in CSS
+    assert "--tray: color-mix(in srgb, var(--ground) 36%, transparent)" in CSS, "a solid tray hides the season's photo"
+
+
+def test_small_gray_words_stay_readable_over_any_photo():
+    """The faint gray sank to 2 to 1 over a sunny photo on the dark themes and a
+    night one on the light themes. --sn-cap bounds the photo behind a card, so the
+    worst case is the cap itself: theme glass over the thinnest wash over the cap."""
+    lum = lambda c: sum(k * (v / 12.92 if v <= .03928 else ((v + .055) / 1.055) ** 2.4)
+                        for k, v in zip((.2126, .7152, .0722), [x / 255 for x in c]))
+    hexa = lambda h: [int(h[i:i + 2], 16) for i in (1, 3, 5)]
+    rgba = lambda t: [float(x) for x in t.split(",")]
+    over = lambda top, under: [top[i] * top[3] + under[i] * (1 - top[3]) for i in range(3)]
+    for th in ("light", "soft", "dark", "grey", "black"):
+        at = CSS.index("  --sans: system-ui") if th == "light" else CSS.index(f':root[data-theme="{th}"] {{\n  --glass:')
+        own = CSS[at:CSS.index("\n}", at)]
+        get = lambda name, pat: re.search(name + r":\s*" + pat, own)
+        cap = hexa(get("--sn-cap", r"(#[0-9A-F]{6})").group(1))
+        mode = get("--sn-cap-mode", r"(\w+)")
+        assert (mode.group(1) if mode else "lighten") == ("lighten" if th in ("light", "soft") else "darken"), th
+        glass = rgba(get("--glass", r"rgba\(([^)]*)\)").group(1))
+        wash = min((rgba(x) for x in re.findall(r"rgba\(([^)]*)\)", get("--sn-wash", r"linear-gradient\((.*)\);").group(1))), key=lambda c: c[3])
+        words = re.search(rf':root\[data-theme="{th}"\]\[data-look\]:not\(\[data-look="none"\]\) \{{ --dim:(#\w+); --faint:(#\w+); \}}', CSS)
+        behind = lum(over(glass, over(wash, cap)))
+        for word in words.groups():
+            a, b = sorted((lum(hexa(word)), behind))
+            assert (b + .05) / (a + .05) >= 4.5, f"{th}: {word} is {(b + .05) / (a + .05):.2f} to 1 at the cap"
+        # live glass (phones, iPads): white or black through the same wash, then the blur's own bound
+        tame = get("--sn-tame", r"([^;]+);").group(1)
+        fn = {k: float(v) for k, v in re.findall(r"(\w+)\(([\d.]+)\)", tame)}
+        out = [min(max(((v / 255 - .5) * fn.get("contrast", 1) + .5) * fn["brightness"], 0), 1) * 255
+               for v in over(wash, [0, 0, 0] if th in ("light", "soft") else [255, 255, 255])]
+        for word in words.groups():
+            a, b = sorted((lum(hexa(word)), lum(over(glass, out))))
+            assert (b + .05) / (a + .05) >= 4.5, f"{th}: {word} is {(b + .05) / (a + .05):.2f} to 1 on a phone"
+    live = re.findall(r"backdrop-filter: blur\((?:26|20)px\) saturate\([\d.]+\)([^;]*);", CSS)
+    assert len(live) >= 6 and set(live) == {" var(--sn-tame)"}, "a live glass surface lost its bound"
+    assert CSS.count("background-blend-mode:") == 1, "a second blend list would undo the cap"
+
+
 # Properties that make an element the containing block for its position:fixed
 # descendants. Putting ANY of these on .is-night (the <body>) unpins the fixed
 # mobile tab bar + overlays so they scroll off at night. `filter` shipped the
@@ -1684,7 +1744,8 @@ _SEASON_SHAPE_TOKENS = {
     "easter-": ([], ["--sn-haze"]),
 }
 _THEME_OWNED = ["--ground", "--surface", "--surface-2", "--edge", "--edge-soft",
-                "--ink", "--dim", "--faint", "--shadow", "--glass", "--glass-edge", "--sn-wash"]
+                "--ink", "--dim", "--faint", "--shadow", "--glass", "--glass-edge", "--sn-wash",
+                "--sn-cap", "--sn-cap-mode", "--sn-tame"]
 
 
 def _block_after(selector_start):
@@ -1993,9 +2054,9 @@ def test_valentines_garland_hangs_on_the_wall_the_phone_and_the_far_view():
     hang = re.search(r':where\(:root\[data-look\^="valentine-"\]\) \.topbar::after \{([^}]*)\}', CSS).group(1)
     assert "heart-garland.webp" in hang and "pointer-events: none" in hang and "animation" not in hang
     # room below the bar, on the wall and (a stronger rule there) on a phone
-    assert ':where(:root[data-look^="valentine-"]) .topbar { margin-bottom: 22px; }' in CSS
-    phone = re.search(r'\[data-look\]:is\(([^()]*)\) \.topbar \{ margin-bottom: 22px; \}   /\* icicles', CSS).group(1)
-    for season in ("winter", "valentine", "spring", "easter"):
+    assert ':where(:root[data-look^="valentine-"]) .topbar { margin-bottom: 30px; }' in CSS
+    phone = re.search(r'\[data-look\]:is\(([^()]*)\) \.topbar \{ margin-bottom: 22px; \}   /\* hearts', CSS).group(1)
+    for season in ("valentine", "spring", "easter"):
         assert f'[data-look^="{season}-"]' in phone
     assert ':where(:root[data-look^="valentine-"]) .far .topbar::after {' in CSS
     # on a phone one wall-size swag would stretch across the bar
@@ -2035,8 +2096,8 @@ def test_easters_eggs_hang_everywhere_and_the_rabbit_takes_the_robins_place():
     hang = re.search(r':where\(:root\[data-look\^="easter-"\]\) \.topbar::after \{([^}]*)\}', CSS).group(1)
     assert "egg-garland.webp" in hang and "pointer-events: none" in hang and "animation" not in hang
     # as deep as Valentine's hearts, so the eggs end above the section titles
-    assert "top: calc(100% - 5px); height: 36px;" in hang
-    assert ':where(:root[data-look^="easter-"]) .topbar { margin-bottom: 22px; }' in CSS
+    assert "top: calc(100% - 5px); height: 34px;" in hang
+    assert ':where(:root[data-look^="easter-"]) .topbar { margin-bottom: 30px; }' in CSS
     assert ':where(:root[data-look^="easter-"]) .far .topbar::after {' in CSS
     assert '[data-look^="easter-"] .topbar::after { height: 27px;' in CSS
     assert ':root[data-look^="easter-"] .wn-bird b { background: url("seasons/bunny.webp")' in CSS
@@ -2056,7 +2117,9 @@ def test_easters_eggs_hang_everywhere_and_the_rabbit_takes_the_robins_place():
 def test_a_string_that_sags_is_leveled_or_refused():
     """art/finish_trim.py --level: straight in, straight out; a cord that stops short is an error, not a tilted picture."""
     import importlib.util
-    import numpy as np                       # a CI test dependency, like Pillow
+    import os
+    # CI installs numpy, so there it must run; a deploy's own test run may not have it
+    np = importlib.import_module("numpy") if os.environ.get("CI") else pytest.importorskip("numpy")
     from PIL import Image
     spec = importlib.util.spec_from_file_location("finish_trim", STATIC.parents[3] / "art/finish_trim.py")
     trim = importlib.util.module_from_spec(spec)
@@ -2079,7 +2142,7 @@ def test_a_string_that_sags_is_leveled_or_refused():
 def test_springs_branch_hangs_everywhere_and_the_robin_has_its_own_picture():
     hang = re.search(r':where\(:root\[data-look\^="spring-"\]\) \.topbar::after \{([^}]*)\}', CSS).group(1)
     assert "blossom-garland.webp" in hang and "pointer-events: none" in hang and "animation" not in hang
-    assert ':where(:root[data-look^="spring-"]) .topbar { margin-bottom: 22px; }' in CSS
+    assert ':where(:root[data-look^="spring-"]) .topbar { margin-bottom: 26px; }' in CSS
     assert ':where(:root[data-look^="spring-"]) .far .topbar::after {' in CSS
     assert re.search(r':root\[data-look\^="spring-"\] \.wn-bird b \{ background: url\("seasons/robin\.webp"\)', CSS)
     from PIL import Image
@@ -2731,8 +2794,10 @@ def test_wide_screens_use_still_glass_not_a_live_blur():
     shown = re.findall(r"\.glass-pane \{ display: block; \}", block)
     assert len(shown) == 2, "the panes show on wide screens and the forced Desktop layout"
     pane = re.search(r"\.glass-pane::before \{\s*content: \"\"; position: fixed; inset: 0; pointer-events: none;\s*"
-                     r"background: linear-gradient\(var\(--glass\), var\(--glass\)\), var\(--sn-haze[^;]*"
-                     r"var\(--sn-wash\), var\(--sn-glass\) var\(--sn-pos\) / cover no-repeat, var\(--ground\);\s*\}", CSS)
+                     r"background: linear-gradient\(var\(--glass\), var\(--glass\)\), var\(--sn-wash\), "
+                     r"linear-gradient\(var\(--sn-cap\), var\(--sn-cap\)\),\s*var\(--sn-haze[^;]*"
+                     r"var\(--sn-glass\) var\(--sn-pos\) / cover no-repeat, var\(--ground\);\s*(?:/\*.*?\*/\s*)?"
+                     r"background-blend-mode: normal, normal, var\(--sn-cap-mode\), normal,", CSS, re.S)
     assert pane, "the pane paints the still copy, fixed to the viewport"
     assert re.search(r"\.glass-pane \{\s*display: none; position: absolute; inset: 0; z-index: -1;\s*"
                      r"pointer-events: none; border-radius: inherit;\s*clip-path: inset\(0 round var\(--pane-r", CSS), \
@@ -3602,7 +3667,8 @@ def test_winters_small_things_stay_off_words_cameras_night_and_reduced_motion():
     assert ".shead:has(> .wn-bird) { position: relative; }" in CSS
     assert ".wn-bird { position: absolute; width: 60px; height: 58px; overflow: hidden; pointer-events: none; }" in CSS
     # sizes winter.js repeats
-    assert CSS.count("left: 16px; right: 16px; top: calc(100% - 5px); height: 34px;") == 1
+    ice = re.search(r':where\(:root\[data-look\^="winter-"\]\) \.topbar::after \{([^}]*)\}', CSS).group(1)
+    assert "left: 16px; right: 16px; top: calc(100% - 5px); height: 34px;" in ice
     assert "left: 16px; right: 16px; top: calc(100% - 5px); height: 42px;" in CSS
     assert "var(--sn-strand) 0 0 / auto 42px round" in CSS
     js = (STATIC / "winter.js").read_text()
@@ -3628,3 +3694,28 @@ def test_the_sleigh_flies_only_for_christmas_and_not_when_dim_or_still():
     # the count takes the phone's connection word only while nothing is wrong
     hide = [ln for ln in css.splitlines() if ".clock-sleeps:not([hidden])) .conn" in ln]
     assert len(hide) == 1 and '[data-conn="up"]:not([data-render="partial"]) .topbar:has(' in hide[0]
+
+
+def test_hanging_strings_have_room_above_the_buttons():
+    """Bulbs, icicles, hearts and eggs ran 3 to 6px into the buttons under them
+    (owner, 2026-12-22). Sizes measured on the wall, a laptop and a phone: a full
+    size string needs 30px under the bar, the slimmer blossom 26, the short phone
+    swags 22."""
+    room = {m.group(1): int(m.group(2)) for m in re.finditer(
+        r"\n:where\(:root(\S.*?)\) \.topbar \{ margin-bottom: (\d+)px; \}", CSS)}
+    for season, need in (("christmas", 30), ("newyear", 30), ("halloween", 30), ("winter", 30),
+                         ("valentine", 30), ("easter", 30), ("spring", 26)):
+        got = [px for sel, px in room.items() if f'"{season}-"' in sel]
+        assert got and min(got) >= need, f"{season} hangs into the buttons on the wall"
+    # and the strings themselves stay the size that room was measured for
+    for season, size in (("christmas", "top: calc(100% - 5px); height: 42px;"), ("winter", "top: calc(100% - 5px); height: 34px;"),
+                         ("valentine", "top: calc(100% - 5px); height: 36px;"), ("easter", "top: calc(100% - 5px); height: 34px;"),
+                         ("spring", "top: calc(100% - 8px); height: 34px;")):
+        hang = [b for sel, b in re.findall(r"\n(:where\(:root[^{}]*?\.topbar::after) \{([^}]*)\}", CSS)
+                if f'"{season}-"' in sel and ".far" not in sel and "content:" in b]
+        assert hang and all(size in b for b in hang), f"{season}'s string changed size: measure its room again"
+    assert "/ 179px 34px round" in CSS, "the eggs would stretch"
+    phone = re.search(r"\[data-look\]:is\(([^()]*)\) \.topbar \{ margin-bottom: 30px; \}", CSS)
+    assert phone, "the phone's full size strings lost their room"
+    for season in ("christmas", "newyear", "halloween", "winter"):
+        assert f'"{season}-"' in phone.group(1), f"{season} hangs into the buttons on a phone"
