@@ -329,17 +329,33 @@ test('setSeason(on) persists and paints the season\'s default look inside its wi
   assert.equal(root.getAttribute('data-look'), 'fall-aspen-grove');
 });
 
+// The calendar has a season for every day now. A gap (a season taken out, or a
+// house with its own shorter list) must still paint plainly.
+const noSummer = (win) => {
+  for (const id of ['july', 'summer']) win.FH_SEASONS.splice(win.FH_SEASONS.findIndex((s) => s.id === id), 1);
+};
+
+test('every day of the year has a look', () => {
+  const { win } = loadTheme({ storage: { 'fh.season': 'on' } });
+  for (const year of [2027, 2028]) {
+    for (let d = new Date(year, 0, 1, 12); d.getFullYear() === year; d.setDate(d.getDate() + 1)) {
+      assert.notEqual(win.refreshLook(d), 'none', d.toDateString());
+    }
+  }
+});
+
 test('outside every season window the look is none even with seasons on', () => {
   const { root, win } = loadTheme({ storage: { 'fh.season': 'on' } });
+  noSummer(win);
   win.refreshLook(day(6, 1));
   assert.equal(root.getAttribute('data-look'), 'none');
   win.refreshLook(day(7, 4));
   assert.equal(root.getAttribute('data-look'), 'none');
 });
 
-test('windows are inclusive at both ends: Sep 1 to the end of May in, Aug 31 and Jun 1 out', () => {
+test('windows are inclusive at both ends, and each season hands over to the next', () => {
   const { win } = loadTheme({ storage: { 'fh.season': 'on' } });
-  assert.equal(win.refreshLook(day(8, 31)), 'none');
+  assert.equal(win.refreshLook(new Date(2027, 7, 31, 23, 59, 59)), 'summer-lake-dock');
   assert.equal(win.refreshLook(day(9, 1)), 'fall-aspen-grove');
   assert.equal(win.refreshLook(day(11, 1)), 'thanksgiving-pumpkin-patch');
   assert.equal(win.refreshLook(day(11, 30)), 'thanksgiving-pumpkin-patch');
@@ -364,7 +380,11 @@ test('windows are inclusive at both ends: Sep 1 to the end of May in, Aug 31 and
   assert.equal(win.refreshLook(new Date(2028, 2, 28, 12, 0, 0)), 'spring-blossom-lane', 'the next year it moves');
   assert.equal(win.refreshLook(new Date(2028, 3, 16, 12, 0, 0)), 'easter-bunny-garden');
   assert.equal(win.refreshLook(new Date(2027, 4, 31, 23, 59, 59)), 'spring-blossom-lane');
-  assert.equal(win.refreshLook(new Date(2027, 5, 1, 0, 0, 0)), 'none');
+  assert.equal(win.refreshLook(new Date(2027, 5, 1, 0, 0, 0)), 'summer-lake-dock', 'spring hands over to summer');
+  assert.equal(win.refreshLook(new Date(2027, 5, 30, 23, 59, 59)), 'summer-lake-dock');
+  assert.equal(win.refreshLook(new Date(2027, 6, 1, 0, 0, 0)), 'july-lake-fireworks', 'the Fourth has five days');
+  assert.equal(win.refreshLook(new Date(2027, 6, 5, 23, 59, 59)), 'july-lake-fireworks');
+  assert.equal(win.refreshLook(new Date(2027, 6, 6, 0, 0, 0)), 'summer-lake-dock', 'and summer comes back');
 });
 
 test('setSeason(off) takes the look down immediately', () => {
@@ -550,7 +570,7 @@ test('Easter is worked out for every year, across a month end too', () => {
   assert.deepEqual(plain(2027, 2, 28).to, [3, 28], 'on the day it is still this one');
   assert.deepEqual(plain(2027, 2, 29).to, [4, 16], 'the day after, next year\'s');
   assert.equal(win.nextSeason(day(3, 5)).id, 'easter');
-  assert.equal(win.nextSeason(new Date(2027, 2, 29)).id, 'fall', 'next year\'s Easter is a year away, not two weeks');
+  assert.equal(win.nextSeason(new Date(2027, 2, 29)).id, 'summer', 'next year\'s Easter is a year away, not two weeks');
   assert.equal(win.nextSeason(new Date(2027, 11, 28)).id, 'winter', 'across the new year');
   const spring = win.FH_SEASONS.find((s) => s.id === 'spring');
   assert.deepEqual(JSON.parse(JSON.stringify(win.seasonWindow(spring, new Date(2027, 7, 1)))).from, [3, 1]);
@@ -560,12 +580,13 @@ test('nextSeason names the season that opens soonest, wrapping the year', () => 
   const { win } = loadTheme();
   assert.equal(win.nextSeason(day(1, 15)).id, 'valentine');
   assert.equal(win.nextSeason(day(2, 15)).id, 'spring');
-  assert.equal(win.nextSeason(day(6, 1)).id, 'fall');
+  assert.equal(win.nextSeason(day(6, 1)).id, 'july');
+  assert.equal(win.nextSeason(day(7, 4)).id, 'fall');
   assert.equal(win.nextSeason(day(12, 20)).id, 'newyear');
   assert.equal(win.nextSeason(day(12, 28)).id, 'winter');
   win.FH_SEASONS.push({ id: 'snowy', name: 'Snowy', from: [12, 1], to: [2, 28], looks: [{ id: 'winter-snow', name: 'Snow' }] });
   assert.equal(win.nextSeason(day(11, 30)).id, 'christmas', 'on a tie the season listed first opens');
-  assert.equal(win.nextSeason(day(5, 1)).id, 'fall');
+  assert.equal(win.nextSeason(day(5, 1)).id, 'summer');
 });
 
 test('picking a look saves "on" as this device\'s own choice, even under a house "on"', () => {
@@ -585,6 +606,7 @@ test('setSeason(on) repaints immediately in season, and stays none out of season
   inFall.win.setSeason('on');
   assert.equal(inFall.root.getAttribute('data-look'), 'fall-aspen-grove');
   const inJuly = loadTheme({ now: day(7, 4) });
+  noSummer(inJuly.win);
   inJuly.win.setSeason('on');
   assert.equal(inJuly.root.getAttribute('data-look'), 'none');
 });
@@ -713,7 +735,7 @@ test('followCalendar drops the pin and goes back to the dates', () => {
   assert.equal(localStorage.getItem('fh.season'), 'on');
   assert.equal(root.getAttribute('data-season'), 'on');
   assert.equal(win.pinnedLook(), null);
-  assert.equal(win.refreshLook(day(7, 4)), 'none', 'nothing is in season in July');
+  assert.equal(win.refreshLook(day(7, 4)), 'july-lake-fireworks');
   assert.equal(win.refreshLook(day(9, 15)), 'fall-aspen-grove');
   assert.equal(win.seasonChoiceMade(), true, 'a house default must not undo it');
 });
@@ -731,7 +753,7 @@ test('on a kiosk that refuses storage a pin and a return to the calendar still a
   win.setSeasonLook('halloween-branches');
   assert.equal(win.refreshLook(day(7, 2)), 'halloween-branches');
   win.followCalendar();
-  assert.equal(win.refreshLook(day(7, 2)), 'none');
+  assert.equal(win.refreshLook(day(7, 2)), 'july-lake-fireworks');
   assert.equal(root.getAttribute('data-season'), 'on');
 });
 
@@ -767,7 +789,7 @@ test('Christmas, New Year\'s, Valentine\'s, winter and spring light points are f
   assert.equal(spring.looks.filter((l) => l.default).map((l) => l.id).join(), 'spring-blossom-lane');
   const rain = spring.looks.find((l) => l.id === 'spring-rain-window').light;
   assert.ok(rain.indoor && rain.panes.length === 1, 'the rain stays outside the window');
-  for (const look of [...xmas.looks, ...newyear.looks, ...valentine.looks, ...winter.looks, ...spring.looks, ...win.FH_SEASONS.find((s) => s.id === 'easter').looks]) {
+  for (const look of [...xmas.looks, ...newyear.looks, ...valentine.looks, ...winter.looks, ...spring.looks, ...win.FH_SEASONS.filter((s) => ['easter', 'summer', 'july'].includes(s.id)).flatMap((s) => s.looks)]) {
     const light = look.light;
     assert.equal(Object.keys(look).filter((k) => !['id', 'name', 'blurb', 'credit', 'default', 'light'].includes(k)).join(), '', `${look.id}: unknown key`);
     if (!light) continue;

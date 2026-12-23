@@ -12269,6 +12269,27 @@ test('seasonFxHtml: the New Year firework is behind the cards and its light in f
   assert.ok(front.includes('class="sn-burst-glow"') && !back.includes('sn-burst-glow'));
 });
 
+test('summer: the fireflies and the seeds are behind the cards only, and spread out', () => {
+  const { sandbox } = newHub();
+  const back = sandbox.seasonFxHtml('back'), front = sandbox.seasonFxHtml('front');
+  for (const one of ['sn-seeds back', 'sn-flies back']) assert.ok(back.includes(one) && !front.includes(one.split(' ')[0]), one);
+  assert.equal(sandbox.seasonFliesHtml('front'), '');
+  const flies = back.split('class="sn-fly"').slice(1);
+  assert.equal(flies.length, 36);
+  assert.ok(flies.every((f) => !/NaN|undefined/.test(f.slice(0, 300))));
+  const ys = flies.map((f) => parseFloat(f.match(/--y:([\d.]+)%/)[1]));
+  assert.ok(Math.min(...ys) >= 46 && Math.max(...ys) <= 94, 'low in the photo, never in the sky');
+  assert.ok(new Set(flies.map((f) => f.match(/--dl:([^;"]+)/)[1])).size > 30, 'each on its own time');
+  // a Settings picture gets still ones, and only on its own season
+  const tile = sandbox.seasonFliesHtml('tile');
+  assert.ok(tile.includes('sn-flies still') && !tile.includes('--d:'));
+  const picture = (look) => sandbox.seasonSceneHtml(look);
+  assert.match(picture('summer-lavender-sunset'), /sn-flies still[^]*sn-seeds still/);
+  assert.match(picture('july-porch-bunting'), /sn-flies still/);
+  assert.doesNotMatch(picture('july-porch-bunting'), /sn-seeds/);
+  assert.doesNotMatch(picture('winter-birch-lane'), /sn-flies|sn-seeds/);
+});
+
 test('toggleChore asks for the parent PIN when an old day needs it, then retries with it', async () => {
   const { sandbox } = newHub();
   const calls = [];

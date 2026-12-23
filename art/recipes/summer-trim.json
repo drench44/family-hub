@@ -1,0 +1,25 @@
+{
+ "what": "summer-trim",
+ "generator": {
+  "model": "FLUX.2 klein 4B (gen.py klein)",
+  "width": 1536,
+  "height": 864,
+  "upscale": "SeedVR2 7B (gen.py upscale), seed 1"
+ },
+ "finish": [
+  "python art/finish_trim.py finch.png finch --crop .14 .07 .76 .95 --solid --dark 16 --width 184",
+  "python art/finish_trim.py dandelion-seed.png dandelion-seed --crop .39 .23 .66 .89 --width 72"
+ ],
+ "pictures": [
+  {
+   "output": "finch",
+   "seed": 27002,
+   "prompt": "One small bright yellow American goldfinch with black wings and cap standing upright, whole body visible from head to feet, side view facing right, crisp feathers, soft even studio light, photograph isolated on a pure solid black background, no branch, no surface, no shadow, no text, no logos."
+  },
+  {
+   "output": "dandelion-seed",
+   "seed": 27103,
+   "prompt": "One single dandelion seed floating, a thin stem with a round tuft of fine white silky hairs like a tiny parachute, whole seed visible, crisp macro photograph, bright soft light, isolated on a pure solid black background, no flower head, no surface, no text, no logos."
+  }
+ ]
+}

@@ -19,10 +19,11 @@ Christmas (Dec 1 to Dec 26, twenty looks: eight real photos and paintings, and t
 New Year's (Dec 27 to Jan 2, nine AI-made looks), winter (Jan 3 to the end
 of February, eleven AI-made looks, Christmas's snow and frost with no lights),
 Valentine's Day (Feb 14 only, three AI-made looks), spring (Mar 1 to May 31,
-nine AI-made looks) and Easter (Thursday to Easter Sunday, four AI-made looks).
-**What's next:** summer. A new season follows the checklist at the
+nine AI-made looks), Easter (Thursday to Easter Sunday, four AI-made looks), summer
+(Jun 1 to Aug 31, ten AI-made looks) and the Fourth of July (Jul 1 to 5, five AI-made
+looks). The year is covered. A new season follows the checklist at the
 end of section 2. A holiday that sits inside
-a broad season (Halloween and Thanksgiving inside fall, Valentine's Day inside winter, Easter inside spring) is listed in
+a broad season (Halloween and Thanksgiving inside fall, Valentine's Day inside winter, Easter inside spring, July inside summer) is listed in
 `SEASONS` before it, since the first matching window wins.
 **Looks are not locked to their dates** (the owner: "themes shouldn't be
 locked by date"). Settings has Off / Follow the calendar / Keep one look: Keep one look
@@ -35,7 +36,8 @@ Each gets its own photos, its own moving things (leaves for fall, bats and
 spiders for Halloween, leaves and a skein of geese for Thanksgiving, snow
 and glowing lights for Christmas, snow alone for winter, a few paper hearts
 far behind the cards for Valentine's Day, cherry petals there and a visiting
-robin for spring, a rabbit in the robin's place for Easter, never cartoon props), a matching accent,
+robin for spring, a rabbit in the robin's place for Easter, warm globe lights,
+fireflies and a yellow finch for summer, never cartoon props), a matching accent,
 and decorations on the wall itself (section 2, the Christmas lessons).
 
 ---
@@ -555,7 +557,7 @@ This repo is public and MIT licensed, so every file must be redistributable.
   (CC-BY 3.0) is fine too. OpenGameArt has CC0 sprite sheets, but most are
   pixel art and read as cheap on a 1920px wall.
 
-**AI-made pictures from a permissively licensed model (Christmas, New Year's, winter, Valentine's Day, spring and Easter so far)**
+**AI-made pictures from a permissively licensed model (Christmas, New Year's, winter, Valentine's Day, spring, Easter, summer and July so far)**
 - Allowed since 2026-11-26, made on the owner's request, because the
   public-domain Christmas photos were not festive enough. The twelve looks
   that begin `christmas-santa-moon` were made with FLUX.2 klein 4B (Black
@@ -696,8 +698,9 @@ accent carries white text, so pick one dark enough (a pale one warns).
   the two spiders through `snMotion`, which also decides when they stand
   down (no look, night, reduced motion, a background tab). Christmas and
   winter add the snow (`seasonSnowHtml`, both layers), Valentine's Day its hearts
-  (`seasonHeartsHtml`) and spring and Easter their petals (`seasonPetalsHtml`), both in the far layer only. `placeSeasonLights`
-  (Christmas, New Year's, Valentine's Day and any winter or spring look with a `light` entry)
+  (`seasonHeartsHtml`), spring and Easter their petals (`seasonPetalsHtml`), and summer its seeds and
+  fireflies (`seasonSeedsHtml`, `seasonFliesHtml`), all in the far layer only. `placeSeasonLights`
+  (any look with a `light` entry)
   fills `.season-fx .sn-lights` with glows over the photo's own lights and
   keeps an indoor look's snow outside; it re-runs when the look, the layout
   or the window size changes.

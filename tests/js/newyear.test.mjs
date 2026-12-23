@@ -276,6 +276,36 @@ test('a burst goes off in the open sky, lights the glass once, and ends', async 
   assert.equal(full.glow.played, 0);
 });
 
+test('the Fourth of July gets the fireworks in red, white and blue, and nothing else of New Year\'s', () => {
+  const s = sky(), at = (look) => { s.box.document.documentElement.getAttribute = () => look; return s.box; };
+  assert.deepEqual([...at('july-lake-fireworks').nySkyColors()], ['#FF6B66', '#FFF4E2', '#7FB2FF']);
+  assert.equal(s.box.nySkyClear(s.canvas), true);
+  assert.equal(vm.runInContext('nyLook()', s.box), false, 'no midnight, no greeting');
+  assert.equal(at('newyear-paris').nySkyColors().length, 5);
+  for (const look of ['summer-lake-dock', 'none', null]) {
+    assert.equal(at(look).nySkyColors(), null);
+    assert.equal(s.box.nySkyClear(s.canvas), false, String(look));
+  }
+});
+
+test('each burst is one of its own season\'s colors, and July uses all three', () => {
+  let seed = 11;
+  const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const fired = (look) => {
+    const seen = new Set();
+    for (let i = 0; i < 60; i++) {
+      const s = sky();
+      s.box.look = look;
+      s.box.Math = Object.assign(Object.create(Math), { random });
+      s.box.nyBurst(s.canvas);
+      seen.add(s.glow.style.background.match(/circle, (\S+) 0/)[1]);
+    }
+    return [...seen].sort();
+  };
+  assert.deepEqual(fired('july-porch-bunting'), ['#7FB2FF', '#FF6B66', '#FFF4E2']);
+  assert.deepEqual(fired('newyear-castle'), ['#9CC4FF', '#FF8A7A', '#FFB648', '#FFD27A', '#FFE9B8']);
+});
+
 test('the sky keeps going: waits while something covers it, and a failed burst is not the last', async () => {
   const s = sky();
   const waits = [], end = new Error('enough');
