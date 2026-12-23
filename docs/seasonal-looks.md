@@ -75,6 +75,12 @@ scene or a cartoon prop. It glides whole, with no leg motion to fake, in the
 strip between the top bar and the cards, for 14 seconds at set times and never
 more than twice an hour.
 
+Winter's cardinal (`winter.js`) is one still picture, so it never flies: wings
+would need drawn frames. It hops up from behind a card's top edge, stands in the
+empty stretch between the title and its button, turns around in mid hop and
+drops back behind the card. One bird, one minute, four times a day, never on a
+camera. The same file twinkles one bulb a minute on every strand of lights.
+
 ### Lessons from the fall build
 
 Each of these cost at least one round with the owner, or would have shipped

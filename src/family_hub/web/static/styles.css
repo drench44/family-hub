@@ -4422,6 +4422,7 @@ body.integ-off-todos .todo-slot { display: none; }
   :root:not([data-layout="desktop"])[data-look]:not([data-look="none"]) .wordmark { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   /* a strand of lights needs room to hang on the phone too */
   :root:not([data-layout="desktop"])[data-look]:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"]) .topbar { margin-bottom: 22px; }
+  :root:not([data-layout="desktop"])[data-look^="winter-"] .topbar { margin-bottom: 22px; }   /* icicles, not lights */
 }
 
 /* ---- still glass on wide screens ----
@@ -4709,7 +4710,8 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
    each card; and a soft drift of snow rests along each card's top edge,
    like snow on a sill. Frost and snow are still. All of it is decoration:
    pointer-events none, painted by tokens so each theme keeps it readable.
-   Winter keeps the frost and the snow and hangs no lights.
+   Winter keeps the frost and the snow and hangs icicles in place of lights;
+   its lower right frost grows at night (--sn-frost-br, winter.js).
    Cards are position: relative only while one of these looks paints (every
    absolutely placed child already has a closer containing box). */
 :root:is([data-look^="christmas-"], [data-look^="winter-"]) {
@@ -4724,8 +4726,8 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   /* the top left corner holds the card's name: its frost is half as strong */
   background: linear-gradient(to bottom right, var(--sn-frost-title) 45%, var(--sn-frost) 60%);
-  -webkit-mask: url("seasons/frost-corner.webp") top left / 190px auto no-repeat, url("seasons/frost-corner-br.webp") bottom right / 150px auto no-repeat;
-  mask: url("seasons/frost-corner.webp") top left / 190px auto no-repeat, url("seasons/frost-corner-br.webp") bottom right / 150px auto no-repeat;
+  -webkit-mask: url("seasons/frost-corner.webp") top left / 190px auto no-repeat, url("seasons/frost-corner-br.webp") bottom right / var(--sn-frost-br, 150px) auto no-repeat;
+  mask: url("seasons/frost-corner.webp") top left / 190px auto no-repeat, url("seasons/frost-corner-br.webp") bottom right / var(--sn-frost-br, 150px) auto no-repeat;
 }
 :where(:root:is([data-look^="christmas-"], [data-look^="winter-"]) .wrap) .card::before {
   content: ""; position: absolute; left: 6px; right: 6px; top: -6px; height: 12px; pointer-events: none;
@@ -4753,6 +4755,33 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 :where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .topbar { margin-bottom: 22px; }
 /* a dark kitchen at night: the bulbs hold still */
 :where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .is-night .topbar::before { animation: none; opacity: .5; }
+
+/* ---- Winter on the interface: icicles, a drop, a cardinal (winter.js) ----
+   A row of small icicles hangs where the holidays had their lights. They are
+   still; one drop at a time falls from a tip when it is thawing outside. */
+:where(:root[data-look^="winter-"]) .topbar { margin-bottom: 22px; }
+:where(:root[data-look^="winter-"]) .topbar::after {
+  content: ""; position: absolute; left: 16px; right: 16px; top: calc(100% - 5px); height: 34px; pointer-events: none;
+  background: url("seasons/icicles.webp") 0 0 / 400px 34px round no-repeat;
+}
+/* clear ice is lost on pale glass without an edge */
+:where(:root[data-look^="winter-"]:is([data-theme="light"], [data-theme="soft"])) .topbar::after { filter: drop-shadow(0 0 1px rgba(30,70,120,.75)); }
+/* a chores card writes its bonus line into that corner: the frost there stays small */
+:root[data-look^="winter-"] .wrap .card.person-card { --sn-frost-br: 150px; }
+.wn-wink, .wn-drop { display: none; position: absolute; left: 0; top: 0; opacity: 0; }
+/* a glint of four thin rays over a soft glow, so it reads across a kitchen */
+.wn-wink { width: 84px; height: 84px;
+  background: radial-gradient(ellipse 50% 2.6% at center, #FFFFFF 0 25%, transparent), radial-gradient(ellipse 2.6% 50% at center, #FFFFFF 0 25%, transparent),
+    radial-gradient(circle, #FFFFFF 0 9%, rgba(255,246,214,.9) 14%, rgba(255,226,150,.42) 28%, transparent 48%); }
+.wn-drop { width: 5px; height: 7px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: radial-gradient(circle at 40% 65%, #FFFFFF 0 22%, #BFE2FA 55%, #6FA9D2 100%); box-shadow: 0 0 1px rgba(20,50,90,.7); }
+:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"]) body > .season-fx .wn-wink { display: block; }
+:root[data-look^="winter-"] body > .season-fx .wn-drop { display: block; }
+/* the cardinal stands in a title row, its box ending at the card's top edge */
+.shead:has(> .wn-bird) { position: relative; }
+.wn-bird { position: absolute; width: 60px; height: 58px; overflow: hidden; pointer-events: none; }
+.wn-bird b { position: absolute; left: 0; bottom: 0; width: 46px; height: 46px; background: url("seasons/cardinal.webp") center / contain no-repeat; transform: translateY(52px); }
+:root:not([data-look^="winter-"]) .wn-bird, .is-night .wn-bird, .far .wn-bird { display: none; }
 
 /* ---- Halloween on the interface: cobwebs in the card corners ----
    The corner web (spider-web.svg, its center on the corner, so a quarter of
@@ -5250,6 +5279,7 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 :where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .far .topbar::before,
 :where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .far .topbar::after {
   left: 0; right: 0; top: -14px; height: 58px; background-size: auto 58px; }
+:where(:root[data-look^="winter-"]) .far .topbar::after { left: 0; right: 0; top: -14px; height: 58px; background-size: 520px 58px; }
 .far .far-card { position: relative; z-index: 21; }   /* the falling layer is 20 */
 :root[data-look]:not([data-look="none"]) body.far:not(.is-night) .far-card > .glass-pane { opacity: .82; }
 :root[data-look]:not([data-look="none"]) body.far .far-card :is(.far-clock small, .far-date, .far-when, .far-cond, .ln-label, .ln-unit) {
@@ -5293,4 +5323,5 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
   :root[data-look]:not([data-look="none"]) body > .season .sn-foil,
   :root[data-look^="newyear-"] body:not(.is-night) > .season .sn-burst { display: none; }
   :root[data-look]:not([data-look="none"]) body > .season-fx { display: none; }
+  .wn-bird { display: none; }
 }
