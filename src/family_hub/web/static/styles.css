@@ -5441,6 +5441,13 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 .help-body p:last-child { margin-bottom: 0; }
 /* "Nothing is in season today. Fall starts Sep 1." (Season on, out of season) */
 .season-idle-note { font-size: 14px; color: var(--faint); max-width: 240px; }
+/* ======================= the picture moment (picture.js) =======================
+   Everything under the top bar all but goes, slowly, and comes back fast. The
+   chores stay a little clearer, since a tap there still checks one off. The
+   lights and what falls are in layers of their own, so they stay. Opacity only. */
+:root[data-look]:not([data-look="none"]) .hub-grid > * { transition: opacity .35s ease-out; }
+:root[data-look]:not([data-look="none"]) body.pic .hub-grid > * { opacity: .04; transition: opacity 1.6s ease-in-out; }
+:root[data-look]:not([data-look="none"]) body.pic .hub-grid > .people-col { opacity: .18; }
 /* ======================= the far view (far.js) =======================
    body.far on the wall layout. The chores keep their exact place: the top bar
    leaves its space behind. The camera tiles are the same ones, only bigger,
@@ -5556,4 +5563,5 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
   :root[data-look^="newyear-"] body:not(.is-night) > .season .sn-burst { display: none; }
   :root[data-look]:not([data-look="none"]) body > .season-fx { display: none; }
   .wn-bird { display: none; }
+  :root[data-look]:not([data-look="none"]) .hub-grid > *, :root[data-look]:not([data-look="none"]) body.pic .hub-grid > * { transition: none; }
 }

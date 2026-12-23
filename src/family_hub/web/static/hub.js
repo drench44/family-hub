@@ -90,6 +90,7 @@ function tickClock() {
     if (typeof refreshLook === 'function') refreshLook(d);
   }
   if (typeof farTick === 'function') renderStep('farTick', () => farTick());
+  if (typeof picTick === 'function') renderStep('picTick', () => picTick());
   if (typeof nyTick === 'function') renderStep('nyTick', () => nyTick());
   if (typeof xmasTick === 'function') renderStep('xmasTick', () => xmasTick());
   if (typeof winterTick === 'function') renderStep('winterTick', () => winterTick());
@@ -5204,6 +5205,7 @@ const RENDER_STEPS = {
   xmasTick: { label: 'Christmas countdown', panel: false },
   winterTick: { label: 'Winter and spring touches', panel: false },
   farView: { label: 'Far view', panel: false },
+  picTick: { label: 'Picture moment', panel: false },
   renderIntegrations: { label: 'Cards on and off', panel: false },
   renderSettings: { label: 'Settings', panel: false },
   renderBackup: { label: 'Backup badge', panel: false },
