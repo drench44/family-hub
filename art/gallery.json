@@ -111,8 +111,8 @@
   "wall": [1920, 1080], "phone": [390, 844], "height": 860, "gap": 12
  },
  "settings": {
-  "about": "docs/settings.jpg: Settings on the wall (one group open) and on a phone (the list).",
-  "group": "cards", "wall": [1920, 1080], "phone": [390, 844], "height": 860, "gap": 12
+  "about": "docs/settings.jpg: Settings on the wall (Look, with its live picture and a season's photos) and on a phone (the list).",
+  "group": "look", "theme": "grey", "look": "christmas-market", "wall": [1920, 1080], "phone": [390, 844], "height": 860, "gap": 12
  },
  "phone": {"name": "phone", "label": "Phone", "theme": "dark", "look": null, "width": 390, "height": 844, "scale": 3}
 }

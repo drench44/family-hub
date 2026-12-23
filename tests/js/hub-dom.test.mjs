@@ -29,6 +29,7 @@ const staticDir = join(dirname(fileURLToPath(import.meta.url)),
 const commonSrc = readFileSync(join(staticDir, 'common.js'), 'utf8');
 const hubSrc = readFileSync(join(staticDir, 'hub.js'), 'utf8');
 const settingsSrc = readFileSync(join(staticDir, 'settings.js'), 'utf8');
+const previewSrc = readFileSync(join(staticDir, 'preview.js'), 'utf8');
 const farSrc = readFileSync(join(staticDir, 'far.js'), 'utf8');
 const picSrc = readFileSync(join(staticDir, 'picture.js'), 'utf8');
 const nySrc = readFileSync(join(staticDir, 'newyear.js'), 'utf8');
@@ -526,6 +527,7 @@ function newHub(opts = {}) {
   vm.createContext(sandbox);
   vm.runInContext(commonSrc, sandbox);
   vm.runInContext(settingsSrc, sandbox);
+  vm.runInContext(previewSrc, sandbox);
   vm.runInContext(nySrc, sandbox);
   vm.runInContext(xmasSrc, sandbox);
   vm.runInContext(farSrc, sandbox);
@@ -2038,6 +2040,7 @@ function mountChoresFull(people, adminState = SAMPLE_ADMIN) {
   vm.createContext(sandbox);
   vm.runInContext(commonSrc, sandbox);
   vm.runInContext(settingsSrc, sandbox);
+  vm.runInContext(previewSrc, sandbox);
   vm.runInContext(nySrc, sandbox);
   vm.runInContext(xmasSrc, sandbox);
   vm.runInContext(farSrc, sandbox);
@@ -3644,6 +3647,7 @@ function mountReminders({ surface = 'full', writable = true, lists = [],
   vm.createContext(sandbox);
   vm.runInContext(commonSrc, sandbox);
   vm.runInContext(settingsSrc, sandbox);
+  vm.runInContext(previewSrc, sandbox);
   vm.runInContext(nySrc, sandbox);
   vm.runInContext(xmasSrc, sandbox);
   vm.runInContext(farSrc, sandbox);
@@ -9388,6 +9392,7 @@ test('reflectThemeControls with a pin from another season marks only the pinned 
   document.body.appendChild(host);
   document.documentElement.setAttribute('data-season', 'on');
   sandbox.renderSettingsFull();
+  vm.runInContext('stLooksOpen = true; stPaint(true);', sandbox);
   const marked = host.querySelectorAll('[data-look-pick]').filter((b) => b.classList.contains('on'));
   assert.deepEqual(marked.map((b) => b.dataset.lookPick), ['halloween-moonrise'],
     'the season favourites are not marked while a pin shows');
@@ -13663,7 +13668,7 @@ const refuse = (status, detail) => ({ __status: status, detail });
    function of the call, or refuse(status, detail); anything else is offline.
    `calls` records every request. */
 // page null is Settings opened with no group named
-async function mountSettings({ page = 'look', hub = HUB(), routes = {}, env, open = true } = {}) {
+async function mountSettings({ page = 'look', hub = HUB(), routes = {}, env, open = true, looks = true } = {}) {
   const h = env || newHub();
   const { document, sandbox } = h;
   const state = { hub };
@@ -13686,13 +13691,16 @@ async function mountSettings({ page = 'look', hub = HUB(), routes = {}, env, ope
   if (hub) vm.runInContext(`hubData = ${JSON.stringify(hub)}; openView = 'settings';`, sandbox);
   else vm.runInContext("hubData = null; lastIntegrations = []; openView = 'settings';", sandbox);
   if (open) { sandbox.renderSettingsFull(page); await settleReload(); }
+  // the season pictures sit behind a button; most tests here are about them
+  if (open && looks && page === 'look') vm.runInContext('stLooksOpen = true; stPaint(true);', sandbox);
   const part = (name) => host.querySelector(`[data-st="${name}"]`);
   const el = (sel) => host.querySelector(sel);
   const need = (sel) => { const n = el(sel); assert.ok(n, `${sel} is on the page`); return n; };
   return {
     ...h, host, calls, routes: all, state, part, el, need,
     all: (sel) => host.querySelectorAll(sel),
-    html: () => part('pane').innerHTML,
+    // the page, and the two parts of Look that are filled in after it
+    html: () => ['pane', 'lookrow', 'looks'].map((n) => (part(n) ? part(n).innerHTML : '')).join(''),
     run: (code) => vm.runInContext(code, sandbox),
     // a tap the way the page hears it: through the document listeners
     tap: async (sel) => { const node = need(sel); h.fire('click', { target: node }); await settleReload(); return node; },
@@ -13904,7 +13912,7 @@ test('Look: the live theme is marked on its tile', async () => {
   assert.equal(s.need('[data-theme-set="light"]').getAttribute('aria-pressed'), 'false');
 });
 
-async function seasonSettings({ seasons = 'on', pin = null } = {}) {
+async function seasonSettings({ seasons = 'on', pin = null, looks = true } = {}) {
   const env = seasonHub();
   Object.assign(env.sandbox, {
     nextSeason: () => null,
@@ -13913,7 +13921,7 @@ async function seasonSettings({ seasons = 'on', pin = null } = {}) {
     pinnedLook: () => pin,
   });
   env.document.documentElement.setAttribute('data-season', seasons);
-  const s = await mountSettings({ env });
+  const s = await mountSettings({ env, looks });
   return { ...s, seasonCalls: env.calls };
 }
 
@@ -13969,6 +13977,72 @@ test('Look: a switch of Off, calendar or one look, and a tile for each look of t
   for (const tag of ['div', 'button', 'span', 'section']) {
     assert.equal(count(new RegExp(`<${tag}\\b`, 'g')), count(new RegExp(`</${tag}>`, 'g')), `balanced ${tag}`);
   }
+});
+
+test('Look: the pictures wait behind a button that opens and closes them', async () => {
+  const s = await mountSettings({ env: seasonHub(), looks: false });
+  assert.equal(s.el('[data-look-pick="fall-maple"]'), null, 'closed to begin with');
+  assert.match(s.html(), /Choose pictures/);
+  await s.tap('[data-st-looks]');
+  s.need('[data-look-pick="fall-maple"]');
+  assert.equal(s.need('[data-st-looks]').getAttribute('aria-expanded'), 'true');
+  assert.match(s.html(), /Close pictures/);
+  await s.tap('[data-st-looks]');
+  assert.equal(s.el('[data-look-pick="fall-maple"]'), null);
+});
+
+test('Look: opening the pictures or changing season never redraws the live picture', async () => {
+  const s = await seasonSettings({ looks: false });
+  const live = s.part('live');
+  assert.ok(live, 'the live picture has its box');
+  await s.tap('[data-st-looks]');
+  await s.tap('[data-st-season="christmas"]');
+  s.sandbox.stRefresh();
+  assert.equal(s.part('live'), live, 'the same box, so the picture in it is not loaded again');
+});
+
+test('Look: the live picture gets its box on Look and is let go everywhere else', async () => {
+  const env = seasonHub(), boxes = [];
+  env.sandbox.pvMount = (box) => { boxes.push(box); return true; };
+  const s = await mountSettings({ env, looks: false });
+  assert.equal(boxes.at(-1), s.part('live'));
+  assert.ok(boxes.at(-1), 'a real box');
+  assert.ok(!s.part('livetop').hidden);
+  assert.equal(queryAll([s.part('livetop')], 'button, a, input').length, 0, 'it stays in view, so it holds nothing to tap');
+  await s.tap('[data-st-go="dim"]');
+  assert.equal(boxes.at(-1), null);
+});
+
+test('Look: with no picture to show, Settings carries on and no title promises one', async () => {
+  for (const pvMount of [undefined, () => false]) {
+    const env = seasonHub();
+    env.sandbox.pvMount = pvMount;
+    const s = await mountSettings({ env, looks: false });
+    assert.equal(s.part('livetop').hidden, true);
+    await s.tap('[data-st-looks]');
+    s.need('[data-look-pick="fall-maple"]');
+    s.sandbox.renderSettingsFull('look');
+    assert.equal(s.el('[data-look-pick="fall-maple"]'), null, 'opened again, the pictures start closed');
+    await s.tap('[data-st-go="dim"]');
+  }
+});
+
+test('Look: the season row says what shows, and a one-look pin, in words', async () => {
+  const env = seasonHub();
+  const s = await mountSettings({ env, looks: false });
+  const row = () => { s.sandbox.stPaint(true); return s.part('lookrow').innerHTML; };
+  env.document.documentElement.setAttribute('data-season', 'off');
+  assert.match(row(), /class="s">Off</);
+  env.document.documentElement.setAttribute('data-season', 'on');
+  assert.match(row(), /Follow the calendar\. .* runs Sep 1 to Nov 30</);
+  env.document.documentElement.setAttribute('data-look', 'fall-maple');
+  assert.match(row(), /class="look-swatch" data-look="fall-maple"/);
+  env.sandbox.pinnedLook = () => 'fall-maple';
+  assert.match(row(), /, every day</);
+  env.sandbox.pinnedLook = () => null;
+  env.sandbox.activeSeason = () => null;
+  env.sandbox.nextSeason = () => env.sandbox.FH_SEASONS[0];
+  assert.match(row(), / starts Sep 1</);
 });
 
 test('Look: one season is listed at a time; a season chip switches it and stays through a repaint', async () => {
