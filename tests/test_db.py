@@ -509,6 +509,7 @@ def test_earns_money_migration_leaves_everyone_earning(tmp_path):
     fdb.ensure_schema(c)
     people = fdb.list_people(c, include_inactive=True)
     assert [(p["name"], p["earns"]) for p in people] == [("Ava", 1), ("Ben", 1)]
+    assert [p["birthday"] for p in people] == [None, None], "added empty"
     row = fdb.day_log(c, "2026-11-20")[0]
     assert (row["cents"], row["earner"], row["earning"]) == (30, 1, 1)
     fdb.ensure_schema(c)                      # second boot: no-op, no crash

@@ -6,3 +6,4 @@
 ### Fixed
 
 - A birthday on the calendar written loosely ("Ava birthday") now counts for people on the hub.
+- Opening People and chores in Settings always asks the hub for the latest list, so a screen left open for days no longer shows an old one.

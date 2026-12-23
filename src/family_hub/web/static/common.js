@@ -1733,7 +1733,7 @@ function mirrorFieldHtml(opts) {
 
 /* One reusable person form (name + color swatches) for the Chores-page inline
    people editor. `model` seeds it; `onsubmit(body, errEl)` fires with
-   {name, color}. `opts` (edit mode) adds the iCloud-list picker: it PATCHes
+   {name, color}, and birthday when it was changed. `opts` (edit mode) adds the iCloud-list picker: it PATCHes
    live via `opts.onListChange(value)` — resolving false to revert + show an
    inline error — separate from the name/color Save. DOM hooks are data-*
    attributes (not classes) so the form needs no styling of its own — it reuses
@@ -1789,7 +1789,11 @@ function buildPersonForm(host, model, submitLabel, onsubmit, opts) {
     const err = $('[data-perror]');
     err.classList.add('hidden');
     if (born.error) { err.textContent = born.error; err.classList.remove('hidden'); return undefined; }
-    return onsubmit({ name: $('[data-pname]').value.trim(), color: model.color, birthday: born.value || null }, err);
+    const body = { name: $('[data-pname]').value.trim(), color: model.color };
+    // only when it was changed here: this form may be older than a birthday
+    // somebody added on another screen, and sending the empty one would erase it
+    if (born.value !== (model.birthday || '')) body.birthday = born.value || null;
+    return onsubmit(body, err);
   });
 }
 

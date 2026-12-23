@@ -77,6 +77,8 @@ test('the line beside the name says what is left', () => {
   assert.deepEqual(said(person({ chores: [{ id: 7, done: true }] })), [' is-done', 'All done today']);
   assert.deepEqual(said(person({ chores: [] })), ['', 'No chores today']);
   assert.deepEqual(said(person({ chores: [], away: true })), ['', 'Away ✈️']);
+  assert.deepEqual(said(person({ birthday: { turns: 10 } })), ['', 'Happy birthday! 10 today. 1 of 2 left today']);
+  assert.deepEqual(said(person({ birthday: { turns: null }, chores: [] })), ['', 'Happy birthday! No chores today']);
 });
 
 test('the chores are the same tappable rows as the card, on the hub\'s day', () => {

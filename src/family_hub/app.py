@@ -1448,8 +1448,8 @@ def _people_day(c, d: dt.date, report: dict | None = None) -> tuple[list[dict], 
                      for r in fdb.completions_between(c, d_str, d_str)}
     plan = chlogic.day_plan(rows, people, completed_ids)
     born = {p["id"]: p["birthday"] for p in people}
-    for entry in plan:   # only on the day itself: the date stays in Settings
-        bday = birthdays.on(born.get(entry["person"]["id"]), d)
+    for entry in plan:   # only on the day itself, not when browsing to it
+        bday = birthdays.on(born.get(entry["person"]["id"]), d) if d == today else None
         if bday:
             entry["birthday"] = bday
 

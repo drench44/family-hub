@@ -661,7 +661,13 @@ test('a birthday takes the look for that day only, and gives it back at midnight
   win.setBirthday('');
   assert.equal(at(2026, 10, 5), usual);
   assert.notEqual(win.nextSeason(new Date(2026, 5, 1)).id, 'birthday', 'it has no start to announce');
-  assert.ok(root);
+  // and it repaints by itself: no poll or midnight may be near
+  const d = new Date(), two = (n) => String(n).padStart(2, '0');
+  win.refreshLook(d);
+  win.setBirthday(`${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`);
+  assert.equal(root.getAttribute('data-look'), 'birthday-confetti-table');
+  win.setBirthday('');
+  assert.notEqual(root.getAttribute('data-look'), 'birthday-confetti-table');
 });
 
 test('a birthday never overrules looks switched off or a look somebody keeps', () => {
