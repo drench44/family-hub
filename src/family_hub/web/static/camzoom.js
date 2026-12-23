@@ -10,7 +10,20 @@
    would cover the video's own controls. Only the <video> is transformed, so
    positions read from the player page never shift under a gesture. The
    controls are part of the <video> and would be blown up and cut off with it,
-   so they are hidden until it is back to the full view. */
+   so they are hidden until it is back to the full view.
+
+   Firefox keeps every press on a <video controls> to itself: the page gets
+   the finger's moves but never its landing or lifting (pointerdown, pointerup,
+   touch and click), so a pinch there did nothing at all. In that browser a
+   clear pad inside the player page takes the touches instead. It stops short
+   of the strip at the bottom, which stays the video's, for its control bar
+   (while zoomed the controls are off, and so is that rule).
+
+   The iPhone gets the pad too: its video controls listen for a pinch of their
+   own (it opens the phone's own full screen), so ours cannot count on the
+   touches. Its controls sit along the top as well, so the pad leaves both
+   strips. A tap on the pad starts a video that is not playing, since the pad
+   covers the big play button (Low Power Mode holds a video until a tap). */
 
 const CAM_ZOOM_MAX = 6;
 const CAM_ZOOM_TAP = 2.5;          // what a double tap zooms to
@@ -46,6 +59,19 @@ function camZoomTo(z, s, fx, fy, tx, ty) {
   const next = Math.min(CAM_ZOOM_MAX, Math.max(1, s));
   const k = next / z.s;
   return { s: next, x: tx - (fx - z.x) * k, y: ty - (fy - z.y) * k };
+}
+
+/* True in Firefox (Gecko), the browser that keeps presses on a video with
+   controls from the page. There is no way to ask it; this window property is
+   Gecko's alone. */
+function camKeepsPresses(doc) {
+  return !!doc.defaultView && 'mozInnerScreenX' in doc.defaultView && !!doc.body;
+}
+
+/* True on an iPhone or iPad, in any browser there (they are all WebKit). */
+function camIsIos(doc) {
+  const css = doc.defaultView && doc.defaultView.CSS;
+  return !!doc.body && !!css && !!css.supports && css.supports('-webkit-touch-callout', 'none');
 }
 
 /* One zoom per open camera. The warm stream and its HD twin are two iframes
@@ -96,8 +122,16 @@ function camZoom(host, onUse) {
     const css = doc.createElement('style');
     css.textContent = 'html, body { overflow: hidden; }'
       + ' html, body, video-stream, video { touch-action: none; }'
-      + ' video { transform-origin: 0 0; transform: var(--cam-zoom, none); }';
+      + ' video { transform-origin: 0 0; transform: var(--cam-zoom, none); }'
+      + ` .cam-zoom-pad { position: fixed; z-index: 1; inset: 0 0 ${CAM_ZOOM_CONTROLS_PX}px 0; touch-action: none; }`
+      + ` .cam-zoom-pad.both { top: ${CAM_ZOOM_CONTROLS_PX}px; }`;
     doc.head.appendChild(css);
+    const ios = camIsIos(doc), padded = ios || camKeepsPresses(doc);
+    if (padded) {
+      const pad = doc.createElement('div');
+      pad.className = ios ? 'cam-zoom-pad both' : 'cam-zoom-pad';
+      doc.body.appendChild(pad);
+    }
     docs.push(doc);
     paint(doc);
 
@@ -138,6 +172,8 @@ function camZoom(host, onUse) {
       const tap = { x: e.clientX, y: e.clientY, at: Date.now() };
       // two quick taps on the sound or pause button are not a zoom
       if (z.s === 1 && tap.y > doc.documentElement.clientHeight - CAM_ZOOM_CONTROLS_PX) return;
+      const v = padded && z.s === 1 && doc.querySelector('video');
+      if (v && v.paused) Promise.resolve(v.play()).catch((err) => console.warn('camera: the video would not start', err));
       const twice = lastTap && tap.at - lastTap.at < CAM_ZOOM_TAP_MS
         && Math.hypot(tap.x - lastTap.x, tap.y - lastTap.y) < CAM_ZOOM_TAP_PX;
       lastTap = twice ? null : tap;
