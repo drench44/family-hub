@@ -33,7 +33,13 @@ of that season paints, and `styles.css` does the rest, so a new day is one row
 there and its rules here. Extra pieces go after the usual ones (the nth-child
 rules place by count), never more than double. A piece for empty space goes
 through `cornerSpot`, which measures the columns: on a real wall the free space
-moves with the day's chores, and a fixed spot ended up under a camera.
+moves with the day's chores, and a fixed spot ended up under a camera. Every
+season has one (`CORNER_PIECES`), and it stays away when no column has room. A
+day's own piece peeks over the bottom edge instead (`CORNER_TOPS`).
+**Birthdays** (`bday.js`) come from the calendar: an all-day event today whose
+title says so. The greeting takes the spot by the clock, and a cake with balloons
+takes the season's piece. Errands and parties don't count, nor do public holidays
+like Washington's Birthday.
 **Looks are not locked to their dates** (the owner: "themes shouldn't be
 locked by date"). Settings has Off / Follow the calendar / Keep one look: Keep one look
 pins the tapped look every day of the year (`fh.lookPin`), and Follow the

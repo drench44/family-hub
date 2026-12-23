@@ -73,9 +73,11 @@ function farClockHtml(now) {
   // a holiday file that did not load must not take the clock with it
   const ny = typeof nyGreeting === 'function' && nyGreeting(now);
   const xmas = typeof xmasGreeting === 'function' ? xmasGreeting(now, true) : '';
+  const bday = typeof bdayGreeting === 'function' ? bdayGreeting(now) : '';
   return `<div class="far-clock num">${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}<small>${h < 12 ? 'am' : 'pm'}</small></div>`
     + `<div class="far-date">${escapeHtml(d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }))}</div>`
     + (ny ? '<div class="far-ny">Happy New Year</div>' : '')
+    + (bday ? `<div class="far-ny far-xmas">${escapeHtml(bday)}</div>` : '')
     + (xmas ? `<div class="far-ny far-xmas">${xmas}</div>` : '');
 }
 
