@@ -15478,8 +15478,10 @@ function bakery({ fetchOk = true } = {}) {
   const classes = new Set(['glass-panes']);
   const root = document.documentElement;
   root.classList = { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c) };
+  root.dataset = {};
   const stack = { image: 'linear-gradient(red, red), url("http://hub/seasons/glass/a.webp")' };
-  const made = [], fetched = [], warned = [], revoked = [], hold = {};
+  const made = [], fetched = [], warned = [], revoked = [], hold = {}, wide = { on: true, ios: false };
+  sandbox.window.matchMedia = (q) => { assert.equal(q, '(min-width: 1001px)'); return { matches: wide.on }; };
   Object.assign(sandbox, {
     getComputedStyle: (el, pseudo) => {
       assert.equal(pseudo, '::before');
@@ -15491,9 +15493,10 @@ function bakery({ fetchOk = true } = {}) {
     Image: class { decode() { return hold.decode ? hold.decode() : Promise.resolve(); } },
     URL: { createObjectURL: (b) => { made.push(b); return `blob:picture-${made.length}`; }, revokeObjectURL: (u) => revoked.push(u) },
     console: { warn: (...a) => warned.push(a.join(' ')), log() {}, error() {} },
+    CSS: { supports: () => wide.ios },
     glassNames: () => ({ svg: 'svg-names', html: 'html-names' }),   // the fake page parses no markup
   });
-  return { ...hub, classes, root, stack, made, fetched, warned, revoked, hold, probe: { className: 'glass-pane glass-probe' } };
+  return { ...hub, classes, root, stack, made, fetched, warned, revoked, hold, wide, probe: { className: 'glass-pane glass-probe' } };
 }
 
 test('bakeGlass: the panes get one picture of their stack, made once per look', async () => {
@@ -15553,4 +15556,22 @@ test('bakeGlass: with no photo (seasons off) or a photo that will not load, the 
   assert.match(bad.warned[0], /glass: could not make the still picture/);
   await bad.sandbox.bakeGlass(bad.probe);
   assert.equal(bad.fetched.length, 2, 'and tried again the next time something changes');
+});
+
+test('bakeGlass: a phone never loads the photo or makes the picture, and a widened window does', async () => {
+  const b = bakery();
+  b.wide.on = false;
+  await b.sandbox.bakeGlass(b.probe);
+  assert.deepEqual([b.fetched, b.made, b.classes.has('glass-baked')], [[], [], false]);
+  b.root.dataset.layout = 'desktop';   // the wall layout on a narrow window shows the panes
+  await b.sandbox.bakeGlass(b.probe);
+  assert.equal(b.made.length, 1);
+
+  const pad = bakery();   // an iPad is wide, and still keeps the live blur
+  pad.wide.ios = true;
+  await pad.sandbox.bakeGlass(pad.probe);
+  assert.equal(pad.fetched.length, 0);
+  pad.wide.ios = false;
+  await pad.sandbox.bakeGlass(pad.probe);
+  assert.equal(pad.made.length, 1);
 });

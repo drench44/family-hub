@@ -7662,7 +7662,17 @@ function glassDataUrl(blob) {
   });
 }
 
+/* Where the panes are what shows: wide screens and the wall layout, never iOS
+   (the same tests as styles.css, "still glass on wide screens"). A phone keeps
+   the live blur, so it must not load a photo and make a picture it never shows. */
+const GLASS_WIDE = '(min-width: 1001px)';
+function glassPanesShow() {
+  if (typeof CSS !== 'undefined' && CSS.supports && CSS.supports('-webkit-touch-callout', 'none')) return false;
+  return document.documentElement.dataset.layout === 'desktop' || window.matchMedia(GLASS_WIDE).matches;
+}
+
 async function bakeGlass(probe) {
+  if (!glassPanesShow()) return;
   const root = document.documentElement;
   const cs = getComputedStyle(probe, '::before');
   const stack = {};
@@ -7701,7 +7711,7 @@ function watchGlassBake() {
   const root = document.documentElement;
   // no panes (watchGlassPanes found no MutationObserver), or a browser too old to make the picture
   if (typeof MutationObserver !== 'function' || typeof Blob !== 'function' || typeof FileReader !== 'function'
-    || typeof Image !== 'function' || typeof getComputedStyle !== 'function'
+    || typeof Image !== 'function' || typeof getComputedStyle !== 'function' || typeof window.matchMedia !== 'function'
     || !document.body || !root.classList.contains('glass-panes')) return;
   const probe = document.createElement('i');
   probe.className = 'glass-pane glass-probe';
@@ -7709,6 +7719,8 @@ function watchGlassBake() {
   document.body.insertBefore(probe, document.querySelector('.wrap'));
   // look, theme, accent and layout are all attributes of <html>
   new MutationObserver(() => bakeGlass(probe)).observe(root, { attributes: true });
+  const wide = window.matchMedia(GLASS_WIDE);
+  if (wide.addEventListener) wide.addEventListener('change', () => bakeGlass(probe));   // a tablet turned, a window widened
   bakeGlass(probe);
 }
 
