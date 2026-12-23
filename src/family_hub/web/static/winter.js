@@ -1,5 +1,6 @@
 /* Winter's small moving things, and the twinkle on every strand of lights.
-   One at a time and rare, so the wall feels alive without asking to be watched:
+   Spring borrows the bird (a robin) and the wind (its petals lean). One at a
+   time and rare, so the wall feels alive without asking to be watched:
 
    - about once a minute, one bulb on the lights flares and settles (any season
      that hangs a strand);
@@ -139,7 +140,7 @@ function wnDrip(slot) {
 function wnGust(slot) {
   if (!wnPiece('wn-drop')) return;
   const lean = slot % 2 ? 1 : -1;
-  for (const el of document.querySelectorAll('body > .season .sn-snow.back, body > .season-fx .sn-snow.front')) {
+  for (const el of document.querySelectorAll('body > .season .sn-snow.back, body > .season-fx .sn-snow.front, body > .season .sn-petals')) {
     if (!el.offsetWidth) continue;
     el.animate([0, 9, 6, 11, 0].map((a, i) => ({ transform: `skewX(${a * lean}deg)`, offset: [0, 0.3, 0.5, 0.65, 1][i] })),
       { duration: 9000, easing: 'ease-in-out' });
@@ -164,10 +165,11 @@ function wnBird(slotName) {
   box.className = 'wn-bird';
   box.setAttribute('aria-hidden', 'true');
   const left = g.x0 + (g.x1 - g.x0 - wide) * (0.35 + (n % 7) / 20);
+  const sink = wnLook().startsWith('winter-') ? 3 : 1;   // feet in the snow on the edge, or on the bare edge
   const settle = (gap) => {
     const home = gap.row.getBoundingClientRect();
     box.style.left = `${Math.round((left - home.left) / z)}px`;
-    box.style.top = `${Math.round((gap.floor - home.top) / z - 58 + 3)}px`;   // feet in the snow on the edge
+    box.style.top = `${Math.round((gap.floor - home.top) / z - 58 + sink)}px`;
     gap.row.appendChild(box);
   };
   const bird = document.createElement('b');
@@ -207,7 +209,7 @@ function wnDue(name, slot) {
 
 /* Once a second, from the clock. */
 function winterTick(now = Date.now()) {
-  const winter = wnLook().startsWith('winter-');
+  const winter = wnLook().startsWith('winter-'), mild = winter || wnLook().startsWith('spring-');
   const frost = winter ? `${wnFrost(now)}px` : '';
   if (frost !== wnFrostWas) {
     wnFrostWas = frost;
@@ -217,7 +219,7 @@ function winterTick(now = Date.now()) {
   const twinkle = Math.floor(now / WN_TWINKLE_MS), drip = Math.floor(now / WN_DRIP_MS), gust = Math.floor(now / WN_GUST_MS);
   if (wnDue('twinkle', twinkle)) wnTwinkle(twinkle);
   if (wnDue('drip', drip) && winter && wnIcyDrip(weatherData)) wnDrip(drip);
-  if (wnDue('gust', gust) && winter) wnGust(gust);
-  const visit = winter ? wnBirdSlot(now) : null;
+  if (wnDue('gust', gust) && mild) wnGust(gust);
+  const visit = mild ? wnBirdSlot(now) : null;
   if (visit && visit !== wnBirdCame && wnBird(visit)) wnBirdCame = visit;
 }

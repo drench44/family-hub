@@ -1,0 +1,39 @@
+{
+ "what": "spring-trim",
+ "generator": {
+  "model": "FLUX.2 klein 4B (gen.py klein)",
+  "width": 1536,
+  "height": 864,
+  "upscale": "SeedVR2 7B (gen.py upscale), seed 1"
+ },
+ "finish": [
+  "python art/finish_trim.py blossom-garland.png blossom-garland --crop 0 .425 1 .59 --solid --strip --dark 30 --width 960",
+  "python art/finish_trim.py petals.png petal-1 --crop .38 .17 .58 .455 --solid --width 72",
+  "python art/finish_trim.py petals.png petal-2 --crop .69 .17 .875 .46 --solid --width 72",
+  "python art/finish_trim.py petals.png petal-3 --crop .71 .525 .89 .81 --solid --width 72",
+  "python art/finish_trim.py robin.png robin --crop .18 .13 .755 .925 --solid --dark 16 --width 184",
+  "python art/finish_trim.py blossom.png blossom --solid --width 72"
+ ],
+ "pictures": [
+  {
+   "output": "blossom-garland",
+   "seed": 14301,
+   "prompt": "A long thin horizontal garland of pink and white cherry blossom with small fresh green leaves on a slim brown twig, evenly spaced, seen straight on, isolated on a pure solid black background, no surface, no reflection, no text, no logos."
+  },
+  {
+   "output": "petals",
+   "seed": 14501,
+   "prompt": "Six separate loose cherry blossom petals, pale pink, each at a different angle, spread well apart in two rows of three, soft real detail, isolated on a pure solid black background, no surface, no reflection, no text, no logos."
+  },
+  {
+   "output": "robin",
+   "seed": 15301,
+   "prompt": "A single American robin, Turdus migratorius, bright brick orange red breast and belly, dark charcoal gray back and wings, blackish head, yellow beak, standing and seen from the side, soft detailed feathers, realistic, calm pose, isolated on a pure solid black background, no surface, no branch, no reflection, no text, no logos."
+  },
+  {
+   "output": "blossom",
+   "seed": 17302,
+   "prompt": "One single open cherry blossom seen straight from the front, exactly five wide rounded pink petals each with a small notch at the tip, clear gaps between the petals, simple symmetrical flower shape, flat even light, isolated on a pure solid black background, no stem, no leaves, no branch, no shadow, no text, no logos."
+  }
+ ]
+}

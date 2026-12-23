@@ -11066,6 +11066,18 @@ test('Valentine\'s paper hearts: seeded, far only, and only its own tiles carry 
   assert.doesNotMatch(sandbox.seasonSceneHtml('winter-birch-lane'), /sn-heart/);
 });
 
+test('spring\'s petals: seeded, far only, and on every spring tile but the indoor one', () => {
+  const { sandbox } = newHub();
+  const back = sandbox.seasonPetalsHtml('back');
+  assert.equal(back, sandbox.seasonPetalsHtml('back'), 'the same scatter every load');
+  assert.equal((back.match(/class="sn-petal"/g) || []).length, 20);
+  assert.doesNotMatch(back, /NaN|undefined|sn-heart/);
+  assert.ok(sandbox.seasonFxHtml('back').includes('sn-petals back'));
+  assert.doesNotMatch(sandbox.seasonFxHtml('front'), /sn-petal/, 'never over the cards');
+  assert.equal((sandbox.seasonSceneHtml('spring-tulip-fields').match(/--y:/g) || []).length, 6);
+  for (const id of ['spring-rain-window', 'valentine-pink-lake', 'winter-birch-lane']) assert.doesNotMatch(sandbox.seasonSceneHtml(id), /sn-petal/, id);
+});
+
 test('a season of one day is worded as one day', () => {
   const { sandbox } = newHub();
   assert.equal(sandbox.seasonWindowText({ from: [2, 14], to: [2, 14] }), 'Feb 14');

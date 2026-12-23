@@ -176,7 +176,7 @@ Phones never use it.
 
 ## Seasonal looks
 
-*64 looks from fall leaves to northern lights.*
+*73 looks from fall leaves to cherry blossom.*
 
 Tap the gear, open **Look** and pick **Follow the calendar**: a real photograph
 fills the screen and the dashboard floats on it as frosted glass in your theme's
@@ -210,7 +210,11 @@ freezing outside, the frost creeps further in overnight, the snow leans in a
 breath of wind, and a few times a day a red cardinal hops up on a card for a
 minute. **Valentine's Day** takes February 14 for itself with **Pink Lake** (the default),
 Rose Window and Paper Hearts: a garland of felt hearts hangs under the top bar and a few
-paper hearts drift down between the cards. Each look is picked per
+paper hearts drift down between the cards. **Spring** (March to May) has nine looks,
+with **Blossom Lane** (the default), Lamb Pasture, Meadow Rainbow, Tulip Fields,
+Garden Gate, Robin's Nest, Forest Falls, Rain Window and Moonlit Blossom. A blossom
+branch lies under the top bar, petals drift between the cards and lean in the wind, rain
+falls outside the Rain Window, and a robin drops by a few times a day. Each look is picked per
 device in Settings, under **Look**, from live preview tiles, and none is locked
 to its dates: **Follow the calendar** changes them with the season, while
 **Keep one look** holds a favorite all year. Each of the five themes keeps its own
