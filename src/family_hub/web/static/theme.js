@@ -5,9 +5,11 @@
    never flashes the wrong theme (or the wrong layout). It reads the
    persisted preferences and stamps these attributes on <html>:
 
-     data-theme        light | soft | dark | grey | black
-     data-accent       cyan | violet | amber | green
-     data-cols         none | wells | lines
+     data-theme        light | soft | dark | grey | black   (what paints)
+     data-theme-choice the same five, or daynight: Light while the sun is up,
+                       Gray while it is down (what was picked)
+     data-accent       cyan | violet | amber | green | orchid | slate
+     data-cols         none | wells | lines | spotlight | sheets | banners
      data-layout       auto | desktop       (the per-device layout CHOICE)
      data-idle-return  on | off             (per-device idle auto-return; hub.js
                                               reads it — behavioral, not visual)
@@ -50,9 +52,10 @@
 
   var root = document.documentElement;
 
-  var THEMES = ["light", "soft", "dark", "grey", "black"];
-  var ACCENTS = ["cyan", "violet", "amber", "green"];
-  var COLUMNS = ["none", "wells", "lines"];
+  var THEMES = ["light", "soft", "dark", "grey", "black", "daynight"];
+  var DAY_THEME = "light", NIGHT_THEME = "grey";
+  var ACCENTS = ["cyan", "violet", "amber", "green", "orchid", "slate"];
+  var COLUMNS = ["none", "wells", "lines", "spotlight", "sheets", "banners"];
   var LAYOUTS = ["auto", "desktop"];
   var IDLE_RETURNS = ["on", "off"];
 
@@ -132,9 +135,44 @@
   }
   window.rememberHouseTheme = rememberHouseTheme;
 
-  function stampTheme(mode) {
-    root.setAttribute("data-theme", mode);
+  // Day and night follows the sun. hub.js hands over the weather feed's times
+  // (rememberSun); the last ones heard are kept for a reload's first paint, and
+  // with none yet the sun is up from 7 to 7. sunMem mirrors them for a kiosk
+  // whose storage refuses writes.
+  var SUN_KEY = "fh.sun";
+  var sunMem = null;
+  function sunPair(up, down) {
+    return typeof up === "number" && typeof down === "number" && up >= 0 && up < down && down <= 24 ? [up, down] : null;
   }
+  function sunTimes() {
+    if (sunMem) return sunMem;
+    var parts = (readStored(SUN_KEY) || "").split(",");
+    return (parts.length === 2 && parts[0] && parts[1] && sunPair(Number(parts[0]), Number(parts[1]))) || [7, 19];
+  }
+  function stampTheme(mode, date) {
+    root.setAttribute("data-theme-choice", mode);
+    var paint = mode;
+    if (mode === "daynight") {
+      var d = isDate(date) ? date : new Date();
+      var hour = d.getHours() + d.getMinutes() / 60, sun = sunTimes();
+      paint = hour >= sun[0] && hour < sun[1] ? DAY_THEME : NIGHT_THEME;
+    }
+    if (root.getAttribute("data-theme") !== paint) root.setAttribute("data-theme", paint);
+  }
+  // Called from the clock, so a wall left running turns at sunrise and sunset.
+  function refreshTheme(date) {
+    if (root.getAttribute("data-theme-choice") === "daynight") stampTheme("daynight", date);
+  }
+  // The day's sunrise and sunset as hours (7.5 is half past seven). A pair that
+  // makes no sense is ignored.
+  function rememberSun(up, down) {
+    var pair = sunPair(up, down);
+    if (!pair || (sunMem && sunMem[0] === up && sunMem[1] === down)) return;
+    sunMem = pair;
+    writeStored(SUN_KEY, up + "," + down);
+  }
+  window.refreshTheme = refreshTheme;
+  window.rememberSun = rememberSun;
   function stampAccent(name) {
     root.setAttribute("data-accent", name);
   }

@@ -963,3 +963,94 @@ test('the far view is off until this screen turns it on, and Start over forgets 
   assert.equal(fresh.localStorage.getItem('fh.farView'), null);
   assert.equal(loadTheme({ storage: { 'fh.farView': 'on' } }).root.getAttribute('data-far-view'), 'on');
 });
+
+/* ------------------------------------------------------- Day and night */
+
+const at = (h, m = 0) => new Date(2026, 5, 10, h, m);
+
+test('Day and night paints Light while the sun is up and Gray while it is down', () => {
+  const { win, root, localStorage } = loadTheme({ now: at(12) });
+  win.setTheme('daynight');
+  assert.equal(root.getAttribute('data-theme'), 'light');
+  assert.equal(root.getAttribute('data-theme-choice'), 'daynight');
+  assert.equal(localStorage.getItem('fh.theme'), 'daynight', 'the choice is what is kept, not the color');
+  win.rememberSun(5.5, 20.75);
+  const seen = [[5, 29], [5, 30], [12, 0], [20, 44], [20, 45], [23, 59], [0, 0]].map(([h, m]) => {
+    win.refreshTheme(at(h, m));
+    return root.getAttribute('data-theme');
+  });
+  assert.deepEqual(seen, ['grey', 'light', 'light', 'light', 'grey', 'grey', 'grey']);
+});
+
+test('the clock leaves the page alone until the sun changes it', () => {
+  // everything that follows the theme wakes on a write, and the clock ticks every second
+  const { win, root } = loadTheme({ now: at(12) });
+  win.setTheme('daynight');
+  const writes = [], real = root.setAttribute;
+  root.setAttribute = function (k, v) { if (k === 'data-theme') writes.push(v); return real.call(this, k, v); };
+  win.refreshTheme(at(12, 1));
+  win.refreshTheme(at(12, 2));
+  assert.deepEqual(writes, []);
+  win.refreshTheme(at(23));
+  assert.deepEqual(writes, ['grey']);
+});
+
+test('a reload paints by the last sunrise and sunset heard, and 7 to 7 before any', () => {
+  const stored = (sun, h, m) => loadTheme({ now: at(h, m), storage: { 'fh.theme': 'daynight', ...(sun === null ? {} : { 'fh.sun': sun }) } }).root.getAttribute('data-theme');
+  assert.equal(stored('5.5,20.75', 6), 'light');
+  assert.equal(stored('5.5,20.75', 20, 30), 'light');
+  assert.equal(stored(null, 6, 59), 'grey');
+  assert.equal(stored(null, 7), 'light');
+  assert.equal(stored(null, 18, 59), 'light');
+  assert.equal(stored(null, 19), 'grey');
+  for (const junk of ['', ',', '5', '5,', ',20', 'a,b', '20,5', '5,99', '-1,20', '5,20,3']) {
+    assert.equal(stored(junk, 6), 'grey', `junk ${junk}`);
+    assert.equal(stored(junk, 12), 'light', `junk ${junk}`);
+  }
+});
+
+test('a sunrise and sunset that make no sense are ignored, and a repeat is not written again', () => {
+  const { win, localStorage } = loadTheme({ now: at(12) });
+  win.rememberSun(6, 20);
+  assert.equal(localStorage.getItem('fh.sun'), '6,20');
+  for (const [up, down] of [[null, 20], [6, null], [20, 6], [6, 6], [NaN, 20], ['6', '20'], [undefined, undefined], [6, 25], [-1, 20]]) win.rememberSun(up, down);
+  assert.equal(localStorage.getItem('fh.sun'), '6,20');
+  let writes = 0;
+  localStorage.setItem = () => { writes += 1; };
+  win.rememberSun(6, 20);
+  assert.equal(writes, 0);
+});
+
+test('the sun still counts on a screen whose storage refuses writes', () => {
+  const { win, root, localStorage } = loadTheme({ now: at(12) });
+  localStorage.setItem = () => { throw new Error('blocked'); };
+  win.rememberSun(5, 21);
+  win.setTheme('daynight');
+  win.refreshTheme(at(20));
+  assert.equal(root.getAttribute('data-theme'), 'light');
+});
+
+test('the clock never touches a theme that was picked by name', () => {
+  const { win, root } = loadTheme({ now: at(12) });
+  win.setTheme('black');
+  win.refreshTheme(at(12));
+  win.refreshTheme(at(23));
+  assert.equal(root.getAttribute('data-theme'), 'black');
+  assert.equal(root.getAttribute('data-theme-choice'), 'black');
+});
+
+test('Day and night can be the house default, and starting over goes back to it', () => {
+  const { win, root, localStorage } = loadTheme({ now: at(23), fhTheme: { mode: 'daynight' } });
+  assert.equal(root.getAttribute('data-theme'), 'grey');
+  win.setTheme('soft');
+  win.startScreenOver();
+  assert.equal(root.getAttribute('data-theme-choice'), 'daynight');
+  assert.equal(localStorage.getItem('fh.theme'), null);
+});
+
+test('the new accents and column styles are kept, and Amber still is', () => {
+  const { win, root } = loadTheme({ storage: { 'fh.accent': 'amber' } });
+  assert.equal(root.getAttribute('data-accent'), 'amber');
+  for (const a of ['orchid', 'slate']) { win.setAccent(a); assert.equal(root.getAttribute('data-accent'), a); }
+  for (const c of ['spotlight', 'sheets', 'banners']) { win.setColumns(c); assert.equal(root.getAttribute('data-cols'), c); }
+});
