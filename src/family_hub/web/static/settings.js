@@ -431,7 +431,8 @@ function stGo(page) {
   stPaint(true);
   const pane = stPart('pane');
   if (pane) pane.scrollTop = 0;
-  if (page === 'people' && !choreAdminPeople) ensurePeopleThenRerender();
+  // every time: a wall can hold an old list for days
+  if (page === 'people') ensurePeopleThenRerender();
 }
 
 /* Open Settings at the How it works group. */

@@ -137,6 +137,14 @@ test('someone on this hub has the day, once, even when the calendar calls them s
   assert.deepEqual(told, ['2026-10-05', '', ''], "a calendar birthday is a greeting, not a takeover");
   h.hubData.people[0].birthday = { turns: 10 };
   assert.equal(h.bdayGreeting(NOW), 'Happy birthday, Ben! 10 today');
+  h.look = 'none';
+  h.bdayTick(NOW);
+  assert.equal(told.at(-1), '2026-10-05', 'told even when no look is painting: this one is about to');
+  h.look = 'fall-x';
+  // a relative is somebody else, so both are greeted and no age is said
+  h.hubData.calendar.events.push(day("Grandma's birthday"));
+  assert.equal(h.bdayGreeting(NOW), 'Happy birthday, Ben and Grandma');
+  h.hubData.calendar.events.pop();
   h.hubData.people[1].birthday = { turns: 9 };
   assert.equal(h.bdayGreeting(NOW), 'Happy birthday, Ben and Ava');
   h.hubData.date = '2026-10-04';

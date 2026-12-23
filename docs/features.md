@@ -265,7 +265,8 @@ is a cake with balloons.
 and chores** (the year is optional), and on the day every screen changes: party pictures,
 a string of flags, balloons floating up, and "Happy birthday, Ava! 10 today" beside the
 clock. The next morning the season is back. Friends and relatives get the greeting and the
-cake from the family calendar: add an all-day event like "Ava's birthday". Anything less plain (a party, an errand, a
+cake from the family calendar (on a day someone here has too, only a grandparent, aunt,
+uncle or cousin joins them, so nobody is greeted under two names): add an all-day event like "Ava's birthday". Anything less plain (a party, an errand, a
 day kept for someone you miss) stays quiet.
 
 Each look is picked per

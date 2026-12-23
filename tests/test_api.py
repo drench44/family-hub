@@ -564,6 +564,8 @@ def test_a_birthday_is_kept_and_shows_only_on_the_day(client, app_mod, monkeypat
     assert card("2026-10-05")["birthday"] == {"turns": 10}
     assert "birthday" not in card("2026-10-06")
     assert "2016" not in str(card("2026-10-06")), "the date itself never goes to the wall"
+    day = client.get("/api/chores/day", params={"date": "2026-10-05"}).json()
+    assert "birthday" not in str(day), "nor by leafing through the days"
     assert client.patch(url, json={"birthday": "10-05"}).status_code == 200
     assert card("2026-10-05")["birthday"] == {"turns": None}
     # a save that does not mention it leaves it alone; null clears it
@@ -571,6 +573,9 @@ def test_a_birthday_is_kept_and_shows_only_on_the_day(client, app_mod, monkeypat
     for bad in ("02-30", "13-01", "1899-01-01", "2030-01-01", "5 October"):
         r = client.patch(url, json={"birthday": bad})
         assert r.status_code == 422 and "birthday" in r.json()["detail"], bad
+    r = client.post("/api/admin/people", json={"name": "Zed", "color": "#5BC9F0", "birthday": "02-30"})
+    assert r.status_code == 422
+    assert [p["name"] for p in client.get("/api/admin/state").json()["people"]] == ["Benny"]
     assert client.patch(url, json={"birthday": None}).json()["birthday"] is None
     assert "birthday" not in card("2026-10-05")
 
