@@ -504,7 +504,7 @@ test('a season inside another season is always listed first', () => {
       const to = s2.to[0] * 100 + s2.to[1];
       return { from, to, wraps: to < from };
     };
-    const seasons = win.FH_SEASONS.map((s2, i) => ({ id: s2.id, i, ...span(s2) }));
+    const seasons = win.FH_SEASONS.map((s2, i) => ({ s2, i })).filter(({ s2 }) => !s2.birthday).map(({ s2, i }) => ({ id: s2.id, i, ...span(s2) }));
     for (const a of seasons) {
       for (const b of seasons) {
         if (a === b || a.wraps || b.wraps) continue;
@@ -524,8 +524,8 @@ test('the season registry is well formed', () => {
   assert.ok(win.FH_SEASONS.length >= 1);
   for (const s of win.FH_SEASONS) {
     assert.match(s.id, /^[a-z]+$/);
-    const dates = win.seasonWindow(s, new Date(2027, 0, 1));
-    for (const [m, d] of [dates.from, dates.to]) {
+    const dates = s.birthday ? null : win.seasonWindow(s, new Date(2027, 0, 1));   // a birthday has none
+    for (const [m, d] of dates ? [dates.from, dates.to] : []) {
       assert.ok(m >= 1 && m <= 12 && d >= 1 && d <= 31, `${s.id} has a real date`);
     }
     assert.ok(s.looks.length >= 1, `${s.id} has at least one look`);
@@ -645,6 +645,35 @@ test('refreshLook with a missing or invalid date falls back to now', () => {
   assert.equal(win.refreshLook(new Date('garbage')), 'fall-aspen-grove');
   assert.equal(win.refreshLook(), 'fall-aspen-grove');
   assert.equal(win.refreshLook('2026-01-01'), 'fall-aspen-grove', 'a string is not a Date');
+});
+
+test('a birthday takes the look for that day only, and gives it back at midnight', () => {
+  const { win, root } = loadTheme({ storage: { 'fh.season': 'on' } });
+  const at = (y, m, d, h = 12) => win.refreshLook(new Date(y, m - 1, d, h));
+  const usual = at(2026, 10, 5);
+  win.setBirthday('2026-10-05');
+  assert.equal(at(2026, 10, 5, 0), 'birthday-confetti-table');
+  assert.equal(at(2026, 10, 5, 23), 'birthday-confetti-table');
+  assert.equal(win.activeSeason(new Date(2026, 9, 5)), 'birthday');
+  assert.equal(at(2026, 10, 6, 0), usual, 'over at midnight, even if nobody clears it');
+  assert.equal(at(2026, 10, 4), usual);
+  assert.equal(at(2027, 10, 5), usual, 'the same date in another year is another birthday');
+  win.setBirthday('');
+  assert.equal(at(2026, 10, 5), usual);
+  assert.notEqual(win.nextSeason(new Date(2026, 5, 1)).id, 'birthday', 'it has no start to announce');
+  assert.ok(root);
+});
+
+test('a birthday never overrules looks switched off or a look somebody keeps', () => {
+  const { win } = loadTheme({ storage: { 'fh.season': 'on' } });
+  const noon = new Date(2026, 9, 5, 12);
+  win.setBirthday('2026-10-05');
+  win.setSeasonLook('fall-aspen-grove');
+  assert.equal(win.refreshLook(noon), 'fall-aspen-grove');
+  win.followCalendar();
+  assert.equal(win.refreshLook(noon), 'birthday-confetti-table');
+  win.setSeason('off');
+  assert.equal(win.refreshLook(noon), 'none');
 });
 
 test('each season marks exactly one default look', () => {

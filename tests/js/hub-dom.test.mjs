@@ -1804,6 +1804,14 @@ test('birthdayFrom: month and day, the year only if given, and never half a birt
   for (const year of ['15', 'abcd', '20155']) assert.match(from('03', '22', year).error, /four digits/);
 });
 
+test("a birthday puts a balloon by today's name, and says so aloud", () => {
+  const { sandbox } = newHub();
+  const p = { person: { id: 1, name: 'Ava', color: '#EC6DA9' }, chores: [], done_count: 0, total: 0, streak: 0, week: [] };
+  const card = (more) => sandbox.personCardHtml({ ...p, ...more }, { live: true });
+  assert.doesNotMatch(card({}), /bday-balloon|birthday/);
+  assert.match(card({ birthday: { turns: null } }), /aria-label="Ava, birthday today, open their day"><span><i class="bday-balloon" aria-hidden="true"><\/i>Ava<\/span>/);
+});
+
 test('birthdayFieldHtml: shows what is stored, with or without a year', () => {
   const { sandbox } = newHub();
   const on = (stored) => [...sandbox.birthdayFieldHtml(stored).matchAll(/value="(\d+)" selected/g)].map((m) => m[1]);
