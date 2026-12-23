@@ -1,0 +1,25 @@
+{
+ "what": "winter-trim",
+ "generator": {
+  "model": "FLUX.2 klein 4B (gen.py klein)",
+  "width": 1536,
+  "height": 864,
+  "upscale": "SeedVR2 7B (gen.py upscale), seed 1"
+ },
+ "finish": [
+  "python art/finish_trim.py icicles.png icicles --crop 0 .285 1 .8 --width 480 --tile",
+  "python art/finish_trim.py cardinal.png cardinal --solid --width 132"
+ ],
+ "pictures": [
+  {
+   "output": "icicles",
+   "seed": 12501,
+   "prompt": "A long thin horizontal row of clear glassy icicles of uneven short lengths hanging from a narrow rim of snow, cool blue white with bright highlights, seen straight on, isolated on a pure solid black background, no surface, no reflection, no text, no logos."
+  },
+  {
+   "output": "cardinal",
+   "seed": 12603,
+   "prompt": "A single small red cardinal perched and seen from the side, soft detailed feathers, realistic, calm pose, isolated on a pure solid black background, no surface, no branch, no reflection, no text, no logos."
+  }
+ ]
+}

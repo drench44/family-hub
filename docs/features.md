@@ -205,7 +205,10 @@ the last minute, then fills with fireworks. A tap closes it. **Winter** (Jan 3 t
 February) keeps the falling snow and frosted cards and puts the lights away,
 with **Moonlit Forest** (the default), Northern Lights, Blue Dusk, Cozy Cabin,
 Frozen Falls, Starry Ice, Birch Lane, Sunrise Peaks, Bluebird Morning, Frosted
-Window and Pond Sunset. Each look is picked per
+Window and Pond Sunset. Icicles hang under the top bar and drip when it is above
+freezing outside, the frost creeps further in overnight, the snow leans in a
+breath of wind, and a few times a day a red cardinal hops up on a card for a
+minute. Each look is picked per
 device in Settings, under **Look**, from live preview tiles, and none is locked
 to its dates: **Follow the calendar** changes them with the season, while
 **Keep one look** holds a favorite all year. Each of the five themes keeps its own
