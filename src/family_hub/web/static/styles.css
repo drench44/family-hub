@@ -3745,6 +3745,187 @@ body.integ-off-todos .todo-slot { display: none; }
   --accent:#B05A3A; --accent-ink:#FFFFFF; --accent-soft:rgba(176,90,58,.12);
 }
 
+/* ---- Summer: shared by every summer-* look ----
+   Warm globes under the top bar, a yellow finch where spring has its robin
+   (winter.js), fireflies behind the cards once the sun is down, all day on the
+   dusk pictures, and dandelion seeds over the fields. */
+:root[data-look^="summer-"],
+.look-swatch[data-look^="summer-"] {
+  --sn-haze:radial-gradient(90% 60% at 50% 100%, rgba(255,214,140,.12), transparent 75%);
+}
+/* ---- Fourth of July: shared by every july-* look ----
+   Five days inside summer: red, white and blue bulbs, and New Year's soft
+   fireworks in the same three colors (newyear.js). */
+:root[data-look^="july-"],
+.look-swatch[data-look^="july-"] {
+  --sn-haze:radial-gradient(70% 45% at 50% 100%, rgba(255,130,120,.10), transparent 72%);
+}
+
+/* ---- Lake Dock: a lantern on the dock as the sun goes down (made with FLUX.2, AI) ---- */
+:root[data-look="summer-lake-dock"][data-theme][data-accent],
+.look-swatch[data-look="summer-lake-dock"] {
+  --accent:#FFC48A; --accent-ink:#3A1D00; --accent-soft:rgba(255,196,138,.18);
+  --sn-scene:url("seasons/summer-lake-dock.webp"); --sn-glass:url("seasons/glass/summer-lake-dock.webp"); --sn-pos:42% 85%;
+}
+:root[data-look="summer-lake-dock"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="summer-lake-dock"] {
+  --accent:#8F4A10; --accent-ink:#FFFFFF; --accent-soft:rgba(143,74,16,.13);
+}
+
+/* ---- Firefly Meadow: fireflies over tall grass at the edge of the woods (made with FLUX.2, AI) ---- */
+:root[data-look="summer-firefly-meadow"][data-theme][data-accent],
+.look-swatch[data-look="summer-firefly-meadow"] {
+  --accent:#D9EE8A; --accent-ink:#232B00; --accent-soft:rgba(217,238,138,.18);
+  --sn-scene:url("seasons/summer-firefly-meadow.webp"); --sn-glass:url("seasons/glass/summer-firefly-meadow.webp"); --sn-pos:50% 85%;
+}
+:root[data-look="summer-firefly-meadow"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="summer-firefly-meadow"] {
+  --accent:#566600; --accent-ink:#FFFFFF; --accent-soft:rgba(86,102,0,.13);
+}
+
+/* ---- Beach Morning: dune grass and a quiet turquoise sea (made with FLUX.2, AI) ---- */
+:root[data-look="summer-beach-morning"][data-theme][data-accent],
+.look-swatch[data-look="summer-beach-morning"] {
+  --accent:#8FE3DC; --accent-ink:#04302C; --accent-soft:rgba(143,227,220,.18);
+  --sn-scene:url("seasons/summer-beach-morning.webp"); --sn-glass:url("seasons/glass/summer-beach-morning.webp"); --sn-pos:50% 90%;
+}
+:root[data-look="summer-beach-morning"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="summer-beach-morning"] {
+  --accent:#0F6B66; --accent-ink:#FFFFFF; --accent-soft:rgba(15,107,102,.13);
+}
+
+/* ---- Sunflower Field: sunflowers under a wide blue sky (made with FLUX.2, AI) ---- */
+:root[data-look="summer-sunflower-field"][data-theme][data-accent],
+.look-swatch[data-look="summer-sunflower-field"] {
+  --accent:#FFD75E; --accent-ink:#332600; --accent-soft:rgba(255,215,94,.18);
+  --sn-scene:url("seasons/summer-sunflower-field.webp"); --sn-glass:url("seasons/glass/summer-sunflower-field.webp"); --sn-pos:50% 100%;
+}
+:root[data-look="summer-sunflower-field"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="summer-sunflower-field"] {
+  --accent:#7A5800; --accent-ink:#FFFFFF; --accent-soft:rgba(122,88,0,.13);
+}
+
+/* ---- Porch Lemonade: lemonade on the porch, ferns overhead (made with FLUX.2, AI) ---- */
+:root[data-look="summer-porch-lemonade"][data-theme][data-accent],
+.look-swatch[data-look="summer-porch-lemonade"] {
+  --accent:#FFF09A; --accent-ink:#2F2A00; --accent-soft:rgba(255,240,154,.18);
+  --sn-scene:url("seasons/summer-porch-lemonade.webp"); --sn-glass:url("seasons/glass/summer-porch-lemonade.webp"); --sn-pos:30% 70%;
+}
+:root[data-look="summer-porch-lemonade"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="summer-porch-lemonade"] {
+  --accent:#6B6000; --accent-ink:#FFFFFF; --accent-soft:rgba(107,96,0,.13);
+}
+
+/* ---- Campfire Lake: two chairs by the fire at a purple dusk (made with FLUX.2, AI) ---- */
+:root[data-look="summer-campfire-lake"][data-theme][data-accent],
+.look-swatch[data-look="summer-campfire-lake"] {
+  --accent:#FFB08A; --accent-ink:#3B1600; --accent-soft:rgba(255,176,138,.18);
+  --sn-scene:url("seasons/summer-campfire-lake.webp"); --sn-glass:url("seasons/glass/summer-campfire-lake.webp"); --sn-pos:50% 85%;
+}
+:root[data-look="summer-campfire-lake"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="summer-campfire-lake"] {
+  --accent:#A0461A; --accent-ink:#FFFFFF; --accent-soft:rgba(160,70,26,.13);
+}
+
+/* ---- Backyard Lights: string lights over the picnic table (made with FLUX.2, AI) ---- */
+:root[data-look="summer-backyard-lights"][data-theme][data-accent],
+.look-swatch[data-look="summer-backyard-lights"] {
+  --accent:#FFD08A; --accent-ink:#362000; --accent-soft:rgba(255,208,138,.18);
+  --sn-scene:url("seasons/summer-backyard-lights.webp"); --sn-glass:url("seasons/glass/summer-backyard-lights.webp"); --sn-pos:50% 60%;
+}
+:root[data-look="summer-backyard-lights"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="summer-backyard-lights"] {
+  --accent:#82540A; --accent-ink:#FFFFFF; --accent-soft:rgba(130,84,10,.13);
+}
+
+/* ---- Lavender Sunset: rows of lavender under a pink sky (made with FLUX.2, AI) ---- */
+:root[data-look="summer-lavender-sunset"][data-theme][data-accent],
+.look-swatch[data-look="summer-lavender-sunset"] {
+  --accent:#D9B8FF; --accent-ink:#270F45; --accent-soft:rgba(217,184,255,.18);
+  --sn-scene:url("seasons/summer-lavender-sunset.webp"); --sn-glass:url("seasons/glass/summer-lavender-sunset.webp"); --sn-pos:50% 85%;
+}
+:root[data-look="summer-lavender-sunset"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="summer-lavender-sunset"] {
+  --accent:#6F3FA8; --accent-ink:#FFFFFF; --accent-soft:rgba(111,63,168,.13);
+}
+
+/* ---- Mountain Wildflowers: a bright alpine meadow under the snow line (made with FLUX.2, AI) ---- */
+:root[data-look="summer-mountain-wildflowers"][data-theme][data-accent],
+.look-swatch[data-look="summer-mountain-wildflowers"] {
+  --accent:#FF9FA0; --accent-ink:#420C10; --accent-soft:rgba(255,159,160,.18);
+  --sn-scene:url("seasons/summer-mountain-wildflowers.webp"); --sn-glass:url("seasons/glass/summer-mountain-wildflowers.webp"); --sn-pos:50% 85%;
+}
+:root[data-look="summer-mountain-wildflowers"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="summer-mountain-wildflowers"] {
+  --accent:#A8323A; --accent-ink:#FFFFFF; --accent-soft:rgba(168,50,58,.13);
+}
+
+/* ---- Coast Lighthouse: a white lighthouse over a calm blue sea (made with FLUX.2, AI) ---- */
+:root[data-look="summer-coast-lighthouse"][data-theme][data-accent],
+.look-swatch[data-look="summer-coast-lighthouse"] {
+  --accent:#A9CFFF; --accent-ink:#0B2242; --accent-soft:rgba(169,207,255,.18);
+  --sn-scene:url("seasons/summer-coast-lighthouse.webp"); --sn-glass:url("seasons/glass/summer-coast-lighthouse.webp"); --sn-pos:38% 100%;
+}
+:root[data-look="summer-coast-lighthouse"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="summer-coast-lighthouse"] {
+  --accent:#2B5FA0; --accent-ink:#FFFFFF; --accent-soft:rgba(43,95,160,.13);
+}
+
+/* ---- Lake Fireworks: red, white and blue mirrored in the lake (made with FLUX.2, AI) ---- */
+:root[data-look="july-lake-fireworks"][data-theme][data-accent],
+.look-swatch[data-look="july-lake-fireworks"] {
+  --accent:#FF9DA6; --accent-ink:#430A14; --accent-soft:rgba(255,157,166,.18);
+  --sn-scene:url("seasons/july-lake-fireworks.webp"); --sn-glass:url("seasons/glass/july-lake-fireworks.webp"); --sn-pos:50% 50%;
+}
+:root[data-look="july-lake-fireworks"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="july-lake-fireworks"] {
+  --accent:#B02338; --accent-ink:#FFFFFF; --accent-soft:rgba(176,35,56,.13);
+}
+
+/* ---- Town Fireworks: fireworks over a small town at dusk (made with FLUX.2, AI) ---- */
+:root[data-look="july-town-fireworks"][data-theme][data-accent],
+.look-swatch[data-look="july-town-fireworks"] {
+  --accent:#FFD9A0; --accent-ink:#352100; --accent-soft:rgba(255,217,160,.18);
+  --sn-scene:url("seasons/july-town-fireworks.webp"); --sn-glass:url("seasons/glass/july-town-fireworks.webp"); --sn-pos:50% 60%;
+}
+:root[data-look="july-town-fireworks"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="july-town-fireworks"] {
+  --accent:#85540C; --accent-ink:#FFFFFF; --accent-soft:rgba(133,84,12,.13);
+}
+
+/* ---- Porch Bunting: bunting and geraniums on a white front porch (made with FLUX.2, AI) ---- */
+:root[data-look="july-porch-bunting"][data-theme][data-accent],
+.look-swatch[data-look="july-porch-bunting"] {
+  --accent:#FFA6A0; --accent-ink:#420E0A; --accent-soft:rgba(255,166,160,.18);
+  --sn-scene:url("seasons/july-porch-bunting.webp"); --sn-glass:url("seasons/glass/july-porch-bunting.webp"); --sn-pos:50% 85%;
+}
+:root[data-look="july-porch-bunting"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="july-porch-bunting"] {
+  --accent:#B32A22; --accent-ink:#FFFFFF; --accent-soft:rgba(179,42,34,.13);
+}
+
+/* ---- Sparkler Table: sparklers and berries at a backyard table (made with FLUX.2, AI) ---- */
+:root[data-look="july-sparkler-table"][data-theme][data-accent],
+.look-swatch[data-look="july-sparkler-table"] {
+  --accent:#A8C8FF; --accent-ink:#0C2044; --accent-soft:rgba(168,200,255,.18);
+  --sn-scene:url("seasons/july-sparkler-table.webp"); --sn-glass:url("seasons/glass/july-sparkler-table.webp"); --sn-pos:45% 70%;
+}
+:root[data-look="july-sparkler-table"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="july-sparkler-table"] {
+  --accent:#2C57A5; --accent-ink:#FFFFFF; --accent-soft:rgba(44,87,165,.13);
+}
+
+/* ---- Beach Fireworks: fireworks over the sea and a driftwood fire (made with FLUX.2, AI) ---- */
+:root[data-look="july-beach-fireworks"][data-theme][data-accent],
+.look-swatch[data-look="july-beach-fireworks"] {
+  --accent:#C9B6FF; --accent-ink:#1F1244; --accent-soft:rgba(201,182,255,.18);
+  --sn-scene:url("seasons/july-beach-fireworks.webp"); --sn-glass:url("seasons/glass/july-beach-fireworks.webp"); --sn-pos:50% 55%;
+}
+:root[data-look="july-beach-fireworks"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="july-beach-fireworks"] {
+  --accent:#5D43AE; --accent-ink:#FFFFFF; --accent-soft:rgba(93,67,174,.13);
+}
+
 /* ---- Easter: shared by every easter-* look ----
    Four days inside spring: its sun and petals, a string of painted eggs under
    the top bar, and a small rabbit where spring has its robin (winter.js). */
@@ -4612,8 +4793,8 @@ body > .season-fx .sn-lights { opacity: calc(.78 + .22 * var(--sn-pm, 1)); }
 /* real wind leans whatever falls; a gust (winter.js) adds to it. Never snow that
    is clipped to a window: the clip would lean with it, into the room. */
 @media (prefers-reduced-motion: no-preference) {
-  body:not(.is-night) > :is(.season, .season-fx) :is(.sn-leaves, .sn-snow:not([data-where]), .sn-petals) { transition: transform 12s ease-in-out; }
-  :root[data-sky="wind"] body:not(.is-night) > :is(.season, .season-fx) :is(.sn-leaves, .sn-snow:not([data-where]), .sn-petals) { transform: skewX(-9deg); }
+  body:not(.is-night) > :is(.season, .season-fx) :is(.sn-leaves, .sn-snow:not([data-where]), .sn-petals, .sn-seeds) { transition: transform 12s ease-in-out; }
+  :root[data-sky="wind"] body:not(.is-night) > :is(.season, .season-fx) :is(.sn-leaves, .sn-snow:not([data-where]), .sn-petals, .sn-seeds) { transform: skewX(-9deg); }
 }
 
 /* ---- glass: the wall floats on the photo ----
@@ -4662,7 +4843,7 @@ body > .season-fx .sn-lights { opacity: calc(.78 + .22 * var(--sn-pm, 1)); }
   :root:not([data-layout="desktop"])[data-look]:not([data-look="none"]) .season-mark { display: none; }
   :root:not([data-layout="desktop"])[data-look]:not([data-look="none"]) .wordmark { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   /* a strand of lights needs room to hang on the phone too */
-  :root:not([data-layout="desktop"])[data-look]:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="winter-"]) .topbar { margin-bottom: 30px; }   /* full size there too, with the icicles */
+  :root:not([data-layout="desktop"])[data-look]:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"], [data-look^="winter-"]) .topbar { margin-bottom: 30px; }   /* full size there too, with the icicles */
   :root:not([data-layout="desktop"])[data-look]:is([data-look^="valentine-"], [data-look^="spring-"], [data-look^="easter-"]) .topbar { margin-bottom: 22px; }   /* hearts, blossom, eggs */
 }
 
@@ -4928,6 +5109,49 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
   :root:not([data-layout="desktop"]) .sn-petals.back .sn-petal:nth-child(n+9) { display: none; }
 }
 
+/* ---- Summer's dandelion seeds (the four field and porch looks) ----
+   One real seed (seasons/dandelion-seed.webp), few and slow, falling as the petals do. */
+.sn-seeds { display: none; position: absolute; inset: 0; }
+:root:is([data-look="summer-sunflower-field"], [data-look="summer-porch-lemonade"], [data-look="summer-lavender-sunset"], [data-look="summer-mountain-wildflowers"]) body > .season .sn-seeds,
+.look-swatch:is([data-look="summer-sunflower-field"], [data-look="summer-porch-lemonade"], [data-look="summer-lavender-sunset"], [data-look="summer-mountain-wildflowers"]) .sn-seeds { display: block; }
+.sn-seed { position: absolute; left: var(--x); top: 0; width: var(--s); height: var(--s); margin-left: calc(var(--s) / -2);
+  animation: sn-fall var(--d) linear var(--dl) infinite; }
+.sn-seed b { display: block; width: 100%; height: 100%; background: url("seasons/dandelion-seed.webp") center / contain no-repeat;
+  filter: drop-shadow(0 0 1px rgba(40,50,60,.6)); animation: sn-sway var(--sw, 6s) ease-in-out var(--dl) infinite alternate; }
+.look-swatch .sn-seeds.still .sn-seed { animation: none; top: var(--y); }
+.look-swatch .sn-seeds.still .sn-seed b { animation: none; transform: rotate(var(--r0)); }
+:root[data-look]:not([data-look="none"]) body.is-night > .season .sn-seeds { display: none; }
+@media (max-width: 1000px) {
+  :root:not([data-layout="desktop"]) .sn-seeds.back .sn-seed:nth-child(n+6) { display: none; }
+}
+
+/* ---- Fireflies (every summer-* and july-* look) ----
+   Points of light behind the cards, each on its own slow path, lighting up and
+   going dark on its own time. On a dusk picture they are always out; on a day
+   one they come with the evening (--sn-pm, sky.js). Transform and opacity only. */
+.sn-flies { display: none; position: absolute; inset: 0; opacity: var(--sn-dusk, var(--sn-pm, 0)); transition: opacity 8s linear; }
+:root:is([data-look^="summer-"], [data-look^="july-"]) body > .season .sn-flies,
+.look-swatch:is([data-look^="summer-"], [data-look^="july-"]) .sn-flies { display: block; }
+:root:is([data-look="summer-lake-dock"], [data-look="summer-firefly-meadow"], [data-look="summer-campfire-lake"], [data-look="summer-backyard-lights"], [data-look="july-lake-fireworks"], [data-look="july-town-fireworks"], [data-look="july-sparkler-table"], [data-look="july-beach-fireworks"]) { --sn-dusk: 1; }
+/* by day a daylight picture's are not drawn at all, rather than moving unseen */
+:root:not([data-eve], [data-look="summer-lake-dock"], [data-look="summer-firefly-meadow"], [data-look="summer-campfire-lake"], [data-look="summer-backyard-lights"], [data-look="july-lake-fireworks"], [data-look="july-town-fireworks"], [data-look="july-sparkler-table"], [data-look="july-beach-fireworks"]) body > .season .sn-flies { display: none; }
+/* a Settings picture shows them for its own look, not for the one on the wall */
+.look-swatch { --sn-dusk: 0; }
+.look-swatch:is([data-look="summer-lake-dock"], [data-look="summer-firefly-meadow"], [data-look="summer-campfire-lake"], [data-look="summer-backyard-lights"], [data-look="july-lake-fireworks"], [data-look="july-town-fireworks"], [data-look="july-sparkler-table"], [data-look="july-beach-fireworks"]) { --sn-dusk: 1; }
+.sn-fly { position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+  animation: sn-fly var(--d) ease-in-out var(--dl) infinite alternate; }
+.sn-fly b { display: block; width: 100%; height: 100%; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, #FFFFE6 0 7%, #F4FF8E 13%, rgba(214,240,92,.42) 26%, rgba(190,226,70,.12) 48%, transparent 70%);
+  animation: sn-fly-lit var(--sw) ease-in-out var(--dl) infinite; }
+@keyframes sn-fly { 0% { transform: none; } 35% { transform: translate3d(var(--ax), var(--ay), 0); } 70% { transform: translate3d(var(--bx), var(--by), 0); } 100% { transform: translate3d(var(--cx), var(--cy), 0); } }
+@keyframes sn-fly-lit { 0%, 38%, 100% { opacity: 0; } 52% { opacity: 1; } 66% { opacity: .75; } 82% { opacity: 0; } }
+.look-swatch .sn-flies.still .sn-fly { animation: none; }
+.look-swatch .sn-flies.still .sn-fly b { animation: none; opacity: .9; }
+:root[data-look]:not([data-look="none"]) body.is-night > .season .sn-flies { display: none; }
+@media (max-width: 1000px) {
+  :root:not([data-layout="desktop"]) .sn-flies.back .sn-fly:nth-child(n+13) { display: none; }
+}
+
 /* ---- Rain on the Rain Window look ----
    The window snowfall (seasonSnowHtml's 'pane', already fitted to the glass)
    drawn as a soft shower: sixty thin faint streaks, far behind the cards. */
@@ -4941,10 +5165,10 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 /* ---- real rain on a warm look (sky.js) ----
    In place of the leaves and petals, never on top of them. */
 .sn-rain { display: none; position: absolute; inset: 0; animation: sn-arrive 6s ease-out both; }
-:root[data-sky="rain"]:is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"], [data-look^="easter-"]):not([data-look="spring-rain-window"]) body:not(.is-night) > .season .sn-rain { display: block; }
+:root[data-sky="rain"]:is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"], [data-look^="easter-"], [data-look^="summer-"], [data-look^="july-"]):not([data-look="spring-rain-window"]) body:not(.is-night) > .season .sn-rain { display: block; }
 /* only where the rain itself shows, or the still leaves of a calm screen would vanish */
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-sky="rain"]:is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"], [data-look^="easter-"]):not([data-look="spring-rain-window"]) body:not(.is-night) > :is(.season, .season-fx) :is(.sn-leaves, .sn-petals) { display: none; }
+  :root[data-sky="rain"]:is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"], [data-look^="easter-"], [data-look^="summer-"], [data-look^="july-"]):not([data-look="spring-rain-window"]) body:not(.is-night) > :is(.season, .season-fx) :is(.sn-leaves, .sn-petals, .sn-seeds, .sn-flies) { display: none; }
 }
 .sn-streak { position: absolute; left: var(--x); top: 0; width: 2px; height: var(--h); border-radius: 1px;
   background: linear-gradient(transparent, rgba(255,255,255,.9)); opacity: var(--o); animation: sn-rain var(--d) linear var(--dl) infinite; }
@@ -4982,11 +5206,11 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 /* one soft firework at a time in the open sky, behind the cards (nySky in
    newyear.js sizes, places and draws it) */
 .sn-burst { display: none; position: absolute; }
-:root[data-look^="newyear-"] body:not(.is-night) > .season .sn-burst { display: block; }
+:root:is([data-look^="newyear-"], [data-look^="july-"]) body:not(.is-night) > .season .sn-burst { display: block; }
 /* the same firework's light through the frosted cards (this layer is already
    gone when the wall is dim and for reduced motion) */
 .sn-burst-glow { display: none; position: absolute; border-radius: 50%; opacity: 0; }
-:root[data-look^="newyear-"] body > .season-fx .sn-burst-glow { display: block; }
+:root:is([data-look^="newyear-"], [data-look^="july-"]) body > .season-fx .sn-burst-glow { display: block; }
 
 /* Santa's sleigh, crossing the strip between the top bar and the cards
    (sleighFly in xmas.js places it; parked off the left edge otherwise). The
@@ -5056,16 +5280,19 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 }
 /* the strand: any season that sets --sn-strand hangs one (Christmas in red,
    green, gold and white; New Year's in gold and champagne; Halloween in neon
-   orange, purple and green) */
+   orange, purple and green; summer in warm round globes; July in red, white and
+   blue) */
 :root[data-look^="christmas-"] { --sn-strand: url("seasons/lights-strand.svg"); --sn-strand-glow: url("seasons/lights-glow.svg"); }
 :root[data-look^="newyear-"] { --sn-strand: url("seasons/lights-newyear-strand.svg"); --sn-strand-glow: url("seasons/lights-newyear-glow.svg"); }
+:root[data-look^="summer-"] { --sn-strand: url("seasons/lights-summer-strand.svg"); --sn-strand-glow: url("seasons/lights-summer-glow.svg"); }
+:root[data-look^="july-"] { --sn-strand: url("seasons/lights-july-strand.svg"); --sn-strand-glow: url("seasons/lights-july-glow.svg"); }
 :root[data-look^="halloween-"] { --sn-strand: url("seasons/lights-halloween-strand.svg"); --sn-strand-glow: url("seasons/lights-halloween-glow.svg"); }
-:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .topbar::before,
-:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .topbar::after {
+:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"])) .topbar::before,
+:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"])) .topbar::after {
   content: ""; position: absolute; left: 16px; right: 16px; top: calc(100% - 5px); height: 42px; pointer-events: none;
   background: var(--sn-strand) 0 0 / auto 42px round no-repeat;
 }
-:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .topbar::before {
+:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"])) .topbar::before {
   background-image: var(--sn-strand-glow);
   animation: sn-strand 3.8s ease-in-out infinite alternate;
 }
@@ -5073,9 +5300,9 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 /* room for the bulbs to hang clear of the section titles and buttons below. Every
    string gets this room: at 22px the bulbs, icicles, hearts and eggs all ran 3 to
    6px into the buttons (owner, 2026-12-22), blossoms just touched them. */
-:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .topbar { margin-bottom: 30px; }
+:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"])) .topbar { margin-bottom: 30px; }
 /* a dark kitchen at night: the bulbs hold still */
-:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .is-night .topbar::before { animation: none; opacity: .5; }
+:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"])) .is-night .topbar::before { animation: none; opacity: .5; }
 
 /* ---- Winter on the interface: icicles, a drop, a cardinal (winter.js) ----
    A row of small icicles hangs where the holidays had their lights. They are
@@ -5096,13 +5323,15 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
     radial-gradient(circle, #FFFFFF 0 9%, rgba(255,246,214,.9) 14%, rgba(255,226,150,.42) 28%, transparent 48%); }
 .wn-drop { width: 5px; height: 7px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
   background: radial-gradient(circle at 40% 65%, #FFFFFF 0 22%, #BFE2FA 55%, #6FA9D2 100%); box-shadow: 0 0 1px rgba(20,50,90,.7); }
-:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"]) body > .season-fx .wn-wink { display: block; }
-:root:is([data-look^="winter-"], [data-look^="spring-"], [data-look^="easter-"]) body > .season-fx .wn-drop { display: block; }
-/* the cardinal (in spring a robin, at Easter a rabbit) stands in a title row, its box ending at the card's top edge */
+:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"]) body > .season-fx .wn-wink { display: block; }
+/* every season with a visitor, dripping or not: winter.js asks this piece whether
+   the look is showing before it lets the bird in */
+:root:is([data-look^="winter-"], [data-look^="spring-"], [data-look^="easter-"], [data-look^="summer-"]) body > .season-fx .wn-drop { display: block; }
+/* the cardinal (in spring a robin, at Easter a rabbit, in summer a yellow finch) stands in a title row, its box ending at the card's top edge */
 .shead:has(> .wn-bird) { position: relative; }
 .wn-bird { position: absolute; width: 60px; height: 58px; overflow: hidden; pointer-events: none; }
 .wn-bird b { position: absolute; left: 0; bottom: 0; width: 46px; height: 46px; background: url("seasons/cardinal.webp") center / contain no-repeat; transform: translateY(52px); }
-:root:not([data-look^="winter-"], [data-look^="spring-"], [data-look^="easter-"]) .wn-bird, .is-night .wn-bird, .far .wn-bird { display: none; }
+:root:not([data-look^="winter-"], [data-look^="spring-"], [data-look^="easter-"], [data-look^="summer-"]) .wn-bird, .is-night .wn-bird, .far .wn-bird { display: none; }
 
 /* ---- Spring on the interface: a blossom branch, still, and the robin ---- */
 :where(:root[data-look^="spring-"]) .topbar { margin-bottom: 26px; }
@@ -5128,6 +5357,9 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 @media (max-width: 1000px) {
   :root:not([data-layout="desktop"])[data-look^="easter-"] .topbar::after { height: 27px; background-size: 142px 27px; }
 }
+
+/* ---- Summer on the interface: the finch (its lights are the strand above) ---- */
+:root[data-look^="summer-"] .wn-bird b { background: url("seasons/finch.webp") center bottom / 46px 46px no-repeat; }
 
 /* ---- Valentine's on the interface: a garland of felt hearts, still ---- */
 :where(:root[data-look^="valentine-"]) .topbar { margin-bottom: 30px; }
@@ -5243,14 +5475,14 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
   :root:not([data-layout="desktop"])[data-look^="thanksgiving-"] .topbar::after { display: none; }
 }
 
-/* ---- The photo's own lights glow (Christmas, New Year's, Valentine's, winter, spring) ----
+/* ---- The photo's own lights glow (Christmas, New Year's, Valentine's, winter, spring, summer, July) ----
    Spots placed by hub.js (placeSeasonLights) over the photo's lit windows,
    fire and bulbs, in the layer over the cards: wide and faint, like a light
    behind frosted glass, so text over one stays easy to read. Opacity only, on
    uneven loops, so nothing blinks, chases or syncs: a lamp breathes, a fire
    flickers, a bulb shimmers. --i staggers neighbours. */
 .sn-lights { display: none; position: absolute; inset: 0; }
-:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="valentine-"], [data-look^="winter-"], [data-look^="spring-"], [data-look^="easter-"]) body > .season-fx .sn-lights { display: block; }
+:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="valentine-"], [data-look^="winter-"], [data-look^="spring-"], [data-look^="easter-"], [data-look^="summer-"], [data-look^="july-"]) body > .season-fx .sn-lights { display: block; }
 .sn-glow { position: absolute; width: var(--g); height: var(--g); margin: calc(var(--g) / -2) 0 0 calc(var(--g) / -2);
   border-radius: 50%; pointer-events: none; }
 .sn-glow.lamp { background: radial-gradient(circle, rgba(255,204,128,.34), rgba(255,170,80,.12) 45%, transparent 70%);
@@ -5514,6 +5746,10 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 .look-swatch[data-look^="christmas-"] .look-mark { --mark: url("seasons/snowflake.svg"); }
 [data-look^="easter-"] .season-mark,
 .look-swatch[data-look^="easter-"] .look-mark { --mark: url("seasons/easter-egg.webp"); }
+[data-look^="summer-"] .season-mark,
+.look-swatch[data-look^="summer-"] .look-mark { --mark: url("seasons/sun.svg"); }
+[data-look^="july-"] .season-mark,
+.look-swatch[data-look^="july-"] .look-mark { --mark: url("seasons/sparkle.svg"); }
 [data-look^="spring-"] .season-mark,
 .look-swatch[data-look^="spring-"] .look-mark { --mark: url("seasons/blossom.webp"); --mark-tint: #dc6594; }   /* always pink: in a green accent it reads as a clover */
 [data-look^="valentine-"] .season-mark,
@@ -5648,8 +5884,8 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
    - Falling and flying things pass BEHIND the clock card, never over the time
      or the next event, and only half the near ones fall. */
 .far .topbar::before, .far .topbar::after { visibility: visible; }
-:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .far .topbar::before,
-:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .far .topbar::after {
+:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"])) .far .topbar::before,
+:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"])) .far .topbar::after {
   left: 0; right: 0; top: -14px; height: 58px; background-size: auto 58px; }
 :where(:root[data-look^="easter-"]) .far .topbar::after { left: 0; right: 0; top: -10px; height: 60px; background-size: 315px 60px; }
 :where(:root[data-look^="spring-"]) .far .topbar::after { left: 0; right: 0; top: -14px; height: 58px; background-size: 687px 58px; }
@@ -5691,16 +5927,19 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
   :root[data-look]:not([data-look="none"]) body > .season .sn-bat { display: none; }
   .sn-flock, .sn-goose b::before { animation: none; }
   :root[data-look]:not([data-look="none"]) body > .season .sn-flock { display: none; }
-  :where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .topbar::before { animation: none; }
+  :where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"])) .topbar::before { animation: none; }
   :where(:root:is([data-look^="fall-"], [data-look^="thanksgiving-"]) .wrap) .card.todo::before { animation: none; }
-  .sn-bit, .sn-bit b, .sn-foil.back .sn-bit b, .sn-foil.still .sn-bit b, .sn-flake, .sn-flake b, .sn-heart, .sn-heart b, .sn-petal, .sn-petal b, :root[data-look="spring-rain-window"] .sn-snow.pane .sn-flake, .sn-glow.lamp, .sn-glow.fire, .sn-glow.fire.spill, .sn-glow.twinkle { animation: none; }
+  .sn-bit, .sn-bit b, .sn-foil.back .sn-bit b, .sn-foil.still .sn-bit b, .sn-flake, .sn-flake b, .sn-heart, .sn-heart b, .sn-petal, .sn-petal b, .sn-seed, .sn-seed b, .sn-fly, .sn-fly b, :root[data-look="spring-rain-window"] .sn-snow.pane .sn-flake, .sn-glow.lamp, .sn-glow.fire, .sn-glow.fire.spill, .sn-glow.twinkle { animation: none; }
   :root[data-look]:not([data-look="none"]) body > .season .sn-snow,
   :root[data-look]:not([data-look="none"]) body > .season .sn-foil,
   :root[data-look]:not([data-look="none"]) body > .season .sn-hearts,
   :root[data-look]:not([data-look="none"]) body > .season .sn-petals,
-  :root[data-sky="rain"]:is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"], [data-look^="easter-"]):not([data-look="spring-rain-window"]) body:not(.is-night) > .season .sn-rain,
+  :root[data-look]:not([data-look="none"]) body > .season .sn-seeds,
+  :root[data-look]:not([data-look="none"]) body > .season .sn-flies,
+  :root[data-sky="rain"]:is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"], [data-look^="easter-"], [data-look^="summer-"], [data-look^="july-"]):not([data-look="spring-rain-window"]) body:not(.is-night) > .season .sn-rain,
   :root[data-look="spring-rain-window"] body:not(.is-night) > .season .sn-snow.pane[data-where="panes"],
-  :root[data-look^="newyear-"] body:not(.is-night) > .season .sn-burst { display: none; }
+  :root[data-look^="newyear-"] body:not(.is-night) > .season .sn-burst,
+  :root[data-look^="july-"] body:not(.is-night) > .season .sn-burst { display: none; }
   :root[data-look]:not([data-look="none"]) body > .season-fx { display: none; }
   .wn-bird { display: none; }
   :root[data-look]:not([data-look="none"]) .hub-grid > *, :root[data-look]:not([data-look="none"]) body.pic .hub-grid > * { transition: none; }
