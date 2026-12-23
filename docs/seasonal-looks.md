@@ -372,9 +372,10 @@ A second look at both seasons, after they shipped, found these:
 - **Check the far view too.** The room sees it most of the day. What hangs from
   the top bar moves to the top of the screen there, the clock card is clearer
   glass, and everything that falls passes behind it.
-- **The light and weather follow the real day** (`sky.js`). `--sn-day` lays a
-  cool or warm wash over the photo, never under a card's glass (small gray words
-  sank below 4.5 to 1), and
+- **The light and weather follow the real day** (`sky.js`). `--sn-day` cools
+  or warms the photo, never under a card's glass (small gray words sank below 4.5
+  to 1). It is blended (`soft-light`), so it colors what is lit and leaves black
+  black: laid flat, it turned every night picture brown after sunset. And
   `data-sky` is `snow`, `rain` or `wind`, one at a time. New weather has to last
   five minutes before the wall believes it. Look at a new picture at 7 in the
   morning and 9 at night, and an outdoor one in the rain.

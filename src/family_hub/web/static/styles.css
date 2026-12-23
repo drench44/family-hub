@@ -65,7 +65,8 @@
   --sn-frost: transparent; --sn-frost-title: transparent; --sn-drift-shade: transparent; --sn-card-web: transparent;
   --sn-strand: none; --sn-strand-glow: none;
   /* Light's glass and wash (other themes set their own near the end) */
-  --sn-day: linear-gradient(transparent, transparent);
+  /* always two layers: the scene blends the first two (below) */
+  --sn-day: linear-gradient(transparent, transparent), linear-gradient(transparent, transparent);
   --sn-wash: linear-gradient(180deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 36%, rgba(255,255,255,.06) 100%);
   --glass: rgba(255,255,255,.66); --glass-edge: rgba(255,255,255,.50);
   --sn-leaf-1: #F58A2E; --sn-leaf-2: #F7B733; --sn-leaf-3: #EE6446; --sn-leaf-4: #FFD56B;
@@ -4770,14 +4771,19 @@ body.integ-off-todos .todo-slot { display: none; }
    own background steps aside so the scene is what shows (html keeps --ground
    as the canvas backstop, also the colour shown while the photo loads).
    Pointer-events none: it can never eat a tap. The night dim reaches it as a
-   direct child of <body> (.is-night > *). Layers, top to bottom: the wash,
-   the photo (cover, at the look's focal point), the ground colour. */
+   direct child of <body> (.is-night > *). Layers, top to bottom: the day's
+   light, a look's haze, the wash, the photo (cover, at the look's focal
+   point), the ground color. */
 .season { display: none; }
 :root[data-look]:not([data-look="none"]) body { background: transparent; }
 :root[data-look]:not([data-look="none"]) body > .season {
   display: block; position: fixed; inset: 0; z-index: -1;
   pointer-events: none; overflow: hidden;
-  background: var(--sn-haze, linear-gradient(transparent, transparent)), var(--sn-day), var(--sn-wash), var(--sn-scene) var(--sn-pos) / cover no-repeat, var(--ground);
+  background: var(--sn-day), var(--sn-haze, linear-gradient(transparent, transparent)), var(--sn-wash), var(--sn-scene) var(--sn-pos) / cover no-repeat, var(--ground);
+  /* the day's light (two layers, on top) warms or cools what is lit and leaves
+     black black. Laid flat over a night picture it turned the whole sky brown.
+     The spare normals cover a haze of up to three layers. */
+  background-blend-mode: soft-light, soft-light, normal, normal, normal, normal, normal, normal;
   animation: sn-arrive 1.2s ease-out both;
 }
 @keyframes sn-arrive { from { opacity: 0; } to { opacity: 1; } }
@@ -4871,11 +4877,11 @@ body > .season-fx .sn-lights { opacity: calc(.78 + .22 * var(--sn-pm, 1)); }
 @supports not (-webkit-touch-callout: none) {
   /* the day's light, only where the glass is a still copy */
   :root.glass-panes[data-look]:not([data-look="none"]) {
-    --sn-day: linear-gradient(180deg, rgba(204,226,255,calc(var(--sn-am, 0) * .26)), rgba(204,226,255,calc(var(--sn-am, 0) * .06))),
-      linear-gradient(0deg, rgba(255,138,48,calc(var(--sn-pm, 0) * .30)), rgba(255,112,72,calc(var(--sn-pm, 0) * .12)));
+    --sn-day: linear-gradient(180deg, rgba(190,220,255,calc(var(--sn-am, 0) * .46)), rgba(190,220,255,calc(var(--sn-am, 0) * .14))),
+      linear-gradient(0deg, rgba(255,138,48,calc(var(--sn-pm, 0) * .60)), rgba(255,112,72,calc(var(--sn-pm, 0) * .26)));
   }
   @media (max-width: 1000px) {
-    :root:not([data-layout="desktop"])[data-look]:not([data-look="none"]) { --sn-day: linear-gradient(transparent, transparent); }
+    :root:not([data-layout="desktop"])[data-look]:not([data-look="none"]) { --sn-day: linear-gradient(transparent, transparent), linear-gradient(transparent, transparent); }
   }
   @media (min-width: 1001px) {
     :where(:root.glass-panes[data-look]:not([data-look="none"]) .wrap) .card,
