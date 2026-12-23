@@ -3720,6 +3720,58 @@ body.integ-off-todos .todo-slot { display: none; }
   --accent:#B05A3A; --accent-ink:#FFFFFF; --accent-soft:rgba(176,90,58,.12);
 }
 
+/* ---- Easter: shared by every easter-* look ----
+   Four days inside spring: its sun and petals, a string of painted eggs under
+   the top bar, and a small rabbit where spring has its robin (winter.js). */
+:root[data-look^="easter-"],
+.look-swatch[data-look^="easter-"] {
+  --sn-haze:radial-gradient(90% 60% at 50% 100%, rgba(255,238,170,.13), transparent 75%);
+}
+
+/* ---- Bunny Garden: a rabbit among tulips and painted eggs (made with FLUX.2, AI) ---- */
+:root[data-look="easter-bunny-garden"][data-theme][data-accent],
+.look-swatch[data-look="easter-bunny-garden"] {
+  --accent:#FFC2D4; --accent-ink:#3D0F22; --accent-soft:rgba(255,194,212,.18);
+  --sn-scene:url("seasons/easter-bunny-garden.webp"); --sn-glass:url("seasons/glass/easter-bunny-garden.webp"); --sn-pos:46% 75%;
+}
+:root[data-look="easter-bunny-garden"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="easter-bunny-garden"] {
+  --accent:#A23A64; --accent-ink:#FFFFFF; --accent-soft:rgba(162,58,100,.13);
+}
+
+/* ---- Egg Meadow: pastel eggs in the daisies at sunrise (made with FLUX.2, AI) ---- */
+:root[data-look="easter-egg-meadow"][data-theme][data-accent],
+.look-swatch[data-look="easter-egg-meadow"] {
+  --accent:#C6D6FF; --accent-ink:#0E1B3D; --accent-soft:rgba(198,214,255,.18);
+  --sn-scene:url("seasons/easter-egg-meadow.webp"); --sn-glass:url("seasons/glass/easter-egg-meadow.webp"); --sn-pos:50% 80%;
+}
+:root[data-look="easter-egg-meadow"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="easter-egg-meadow"] {
+  --accent:#3C5AA6; --accent-ink:#FFFFFF; --accent-soft:rgba(60,90,166,.13);
+}
+
+/* ---- Porch Basket: baskets of eggs on the porch steps (made with FLUX.2, AI) ---- */
+:root[data-look="easter-porch-basket"][data-theme][data-accent],
+.look-swatch[data-look="easter-porch-basket"] {
+  --accent:#FFE08A; --accent-ink:#332500; --accent-soft:rgba(255,224,138,.18);
+  --sn-scene:url("seasons/easter-porch-basket.webp"); --sn-glass:url("seasons/glass/easter-porch-basket.webp"); --sn-pos:42% 75%;
+}
+:root[data-look="easter-porch-basket"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="easter-porch-basket"] {
+  --accent:#7A5600; --accent-ink:#FFFFFF; --accent-soft:rgba(122,86,0,.13);
+}
+
+/* ---- Egg Tree: painted eggs on ribbons over the daffodils (made with FLUX.2, AI) ---- */
+:root[data-look="easter-egg-tree"][data-theme][data-accent],
+.look-swatch[data-look="easter-egg-tree"] {
+  --accent:#A8E4EA; --accent-ink:#06272C; --accent-soft:rgba(168,228,234,.18);
+  --sn-scene:url("seasons/easter-egg-tree.webp"); --sn-glass:url("seasons/glass/easter-egg-tree.webp"); --sn-pos:26% 60%;
+}
+:root[data-look="easter-egg-tree"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="easter-egg-tree"] {
+  --accent:#1B6674; --accent-ink:#FFFFFF; --accent-soft:rgba(27,102,116,.13);
+}
+
 /* ---- Spring: shared by every spring-* look ----
    A little warm sun over the photo, a blossom branch under the top bar, petals
    drifting far behind the cards and a robin now and then (winter.js). */
@@ -4586,7 +4638,7 @@ body > .season-fx .sn-lights { opacity: calc(.78 + .22 * var(--sn-pm, 1)); }
   :root:not([data-layout="desktop"])[data-look]:not([data-look="none"]) .wordmark { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   /* a strand of lights needs room to hang on the phone too */
   :root:not([data-layout="desktop"])[data-look]:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"]) .topbar { margin-bottom: 22px; }
-  :root:not([data-layout="desktop"])[data-look]:is([data-look^="winter-"], [data-look^="valentine-"], [data-look^="spring-"]) .topbar { margin-bottom: 22px; }   /* icicles, hearts, blossom */
+  :root:not([data-layout="desktop"])[data-look]:is([data-look^="winter-"], [data-look^="valentine-"], [data-look^="spring-"], [data-look^="easter-"]) .topbar { margin-bottom: 22px; }   /* icicles, hearts, blossom, eggs */
 }
 
 /* ---- still glass on wide screens ----
@@ -4831,7 +4883,8 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
    Three real cherry petals (seasons/petal-*.webp), falling as the hearts do. */
 .sn-petals { display: none; position: absolute; inset: 0; }
 :root[data-look^="spring-"]:not([data-look="spring-rain-window"]) body > .season .sn-petals,
-.look-swatch[data-look^="spring-"] .sn-petals { display: block; }
+:root[data-look^="easter-"] body > .season .sn-petals,
+.look-swatch:is([data-look^="spring-"], [data-look^="easter-"]) .sn-petals { display: block; }
 .sn-petal { position: absolute; left: var(--x); top: 0; width: var(--s); height: var(--s); margin-left: calc(var(--s) / -2); perspective: 200px;
   animation: sn-fall var(--d) linear var(--dl) infinite; }
 .sn-petal b { display: block; width: 100%; height: 100%; background: url("seasons/petal-1.webp") center / contain no-repeat;
@@ -4858,10 +4911,10 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 /* ---- real rain on a warm look (sky.js) ----
    In place of the leaves and petals, never on top of them. */
 .sn-rain { display: none; position: absolute; inset: 0; animation: sn-arrive 6s ease-out both; }
-:root[data-sky="rain"]:is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"]):not([data-look="spring-rain-window"]) body:not(.is-night) > .season .sn-rain { display: block; }
+:root[data-sky="rain"]:is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"], [data-look^="easter-"]):not([data-look="spring-rain-window"]) body:not(.is-night) > .season .sn-rain { display: block; }
 /* only where the rain itself shows, or the still leaves of a calm screen would vanish */
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-sky="rain"]:is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"]):not([data-look="spring-rain-window"]) body:not(.is-night) > :is(.season, .season-fx) :is(.sn-leaves, .sn-petals) { display: none; }
+  :root[data-sky="rain"]:is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"], [data-look^="easter-"]):not([data-look="spring-rain-window"]) body:not(.is-night) > :is(.season, .season-fx) :is(.sn-leaves, .sn-petals) { display: none; }
 }
 .sn-streak { position: absolute; left: var(--x); top: 0; width: 2px; height: var(--h); border-radius: 1px;
   background: linear-gradient(transparent, rgba(255,255,255,.9)); opacity: var(--o); animation: sn-rain var(--d) linear var(--dl) infinite; }
@@ -5012,12 +5065,12 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 .wn-drop { width: 5px; height: 7px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
   background: radial-gradient(circle at 40% 65%, #FFFFFF 0 22%, #BFE2FA 55%, #6FA9D2 100%); box-shadow: 0 0 1px rgba(20,50,90,.7); }
 :root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"]) body > .season-fx .wn-wink { display: block; }
-:root:is([data-look^="winter-"], [data-look^="spring-"]) body > .season-fx .wn-drop { display: block; }
-/* the cardinal (in spring a robin) stands in a title row, its box ending at the card's top edge */
+:root:is([data-look^="winter-"], [data-look^="spring-"], [data-look^="easter-"]) body > .season-fx .wn-drop { display: block; }
+/* the cardinal (in spring a robin, at Easter a rabbit) stands in a title row, its box ending at the card's top edge */
 .shead:has(> .wn-bird) { position: relative; }
 .wn-bird { position: absolute; width: 60px; height: 58px; overflow: hidden; pointer-events: none; }
 .wn-bird b { position: absolute; left: 0; bottom: 0; width: 46px; height: 46px; background: url("seasons/cardinal.webp") center / contain no-repeat; transform: translateY(52px); }
-:root:not([data-look^="winter-"], [data-look^="spring-"]) .wn-bird, .is-night .wn-bird, .far .wn-bird { display: none; }
+:root:not([data-look^="winter-"], [data-look^="spring-"], [data-look^="easter-"]) .wn-bird, .is-night .wn-bird, .far .wn-bird { display: none; }
 
 /* ---- Spring on the interface: a blossom branch, still, and the robin ---- */
 :where(:root[data-look^="spring-"]) .topbar { margin-bottom: 22px; }
@@ -5030,6 +5083,18 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 :root[data-look^="spring-"] .wn-bird b { background: url("seasons/robin.webp") center bottom -5px / 46px 46px no-repeat; }
 @media (max-width: 1000px) {
   :root:not([data-layout="desktop"])[data-look^="spring-"] .topbar::after { height: 27px; background-size: 320px 27px; }
+}
+
+/* ---- Easter on the interface: a string of painted eggs, still, and the rabbit ---- */
+:where(:root[data-look^="easter-"]) .topbar { margin-bottom: 22px; }
+:where(:root[data-look^="easter-"]) .topbar::after {
+  content: ""; position: absolute; left: 16px; right: 16px; top: calc(100% - 5px); height: 36px; pointer-events: none;
+  background: url("seasons/egg-garland.webp") 0 0 / 189px 36px round no-repeat;
+  filter: drop-shadow(0 1px 1px rgba(40,30,50,.45));
+}
+:root[data-look^="easter-"] .wn-bird b { background: url("seasons/bunny.webp") center / contain no-repeat; }
+@media (max-width: 1000px) {
+  :root:not([data-layout="desktop"])[data-look^="easter-"] .topbar::after { height: 27px; background-size: 142px 27px; }
 }
 
 /* ---- Valentine's on the interface: a garland of felt hearts, still ---- */
@@ -5153,7 +5218,7 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
    uneven loops, so nothing blinks, chases or syncs: a lamp breathes, a fire
    flickers, a bulb shimmers. --i staggers neighbours. */
 .sn-lights { display: none; position: absolute; inset: 0; }
-:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="valentine-"], [data-look^="winter-"], [data-look^="spring-"]) body > .season-fx .sn-lights { display: block; }
+:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="valentine-"], [data-look^="winter-"], [data-look^="spring-"], [data-look^="easter-"]) body > .season-fx .sn-lights { display: block; }
 .sn-glow { position: absolute; width: var(--g); height: var(--g); margin: calc(var(--g) / -2) 0 0 calc(var(--g) / -2);
   border-radius: 50%; pointer-events: none; }
 .sn-glow.lamp { background: radial-gradient(circle, rgba(255,204,128,.34), rgba(255,170,80,.12) 45%, transparent 70%);
@@ -5415,6 +5480,8 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 .look-swatch[data-look^="winter-"] .look-mark,
 [data-look^="christmas-"] .season-mark,
 .look-swatch[data-look^="christmas-"] .look-mark { --mark: url("seasons/snowflake.svg"); }
+[data-look^="easter-"] .season-mark,
+.look-swatch[data-look^="easter-"] .look-mark { --mark: url("seasons/easter-egg.webp"); }
 [data-look^="spring-"] .season-mark,
 .look-swatch[data-look^="spring-"] .look-mark { --mark: url("seasons/blossom.webp"); --mark-tint: #dc6594; }   /* always pink: in a green accent it reads as a clover */
 [data-look^="valentine-"] .season-mark,
@@ -5552,6 +5619,7 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 :where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .far .topbar::before,
 :where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .far .topbar::after {
   left: 0; right: 0; top: -14px; height: 58px; background-size: auto 58px; }
+:where(:root[data-look^="easter-"]) .far .topbar::after { left: 0; right: 0; top: -10px; height: 60px; background-size: 315px 60px; }
 :where(:root[data-look^="spring-"]) .far .topbar::after { left: 0; right: 0; top: -14px; height: 58px; background-size: 687px 58px; }
 :where(:root[data-look^="valentine-"]) .far .topbar::after { left: 0; right: 0; top: -10px; height: 60px; background-size: 368px 60px; }
 :where(:root[data-look^="winter-"]) .far .topbar::after { left: 0; right: 0; top: -14px; height: 58px; background-size: 520px 58px; }
@@ -5598,7 +5666,7 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
   :root[data-look]:not([data-look="none"]) body > .season .sn-foil,
   :root[data-look]:not([data-look="none"]) body > .season .sn-hearts,
   :root[data-look]:not([data-look="none"]) body > .season .sn-petals,
-  :root[data-sky="rain"]:is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"]):not([data-look="spring-rain-window"]) body:not(.is-night) > .season .sn-rain,
+  :root[data-sky="rain"]:is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"], [data-look^="easter-"]):not([data-look="spring-rain-window"]) body:not(.is-night) > .season .sn-rain,
   :root[data-look="spring-rain-window"] body:not(.is-night) > .season .sn-snow.pane[data-where="panes"],
   :root[data-look^="newyear-"] body:not(.is-night) > .season .sn-burst { display: none; }
   :root[data-look]:not([data-look="none"]) body > .season-fx { display: none; }

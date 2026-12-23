@@ -24,7 +24,36 @@ from PIL import Image, ImageDraw, ImageFilter
 OUT = Path(__file__).resolve().parents[1] / "src/family_hub/web/static/seasons"
 
 
-def solid(im, width, dark=62, strip=False):
+def level(im, dark):
+    """A string that sags, pulled straight: every column slides up by the curve its cord follows."""
+    px = np.asarray(im)
+    lit = px.max(axis=2) > dark
+    xs = np.flatnonzero(lit.any(axis=0))
+    n = max(1, im.width // 200)
+    if len(xs) < im.width * 0.9 or xs[0] > n or xs[-1] < im.width - 1 - n:
+        raise SystemExit("--level: the cord has to run across the whole piece; crop closer")
+    top = np.interp(np.arange(im.width), xs, lit.argmax(axis=0)[xs])     # a break in the cord takes its neighbors' height
+    cord, xs, top = top, np.arange(im.width), top
+    for _ in range(3):                               # leave out the knots and loose threads that stick up
+        curve = np.polyfit(xs, top, 2)
+        off = np.abs(np.polyval(curve, xs) - top)
+        keep = off <= max(4, np.percentile(off, 85))
+        xs, top = xs[keep], top[keep]
+    line = np.polyval(curve, np.arange(im.width))
+    # the two ends meet when it repeats, so what is left between them is spread along the string
+    tops = cord - line
+    line = line + np.linspace(0, np.median(tops[-n:]) - np.median(tops[:n]), im.width)
+    slide = np.round(line - line.min()).astype(int)
+    left = np.percentile(np.abs(cord - line - np.median(cord - line)), 90)
+    if left > im.height * 0.05:
+        raise SystemExit(f"--level: the cord is still {left:.0f}px off straight; one sag at a time")
+    out = np.zeros_like(px)
+    for x, dy in enumerate(slide):
+        out[:im.height - dy, x] = px[dy:, x]
+    return Image.fromarray(out)
+
+
+def solid(im, width, dark=62, strip=False, gaps=False):
     """The object with its outline cut clean: what black reaches from the corner is background."""
     edge = [im.getpixel((x, y)) for x in (0, im.width - 1) for y in (0, im.height - 1)]
     if max(max(p) for p in edge) > dark:
@@ -33,7 +62,16 @@ def solid(im, width, dark=62, strip=False):
     big = Image.new("RGB", (side, side))
     big.paste(im, ((side - im.width) // 2, (side - im.height) // 2))
     lit = Image.fromarray(np.where(np.asarray(big).max(axis=2) > dark, 255, 0).astype(np.uint8)).copy()   # a view of the array is read-only
-    ImageDraw.floodfill(lit, (0, 0), 128)
+    if gaps:                                         # between two cords there is no object, only background
+        # only up by the cord: dark paint lower down, on an egg, is part of the egg
+        ImageDraw.floodfill(lit, (0, 0), 128)
+        rows = np.asarray(lit).copy()
+        first = int(np.flatnonzero((rows == 255).any(axis=1))[0])
+        band = rows[:first + im.height // 6]
+        band[band == 0] = 128
+        lit = Image.fromarray(rows)
+    else:
+        ImageDraw.floodfill(lit, (0, 0), 128)
     alpha = lit.point(lambda v: 0 if v == 128 else 255).filter(ImageFilter.MinFilter(5)).filter(ImageFilter.GaussianBlur(2))
     box = alpha.getbbox()
     if box is None:
@@ -75,7 +113,10 @@ def main():
     ap.add_argument("--solid", action="store_true", help="one solid object: cut around its outline instead")
     ap.add_argument("--dark", type=int, default=62, help="with --solid: this dark (0 to 255) or darker, reached from outside, is background")
     ap.add_argument("--strip", action="store_true", help="with --solid: a piece that runs edge to edge keeps its shape, so it repeats")
+    ap.add_argument("--level", action="store_true", help="with --strip: a garland that sags is pulled straight first, and the gaps between its cords stay open")
     a = ap.parse_args()
+    if a.level and not a.strip:
+        ap.error("--level only works with --strip")
     if (a.strip or a.dark != ap.get_default("dark")) and not a.solid:
         ap.error("--strip and --dark only work with --solid")
     if not 0 <= a.floor < 0.75:
@@ -86,7 +127,7 @@ def main():
         ap.error("--crop takes fractions of the picture, 0 to 1, left before right and top before bottom")
     im = im.crop((round(x0 * im.width), round(y0 * im.height), round(x1 * im.width), round(y1 * im.height)))
     if a.solid:
-        save(solid(im, a.width, a.dark, a.strip), a)
+        save(solid(level(im, a.dark) if a.level else im, a.width, a.dark, a.strip, a.level), a)
         return
     px = np.asarray(im).astype(np.float32) / 255
     alpha = np.clip((px.max(axis=2) - a.floor) / (0.75 - a.floor), 0, 1)

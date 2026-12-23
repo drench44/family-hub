@@ -1,0 +1,31 @@
+{
+ "what": "easter-trim",
+ "generator": {
+  "model": "FLUX.2 klein 4B (gen.py klein)",
+  "width": 1536,
+  "height": 864,
+  "upscale": "SeedVR2 7B (gen.py upscale), seed 1"
+ },
+ "finish": [
+  "python art/finish_trim.py egg-garland.png egg-garland --crop .136 .24 .801 .74 --solid --strip --level --width 720",
+  "python art/finish_trim.py bunny.png bunny --solid --dark 48 --width 216",
+  "python art/finish_trim.py easter-egg.png easter-egg --crop .44 .41 .56 .63 --solid --width 72"
+ ],
+ "pictures": [
+  {
+   "output": "egg-garland",
+   "seed": 23001,
+   "prompt": "A long thin horizontal string of small painted wooden Easter eggs in soft blue, pink, yellow, mint and lilac with simple hand painted dots and stripes, hanging upright from a thin cotton cord, evenly spaced, seen straight on, isolated on a pure solid black background, no surface, no reflection, no text, no logos."
+  },
+  {
+   "output": "bunny",
+   "seed": 23101,
+   "prompt": "One small light brown cottontail rabbit sitting upright with both ears up, whole body visible from ears to feet, looking slightly toward the camera, side three quarter view, crisp fur, soft even studio light, photograph isolated on a pure solid black background, no surface, no shadow, no grass, no text, no logos."
+  },
+  {
+   "output": "easter-egg",
+   "seed": 23006,
+   "prompt": "A long thin horizontal string of small painted wooden Easter eggs in soft blue, pink, yellow, mint and lilac with simple hand painted dots and stripes, hanging upright from a thin cotton cord, evenly spaced, seen straight on, isolated on a pure solid black background, no surface, no reflection, no text, no logos."
+  }
+ ]
+}
