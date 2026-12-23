@@ -1794,6 +1794,29 @@ test('buildPersonForm: add mode (no opts) shows name + color but NO iCloud picke
   assert.equal(host.querySelector('[data-plist-empty]'), null, 'no mapping field at all in add mode');
 });
 
+test('birthdayFrom: month and day, the year only if given, and never half a birthday', () => {
+  const { sandbox } = newHub();
+  const from = (...a) => ({ ...sandbox.birthdayFrom(...a) });
+  assert.deepEqual(from('03', '22', ''), { value: '03-22' });
+  assert.deepEqual(from('03', '22', ' 2015 '), { value: '2015-03-22' });
+  assert.deepEqual(from('', '', ''), { value: '' });
+  for (const half of [['03', '', ''], ['', '22', ''], ['', '', '2015']]) assert.match(from(...half).error, /month and a day/);
+  for (const year of ['15', 'abcd', '20155']) assert.match(from('03', '22', year).error, /four digits/);
+});
+
+test('birthdayFieldHtml: shows what is stored, with or without a year', () => {
+  const { sandbox } = newHub();
+  const on = (stored) => [...sandbox.birthdayFieldHtml(stored).matchAll(/value="(\d+)" selected/g)].map((m) => m[1]);
+  assert.deepEqual(on('2015-03-22'), ['03', '22']);
+  assert.match(sandbox.birthdayFieldHtml('2015-03-22'), /data-byear[^>]*value="2015"/);
+  assert.deepEqual(on('03-22'), ['03', '22']);
+  assert.match(sandbox.birthdayFieldHtml('03-22'), /data-byear[^>]*value=""/);
+  for (const none of [null, undefined, '', '"><b>']) {
+    assert.deepEqual(on(none), []);
+    assert.doesNotMatch(sandbox.birthdayFieldHtml(none), /<b>/);
+  }
+});
+
 test('buildPersonForm: edit mode renders the picker with lists + the current selection', () => {
   const { document, sandbox } = newHub();
   const host = document.createElement('div');

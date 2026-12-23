@@ -1,5 +1,6 @@
-/* Birthdays, read off the family calendar: an all-day event today whose title
-   says so ("Ava's birthday", "Birthday: Ava"). While a seasonal look paints,
+/* Birthdays: the ones typed in for people on this hub (Settings, People), and
+   those on the family calendar, an all-day event today whose title says so
+   ("Ava's birthday", "Birthday: Ava"). While a seasonal look paints,
    the greeting stands beside the clock and on the far view, and days.js brings
    a cake and balloons to the empty space.
 
@@ -84,15 +85,26 @@ function bdayWords(names) {
   return `Happy birthday, ${names.join(' and ')}`;
 }
 
+/* The people on this hub whose own birthday is `today`. They have the day: the
+   calendar often holds the same birthday under a longer name ("Benjamin" for
+   Ben), and greeting both would wish one person twice. An answer from before
+   midnight counts for nobody. Pure. */
+function bdayPeople(data, today) {
+  if (!data || data.date !== today) return [];
+  return (data.people || []).filter((p) => p && p.birthday && p.person);
+}
+
 /* What to say now, or ''. Quiet with looks off. A calendar switched off in
    Settings sends no events, so there is nothing to ask about here. */
 function bdayGreeting(now) {
   const look = document.documentElement.getAttribute('data-look');
   if (!look || look === 'none') return '';
   const d = new Date(now), two = (n) => String(n).padStart(2, '0');
-  const people = ((hubData && hubData.people) || []).map((p) => p && p.name);
-  return bdayWords(bdayNames(hubData && hubData.calendar && hubData.calendar.events,
-    `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`, people));
+  const today = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+  const own = bdayPeople(hubData, today);
+  if (own.length) return bdayWords(own.map((p) => p.person.name));
+  const people = ((hubData && hubData.people) || []).map((p) => p && p.person && p.person.name);
+  return bdayWords(bdayNames(hubData && hubData.calendar && hubData.calendar.events, today, people));
 }
 
 /* Once a second, from the clock. */

@@ -116,6 +116,17 @@ test('the greeting comes with the day, and goes with it, or with the look', () =
 test('the greeting knows the people on this hub', () => {
   const h = hub({ events: [day('Zed bday')] });
   assert.equal(h.bdayGreeting(NOW), '');
-  h.hubData.people = [null, { name: 'Zed' }];
+  h.hubData.people = [null, { person: { id: 1, name: 'Zed' } }];   // the shape /api/hub sends
   assert.equal(h.bdayGreeting(NOW), 'Happy birthday, Zed');
+});
+
+test('someone on this hub has the day, once, even when the calendar calls them something else', () => {
+  const h = hub({ events: [day("Benjamin's birthday")] });
+  h.hubData.date = '2026-10-05';
+  h.hubData.people = [{ person: { id: 1, name: 'Ben' }, birthday: { turns: null } }, { person: { id: 2, name: 'Ava' } }];
+  assert.equal(h.bdayGreeting(NOW), 'Happy birthday, Ben');
+  h.hubData.people[1].birthday = { turns: 9 };
+  assert.equal(h.bdayGreeting(NOW), 'Happy birthday, Ben and Ava');
+  h.hubData.date = '2026-10-04';
+  assert.equal(h.bdayGreeting(NOW), 'Happy birthday, Benjamin', "yesterday's answer is not today's birthday");
 });

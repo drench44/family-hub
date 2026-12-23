@@ -553,6 +553,28 @@ def test_hub_todos_ok_by_default(client, app_mod):
     assert client.get("/api/hub").json()["todos_ok"] is True
 
 
+def test_a_birthday_is_kept_and_shows_only_on_the_day(client, app_mod, monkeypatch):
+    new = client.post("/api/admin/people", json={"name": "Ben", "color": "#5BC9F0", "birthday": "2016-10-05"})
+    assert new.status_code == 200 and new.json()["birthday"] == "2016-10-05"
+    pid = new.json()["id"]
+    url = f"/api/admin/people/{pid}"
+    def card(day):
+        monkeypatch.setattr(app_mod, "_today", lambda: dt.date.fromisoformat(day))
+        return client.get("/api/hub").json()["people"][0]
+    assert card("2026-10-05")["birthday"] == {"turns": 10}
+    assert "birthday" not in card("2026-10-06")
+    assert "2016" not in str(card("2026-10-06")), "the date itself never goes to the wall"
+    assert client.patch(url, json={"birthday": "10-05"}).status_code == 200
+    assert card("2026-10-05")["birthday"] == {"turns": None}
+    # a save that does not mention it leaves it alone; null clears it
+    assert client.patch(url, json={"name": "Benny"}).json()["birthday"] == "10-05"
+    for bad in ("02-30", "13-01", "1899-01-01", "2030-01-01", "5 October"):
+        r = client.patch(url, json={"birthday": bad})
+        assert r.status_code == 422 and "birthday" in r.json()["detail"], bad
+    assert client.patch(url, json={"birthday": None}).json()["birthday"] is None
+    assert "birthday" not in card("2026-10-05")
+
+
 def test_admin_people_crud_and_validation(client, app_mod):
     r = client.post("/api/admin/people", json={"name": "Ben", "color": "#5BC9F0"})
     assert r.status_code == 200
