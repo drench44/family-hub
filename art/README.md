@@ -25,7 +25,7 @@ ones; each was learned the hard way.
 | New Year's trim (glitter, confetti) | `static/seasons/glitter-corner*.webp`, `confetti-edge.webp` | `recipes/newyear-trim.json` | `art/finish_trim.py` |
 | Streak badge (1) | `static/badges/seal.webp` | `recipes/streak-badge.json` | `art/finish_trim.py --solid` |
 | Demo camera stills (4) | `static/demo-cams/*.webp` | `recipes/demo-cameras.json` | `art/finish_cameras.py` |
-| Kitchen scenes (7) | `art/kitchen/*.jpg` | `recipes/kitchen-scenes.json` | `art/find_screen.py` |
+| Kitchen scenes (10) | `art/kitchen/*.jpg` | `recipes/kitchen-scenes.json` | `art/find_screen.py` |
 | README gallery | `docs/kitchen.webp`, `docs/gallery/`, `docs/hub.png`, `docs/phone.png` | `art/gallery.json` | `art/make_gallery.py` |
 
 ## After a change to the app: rebuild the README pictures

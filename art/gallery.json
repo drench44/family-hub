@@ -12,6 +12,9 @@
   {"name": "christmas", "label": "Christmas", "scene": "christmas", "theme": "dark", "look": "christmas-santa-moon", "day": "christmas"},
   {"name": "newyear", "label": "New Year's", "scene": "newyear", "theme": "dark", "look": "newyear-mountain-village", "day": "newyear"},
   {"name": "winter", "label": "Winter", "scene": "winter", "theme": "dark", "look": "winter-northern-lights", "day": "winter"},
+  {"name": "spring", "label": "Spring", "scene": "spring", "theme": "light", "look": "spring-blossom-lane", "day": "spring", "glow": 1.0},
+  {"name": "summer", "label": "Summer", "scene": "summer", "theme": "dark", "look": "summer-lake-dock", "day": "summer"},
+  {"name": "july", "label": "Fourth of July", "scene": "july", "theme": "dark", "look": "july-lake-fireworks", "day": "july"},
   {"name": "halloween", "label": "Halloween", "scene": "halloween", "theme": "dark", "look": "halloween-moonrise", "day": "halloween"},
   {"name": "thanksgiving", "label": "Thanksgiving", "scene": "thanksgiving", "theme": "grey", "look": "thanksgiving-golden-hour", "day": "thanksgiving"}
  ],
@@ -60,12 +63,33 @@
    [1, "Library books due", 1],
    [2, "Ski trip", 3],
    [3, "Guitar lesson", "11:30", "12:15"],
-   [5, "Grandma visiting", 3]]}
+   [5, "Grandma visiting", 3]]},
+  "spring": {"date": "2026-04-21", "weather": {"temp": 61, "low": 44, "high": 64, "conditions": "Partly cloudy", "feels": 60, "uv": 5, "uv_desc": "Moderate", "humidity": 58, "sunrise": "06:12", "sunset": "20:00"}, "rooms": {"Garage": 66, "Crawl Space": 65}, "events": [
+   [0, "Eye appointment", "11:30", "12:15"],
+   [0, "Baseball practice", "16:30", "17:30"],
+   [1, "Plant the garden", "10:00", "12:00"],
+   [2, "School book fair", 2],
+   [3, "Guitar lesson", "11:30", "12:15"],
+   [4, "Grandma visiting", 2]]},
+  "summer": {"date": "2026-07-21", "events": [
+   [0, "Library story time", "11:00", "12:00"],
+   [0, "Swim lesson", "16:30", "17:15"],
+   [1, "Pick blueberries", "09:00", "11:00"],
+   [2, "Camping at the lake", 4],
+   [3, "Water the garden", "08:00", "08:30"]]},
+  "july": {"date": "2026-07-02", "events": [
+   [0, "Buy sparklers", "11:00", "11:30"],
+   [0, "Swim lesson", "16:30", "17:15"],
+   [1, "Grandma visiting", 3],
+   [2, "Fourth of July", 1],
+   [2, "Parade downtown", "10:00", "11:30"],
+   [2, "Fireworks at the lake", "21:30", "22:30"],
+   [3, "Backyard cookout", "15:00", "19:00"]]}
  },
  "lead": {
   "about": "docs/kitchen.webp, the moving picture at the top of the README. Christmas first: it is the best one, and it is the still one for anyone who prefers no motion.",
-  "shots": ["christmas", "light", "halloween", "thanksgiving", "newyear", "dark"],
-  "width": 1280, "hold_ms": 3200, "fade_ms": 90, "fade_steps": 5, "quality": 70
+  "shots": ["christmas", "light", "halloween", "summer", "thanksgiving", "newyear"],
+  "width": 1280, "hold_ms": 3200, "fade_ms": 90, "fade_steps": 5, "quality": 71
  },
  "far": {"theme": "dark", "look": "christmas-santa-moon", "day": "christmas"},
  "seasons": {

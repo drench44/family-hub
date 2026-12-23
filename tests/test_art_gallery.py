@@ -219,10 +219,12 @@ def test_each_days_events_and_weather_have_the_shape_the_page_reads(name):
     if day.get("weather"):
         assert w["forecast"][0]["cond"] == w["conditions"] == day["weather"]["conditions"]
         assert w["feels_desc"] in ("Cold", "Cool")
-    if name == "everyday":
-        assert w["dew_point"] == TILE["dew_point"]
+    # the demo's own weather is a warm day, so only the warm days may lean on it
+    assert (not day.get("weather")) == (name in ("everyday", "summer", "july"))
+    if not day.get("weather"):
+        assert w["dew_point"] == TILE["dew_point"] and w["high"] > 75
     else:
-        assert w["high"] < 60 and w["dew_point"] < 50
+        assert w["high"] < (70 if name == "spring" else 60) and w["dew_point"] < 50
 
 
 def test_the_lead_picture_holds_each_kitchen_and_loops_back_to_the_first():

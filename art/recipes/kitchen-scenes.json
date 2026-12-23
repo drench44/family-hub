@@ -49,6 +49,24 @@
    "candidate": "everyday-3",
    "seed": 8503,
    "prompt": "An ordinary black all-in-one touchscreen PC on a short simple stand sits on the wood counter of a cozy lived-in family kitchen on an ordinary school morning. Children's crayon drawings taped to the wall behind it, a cereal bowl, a bunch of bananas, a colorful lunch box, a small potted basil plant and warm sunlight. The camera stands directly in front of the screen at the height of the screen's middle, the lens exactly perpendicular to it, so the screen is a perfectly flat upright rectangle with no tilt and no perspective, centered, filling about a third of the image width, with the counter and the stand clearly visible below it. The screen is a uniform medium charcoal gray with no reflections, no glare and no content. The bezel is one plain even black frame. Candid realistic photograph of a real home, warm, cheerful and a little messy, not a showroom and not an office, 16:9. No people, no readable text, no logos, no brand marks, no keyboard, no mouse."
+  },
+  {
+   "output": "spring",
+   "candidate": "spring-2",
+   "seed": 28002,
+   "prompt": "An ordinary black all-in-one touchscreen PC on a short simple stand sits on the wood counter of a cozy lived-in family kitchen on a bright spring morning. A jar of pink tulips and cherry blossom branches, a few small seedling pots with soil on a saucer, a child's yellow rain hat, a bowl of strawberries and soft morning light surround it. The camera stands directly in front of the screen at the height of the screen's middle, the lens exactly perpendicular to it, so the screen is a perfectly flat upright rectangle with no tilt and no perspective, centered, filling about a third of the image width, with the counter and the stand clearly visible below it. The screen is a uniform medium charcoal gray with no reflections, no glare and no content. The bezel is one plain even black frame. Candid realistic photograph of a real home, warm, cheerful and a little messy, not a showroom and not an office, 16:9. No people, no readable text, no logos, no brand marks, no keyboard, no mouse."
+  },
+  {
+   "output": "summer",
+   "candidate": "summer-3",
+   "seed": 28103,
+   "prompt": "An ordinary black all-in-one touchscreen PC on a short simple stand sits on the wood counter of a cozy lived-in family kitchen on a sunny summer afternoon. A glass pitcher of lemonade with lemon slices, a bowl of cherries, a small jar of sunflowers, a child's straw sun hat, a pair of kids' sunglasses and golden light through a window with green leaves outside surround it. The camera stands directly in front of the screen at the height of the screen's middle, the lens exactly perpendicular to it, so the screen is a perfectly flat upright rectangle with no tilt and no perspective, centered, filling about a third of the image width, with the counter and the stand clearly visible below it. The screen is a uniform medium charcoal gray with no reflections, no glare and no content. The bezel is one plain even black frame. Candid realistic photograph of a real home, warm, cheerful and a little messy, not a showroom and not an office, 16:9. No people, no readable text, no logos, no brand marks, no keyboard, no mouse."
+  },
+  {
+   "output": "july",
+   "candidate": "july-3",
+   "seed": 28203,
+   "prompt": "An ordinary black all-in-one touchscreen PC on a short simple stand sits on the wood counter of a cozy lived-in family kitchen on the Fourth of July, early evening. A red, white and blue paper bunting along the backsplash, a bowl of strawberries and blueberries, a jar with small striped paper pinwheels, a slice of watermelon on a plate and warm string lights surround it. The camera stands directly in front of the screen at the height of the screen's middle, the lens exactly perpendicular to it, so the screen is a perfectly flat upright rectangle with no tilt and no perspective, centered, filling about a third of the image width, with the counter and the stand clearly visible below it. The screen is a uniform medium charcoal gray with no reflections, no glare and no content. The bezel is one plain even black frame. Candid realistic photograph of a real home, warm, cheerful and a little messy, not a showroom and not an office, 16:9. No people, no readable text, no logos, no brand marks, no keyboard, no mouse."
   }
  ]
 }

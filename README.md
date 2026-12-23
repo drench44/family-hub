@@ -11,20 +11,24 @@ computer, and there is no account, no subscription and no tracking.
 [![Latest release](https://img.shields.io/github/v/release/drench44/family-hub?sort=semver)](https://github.com/drench44/family-hub/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-<p align="center"><a href="docs/gallery/christmas.jpg"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/gallery/christmas.jpg"><img src="docs/kitchen.webp" alt="family-hub on a touchscreen PC on a kitchen counter, dressed for Christmas, Halloween, Thanksgiving, New Year's and an ordinary day" width="100%"></picture></a></p>
+<p align="center"><a href="docs/gallery/christmas.jpg"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/gallery/christmas.jpg"><img src="docs/kitchen.webp" alt="family-hub on a touchscreen PC on a kitchen counter, dressed for Christmas, Halloween, summer, Thanksgiving, New Year's and an ordinary day" width="100%"></picture></a></p>
 
 <p align="center"><b>It dresses up for the holidays.</b> Ours runs on a used all-in-one PC that cost $150. Set one on the counter, or hang it on a wall.</p>
 
 <p align="center">
-<a href="docs/gallery/christmas.jpg"><img src="docs/gallery/christmas-thumb.jpg" alt="Christmas look" width="11%"></a>
-<a href="docs/gallery/newyear.jpg"><img src="docs/gallery/newyear-thumb.jpg" alt="New Year's look" width="11%"></a>
-<a href="docs/gallery/winter.jpg"><img src="docs/gallery/winter-thumb.jpg" alt="Winter look" width="11%"></a>
-<a href="docs/gallery/halloween.jpg"><img src="docs/gallery/halloween-thumb.jpg" alt="Halloween look" width="11%"></a>
-<a href="docs/gallery/thanksgiving.jpg"><img src="docs/gallery/thanksgiving-thumb.jpg" alt="Thanksgiving look" width="11%"></a>
-<a href="docs/gallery/dark.jpg"><img src="docs/gallery/dark-thumb.jpg" alt="Blue theme" width="11%"></a>
-<a href="docs/gallery/light.jpg"><img src="docs/gallery/light-thumb.jpg" alt="Light theme" width="11%"></a>
-<a href="docs/phone.png"><img src="docs/gallery/phone-thumb.jpg" alt="On a phone" width="11%"></a>
-<br><sub><b>Christmas</b> · <b>New Year's</b> · <b>Winter</b> · <b>Halloween</b> · <b>Thanksgiving</b> · <b>Blue</b> · <b>Light</b> · <b>Phone</b>. Tap one to see it full size.</sub>
+<a href="docs/gallery/christmas.jpg"><img src="docs/gallery/christmas-thumb.jpg" alt="Christmas look" width="15.5%"></a>
+<a href="docs/gallery/newyear.jpg"><img src="docs/gallery/newyear-thumb.jpg" alt="New Year's look" width="15.5%"></a>
+<a href="docs/gallery/winter.jpg"><img src="docs/gallery/winter-thumb.jpg" alt="Winter look" width="15.5%"></a>
+<a href="docs/gallery/spring.jpg"><img src="docs/gallery/spring-thumb.jpg" alt="Spring look" width="15.5%"></a>
+<a href="docs/gallery/summer.jpg"><img src="docs/gallery/summer-thumb.jpg" alt="Summer look" width="15.5%"></a>
+<a href="docs/gallery/july.jpg"><img src="docs/gallery/july-thumb.jpg" alt="Fourth of July look" width="15.5%"></a>
+<br>
+<a href="docs/gallery/halloween.jpg"><img src="docs/gallery/halloween-thumb.jpg" alt="Halloween look" width="15.5%"></a>
+<a href="docs/gallery/thanksgiving.jpg"><img src="docs/gallery/thanksgiving-thumb.jpg" alt="Thanksgiving look" width="15.5%"></a>
+<a href="docs/gallery/dark.jpg"><img src="docs/gallery/dark-thumb.jpg" alt="Blue theme" width="15.5%"></a>
+<a href="docs/gallery/light.jpg"><img src="docs/gallery/light-thumb.jpg" alt="Light theme" width="15.5%"></a>
+<a href="docs/phone.png"><img src="docs/gallery/phone-thumb.jpg" alt="On a phone" width="15.5%"></a>
+<br><sub><b>Christmas</b> · <b>New Year's</b> · <b>Winter</b> · <b>Spring</b> · <b>Summer</b> · <b>Fourth of July</b> · <b>Halloween</b> · <b>Thanksgiving</b> · <b>Blue</b> · <b>Light</b> · <b>Phone</b>. Tap one to see it full size.</sub>
 </p>
 
 **[Try it with a sample family](#try-the-demo)** · **[Set it up](#quick-start)** · **[Put it on a wall](#put-it-on-a-wall)** · **[Everything it does](#everything-it-does)**
