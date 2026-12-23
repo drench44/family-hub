@@ -195,17 +195,19 @@ matching accent and a small mark sit beside the wordmark. Fall (Sep 1 to Nov 30)
 has nine looks, with **Aspen Grove** (the default), Misty Road, Maple Sky, Aspen Sky,
 Autumn Road, Lake Cabin, Apple Orchard, Reading Nook and a painting by Cropsey. A garland of
 maple leaves and acorns hangs under the top bar, and every ten minutes a gust catches the
-falling leaves. **Halloween** takes October with sixteen looks: **Pumpkin Porch** (the
+falling leaves. A few more come down on the first day of fall. **Halloween** takes October with sixteen looks: **Pumpkin Porch** (the
 default), Haunted Mansion, Pumpkin Path, Front Porch, Pumpkin Village, Main Street,
 Treehouse Village, Ghost Ship, Iron Gate, Candy Window, Witch's Kitchen, Lantern Night,
 Witching Hour, Haunted Pines, Moonrise and Bare Branches. Bats cross the sky, a spider lets
 itself down on its thread, another lives on the glass, webs hang in the corners, fog
-drifts along the ground, and now and then a pair of eyes blinks and is gone.
+drifts along the ground, and now and then a pair of eyes blinks and is gone. On Halloween
+night, from 5 pm, more bats come out and the lights breathe slowly.
 **Thanksgiving** takes November with twelve looks: **Harvest Table** (the default), Pie
 Window, Harvest Porch, Farmhouse, Barn Lights, Village Bridge, Pumpkin Patch, Golden Hour,
 Cranberry Bog, Corn Shocks, Hudson Autumn and Monet's Wheat Stacks. Candles glow, a garland
 of wheat, little pumpkins and cranberries hangs under the top bar, leaves fall in each
-photo's colors, and a skein of geese crosses the sky now and then.
+photo's colors, and a skein of geese crosses the sky now and then. On Thanksgiving Day a
+pie steams in the empty space under the shortest column.
 **Christmas** runs to December 26 with twenty looks, from festive scenes like
 **Santa and the Moon** (the default), North Pole, Christmas Morning, a
 gingerbread house and a snow globe to quiet cabins and firesides: windows and
