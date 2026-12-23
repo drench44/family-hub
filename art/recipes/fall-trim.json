@@ -1,0 +1,37 @@
+{
+ "what": "fall-trim",
+ "generator": {
+  "model": "FLUX.2 klein 4B (gen.py klein)",
+  "width": 1536,
+  "height": 864,
+  "upscale": "SeedVR2 7B (gen.py upscale), seed 1"
+ },
+ "finish": [
+  "python art/finish_trim.py leaf-garland.png leaf-garland --crop .04 .33 .965 .67 --solid --strip --trapped --dark 30 --width 720",
+  "python art/finish_trim.py harvest-garland.png harvest-garland --crop 0 .36 1 .62 --solid --strip --trapped --dark 30 --width 1280",
+  "python art/finish_trim.py ground-fog.png ground-fog --crop 0 .34 1 .72 --floor .04 --width 1200 --tile",
+  "python art/finish_trim.py eyes.png eyes --crop .4 .41 .6 .57 --floor .06 --width 160"
+ ],
+ "pictures": [
+  {
+   "output": "leaf-garland",
+   "seed": 30002,
+   "prompt": "A long thin horizontal garland of autumn maple and oak leaves, small acorns and a few red berries on a slim twig, rich orange, gold and deep red, evenly spaced, seen straight on, isolated on a pure solid black background, no surface, no reflection, no text, no logos."
+  },
+  {
+   "output": "harvest-garland",
+   "seed": 30103,
+   "prompt": "A long thin horizontal garland of dried wheat stalks, small white and orange pumpkins, cranberries and bay leaves tied with thin brass wire, deep cranberry, brass and cream colors, evenly spaced, seen straight on, isolated on a pure solid black background, no surface, no reflection, no text, no logos."
+  },
+  {
+   "output": "ground-fog",
+   "seed": 30202,
+   "prompt": "A long low bank of soft pale gray ground fog seen straight on, wispy and uneven along its top edge, thickest at the bottom of the frame and fading to nothing by the middle, even across the full width, photographed at night, isolated on a pure solid black background, no surface, no reflection, no text, no logos."
+  },
+  {
+   "output": "eyes",
+   "seed": 30303,
+   "prompt": "Three separate pairs of round glowing amber animal eyes in total darkness, each pair small and far apart from the others, only the eyes visible, soft glow, realistic, friendly owl eyes, isolated on a pure solid black background, no surface, no reflection, no text, no logos."
+  }
+ ]
+}

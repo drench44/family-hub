@@ -1,0 +1,67 @@
+{
+ "what": "halloween-looks",
+ "generator": {
+  "model": "FLUX.2 klein 4B (gen.py klein)",
+  "width": 1536,
+  "height": 864,
+  "upscale": "SeedVR2 7B (gen.py upscale), seed 1"
+ },
+ "finish": "Seasonal look backgrounds. Finish: cut to 'crop' where one is given (fractions, left top right bottom, so the subject sits in the open strip under the cameras), then scripts/prep-season-photo.py (webp plus glass copy).",
+ "pictures": [
+  {
+   "output": "halloween-pumpkin-porch",
+   "seed": 29003,
+   "prompt": "Three carved jack-o'-lanterns with warm glowing candlelight sitting close together on old wooden porch steps, placed in the lower center of the frame, friendly carved faces, scattered dry leaves around them, low mist drifting over the ground. Dark twisted bare trees on the far left and far right edges, deep purple and indigo twilight sky across the top with a thin crescent moon in the upper left corner and faint stars. Spooky but friendly Halloween night, no gore, rich orange glow against deep purple shadow, cinematic photograph, rich real detail, wide 16:9 landscape, dark calm area in the middle of the frame, no people, no faces of people, no text, no letters, no logos."
+  },
+  {
+   "output": "halloween-haunted-mansion",
+   "seed": 5010,
+   "prompt": "A grand haunted Victorian mansion on a hill under a huge full moon, every window glowing eerie green and orange, twisted bare trees, a winding path lined with glowing jack-o'-lanterns, wrought iron gate, purple night sky with bats. Magical Halloween night atmosphere, spooky but fun and never scary or gory, glowing with holiday spirit, neon orange, deep purple, eerie green and black colors, countless glowing lights, drifting low mist, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft glowing background in the upper area, no people, no text, no logos."
+  },
+  {
+   "output": "halloween-pumpkin-path",
+   "seed": 5020,
+   "prompt": "A winding forest path at night lined on both sides with hundreds of glowing carved jack-o'-lanterns, towering bare trees hung with warm lanterns, purple mist glowing between the trunks. Magical Halloween night atmosphere, spooky but fun and never scary or gory, glowing with holiday spirit, neon orange, deep purple, eerie green and black colors, countless glowing lights, drifting low mist, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft glowing background in the upper area, no people, no text, no logos."
+  },
+  {
+   "output": "halloween-front-porch",
+   "seed": 5041,
+   "prompt": "A welcoming old farmhouse front porch decorated for Halloween at dusk, piles of glowing carved jack-o'-lanterns on the steps, orange string lights along the railing, cornstalks, lanterns, big soft cobwebs, a bowl of wrapped candy, a purple sunset sky. Magical Halloween night atmosphere, spooky but fun and never scary or gory, glowing with holiday spirit, neon orange, deep purple, eerie green and black colors, countless glowing lights, drifting low mist, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft glowing background in the upper area, no people, no text, no logos."
+  },
+  {
+   "output": "halloween-pumpkin-village",
+   "seed": 5001,
+   "prompt": "A village of crooked old cottages at night with glowing orange windows, dozens of carved jack-o'-lanterns lining the doorsteps and the cobblestone lane, strings of orange and purple lights between the roofs, a giant full moon with a small flock of bats flying across it. Magical Halloween night atmosphere, spooky but fun and never scary or gory, glowing with holiday spirit, neon orange, deep purple, eerie green and black colors, countless glowing lights, drifting low mist, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft glowing background in the upper area, no people, no text, no logos."
+  },
+  {
+   "output": "halloween-main-street",
+   "seed": 5051,
+   "prompt": "A small-town main street on Halloween night, old brick shops with glowing windows trimmed with orange and purple string lights and paper bats, jack-o'-lanterns on every step, wet street reflecting the lights, full moon at the end of the street. Blank shopfronts with no signs. Magical Halloween night atmosphere, spooky but fun and never scary or gory, glowing with holiday spirit, neon orange, deep purple, eerie green and black colors, countless glowing lights, drifting low mist, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft glowing background in the upper area, no people, no text, no logos."
+  },
+  {
+   "output": "halloween-treehouse",
+   "seed": 5071,
+   "prompt": "A whimsical giant treehouse village in huge twisted trees at night, round windows glowing orange, rope bridges strung with purple and orange lights, jack-o'-lanterns on every balcony, glowing mushrooms below, full moon and bats. Magical Halloween night atmosphere, spooky but fun and never scary or gory, glowing with holiday spirit, neon orange, deep purple, eerie green and black colors, countless glowing lights, drifting low mist, enchanting storybook wonder, cinematic photograph, rich detail, wide 16:9 landscape, soft glowing background in the upper area, no people, no text, no logos."
+  },
+  {
+   "output": "halloween-ghost-ship",
+   "seed": 29501,
+   "prompt": "An old wooden sailing ship hung with glowing green lanterns, small and low in the lower center of the frame, floating on a still moonlit harbor, its reflection glowing in the water, carved pumpkins glowing along a wooden dock across the bottom, soft purple fog, dark pines at the far left and right edges, a huge open violet night sky with a full moon filling the upper half. Magical Halloween night atmosphere, spooky but fun and never scary or gory, neon orange, deep purple and eerie green, glowing lights, drifting low mist, cinematic photograph, rich detail, wide 16:9 landscape, no people, no text, no logos."
+  },
+  {
+   "output": "halloween-iron-gate",
+   "seed": 29101,
+   "prompt": "An old wrought iron gate standing half open in low rolling fog, placed in the lower center of the frame, two small lanterns with warm flame on the gate posts, crooked mossy stones fading into mist behind it, tall dark pines along the left and right edges, deep teal and violet night sky across the top with a hazy full moon in the upper right corner. Quiet eerie Halloween night, spooky but gentle, no gore, no skulls, cinematic photograph, rich real detail, wide 16:9 landscape, dark calm misty area in the middle, no people, no text, no letters, no logos."
+  },
+  {
+   "output": "halloween-candy-window",
+   "seed": 29201,
+   "prompt": "A dark cozy windowsill at night seen from inside, a row of small lit candles, a bowl of wrapped candy and two tiny pumpkins along the bottom center of the frame, rain beaded window glass behind them, blurred orange and purple string lights glowing outside across the top of the frame, deep shadowed curtains at the far left and right. Warm spooky Halloween evening at home, orange candlelight against deep violet dark, cinematic photograph, shallow depth of field, rich real detail, wide 16:9 landscape, soft dark background in the middle, no people, no text, no letters, no logos."
+  },
+  {
+   "output": "halloween-witch-kitchen",
+   "seed": 29601,
+   "prompt": "Inside a cozy witch's cottage at night, a bubbling black cauldron glowing green on a low hearth in the lower center of the frame, small carved pumpkins and lit candles on the stone floor beside it, shelves of colorful glowing potion bottles at the far left and right edges, dark timber beams and a round window with a full moon across the upper half. Magical Halloween night atmosphere, spooky but fun and never scary or gory, neon orange, deep purple and eerie green, glowing lights, drifting low mist, cinematic photograph, rich detail, wide 16:9 landscape, no people, no text, no logos."
+  }
+ ]
+}

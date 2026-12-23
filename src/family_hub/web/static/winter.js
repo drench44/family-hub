@@ -8,6 +8,9 @@
    - on a winter look, a drop falls from one icicle about once a minute while it
      is above freezing outside;
    - every four minutes the snow leans in a breath of wind;
+   - every ten minutes a gust catches the falling leaves (fall and Thanksgiving);
+   - every twelve minutes on a Halloween look a pair of eyes opens in an empty
+     title row, blinks once and is gone;
    - four times a day a cardinal hops up on a card's top edge for a minute, in
      the empty stretch between a title and its button, never on a camera;
    - frost in the cards' lower right corners grows through the evening and
@@ -18,6 +21,7 @@
    functions are pure; the rest reads hub.js at call time. */
 
 const WN_TWINKLE_MS = 60000, WN_DRIP_MS = 70000, WN_GUST_MS = 240000;
+const WN_LEAF_GUST_MS = 600000, WN_LEAF_GUST_FOR = 3000, WN_EYES_MS = 720000, WN_EYES_W = 52, WN_EYES_H = 23;
 const WN_BIRD_TIMES = [[8, 20], [10, 50], [13, 35], [16, 10]];
 const WN_BIRD_LATE_MS = 120000;   // a page opened or lit up just after still sees it
 const WN_BIRD_MS = 62000, WN_BIRD_W = 46;
@@ -150,6 +154,33 @@ function wnGust(slot) {
   }
 }
 
+/* The same leaves, for three seconds: they lean and hurry, then settle back. */
+function wnLeafGust(slot) {
+  if (!wnPiece('sn-leaves')) return;
+  const lean = slot % 2 ? 1 : -1;
+  for (const el of document.querySelectorAll('body > .season .sn-leaves, body > .season-fx .sn-leaves')) {
+    if (!el.offsetWidth) continue;
+    el.animate([0, 11, 8, 12, 0].map((a, i) => ({ transform: `skewX(${a * lean}deg)`, offset: [0, 0.3, 0.5, 0.65, 1][i] })),
+      { duration: WN_LEAF_GUST_FOR + 1000, easing: 'ease-in-out', composite: 'add' });
+    const falling = el.getAnimations({ subtree: true }).filter((a) => a.animationName);
+    const pace = (rate) => { for (const a of falling) a.updatePlaybackRate(rate); };
+    pace(2.6);
+    setTimeout(() => pace(1), WN_LEAF_GUST_FOR);
+  }
+}
+
+/* A pair of eyes just above a card's edge, where no words are and no camera is. */
+function wnEyes(slot) {
+  const el = wnPiece('sn-eyes');
+  if (!el || document.body.classList.contains('far')) return;
+  const room = wnGaps().filter((g) => !g.cams && g.x1 - g.x0 >= WN_EYES_W + 24 && g.top > 30 && g.floor < window.innerHeight);
+  if (!room.length) return;
+  const g = wnPick(room, slot);
+  const x = Math.round(g.x0 + (g.x1 - g.x0 - WN_EYES_W) * (0.3 + (slot % 5) / 10)), y = Math.round(g.floor - WN_EYES_H - 3);
+  const f = (offset, opacity, open) => ({ offset, opacity, transform: `translate3d(${x}px, ${y}px, 0) scaleY(${open})` });
+  el.animate([f(0, 0, 0.1), f(0.12, 1, 1), f(0.52, 1, 1), f(0.55, 1, 0.06), f(0.58, 1, 1), f(0.9, 1, 1), f(1, 0, 0.1)], { duration: 5200, easing: 'ease-in-out' });
+}
+
 /* One visit. False when nobody could see it or there is no room; the next
    second tries again until it is too late. The bird lives in the title row, so
    it scrolls with the card it stands on, and its box ends at the card's edge,
@@ -223,6 +254,9 @@ function winterTick(now = Date.now()) {
   if (wnDue('twinkle', twinkle)) wnTwinkle(twinkle);
   if (wnDue('drip', drip) && winter && wnIcyDrip(weatherData)) wnDrip(drip);
   if (wnDue('gust', gust) && mild) wnGust(gust);
+  const blow = Math.floor(now / WN_LEAF_GUST_MS), peek = Math.floor(now / WN_EYES_MS);
+  if (wnDue('blow', blow) && /^(fall|thanksgiving)-/.test(wnLook())) wnLeafGust(blow);
+  if (wnDue('peek', peek) && wnLook().startsWith('halloween-')) wnEyes(peek);
   const visit = mild ? wnBirdSlot(now) : null;
   if (visit && visit !== wnBirdCame && wnBird(visit)) wnBirdCame = visit;
 }

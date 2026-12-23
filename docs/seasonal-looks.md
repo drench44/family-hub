@@ -14,7 +14,8 @@ first three attempts at fall missed, for reasons worth not repeating. Read it
 before adding Halloween, Christmas, winter, spring, or anything else.
 
 **Shipped so far:** fall (Sep 1 to Nov 30, nine looks), Halloween (Oct 1
-to Oct 31, five looks), Thanksgiving (Nov 1 to Nov 30, seven looks),
+to Oct 31, sixteen looks), Thanksgiving (Nov 1 to Nov 30, twelve looks; AI-made pictures
+joined the photos and paintings in all three on 2026-12-22, and four weak ones retired),
 Christmas (Dec 1 to Dec 26, twenty looks: eight real photos and paintings, and twelve AI-made pictures, see section 5),
 New Year's (Dec 27 to Jan 2, nine AI-made looks), winter (Jan 3 to the end
 of February, eleven AI-made looks, Christmas's snow and frost with no lights),
@@ -32,8 +33,8 @@ calendar goes back to the windows, where a tap picks that season's look.
 Windows are month/day and inclusive; a window ending [2, 28] leaves out
 Feb 29, so winter ends on [2, 29]. Easter has no fixed dates: `easter: [-3, 0]`
 counts days from Easter Sunday and `windowOf` works them out for the year.
-Each gets its own photos, its own moving things (leaves for fall, bats and
-spiders for Halloween, leaves and a skein of geese for Thanksgiving, snow
+Each gets its own photos, its own moving things (leaves and a gust for fall, bats,
+spiders and ground fog for Halloween, leaves and a skein of geese for Thanksgiving, snow
 and glowing lights for Christmas, snow alone for winter, a few paper hearts
 far behind the cards for Valentine's Day, cherry petals there and a visiting
 robin for spring, a rabbit in the robin's place for Easter, warm globe lights,
@@ -323,7 +324,18 @@ A second look at both seasons, after they shipped, found these:
   photo of ice on glass turned into an alpha mask in two opposite card
   corners, and a drift of snow along each card's top edge. Halloween: a
   neon strand and quarter cobwebs (spider-web.svg centred on the corner) in
-  the corners words rarely reach, bottom right and top right.
+  the corners words rarely reach, bottom right and top right. Fall and
+  Thanksgiving: a garland (`leaf-garland.webp`, `harvest-garland.webp`), 30px
+  tall at most and still. `finish_trim.py --trapped` opens the black shut in
+  between the leaves and the cord.
+- **A dark wash turns yellow into brown.** Fall's `--sn-haze` on the dark themes
+  puts golden light back over the photo. Lighten the photo, never the wash or
+  the card: the haze sits under the cards' tone cap, so words keep their contrast.
+- **Halloween on the light themes** gets its own haze, plum above and orange
+  below. The purple and green one washed out to lavender there.
+- **A room in the photo keeps its weather outside**: Reading Nook, Harvest Table
+  and Pie Window have no far leaves, geese or rain. Add a new indoor look to that
+  list in `styles.css`.
 - **Season colours, said plainly by the owner:** Christmas red, green,
   white and gold; Halloween neon orange, neon green, purple and black; fall
   reds, ambers and golds. The strands use exactly those.
@@ -558,7 +570,7 @@ This repo is public and MIT licensed, so every file must be redistributable.
   (CC-BY 3.0) is fine too. OpenGameArt has CC0 sprite sheets, but most are
   pixel art and read as cheap on a 1920px wall.
 
-**AI-made pictures from a permissively licensed model (Christmas, New Year's, winter, Valentine's Day, spring, Easter, summer and July so far)**
+**AI-made pictures from a permissively licensed model (Christmas, New Year's, winter, Valentine's Day, spring, Easter, summer, July, fall, Halloween and Thanksgiving so far)**
 - Allowed since 2026-11-26, made on the owner's request, because the
   public-domain Christmas photos were not festive enough. The twelve looks
   that begin `christmas-santa-moon` were made with FLUX.2 klein 4B (Black
@@ -599,11 +611,11 @@ fails if one is missing.
 
 **Candidates already vetted for later** (all CC0 or public domain; details
 in the 2026-09 sourcing notes): Jasper Cropsey *Autumn on the Hudson* (NGA),
-Hiroshige *Maples at Mama* (Met), George Inness *Sunny Autumn Day* (CMA),
-Monet *Stacks of Wheat, End of Day, Autumn* (AIC), Tosa Mitsuoki *Autumn
-Maples with Poem Slips* screen (AIC), Karl Fredrickson "Trees in Fall" bokeh
-(Unsplash 2015, CC0), Aaron Burden maple canopy on blue sky (Unsplash 2015,
-CC0), Shenandoah NPS rolling hills.
+Hiroshige *Maples at Mama* (Met), Tosa Mitsuoki *Autumn
+Maples with Poem Slips* screen (AIC), Aaron Burden maple canopy on blue sky (Unsplash 2015,
+CC0), Shenandoah NPS rolling hills. Tried and retired on 2026-12-22, because
+they turned to mud behind the cards: Inness *Sunny Autumn Day*, Fredrickson
+"Trees in Fall", Cheung's cranberry harvest and Budimaier's vine rows.
 
 ## 6. Adding a look or a season
 
