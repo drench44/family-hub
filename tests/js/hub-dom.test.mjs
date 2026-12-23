@@ -15192,3 +15192,19 @@ test('tickClock runs the picture moment once a second, and the clock survives it
   sandbox.picTick = () => { throw new Error('boom'); };
   assert.doesNotThrow(() => sandbox.tickClock());
 });
+
+test('tickClock runs the light and weather step, and the clock survives it failing', () => {
+  const { sandbox } = newHub();
+  let ran = 0;
+  sandbox.skyTick = () => { ran += 1; throw new Error('boom'); };
+  assert.doesNotThrow(() => sandbox.tickClock());
+  assert.equal(ran, 1);
+});
+
+test('the extra snow and the rain are drawn once, in the far layer only', () => {
+  const { sandbox } = newHub();
+  const far = sandbox.seasonFxHtml('back'), near = sandbox.seasonFxHtml('front'), tile = sandbox.seasonFxHtml('tile');
+  assert.equal(far.split('sn-snow back more').length, 2);
+  assert.equal(far.split('class="sn-streak"').length - 1, 60);
+  for (const other of [near, tile]) assert.doesNotMatch(other, /sn-streak|back more/);
+});

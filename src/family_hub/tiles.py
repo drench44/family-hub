@@ -25,6 +25,7 @@ CAMERA_TIMEOUT = 10.0
 # monotonic, trimmed result). Only successful reads are cached; a fetch error is
 # never cached so a transient blip retries on the next poll.
 WEATHER_TTL = 60.0
+WEATHER_FROZEN_S = 30 * 60   # wx.json is rewritten about every minute
 _weather_cache: dict[str, tuple[float, dict]] = {}
 
 # Same short-cache discipline for the climate service proxy, keyed by climate_base.
@@ -327,6 +328,13 @@ def _feed_clock(wx: dict, key: str):
     return out
 
 
+def _weather_frozen(wx: dict) -> bool:
+    """Whether wx.json itself stopped being written. The feed's own stale flag
+    cannot say so: a dead adapter's last file still reads fresh."""
+    written = _epoch(wx.get("ts"))
+    return written is not None and time.time() - written > WEATHER_FROZEN_S
+
+
 def _weather_forecast(wx: dict) -> list:
     """Daily forecast for the weather card's 5-day strip, from the feed's
     ``dailyForecast`` — a list of ``{day, hi, lo, cond}`` dicts, today first (see
@@ -419,7 +427,7 @@ async def weather_tile(client, cfg) -> dict:
             # feed grows a `dailyForecast` array (see docs/weather-feed.md); the
             # card hides the strip below 2 days, so [] is a valid steady state.
             "forecast": _weather_forecast(wx),
-            "stale": wx.get("weatherStale"),
+            "stale": True if _weather_frozen(wx) else wx.get("weatherStale"),
             # Sky-scene inputs (verified against the live feed 2026-08-17):
             # sunrise/sunset are "HH:MM" local strings (normalized from the
             # feed's 24- or 12-hour clock by _clock_24h) that drive the sky's
@@ -431,6 +439,11 @@ async def weather_tile(client, cfg) -> dict:
             "sunset": _feed_clock(wx, "sunset"),
             "moon_phase": wx.get("moonPhase"),
             "moon_illum": wx.get("moonIllum"),
+            # a seasonal look leans its leaves or snow in a real wind (sky.js):
+            # the average, since one gust is over before the page hears of it
+            "wind": next((v for v in (wx.get("windAvg"), wx.get("windSpd"))
+                          if isinstance(v, (int, float)) and not isinstance(v, bool)), None),
+            "wind_unit": wx.get("windUnit"),
         }
         # A 200-but-empty upstream ({}, {"error": "warming up"}, temp
         # missing/null) would paint an all-dashes card that still looks LIVE.
