@@ -493,6 +493,19 @@
       { id: "fall-apple-orchard", name: "Apple Orchard", blurb: "Baskets of apples in the low sun", credit: "Made with FLUX.2 (AI)" },
       { id: "fall-reading-nook", name: "Reading Nook", blurb: "Books and a blanket by a maple window", credit: "Made with FLUX.2 (AI)" },
     ] },
+    // No dates of its own: it paints on the birthday of someone on this hub
+    // (setBirthday below), over whatever season it is.
+    { id: "birthday", name: "Birthday", birthday: true, looks: [
+      { id: "birthday-confetti-table", name: "Confetti Table", blurb: "Cupcakes, party hats and falling confetti", credit: "Made with FLUX.2 (AI)", default: true },
+      { id: "birthday-balloon-morning", name: "Balloon Morning", blurb: "Presents by the couch and a floor full of balloons", credit: "Made with FLUX.2 (AI)" },
+      { id: "birthday-balloon-sky", name: "Balloon Sky", blurb: "Balloons let go into a blue summer sky", credit: "Made with FLUX.2 (AI)" },
+      { id: "birthday-kitchen-cake", name: "Kitchen Cake", blurb: "A chocolate cake on the kitchen table, candles lit", credit: "Made with FLUX.2 (AI)",
+        light: { fire: [[0.34, 0.56, 0.12]], size: 0.014, twinkle: [[0.273, 0.525], [0.323, 0.514], [0.314, 0.55], [0.367, 0.533], [0.407, 0.53]] } },
+      { id: "birthday-candle-glow", name: "Candle Glow", blurb: "Just the candles, right before the wish", credit: "Made with FLUX.2 (AI)",
+        light: { fire: [[0.245, 0.54, 0.24]], size: 0.016, twinkle: [[0.109, 0.51], [0.13, 0.486], [0.152, 0.483], [0.188, 0.468], [0.232, 0.485], [0.266, 0.482], [0.29, 0.525], [0.316, 0.479], [0.341, 0.483], [0.381, 0.496]], lamps: [[0.525, 0.128, 0.05], [0.64, 0.15, 0.06]] } },
+      { id: "birthday-treehouse-party", name: "Treehouse Party", blurb: "String lights, balloons and a picnic under the treehouse", credit: "Made with FLUX.2 (AI)",
+        light: { lamps: [[0.235, 0.335, 0.1], [0.363, 0.375, 0.08], [0.438, 0.392, 0.05]], size: 0.012, twinkle: [[0.048, 0.111], [0.096, 0.208], [0.121, 0.258], [0.185, 0.242], [0.111, 0.4], [0.458, 0.44], [0.493, 0.468], [0.527, 0.485], [0.568, 0.432], [0.652, 0.392], [0.752, 0.354]] } },
+    ] },
   ];
   // ---- house looks: a family's own photos, kept out of this public repo ----
   // A deploy's private overlay may ship seasons/house/looks.js, which sets
@@ -650,6 +663,7 @@
     return { from: md(season.easter[0]), to: md(season.easter[1]) };
   }
   function inWindow(season, date) {
+    if (season.birthday) return false;   // seasonFor asks isBirthday instead
     var win = windowOf(season, date.getFullYear());
     var md = (date.getMonth() + 1) * 100 + date.getDate();
     var from = win.from[0] * 100 + win.from[1];
@@ -661,7 +675,23 @@
   function isDate(d) {
     return !!d && typeof d.getMonth === "function" && !isNaN(d.getTime());
   }
+  // The day ('YYYY-MM-DD', '' for none) someone on this hub has a birthday, as
+  // bday.js reads it off the hub's answer. Held as a date and not as a yes, so
+  // it is over at midnight even with the hub out of reach.
+  var birthdayDay = "";
+  function setBirthday(day) {
+    if (birthdayDay === (day || "")) return;
+    birthdayDay = day || "";
+    refreshLook();
+  }
+  function isBirthday(d) {
+    var two = function (n) { return (n < 10 ? "0" : "") + n; };
+    return birthdayDay === d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate());
+  }
   function seasonFor(date) {
+    if (isBirthday(date)) {
+      for (var j = 0; j < SEASONS.length; j++) if (SEASONS[j].birthday) return SEASONS[j];
+    }
     for (var i = 0; i < SEASONS.length; i++) if (inWindow(SEASONS[i], date)) return SEASONS[i];
     return null;
   }
@@ -804,6 +834,7 @@
     var today = (d.getMonth() + 1) * 100 + d.getDate();
     var best = null, bestGap = Infinity;
     for (var i = 0; i < SEASONS.length; i++) {
+      if (SEASONS[i].birthday) continue;   // whose is next is the hub's to know
       // days-ish ordering is enough: compare month*100+day, wrapping the year
       var from = windowOf(SEASONS[i], d.getFullYear()).from;
       var gap = from[0] * 100 + from[1] - today;
@@ -816,6 +847,7 @@
     return best;
   };
   window.refreshLook = refreshLook;
+  window.setBirthday = setBirthday;
   window.seasonLook = seasonLook;
   window.activeSeason = activeSeason;
 

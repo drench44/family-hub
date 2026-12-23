@@ -33,7 +33,8 @@ function nyPhase(now) {
   return null;
 }
 
-const nyLook = () => String(document.documentElement.getAttribute('data-look') || '').startsWith('newyear-');
+// a birthday on December 31 takes the look, never the countdown
+const nyLook = () => /^(newyear|birthday)-/.test(String(document.documentElement.getAttribute('data-look') || ''));
 /* Which fireworks this look's sky has: New Year's, July's, or null for none. */
 function nySkyColors() {
   const look = String(document.documentElement.getAttribute('data-look') || '');

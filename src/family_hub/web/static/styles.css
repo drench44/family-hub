@@ -4302,6 +4302,80 @@ body.integ-off-todos .todo-slot { display: none; }
   --accent:#AE2F42; --accent-ink:#FFFFFF; --accent-soft:rgba(174,47,66,.13);
 }
 
+/* ---- Birthdays: shared by every birthday-* look ----
+   One person's day: a string of flags under the top bar, balloons going up far
+   behind the cards, and a balloon by their name. */
+:root[data-look^="birthday-"],
+.look-swatch[data-look^="birthday-"] {
+  --sn-haze:radial-gradient(90% 60% at 50% 100%, rgba(255,196,120,.12), transparent 75%), linear-gradient(rgba(255,214,150,.05), rgba(255,214,150,.05));
+}
+
+/* ---- Confetti Table: cupcakes, party hats and falling confetti (made with FLUX.2, AI) ---- */
+:root[data-look="birthday-confetti-table"][data-theme][data-accent],
+.look-swatch[data-look="birthday-confetti-table"] {
+  --accent:#FFC94D; --accent-ink:#3A2600; --accent-soft:rgba(255,201,77,.18);
+  --sn-scene:url("seasons/birthday-confetti-table.webp"); --sn-glass:url("seasons/glass/birthday-confetti-table.webp"); --sn-pos:30% 60%;
+}
+:root[data-look="birthday-confetti-table"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="birthday-confetti-table"] {
+  --accent:#A8431F; --accent-ink:#FFFFFF; --accent-soft:rgba(168,67,31,.13);
+}
+
+/* ---- Balloon Morning: presents by the couch and a floor full of balloons (made with FLUX.2, AI) ---- */
+:root[data-look="birthday-balloon-morning"][data-theme][data-accent],
+.look-swatch[data-look="birthday-balloon-morning"] {
+  --accent:#FFB870; --accent-ink:#3B1E00; --accent-soft:rgba(255,184,112,.18);
+  --sn-scene:url("seasons/birthday-balloon-morning.webp"); --sn-glass:url("seasons/glass/birthday-balloon-morning.webp"); --sn-pos:35% 70%;
+}
+:root[data-look="birthday-balloon-morning"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="birthday-balloon-morning"] {
+  --accent:#A3480F; --accent-ink:#FFFFFF; --accent-soft:rgba(163,72,15,.13);
+}
+
+/* ---- Balloon Sky: balloons let go into a blue summer sky (made with FLUX.2, AI) ---- */
+:root[data-look="birthday-balloon-sky"][data-theme][data-accent],
+.look-swatch[data-look="birthday-balloon-sky"] {
+  --accent:#8FD0FF; --accent-ink:#06263D; --accent-soft:rgba(143,208,255,.18);
+  --sn-scene:url("seasons/birthday-balloon-sky.webp"); --sn-glass:url("seasons/glass/birthday-balloon-sky.webp"); --sn-pos:25% 60%;
+}
+:root[data-look="birthday-balloon-sky"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="birthday-balloon-sky"] {
+  --accent:#1B669B; --accent-ink:#FFFFFF; --accent-soft:rgba(27,102,155,.13);
+}
+
+/* ---- Kitchen Cake: a chocolate cake on the kitchen table, candles lit (made with FLUX.2, AI) ---- */
+:root[data-look="birthday-kitchen-cake"][data-theme][data-accent],
+.look-swatch[data-look="birthday-kitchen-cake"] {
+  --accent:#FFBE85; --accent-ink:#3B1C00; --accent-soft:rgba(255,190,133,.18);
+  --sn-scene:url("seasons/birthday-kitchen-cake.webp"); --sn-glass:url("seasons/glass/birthday-kitchen-cake.webp"); --sn-pos:32% 65%;
+}
+:root[data-look="birthday-kitchen-cake"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="birthday-kitchen-cake"] {
+  --accent:#9A4518; --accent-ink:#FFFFFF; --accent-soft:rgba(154,69,24,.13);
+}
+
+/* ---- Candle Glow: just the candles, right before the wish (made with FLUX.2, AI) ---- */
+:root[data-look="birthday-candle-glow"][data-theme][data-accent],
+.look-swatch[data-look="birthday-candle-glow"] {
+  --accent:#FFD27A; --accent-ink:#3A2500; --accent-soft:rgba(255,210,122,.18);
+  --sn-scene:url("seasons/birthday-candle-glow.webp"); --sn-glass:url("seasons/glass/birthday-candle-glow.webp"); --sn-pos:25% 55%;
+}
+:root[data-look="birthday-candle-glow"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="birthday-candle-glow"] {
+  --accent:#8A5608; --accent-ink:#FFFFFF; --accent-soft:rgba(138,86,8,.13);
+}
+
+/* ---- Treehouse Party: string lights, balloons and a picnic under the treehouse (made with FLUX.2, AI) ---- */
+:root[data-look="birthday-treehouse-party"][data-theme][data-accent],
+.look-swatch[data-look="birthday-treehouse-party"] {
+  --accent:#FFCF80; --accent-ink:#332000; --accent-soft:rgba(255,207,128,.18);
+  --sn-scene:url("seasons/birthday-treehouse-party.webp"); --sn-glass:url("seasons/glass/birthday-treehouse-party.webp"); --sn-pos:25% 60%;
+}
+:root[data-look="birthday-treehouse-party"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="birthday-treehouse-party"] {
+  --accent:#2F5AA8; --accent-ink:#FFFFFF; --accent-soft:rgba(47,90,168,.13);
+}
+
 /* ---- Winter: shared by every winter-* look ----
    After the holidays: Christmas's falling snow, frosted corners and drifts
    on the cards, with no lights and no candle glow. A low cool shine rises
@@ -5235,7 +5309,7 @@ body > .season-fx .sn-lights { opacity: calc(.78 + .22 * var(--sn-pm, 1)); }
   :root:not([data-layout="desktop"])[data-look]:not([data-look="none"]) .wordmark { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   /* a strand of lights needs room to hang on the phone too */
   :root:not([data-layout="desktop"])[data-look]:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"], [data-look^="winter-"]) .topbar { margin-bottom: 30px; }   /* full size there too, with the icicles */
-  :root:not([data-layout="desktop"])[data-look]:is([data-look^="valentine-"], [data-look^="spring-"], [data-look^="easter-"], [data-look^="fall-"], [data-look^="thanksgiving-"]) .topbar { margin-bottom: 22px; }   /* hearts, blossom, eggs, leaves, harvest */
+  :root:not([data-layout="desktop"])[data-look]:is([data-look^="valentine-"], [data-look^="spring-"], [data-look^="easter-"], [data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="birthday-"]) .topbar { margin-bottom: 22px; }   /* hearts, blossom, eggs, leaves, harvest, flags */
 }
 
 /* ---- still glass on wide screens ----
@@ -5550,6 +5624,30 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
   :root:not([data-layout="desktop"]) .sn-hearts.back .sn-heart:nth-child(n+7) { display: none; }
 }
 
+/* ---- A birthday's balloons (every birthday-* look) ----
+   Three real ones (seasons/balloon-*.webp), going up behind the cards, so they
+   show in the gaps and never cross a word. */
+.sn-balloons { display: none; position: absolute; inset: 0; }
+:root[data-look^="birthday-"] body > .season .sn-balloons,
+.look-swatch[data-look^="birthday-"] .sn-balloons { display: block; }
+.sn-balloon { position: absolute; left: var(--x); top: 0; width: calc(var(--s) * var(--sn-k, 1)); height: calc(var(--s) * var(--sn-k, 1)); margin-left: calc(var(--s) * var(--sn-k, 1) / -2);
+  animation: sn-rise var(--d) linear var(--dl) infinite; }
+.sn-balloon b { display: block; width: 100%; height: 100%; background: url("seasons/balloon-red.webp") center / contain no-repeat; transform-origin: 50% 100%;
+  animation: sn-bob var(--sw, 6s) ease-in-out var(--dl) infinite alternate; }
+.sn-balloon:nth-child(3n+2) b { background-image: url("seasons/balloon-yellow.webp"); }
+.sn-balloon:nth-child(3n) b { background-image: url("seasons/balloon-blue.webp"); }
+@keyframes sn-rise { from { transform: translate3d(0, 112vh, 0); } to { transform: translate3d(var(--drift, 0px), -18vh, 0); } }
+@keyframes sn-bob { from { transform: translate3d(calc(var(--amp, 8px) * -1), 0, 0) rotate(-5deg); } to { transform: translate3d(var(--amp, 8px), 0, 0) rotate(5deg); } }
+.look-swatch .sn-balloon { width: var(--s); height: var(--s); margin-left: calc(var(--s) / -2); }
+.look-swatch .sn-balloons.still .sn-balloon { animation: none; top: var(--y); }
+.look-swatch .sn-balloons.still .sn-balloon b { animation: none; }
+:root[data-look]:not([data-look="none"]) body.is-night > .season .sn-balloons { display: none; }
+@media (max-width: 1000px) {
+  :root:not([data-layout="desktop"]) .sn-balloons.back .sn-balloon:nth-child(n+6) { display: none; }
+}
+/* by the name of whoever has the day, looks on or off */
+.bday-balloon { flex: none; display: inline-block; width: 20px; height: 20px; margin: 0 3px 0 -4px; vertical-align: -3px; background: url("seasons/balloon-red.webp") center / contain no-repeat; }
+
 /* ---- Spring's petals (every spring-* look but the one indoors) ----
    Three real cherry petals (seasons/petal-*.webp), falling as the hearts do. */
 .sn-petals { display: none; position: absolute; inset: 0; }
@@ -5832,6 +5930,17 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
   filter: drop-shadow(0 1px 1px rgba(60,10,20,.45));
 }
 
+/* ---- A birthday on the interface: a string of party flags, still ---- */
+:where(:root[data-look^="birthday-"]) .topbar { margin-bottom: 30px; }
+:where(:root[data-look^="birthday-"]) .topbar::after {
+  content: ""; position: absolute; left: 16px; right: 16px; top: calc(100% - 5px); height: 34px; pointer-events: none;
+  background: url("seasons/flag-garland.webp") 0 0 / 329px 34px round no-repeat;
+  filter: drop-shadow(0 1px 1px rgba(40,30,20,.45));
+}
+@media (max-width: 1000px) {
+  :root:not([data-layout="desktop"])[data-look^="birthday-"] .topbar::after { height: 19px; background-size: 184px 19px; }
+}
+
 /* a phone's bar is narrow: two short swags, or one would stretch across it */
 @media (max-width: 1000px) {
   :root:not([data-layout="desktop"])[data-look^="valentine-"] .topbar::after { height: 27px; background-size: 166px 27px; }
@@ -5939,7 +6048,7 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
    uneven loops, so nothing blinks, chases or syncs: a lamp breathes, a fire
    flickers, a bulb shimmers. --i staggers neighbours. */
 .sn-lights { display: none; position: absolute; inset: 0; }
-:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="valentine-"], [data-look^="winter-"], [data-look^="spring-"], [data-look^="easter-"], [data-look^="summer-"], [data-look^="july-"], [data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="halloween-"]) body > .season-fx .sn-lights { display: block; }
+:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="valentine-"], [data-look^="winter-"], [data-look^="spring-"], [data-look^="easter-"], [data-look^="summer-"], [data-look^="july-"], [data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="halloween-"], [data-look^="birthday-"]) body > .season-fx .sn-lights { display: block; }
 .sn-glow { position: absolute; width: var(--g); height: var(--g); margin: calc(var(--g) / -2) 0 0 calc(var(--g) / -2);
   border-radius: 50%; pointer-events: none; }
 .sn-glow.lamp { background: radial-gradient(circle, rgba(255,204,128,.34), rgba(255,170,80,.12) 45%, transparent 70%);
@@ -6277,6 +6386,8 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 .look-swatch[data-look^="spring-"] .look-mark { --mark: url("seasons/blossom.webp"); --mark-tint: #dc6594; }   /* always pink: in a green accent it reads as a clover */
 [data-look^="valentine-"] .season-mark,
 .look-swatch[data-look^="valentine-"] .look-mark { --mark: url("seasons/paper-heart-red.webp"); }
+[data-look^="birthday-"] .season-mark,
+.look-swatch[data-look^="birthday-"] .look-mark { --mark: url("seasons/balloon-red.webp"); }
 [data-look^="newyear-"] .season-mark,
 .look-swatch[data-look^="newyear-"] .look-mark { --mark: url("seasons/sparkle.svg"); }
 [data-look^="halloween-"] .season-mark,
@@ -6415,6 +6526,7 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 :where(:root[data-look^="fall-"]) .far .topbar::after { left: 0; right: 0; top: -10px; height: 54px; background-size: 311px 54px; }
 :where(:root[data-look^="thanksgiving-"]) .far .topbar::after { left: 0; right: 0; top: -10px; height: 54px; background-size: 586px 54px; }
 :where(:root[data-look^="valentine-"]) .far .topbar::after { left: 0; right: 0; top: -10px; height: 60px; background-size: 368px 60px; }
+:where(:root[data-look^="birthday-"]) .far .topbar::after { left: 0; right: 0; top: -10px; height: 60px; background-size: 581px 60px; }
 :where(:root[data-look^="winter-"]) .far .topbar::after { left: 0; right: 0; top: -14px; height: 58px; background-size: 520px 58px; }
 .far .far-card { position: relative; z-index: 21; }   /* the falling layer is 20 */
 :root[data-look]:not([data-look="none"]) body.far:not(.is-night) .far-card > .glass-pane { opacity: .82; }
@@ -6453,10 +6565,11 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
   :where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"])) .topbar::before { animation: none; }
   :where(:root[data-day="halloween-night"][data-look^="halloween-"]) .topbar::before { animation: none; }
   :where(:root:is([data-look^="fall-"], [data-look^="thanksgiving-"]) .wrap) .card.todo::before { animation: none; }
-  .sn-bit, .sn-bit b, .sn-foil.back .sn-bit b, .sn-foil.still .sn-bit b, .sn-flake, .sn-flake b, .sn-heart, .sn-heart b, .sn-petal, .sn-petal b, .sn-seed, .sn-seed b, .sn-fly, .sn-fly b, :root[data-look="spring-rain-window"] .sn-snow.pane .sn-flake, .sn-glow.lamp, .sn-glow.fire, .sn-glow.fire.spill, .sn-glow.twinkle { animation: none; }
+  .sn-bit, .sn-bit b, .sn-foil.back .sn-bit b, .sn-foil.still .sn-bit b, .sn-flake, .sn-flake b, .sn-heart, .sn-heart b, .sn-balloon, .sn-balloon b, .sn-petal, .sn-petal b, .sn-seed, .sn-seed b, .sn-fly, .sn-fly b, :root[data-look="spring-rain-window"] .sn-snow.pane .sn-flake, .sn-glow.lamp, .sn-glow.fire, .sn-glow.fire.spill, .sn-glow.twinkle { animation: none; }
   :root[data-look]:not([data-look="none"]) body > .season .sn-snow,
   :root[data-look]:not([data-look="none"]) body > .season .sn-foil,
   :root[data-look]:not([data-look="none"]) body > .season .sn-hearts,
+  :root[data-look]:not([data-look="none"]) body > .season .sn-balloons,
   :root[data-look]:not([data-look="none"]) body > .season .sn-petals,
   :root[data-look]:not([data-look="none"]) body > .season .sn-seeds,
   :root[data-look]:not([data-look="none"]) body > .season .sn-flies,

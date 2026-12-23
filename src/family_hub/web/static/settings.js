@@ -535,7 +535,7 @@ function stSeasonRow() {
   const next = typeof nextSeason === 'function' ? nextSeason() : null;
   const words = root.getAttribute('data-season') !== 'on' ? 'Off'
     : (pin ? `${lookName(pin) || 'One look'}, every day`
-      : `Follow the calendar. ${now ? `${now.name} ${oneDay(now) ? 'is' : 'runs'} ${seasonWindowText(now)}` : (next ? `${next.name} starts ${seasonWindowText(next).split(' to ')[0]}` : '')}`);
+      : `Follow the calendar. ${now ? `${now.birthday ? 'It is a birthday today' : seasonRuns(now)}` : (next ? `${next.name} starts ${seasonWindowText(next).split(' to ')[0]}` : '')}`);
   return `<div class="st-lookrow">`
     + (shown && shown !== 'none' ? `<span class="look-swatch" data-look="${escapeHtml(shown)}" aria-hidden="true"><span class="season"></span></span>` : '')
     + `<div class="t"><div class="k">Seasonal look</div><div class="s">${escapeHtml(words.trim())}</div></div>`
@@ -566,7 +566,7 @@ function stLooksHtml() {
   const looks = s ? `<div class="st-chips" role="group" aria-label="Season">`
     + seasonList().map((x) => `<button class="st-chip${x.id === s.id ? ' on' : ''}" type="button" data-st-season="${escapeHtml(x.id)}" aria-pressed="${x.id === s.id ? 'true' : 'false'}">`
       + `${escapeHtml(x.name)}${x.id === now ? '<em>in season</em>' : ''}</button>`).join('')
-    + `</div><p class="st-note">${escapeHtml(s.name)} ${oneDay(s) ? 'is' : 'runs'} ${seasonWindowText(s)}</p>`
+    + `</div><p class="st-note">${escapeHtml(seasonRuns(s))}</p>`
     + `<div class="look-tiles" role="group" aria-label="${escapeHtml(s.name)} looks">`
     + s.looks.map((l) => `<button class="look-tile" type="button" data-look-pick="${escapeHtml(l.id)}" aria-pressed="false">`
       + `<span class="look-swatch" data-look="${escapeHtml(l.id)}" aria-hidden="true">${seasonSceneHtml(l.id)}`
@@ -828,6 +828,12 @@ function stPeopleHtml() {
   return `<div class="st-cols even">${stCard('People', people, 'Tap a name to change it')}${open}</div>`;
 }
 
+/* "Birthday Mar 22", or a nudge. The year stays in the form. */
+function stBirthday(stored) {
+  const m = /(\d{2})-(\d{2})$/.exec(stored || '');
+  return m ? `Birthday ${MONTHS[Number(m[1]) - 1]} ${Number(m[2])}` : 'No birthday yet';
+}
+
 function stPersonHtml(p, away, today) {
   const on = stPerson === p.id;
   const planned = away && away.start_date > today;
@@ -843,7 +849,7 @@ function stPersonHtml(p, away, today) {
   if (!on) return `<div class="st-pbox" data-st-key="person:${p.id}">${head}</div>`;
   const who = escapeHtml(p.name);
   return `<div class="st-pbox open" data-st-key="person:${p.id}">${head}<div class="st-pmore">`
-    + stRow({ k: 'Name, color and iCloud list', ctl: stBtn('Edit', `data-pedit="${p.id}" aria-label="Edit ${who}"`) })
+    + stRow({ k: 'Name, color, birthday and iCloud list', s: stBirthday(p.birthday), ctl: stBtn('Edit', `data-pedit="${p.id}" aria-label="Edit ${who}"`) })
     + (away ? stRow({ k: planned ? 'Trip planned' : 'Away now', ctl: planned
       ? stBtn('Take off the trip', `data-trip-end="${away.id}"`) : stBtn('I’m back', `data-pback="${away.id}"`) }) : '')
     + (w && rwState.launch ? stRow({ k: 'Earns money', s: 'Off is streak only. Money already earned stays until you tap Paid.',

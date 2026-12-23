@@ -923,7 +923,7 @@ function personCardHtml(p, opts = {}) {
     // another day, it is only a name
     + (live
       ? `<button type="button" class="person-name pname" data-overlay="person:${Number(p.person.id)}" style="--pn:${safeColor(p.person.color)}"`
-        + ` aria-label="${escapeHtml(p.person.name)}, open their day"><span>${escapeHtml(p.person.name)}</span></button>`
+        + ` aria-label="${escapeHtml(p.person.name)}${p.birthday ? ', birthday today' : ''}, open their day"><span>${p.birthday ? '<i class="bday-balloon" aria-hidden="true"></i>' : ''}${escapeHtml(p.person.name)}</span></button>`
       : `<span class="person-name pname" style="--pn:${safeColor(p.person.color)}">${escapeHtml(p.person.name)}</span>`)
     + streak
     + weekStripHtml(p.week, wallet ? p.reward.outcomes7 : null)
@@ -6521,6 +6521,11 @@ function seasonPetalsHtml(depth = 'back') {
   return seasonPiecesHtml('petal', depth,
     { seed: 23, size: [15, 24], time: [36, 60], still: [8, 13], lanes: [20.6, 76.2, 42.8, 99.1, 0.7, 52, 20.9, 88, 76, 42.6, 33, 98.8, 62, 20.4, 10, 76.4, 48, 0.9, 43, 70] });
 }
+// A birthday's balloons: the one kind that goes up.
+function seasonBalloonsHtml(depth = 'back') {
+  return seasonPiecesHtml('balloon', depth,
+    { seed: 41, size: [58, 92], time: [38, 64], still: [22, 30], lanes: [20.6, 76.2, 42.8, 98.4, 1.4, 58, 30, 88, 42.4, 76.6] });
+}
 // Summer's dandelion seeds, over its fields and the porch.
 function seasonSeedsHtml(depth = 'back') {
   return seasonPiecesHtml('seed', depth,
@@ -6595,7 +6600,7 @@ function seasonLightsHtml(depth = 'front') {
 // the set that belongs to the look being painted.
 function seasonFxHtml(depth = 'front') {
   return seasonLeavesHtml(depth, true) + seasonHauntHtml(depth, true) + seasonFlockHtml(depth)
-    + seasonSnowHtml(depth) + (depth === 'back' ? seasonSnowHtml('more') + seasonSnowHtml('pane') + seasonRainHtml() : '') + seasonFoilHtml(depth) + seasonHeartsHtml(depth) + seasonPetalsHtml(depth) + seasonSeedsHtml(depth) + seasonFliesHtml(depth) + seasonLightsHtml(depth)
+    + seasonSnowHtml(depth) + (depth === 'back' ? seasonSnowHtml('more') + seasonSnowHtml('pane') + seasonRainHtml() : '') + seasonFoilHtml(depth) + seasonHeartsHtml(depth) + seasonPetalsHtml(depth) + seasonSeedsHtml(depth) + seasonFliesHtml(depth) + seasonBalloonsHtml(depth) + seasonLightsHtml(depth)
     + (depth === 'back' ? '<span class="sn-corner"><i></i><b></b></span>'   // days.js: a piece for the empty space, and what rises from it
         + '<canvas class="sn-burst"></canvas>'   // newyear.js draws in these two
       : depth === 'front' ? '<span class="sn-burst-glow"></span><span class="sn-sleigh"></span>'   // xmas.js flies the sleigh
@@ -6775,6 +6780,7 @@ function seasonSceneHtml(lookId = '') {
   const snow = /^(christmas|winter)-/.test(String(lookId)) ? seasonSnowHtml('tile')
     : String(lookId).startsWith('newyear-') ? seasonFoilHtml('tile')
       : String(lookId).startsWith('valentine-') ? seasonHeartsHtml('tile')
+      : String(lookId).startsWith('birthday-') ? seasonBalloonsHtml('tile')
         : /^(spring|easter)-/.test(String(lookId)) && lookId !== 'spring-rain-window' ? seasonPetalsHtml('tile')   // no petals indoors
           : /^(summer|july)-/.test(String(lookId)) ? seasonFliesHtml('tile') + (lookId.startsWith('summer-') ? seasonSeedsHtml('tile') : '') : '';   // styles.css shows the right one
   return `<span class="season" aria-hidden="true">${seasonLeavesHtml()}${seasonHauntHtml('back')}${seasonFlockHtml('back')}${snow}</span>`;
@@ -7117,6 +7123,11 @@ async function spiderDrop() {
 
 const seasonDates = (s) => (typeof seasonWindow === 'function' ? seasonWindow(s) : s);   // theme.js: Easter moves
 const oneDay = (s) => { const w = seasonDates(s); return String(w.from) === String(w.to); };
+// The line under a season's name: "Fall runs Sep 1 to Nov 30".
+function seasonRuns(s) {
+  if (s.birthday) return 'The whole day changes when it is the birthday of someone here. Add birthdays under People and chores.';
+  return `${s.name} ${oneDay(s) ? 'is' : 'runs'} ${seasonWindowText(s)}`;
+}
 // "Sep 1 to Nov 30" from a season's [month, day] window; one day is just "Feb 14".
 function seasonWindowText(s) {
   const md = ([m, d]) => `${MONTHS[m - 1]} ${d}`;

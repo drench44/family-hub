@@ -77,13 +77,18 @@ function bdayNames(events, today, people) {
   return any ? names : null;
 }
 
-function bdayWords(names) {
+function bdayWords(names, turns) {
   if (!names) return '';
   if (!names.length) return 'Happy birthday';
   // more than fit beside the clock: the calendar right below names them all
   if (names.length > 2) return 'Happy birthday to you all';
-  return `Happy birthday, ${names.join(' and ')}`;
+  return `Happy birthday, ${names.join(' and ')}${names.length === 1 && turns ? `! ${Number(turns)} today` : ''}`;
 }
+
+const bdayIso = (now) => {
+  const d = new Date(now), two = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+};
 
 /* The people on this hub whose own birthday is `today`. They have the day: the
    calendar often holds the same birthday under a longer name ("Benjamin" for
@@ -99,16 +104,18 @@ function bdayPeople(data, today) {
 function bdayGreeting(now) {
   const look = document.documentElement.getAttribute('data-look');
   if (!look || look === 'none') return '';
-  const d = new Date(now), two = (n) => String(n).padStart(2, '0');
-  const today = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+  const today = bdayIso(now);
   const own = bdayPeople(hubData, today);
-  if (own.length) return bdayWords(own.map((p) => p.person.name));
+  if (own.length) return bdayWords(own.map((p) => p.person.name), own[0].birthday.turns);
   const people = ((hubData && hubData.people) || []).map((p) => p && p.person && p.person.name);
   return bdayWords(bdayNames(hubData && hubData.calendar && hubData.calendar.events, today, people));
 }
 
 /* Once a second, from the clock. */
 function bdayTick(now = Date.now()) {
+  // their whole day, on every screen that follows the calendar (theme.js)
+  const today = bdayIso(now);
+  if (typeof setBirthday === 'function') setBirthday(bdayPeople(hubData, today).length ? today : '');
   const el = document.getElementById('clock-bday');
   if (!el) return;
   const words = bdayGreeting(now);

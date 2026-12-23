@@ -259,8 +259,13 @@ whatever is falling.
 
 When a column on the wall is short, a small piece of the season stands in the empty
 space under it: pumpkins, presents, a pot of tulips, a basket of eggs. On a birthday it
-is a cake with balloons, and "Happy birthday, Ava" stands beside the clock. That comes
-from the family calendar: add an all-day event like "Ava's birthday". Anything less plain (a party, an errand, a
+is a cake with balloons.
+
+**The wall dresses up for birthdays.** Add one for each person in Settings, under **People
+and chores** (the year is optional), and on the day every screen changes: party pictures,
+a string of flags, balloons floating up, and "Happy birthday, Ava! 10 today" beside the
+clock. The next morning the season is back. Friends and relatives get the greeting and the
+cake from the family calendar: add an all-day event like "Ava's birthday". Anything less plain (a party, an errand, a
 day kept for someone you miss) stays quiet.
 
 Each look is picked per

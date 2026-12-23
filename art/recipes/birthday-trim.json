@@ -1,0 +1,27 @@
+{
+ "what": "birthday-trim",
+ "generator": {
+  "model": "FLUX.2 klein 4B (gen.py klein)",
+  "width": 1536,
+  "height": 864,
+  "upscale": "SeedVR2 7B (gen.py upscale), seed 1"
+ },
+ "finish": [
+  "python art/finish_trim.py flags.png flag-garland --crop 0 .3 1 .66 --solid --strip --level --dark 30 --width 900",
+  "python art/finish_trim.py balloons.png balloon-red --crop .03 .13 .355 .97 --solid --trapped --dark 30 --width 150",
+  "python art/finish_trim.py balloons.png balloon-yellow --crop .345 .13 .655 .97 --solid --trapped --dark 30 --width 150",
+  "python art/finish_trim.py balloons.png balloon-blue --crop .645 .13 .97 .97 --solid --trapped --dark 30 --width 150"
+ ],
+ "pictures": [
+  {
+   "output": "flags",
+   "seed": 42102,
+   "prompt": "A long thin horizontal string of small triangle fabric flags in red, yellow, turquoise, orange and pink hanging from a thin white cord, evenly spaced, seen straight on, isolated on a pure solid black background, no surface, no reflection, no numbers, no text, no logos."
+  },
+  {
+   "output": "balloons",
+   "seed": 42202,
+   "prompt": "Three separate round glossy party balloons side by side in one row with wide empty space between them, one red, one sunny yellow, one turquoise blue, each with a short curled ribbon hanging below, soft highlights, seen straight on, crisp clean outlines, isolated on a pure solid black background, no surface, no reflection, no numbers, no text, no logos."
+  }
+ ]
+}

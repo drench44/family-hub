@@ -1881,6 +1881,7 @@ _SEASON_SHAPE_TOKENS = {
     "newyear-": ([], ["--sn-foil-shade", "--sn-haze"]),
     "winter-": ([], ["--sn-snow", "--sn-snow-shade", "--sn-haze"]),
     "valentine-": ([], ["--sn-haze"]),
+    "birthday-": ([], ["--sn-haze"]),
     "spring-": ([], ["--sn-haze"]),
     "easter-": ([], ["--sn-haze"]),
     "summer-": ([], ["--sn-haze"]),
@@ -2111,7 +2112,7 @@ def test_the_card_head_fits_a_long_name_and_a_full_streak():
     assert ".chip-wallet { white-space: nowrap; }" in CSS
 
 
-@pytest.mark.parametrize("season, count", [("newyear", 9), ("winter", 11), ("valentine", 3), ("spring", 9), ("easter", 4), ("summer", 10), ("july", 5),
+@pytest.mark.parametrize("season, count", [("newyear", 9), ("winter", 11), ("valentine", 3), ("birthday", 6), ("spring", 9), ("easter", 4), ("summer", 10), ("july", 5),
                                            ("halloween", 11), ("thanksgiving", 6), ("fall", 3), ("christmas", 16)])
 def test_made_looks_are_credited_as_ai_and_can_be_remade(season, count):
     """Every New Year's, winter, Valentine's, spring, Easter, summer, July and autumn look we made says it is AI made on its tile, has a CREDITS.md
@@ -2219,13 +2220,33 @@ def test_valentines_hearts_stay_far_still_when_asked_and_few_on_a_phone():
     assert '[data-look^="valentine-"]' in glows
 
 
+def test_a_birthdays_balloons_rise_far_behind_and_its_flags_hang_everywhere():
+    """Balloons only in the photo layer, gone when the wall is dim or motion is
+    off, fewer on a phone. The flags hang on the wall, a phone and the far view."""
+    assert ':root[data-look^="birthday-"] body > .season .sn-balloons,' in CSS
+    assert not re.search(r"\.season-fx[^{},]*\.sn-balloon", CSS)
+    _, stopped, hidden = _last_reduced_motion_selectors()
+    assert ':root[data-look]:not([data-look="none"]) body > .season .sn-balloons' in hidden
+    assert {".sn-balloon", ".sn-balloon b"} <= stopped
+    assert ':root[data-look]:not([data-look="none"]) body.is-night > .season .sn-balloons { display: none; }' in CSS
+    assert ".sn-balloons.back .sn-balloon:nth-child(n+6) { display: none; }" in CSS
+    rise = re.search(r"@keyframes sn-rise \{ from \{ transform: translate3d\(0, (\d+)vh, 0\); \} to \{ transform: translate3d\([^)]*\), (-\d+)vh", CSS)
+    assert rise and int(rise.group(1)) > 100 and int(rise.group(2)) < 0, "they start below the screen and leave over the top"
+    hang = re.search(r':where\(:root\[data-look\^="birthday-"\]\) \.topbar::after \{([^}]*)\}', CSS).group(1)
+    assert "flag-garland.webp" in hang and "pointer-events: none" in hang and "animation" not in hang
+    assert ':where(:root[data-look^="birthday-"]) .far .topbar::after {' in CSS
+    assert '[data-look^="birthday-"] .topbar::after { height: 19px; background-size: 184px 19px; }' in CSS
+    for art in ("flag-garland", "balloon-red", "balloon-yellow", "balloon-blue"):
+        assert (STATIC / f"seasons/{art}.webp").stat().st_size < 60_000
+
+
 def test_valentines_garland_hangs_on_the_wall_the_phone_and_the_far_view():
     hang = re.search(r':where\(:root\[data-look\^="valentine-"\]\) \.topbar::after \{([^}]*)\}', CSS).group(1)
     assert "heart-garland.webp" in hang and "pointer-events: none" in hang and "animation" not in hang
     # room below the bar, on the wall and (a stronger rule there) on a phone
     assert ':where(:root[data-look^="valentine-"]) .topbar { margin-bottom: 30px; }' in CSS
     phone = re.search(r'\[data-look\]:is\(([^()]*)\) \.topbar \{ margin-bottom: 22px; \}   /\* hearts', CSS).group(1)
-    for season in ("valentine", "spring", "easter", "fall", "thanksgiving"):
+    for season in ("valentine", "spring", "easter", "fall", "thanksgiving", "birthday"):
         assert f'[data-look^="{season}-"]' in phone
     assert ':where(:root[data-look^="valentine-"]) .far .topbar::after {' in CSS
     # on a phone one wall-size swag would stretch across the bar
@@ -4118,13 +4139,13 @@ def test_hanging_strings_have_room_above_the_buttons():
     room = {m.group(1): int(m.group(2)) for m in re.finditer(
         r"\n:where\(:root(\S.*?)\) \.topbar \{ margin-bottom: (\d+)px; \}", CSS)}
     for season, need in (("christmas", 30), ("newyear", 30), ("halloween", 30), ("winter", 30),
-                         ("valentine", 30), ("easter", 30), ("summer", 30), ("july", 30), ("spring", 26),
+                         ("valentine", 30), ("birthday", 30), ("easter", 30), ("summer", 30), ("july", 30), ("spring", 26),
                          ("fall", 26), ("thanksgiving", 26)):
         got = [px for sel, px in room.items() if f'"{season}-"' in sel]
         assert got and min(got) >= need, f"{season} hangs into the buttons on the wall"
     # and the strings themselves stay the size that room was measured for
     for season, size in (("christmas", "top: calc(100% - 5px); height: 42px;"), ("winter", "top: calc(100% - 5px); height: 34px;"),
-                         ("valentine", "top: calc(100% - 5px); height: 36px;"), ("easter", "top: calc(100% - 5px); height: 34px;"),
+                         ("valentine", "top: calc(100% - 5px); height: 36px;"), ("birthday", "top: calc(100% - 5px); height: 34px;"), ("easter", "top: calc(100% - 5px); height: 34px;"),
                          ("spring", "top: calc(100% - 8px); height: 34px;"), ("fall", "top: calc(100% - 5px); height: 30px;"),
                          ("thanksgiving", "top: calc(100% - 5px); height: 30px;")):
         hang = [b for sel, b in re.findall(r"\n(:where\(:root[^{}]*?\.topbar::after) \{([^}]*)\}", CSS)

@@ -1787,6 +1787,7 @@ function buildPersonForm(host, model, submitLabel, onsubmit, opts) {
   $('[data-psubmit]').onclick = oneSaveAtATime($('[data-psubmit]'), () => {
     const born = birthdayFrom($('[data-bmonth]').value, $('[data-bday]').value, $('[data-byear]').value);
     const err = $('[data-perror]');
+    err.classList.add('hidden');
     if (born.error) { err.textContent = born.error; err.classList.remove('hidden'); return undefined; }
     return onsubmit({ name: $('[data-pname]').value.trim(), color: model.color, birthday: born.value || null }, err);
   });
