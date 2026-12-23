@@ -57,7 +57,7 @@ through together with everyone's own numbers.
 - **Show only what you use.** Every card has its own switch. Start with just
   chores and a calendar, and add the rest whenever you like.
 - **Pick the look.** Six themes, six accent colors, six column
-  styles and 106 seasonal looks,
+  styles and 112 seasonal looks,
   from falling leaves to northern lights. Each screen keeps its own,
   and Settings shows your own wall changing as you tap.
 - **Set your own rules.** Choose what a chore pays, how long a streak earns a
