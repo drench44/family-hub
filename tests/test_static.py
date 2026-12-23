@@ -3354,7 +3354,14 @@ def test_settings_frame_never_floats_over_what_scrolls():
     st = [(sel, body) for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", CSS) if re.search(r"\.st[-\s.:]|\.st$", sel)]
     assert len(st) > 100
     for sel, body in st:
-        assert "backdrop-filter" not in body and "position: fixed" not in body and "position: sticky" not in body, sel
+        assert "backdrop-filter" not in body and "position: fixed" not in body, sel
+        # the live picture stays in view on a big screen: it holds nothing to tap,
+        # and a phone lets it scroll away
+        assert "position: sticky" not in body or sel.split("*/")[-1].strip() == ".st-live-top", sel
+    assert re.search(r':root:not\(\[data-layout="desktop"\]\) \.st-live-top \{ position: static;', CSS)
+    index = (STATIC / "index.html").read_text()
+    order = [index.index(f'src="{f}?v=') for f in ("common.js", "settings.js", "preview.js", "hub.js")]
+    assert order == sorted(order), "preview.js uses common.js, and hub.js opens Settings"
     assert re.search(r"\.st-rail \{ overflow-y: auto", CSS) and re.search(r"\.st-pane \{ overflow-y: auto", CSS)
     # Settings brings its own Home and Done, so the overlay's pill steps aside
     assert re.search(r"\.overlay\.in-settings > \.overlay-home \{ display: none", CSS)

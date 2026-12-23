@@ -2957,6 +2957,26 @@ div.st-btns { display: flex; margin-top: 12px; }
 }
 .st-chip.on { background: var(--surface); color: var(--ink); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .st-chip em { font-style: normal; font-size: 14px; font-weight: 700; color: var(--accent-text); }
+/* the live picture (preview.js): this screen at its own size, shrunk to the box.
+   It stays in view while the season pictures scroll under it. */
+/* the page's own 22px padding holds a sticky box down, so top goes up past it */
+.st-live-top { position: sticky; top: -23px; z-index: 3; margin: -18px -20px 0; padding: 18px 20px 14px; background: var(--surface); border-radius: 18px 18px 0 0; }
+.st-live-pic {
+  position: relative; overflow: hidden; width: 100%; max-width: calc(var(--pv-max-h, 560px) * var(--pv-w, 16) / var(--pv-h, 9)); aspect-ratio: var(--pv-w, 16) / var(--pv-h, 9);
+  margin: 0 auto; border: 1px solid var(--edge); border-radius: 14px; background: var(--ground); pointer-events: none;
+}
+.st-live-pic iframe {
+  position: absolute; top: 0; left: 0; width: calc(var(--pv-w) * 1px); height: calc(var(--pv-h) * 1px); border: 0;
+  transform: scale(var(--pv-k, .4)); transform-origin: 0 0; opacity: 0;
+}
+.st-live-pic.is-ready iframe { opacity: 1; }
+.st-lookrow { display: flex; align-items: center; gap: 14px; padding-top: 14px; border-top: 1px solid var(--edge-soft); }
+.st .st-lookrow .look-swatch { flex: none; width: 96px; height: 54px; border-radius: 10px; }
+.st-lookrow .t { flex: 1; min-width: 0; }
+.st-lookrow .k { font-weight: 650; }
+.st-lookrow .s { margin-top: 2px; font-size: 16px; color: var(--dim); }
+.st-looks:not(:empty) { margin-top: 18px; }
+.st-looks .st-chips + .st-note { margin: 10px 0; }
 .st .look-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: none; gap: 12px; }
 .st .look-tile { position: relative; }
 .st .look-swatch { height: 112px; }
@@ -3066,6 +3086,10 @@ div.st-btns { display: flex; margin-top: 12px; }
   :root:not([data-layout="desktop"]) .st-acc i { width: 42px; height: 42px; }
   :root:not([data-layout="desktop"]) .st .look-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   :root:not([data-layout="desktop"]) .st .look-swatch { height: 96px; }
+  :root:not([data-layout="desktop"]) .st-live-top { position: static; margin: 0; padding: 0 0 14px; }
+  :root:not([data-layout="desktop"]) .st-live-top .more { display: none; }
+  :root:not([data-layout="desktop"]) .st-live-pic { --pv-max-h: 380px; }
+  :root:not([data-layout="desktop"]) .st .st-lookrow .look-swatch { display: none; }
   :root:not([data-layout="desktop"]) .st-lock { flex-wrap: wrap; font-size: 16px; }
   :root:not([data-layout="desktop"]) .st-lock > .tx, :root:not([data-layout="desktop"]) .st-lock > div { flex: 1 1 200px; }
   :root:not([data-layout="desktop"]) .st-lock .st-go { flex: 1 1 100%; margin-left: 0; }

@@ -349,7 +349,8 @@ every card), **People and chores**, the **Chore wallet**,
 **Calendars and lists**, **Dimming** and an optional **Parent PIN**. **Backups**,
 **How it works** and **About and health** look after the hub itself. Every setting has
 one plain line that says what it does, saves the moment you change it, and says
-so when it could not. With a parent PIN set, money, turning a card off, deleting
+so when it could not. **Look** has a live picture of the wall (or your phone),
+so you see a theme, a color or a season's photo on your own cards as you tap. With a parent PIN set, money, turning a card off, deleting
 a person and signing out of iCloud ask for it.
 
 ## How it works
