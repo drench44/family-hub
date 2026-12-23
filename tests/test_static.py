@@ -2173,7 +2173,7 @@ def test_a_string_that_sags_is_leveled_or_refused():
     a[100:200] = 200
     a[130:170, 480:520] = 0
     a[130:170, 700:740] = 40
-    assert "a.level, a.trapped)" in (STATIC.parents[3] / "art/finish_trim.py").read_text(), "the option reaches the cutter"
+    assert "a.level, a.trapped, a.specks)" in (STATIC.parents[3] / "art/finish_trim.py").read_text(), "the option reaches the cutter"
     for trapped, hole in ((True, 0), (False, 255)):
         alpha = trim.solid(Image.fromarray(a), 1000, strip=True, trapped=trapped).getchannel("A")
         row = alpha.height // 2
@@ -3884,24 +3884,51 @@ def test_special_days_add_one_thing_and_stand_down_with_the_rest():
     assert CSS.index("animation: sn-strand 3.8s") < CSS.index(night), "the same weight again"
     assert CSS.index(night) < CSS.index(".is-night .topbar::before { animation: none; opacity: .5; }")
     _, stopped, _ = _last_reduced_motion_selectors()
-    assert ".sn-corner b" in stopped and ".is-night .sn-corner b { animation: none; }" in CSS
+    assert '.sn-corner[data-piece="pie"] b' in stopped and '.sn-corner[data-piece="cake"] b' in stopped
+    assert ".is-night .sn-corner[data-piece] b { animation: none; }" in CSS
     # and the spider waits half as long between visits
     drop = HUB[HUB.index("async function spiderDrop() {"):]
     assert "=== 'halloween-night' ? 0.5 : 1;\n    await snSleep(snRnd(40000, 110000) * eager);" in drop
     # Thanksgiving Day's light: a third layer up from the table, never a fourth
     haze = re.search(r':root\[data-day="thanksgiving"\]\[data-look\^="thanksgiving-"\] \{\s*--sn-haze:([^;]+);', CSS).group(1)
     assert haze.count("radial-gradient(") == 3 and "at 50% 100%" in haze
-    assert ':root[data-day="thanksgiving"] body > .season .sn-corner.on { display: block; }' in CSS
+    assert ':root[data-look]:not([data-look="none"]) body > .season .sn-corner.on { display: block; }' in CSS
     assert 'url("seasons/pie.webp")' in CSS and 'url("seasons/steam.webp")' in CSS
     # the pie: the size days.js counts on, behind the cards, cut clean
     corner = re.search(r"\n\.sn-corner \{([^}]*)\}", CSS).group(1)
     assert "display: none;" in corner and "width: 300px; height: 230px;" in corner and "CORNER_W = 300, CORNER_H = 230" in js
     assert '<span class="sn-corner">' in HUB and ".season-fx .sn-corner" not in CSS
     from PIL import Image
-    for art, most in (("pie", 40_000), ("steam", 20_000)):
+    pieces = set(re.findall(r"'[a-z]+-': '([a-z]+)'", js[js.index("CORNER_PIECES = {"):js.index("CORNER_TOPS = {")])) | {"cake"}
+    assert pieces == {"pumpkins", "lantern", "wheat", "gifts", "hats", "pine", "roses", "tulips", "eggs", "lemonade", "cake"}
+    credits = (STATIC / "seasons/CREDITS.md").read_text()
+    for name in pieces:
+        rule = re.search(rf'\.sn-corner\[data-piece="{name}"\] i \{{([^}}]*)\}}', CSS)
+        assert rule and f'url("seasons/corner-{name}.webp")' in rule.group(1), f"{name} has no picture"
+        assert "--pw:" in rule.group(1) and "bottom:" in rule.group(1), f"{name} has no size or seat"
+        assert f"`corner-{name}.webp`" in credits
+    assert "z-index: 1" in re.search(r'\[data-piece="cake"\] i \{([^}]*)\}', CSS).group(1), "the balloons go behind the cake"
+    # the day's own rules have to beat the plain ones they share a name with
+    assert CSS.index(".sn-corner b { display: none;") < CSS.index('.sn-corner[data-piece="pie"] b { display: block;')
+    for art, most in (("pie", 40_000), ("steam", 20_000), ("corner-balloons", 60_000), *((f"corner-{n}", 65_000) for n in sorted(pieces))):
         f = STATIC / f"seasons/{art}.webp"
         im = Image.open(f).convert("RGBA")
         assert f.stat().st_size < most and im.getpixel((0, 0))[3] == 0, f"{art} still has its black box"
+
+
+def test_the_birthday_greeting_is_wired_and_cannot_push_the_clock():
+    index = (STATIC / "index.html").read_text()
+    assert index.index("bday.js?v=") < index.index("days.js?v=") < index.index("far.js?v=") < index.index("hub.js?v=")
+    assert 'class="clock-sleeps day" id="clock-bday" hidden' in index, "it borrows the count's phone rules"
+    assert "renderStep('bdayTick'" in HUB and "bdayTick: { label:" in HUB
+    rule = re.search(r"\n#clock-bday:not\(\[hidden\]\) \{([^}]*)\}", CSS).group(1)
+    assert "display: inline-block" in rule and "max-width: 420px" in rule and "text-overflow: ellipsis" in rule
+    # a long name wraps on a phone; one line of it pushed the gear out of the bar
+    phone = re.search(r':root:not\(\[data-layout="desktop"\]\) #clock-bday:not\(\[hidden\]\) \{([^}]*)\}', CSS).group(1)
+    assert "max-width: 36vw" in phone and "white-space: normal" in phone and "-webkit-line-clamp: 2" in phone
+    assert "display: -webkit-inline-box" in phone and "-webkit-box-orient: vertical" in phone, "the clamp needs both"
+    far = (STATIC / "far.js").read_text()
+    assert "${escapeHtml(bday)}" in far, "a calendar title is somebody else's text"
 
 
 def test_the_sleigh_flies_only_for_christmas_and_not_when_dim_or_still():

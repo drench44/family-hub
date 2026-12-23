@@ -31,7 +31,7 @@ function far({ pref = 'on', phone = false, open = false } = {}) {
   };
   sandbox.renderStep = (name, fn) => { try { fn(); sandbox.renderFailed.delete(name); } catch (e) { sandbox.renderFailed.add(name); } };
   vm.createContext(sandbox);
-  for (const f of ['common.js', 'now.js', 'newyear.js', 'xmas.js', 'far.js']) vm.runInContext(readFileSync(join(dir, f), 'utf8'), sandbox);
+  for (const f of ['common.js', 'now.js', 'newyear.js', 'xmas.js', 'bday.js', 'far.js']) vm.runInContext(readFileSync(join(dir, f), 'utf8'), sandbox);
   const tap = (...sels) => {
     const e = { stopped: 0, target: { closest: (s) => (s.split(', ').some((x) => sels.includes(x)) ? {} : null) }, preventDefault() {}, stopPropagation() { this.stopped += 1; } };
     listeners.click.f(e);
@@ -302,4 +302,14 @@ test('the far view keeps its clock when a holiday file did not load', () => {
   const f = far();
   f.sandbox.nyGreeting = f.sandbox.xmasGreeting = undefined;
   assert.match(f.sandbox.farClockHtml(NOON), /12:00[^]*far-date/);
+});
+
+test('the far view says whose birthday it is, as text', () => {
+  const f = far();
+  const html = () => f.sandbox.farClockHtml(NOON);
+  assert.doesNotMatch(html(), /birthday/);
+  f.sandbox.bdayGreeting = (now) => (now === NOON ? 'Happy birthday, <b>Ava' : '');
+  assert.match(html(), /far-xmas">Happy birthday, &lt;b&gt;Ava</);
+  f.sandbox.bdayGreeting = undefined;
+  assert.match(html(), /far-clock/, 'the clock stands without bday.js');
 });

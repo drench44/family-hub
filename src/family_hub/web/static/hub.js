@@ -93,6 +93,7 @@ function tickClock() {
   if (typeof picTick === 'function') renderStep('picTick', () => picTick());
   if (typeof nyTick === 'function') renderStep('nyTick', () => nyTick());
   if (typeof skyTick === 'function') renderStep('skyTick', () => skyTick());
+  if (typeof bdayTick === 'function') renderStep('bdayTick', () => bdayTick());
   if (typeof xmasTick === 'function') renderStep('xmasTick', () => xmasTick());
   if (typeof winterTick === 'function') renderStep('winterTick', () => winterTick());
   if (typeof dayTick === 'function') renderStep('dayTick', () => dayTick());
@@ -5208,6 +5209,7 @@ const RENDER_STEPS = {
   xmasTick: { label: 'Christmas countdown', panel: false },
   winterTick: { label: 'Small seasonal touches', panel: false },
   dayTick: { label: 'Special days', panel: false },
+  bdayTick: { label: 'Birthday greeting', panel: false },
   farView: { label: 'Far view', panel: false },
   picTick: { label: 'Picture moment', panel: false },
   renderIntegrations: { label: 'Cards on and off', panel: false },
@@ -6573,7 +6575,7 @@ function seasonLightsHtml(depth = 'front') {
 function seasonFxHtml(depth = 'front') {
   return seasonLeavesHtml(depth, true) + seasonHauntHtml(depth, true) + seasonFlockHtml(depth)
     + seasonSnowHtml(depth) + (depth === 'back' ? seasonSnowHtml('more') + seasonSnowHtml('pane') + seasonRainHtml() : '') + seasonFoilHtml(depth) + seasonHeartsHtml(depth) + seasonPetalsHtml(depth) + seasonSeedsHtml(depth) + seasonFliesHtml(depth) + seasonLightsHtml(depth)
-    + (depth === 'back' ? '<span class="sn-corner"><i></i><b></b></span>'   // days.js: Thanksgiving's pie and its steam
+    + (depth === 'back' ? '<span class="sn-corner"><i></i><b></b></span>'   // days.js: a piece for the empty space, and what rises from it
         + '<canvas class="sn-burst"></canvas>'   // newyear.js draws in these two
       : depth === 'front' ? '<span class="sn-burst-glow"></span><span class="sn-sleigh"></span>'   // xmas.js flies the sleigh
         + '<span class="wn-wink"></span><span class="wn-drop"></span><span class="sn-eyes"></span>' : '');   // winter.js: a bulb's twinkle, a drop of ice (and the robin, the rabbit and the finch ask it if the wall is lit), Halloween's eyes

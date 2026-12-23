@@ -46,7 +46,7 @@
       <!-- the "right now" line (now.js, hub.js renderNow) -->
       <div class="now-line" id="now" role="group" aria-label="Right now" hidden></div>
       <span class="spacer"></span>
-      <span class="clock"><!-- sleeps until Christmas (xmas.js) --><span class="clock-sleeps" id="clock-sleeps" hidden></span><span class="clock-date" id="clock-date"></span><span class="num" id="clock-time"></span></span>
+      <span class="clock"><!-- sleeps until Christmas (xmas.js) --><span class="clock-sleeps" id="clock-sleeps" hidden></span><!-- bday.js --><span class="clock-sleeps day" id="clock-bday" hidden></span><span class="clock-date" id="clock-date"></span><span class="num" id="clock-time"></span></span>
       <!-- Refresh: sync the calendars, then reload the wall from the touchscreen
            (also picks up a new deploy or unsticks a stale page) without needing
            a keyboard or a phone. -->
@@ -182,6 +182,7 @@
   <script src="newyear.js?v=1.60.0"></script>
   <script src="xmas.js?v=1.60.0"></script>
   <script src="winter.js?v=1.60.0"></script>
+  <script src="bday.js?v=1.60.0"></script>
   <script src="days.js?v=1.60.0"></script>
   <script src="sky.js?v=1.60.0"></script>
   <script src="far.js?v=1.60.0"></script>

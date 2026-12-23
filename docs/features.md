@@ -247,6 +247,12 @@ real weather too, one thing at a time. Real snow thickens the snow on a Christma
 winter look, real rain falls in place of the leaves or petals, and a windy day leans
 whatever is falling.
 
+When a column on the wall is short, a small piece of the season stands in the empty
+space under it: pumpkins, presents, a pot of tulips, a basket of eggs. On a birthday it
+is a cake with balloons, and "Happy birthday, Ava" stands beside the clock. That comes
+from the family calendar: add an all-day event like "Ava's birthday". Anything less plain (a party, an errand, a
+day kept for someone you miss) stays quiet.
+
 Each look is picked per
 device in Settings, under **Look**, from live preview tiles, and none is locked
 to its dates: **Follow the calendar** changes them with the season, while

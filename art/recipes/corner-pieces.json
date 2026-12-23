@@ -1,0 +1,85 @@
+{
+ "what": "corner-pieces",
+ "generator": {
+  "model": "FLUX.2 klein 4B (gen.py klein)",
+  "width": 1536,
+  "height": 864,
+  "upscale": "SeedVR2 7B (gen.py upscale), seed 1"
+ },
+ "finish": [
+  "python art/finish_trim.py corner-cake.png corner-cake --solid --dark 120 --width 440",
+  "python art/finish_trim.py corner-balloons.png corner-balloons --solid --trapped --dark 30 --width 440",
+  "python art/finish_trim.py corner-pumpkins.png corner-pumpkins --solid --specks --dark 30 --width 440",
+  "python art/finish_trim.py corner-lantern.png corner-lantern --solid --dark 30 --width 440",
+  "python art/finish_trim.py corner-wheat.png corner-wheat --solid --trapped --specks --dark 30 --width 400",
+  "python art/finish_trim.py corner-gifts.png corner-gifts --solid --dark 30 --width 440",
+  "python art/finish_trim.py corner-pine.png corner-pine --solid --trapped --dark 30 --width 340",
+  "python art/finish_trim.py corner-roses.png corner-roses --solid --trapped --dark 30 --width 440",
+  "python art/finish_trim.py corner-tulips.png corner-tulips --solid --specks .47 --dark 30 --width 440",
+  "python art/finish_trim.py corner-eggs.png corner-eggs --solid --dark 30 --width 440",
+  "python art/finish_trim.py corner-lemonade.png corner-lemonade --solid --dark 30 --width 440",
+  "python art/finish_trim.py corner-hats.png corner-hats --solid --trapped --dark 30 --width 440"
+ ],
+ "pictures": [
+  {
+   "output": "corner-cake",
+   "seed": 34003,
+   "prompt": "A small round birthday cake with white frosting, colorful sprinkles and three lit candles on a simple plate, soft realistic detail, seen from slightly above, isolated on a pure solid black background, no surface, no reflection, no text, no logos."
+  },
+  {
+   "output": "corner-balloons",
+   "seed": 34103,
+   "prompt": "A cluster of five glossy party balloons in coral, gold, teal, pink and blue with thin strings hanging straight down, soft realistic detail, seen straight on, isolated on a pure solid black background, no surface, no reflection, no text, no logos."
+  },
+  {
+   "output": "corner-pumpkins",
+   "seed": 33103,
+   "prompt": "A small cluster of three pumpkins with a few autumn leaves, soft realistic detail, seen from slightly above, isolated on a pure solid black background, no surface, no reflection, no text, no logos."
+  },
+  {
+   "output": "corner-lantern",
+   "seed": 33303,
+   "prompt": "A carved jack-o'-lantern with a warm candle glow and a friendly face, soft realistic detail, seen from slightly above, isolated on a pure solid black background, no surface, no reflection, no text, no logos."
+  },
+  {
+   "output": "corner-wheat",
+   "seed": 33503,
+   "prompt": "A small bundle of wheat tied with twine and two red apples, soft realistic detail, seen from slightly above, isolated on a pure solid black background, no surface, no reflection, no text, no logos."
+  },
+  {
+   "output": "corner-gifts",
+   "seed": 33201,
+   "prompt": "Two wrapped Christmas presents with red ribbon and a sprig of holly, soft realistic detail, seen from slightly above, isolated on a pure solid black background, no surface, no reflection, no text, no logos."
+  },
+  {
+   "output": "corner-pine",
+   "seed": 33403,
+   "prompt": "A snowy pine branch with two pine cones, soft realistic detail, seen from slightly above, isolated on a pure solid black background, no surface, no reflection, no text, no logos."
+  },
+  {
+   "output": "corner-roses",
+   "seed": 33901,
+   "prompt": "A small bunch of red roses tied with a pink ribbon, soft realistic detail, seen from slightly above, isolated on a pure solid black background, no surface, no reflection, no text, no logos."
+  },
+  {
+   "output": "corner-tulips",
+   "seed": 33601,
+   "prompt": "A small terracotta pot of pink and yellow tulips with a tiny garden trowel, soft realistic detail, seen from slightly above, isolated on a pure solid black background, no surface, no reflection, no text, no logos."
+  },
+  {
+   "output": "corner-eggs",
+   "seed": 33702,
+   "prompt": "A small woven nest basket with five pastel painted eggs and a little green grass, soft realistic detail, seen from slightly above, isolated on a pure solid black background, no surface, no reflection, no text, no logos."
+  },
+  {
+   "output": "corner-lemonade",
+   "seed": 33802,
+   "prompt": "A glass jar of iced lemonade with lemon slices and a straw beside a small sunflower, soft realistic detail, seen from slightly above, isolated on a pure solid black background, no surface, no reflection, no text, no logos."
+  },
+  {
+   "output": "corner-hats",
+   "seed": 8504,
+   "prompt": "Two shiny cone party hats standing side by side, one gold and one royal blue with gold stars, each with a fluffy gold tinsel pom pom on top, with a striped gold paper party horn and a few curls of gold ribbon at their foot, soft warm realistic detail, evenly lit, seen from the side, isolated on a pure solid black background, no surface, no reflection, no text, no logos."
+  }
+ ]
+}
