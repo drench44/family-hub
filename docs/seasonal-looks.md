@@ -548,6 +548,20 @@ the cards, kept few, small and slow (see Motion below).
   makes that card re-blur while it moves. The cost couldn't be measured off
   the wall itself, so check it there: if the wall stutters with a look on,
   pause or drop the far layer on wide screens first.
+- **Never blend a layer on something as big as the screen, once per card.**
+  The still glass painted its six layers, one blended (the tone cap), on
+  every pane's screen-sized fixed box. A blended layer is drawn apart at its
+  full size first, so a scroll paid for about fifty screens a frame. In the
+  wall's own Firefox build (a hidden copy, drawing on the CPU) a frame took
+  about 3 s with the blend and 0.3 s without. `hub.js` (`bakeGlass`) now has
+  the browser paint that stack once, into one SVG picture, and the panes
+  show the picture: same pixels, one plain layer. A new look or theme goes
+  back to the live stack until its picture is ready.
+- **While anything scrolls, the loops hold still** (`hub.js`, `scrollHold`):
+  snow, lights, creatures and the laundry drum stop where they are and go on
+  from the same spot about a fifth of a second after the scroll rests. They
+  are stopped through their animation objects, so a creature's scripted move
+  stops with its CSS legs. Nothing is different at rest.
 - Each near leaf gets a small soft drop shadow so it lifts off a photo of the
   same colour. Never blur a moving layer: a blurred moving element makes the
   wall's small GPU (an i3 iGPU) re-blur it every frame.
