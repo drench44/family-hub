@@ -197,7 +197,7 @@ Phones never use it.
 
 ## Seasonal looks
 
-*106 looks from fall leaves to cherry blossom.*
+*112 looks from fall leaves to cherry blossom.*
 
 Tap the gear, open **Look** and pick **Follow the calendar**: a photograph, a painting or a picture made for the season fills the screen and the dashboard floats on it as frosted glass in your theme's
 colors, leaves fall at two depths (over the cards and softly behind them), and a
