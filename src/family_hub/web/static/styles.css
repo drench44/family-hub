@@ -3228,7 +3228,21 @@ body.integ-off-todos .todo-slot { display: none; }
    line or two, so the column gives its room to what is happening. A phone's
    Laundry tab has nothing else on it and keeps the full doors. */
 @media (min-width: 1001px) {
-  .ln-door { width: 128px; height: 128px; }
+  /* sized so the whole house climate card is on a 1080 wall under a season's
+     lights (owner, 2026-12-23); a room's humidity sits beside its temperature */
+  .ln { padding: 8px 12px; }
+  .ln-m { padding: 4px 4px 5px; }
+  .ln-label { margin-top: 4px; }
+  .rooms { padding: 9px 12px; }
+  .room { padding: 6px 10px; }
+  .thermo { height: 40px; }
+  .rmain { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: baseline; gap: 4px 8px; }
+  .room .rv { white-space: nowrap; }
+  .room .rk { grid-area: 2 / 1 / 3 / 3; }
+  .room .rh { grid-area: 1 / 2; font-size: 14px; }
+  .rfoot { margin-top: 7px; padding-top: 7px; }
+  .htrack { margin-top: 7px; }
+  .ln-door { width: 104px; height: 104px; }
   .ln-big { font-size: 32px; }
   .ln-big .num { font-size: 38px; }
   .ln-rest { padding: 6px 12px; }
