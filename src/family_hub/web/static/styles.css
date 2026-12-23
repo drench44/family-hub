@@ -1487,15 +1487,15 @@ body.integ-off-right_now .now-line + .spacer { display: block; }
 .now-item b { font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .now-text { color: var(--dim); flex: none; }
 .now-count { padding-left: 5px; font-size: 19px; border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
-.now-count i { font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; border-radius: 999px;
-  display: inline-flex; align-items: center; justify-content: center; }
-.now-num { min-width: 36px; height: 34px; padding: 0 6px; margin-right: 3px; box-sizing: border-box;
+.now-count i { font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; }
+.now-count b { display: inline-flex; align-items: center; gap: 5px; }   /* the words level with the names */
+.now-num { display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; min-width: 36px; height: 34px; padding: 0 6px; margin-right: 3px; box-sizing: border-box;
   background: var(--accent-fill); color: var(--accent-ink); font-size: 23px; }
-.now-num + .now-num { margin-left: 4px; }
 .now-whos { display: inline-flex; gap: 8px; }
-.now-who { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 3px 12px 3px 3px; border-radius: 999px;
+.now-who { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 4px 13px; border-radius: 999px;
   font-size: 17px; font-weight: 650; background: color-mix(in srgb, var(--pc) 24%, transparent); }
-.now-who i { min-width: 26px; height: 26px; padding: 0 5px; box-sizing: border-box; background: var(--pc); color: #14161A; font-size: 15px; }
+/* never a circle of its own: that is the total's */
+.now-who i { font-size: 19px; }
 .now-warn { border-color: var(--warn); }
 .now-good { border-color: var(--good); }
 .now-crit { border-color: var(--crit); }
@@ -1523,11 +1523,11 @@ body.integ-off-right_now .now-line + .spacer { display: block; }
   }
   /* the people stay together: beside the number, or all on a row under it */
   :root:not([data-layout="desktop"]) .now-count { flex-wrap: wrap; padding: 4px 12px 4px 5px; row-gap: 6px; }
-  :root:not([data-layout="desktop"]) .now-count b { display: block; margin: 0; overflow: visible; }
+  :root:not([data-layout="desktop"]) .now-count b { display: inline-flex; margin: 0; overflow: visible; }
   :root:not([data-layout="desktop"]) .now-whos { flex-wrap: wrap; gap: 6px; }
   :root:not([data-layout="desktop"]) .now-num { min-width: 30px; height: 30px; font-size: 19px; margin-right: 1px; }
-  :root:not([data-layout="desktop"]) .now-who { font-size: 15px; padding-right: 10px; gap: 5px; }
-  :root:not([data-layout="desktop"]) .now-who i { min-width: 24px; height: 24px; }
+  :root:not([data-layout="desktop"]) .now-who { font-size: 15px; padding: 3px 10px; gap: 5px; }
+  :root:not([data-layout="desktop"]) .now-who i { font-size: 17px; }
   :root:not([data-layout="desktop"]) .now-item:nth-child(n+3),
   :root:not([data-layout="desktop"]) body:not([data-tab="chores"]) .now-line { display: none; }
 }
