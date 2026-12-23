@@ -26,7 +26,7 @@ jobs:
       # pytest/httpx are test-only deps (FastAPI TestClient transport); pillow
       # is for scripts/prep-season-photo.py's tests (the app never imports it).
       # requirements.lock pins the app's packages to what the image ships.
-      - run: pip install -r requirements.txt -c requirements.lock pytest httpx pillow
+      - run: pip install -r requirements.txt -c requirements.lock pytest httpx pillow numpy
       # Includes the JS suite: tests/test_js.py runs node --test (and fails,
       # not skips, when CI has no node), so there is no separate node step.
       - run: python -m pytest tests -q

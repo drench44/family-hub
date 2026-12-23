@@ -1681,6 +1681,7 @@ _SEASON_SHAPE_TOKENS = {
     "winter-": ([], ["--sn-snow", "--sn-snow-shade", "--sn-haze"]),
     "valentine-": ([], ["--sn-haze"]),
     "spring-": ([], ["--sn-haze"]),
+    "easter-": ([], ["--sn-haze"]),
 }
 _THEME_OWNED = ["--ground", "--surface", "--surface-2", "--edge", "--edge-soft",
                 "--ink", "--dim", "--faint", "--shadow", "--glass", "--glass-edge", "--sn-wash"]
@@ -1904,9 +1905,9 @@ def test_the_card_head_fits_a_long_name_and_a_full_streak():
     assert ".chip-wallet { white-space: nowrap; }" in CSS
 
 
-@pytest.mark.parametrize("season, count", [("newyear", 9), ("winter", 11), ("valentine", 3), ("spring", 9)])
+@pytest.mark.parametrize("season, count", [("newyear", 9), ("winter", 11), ("valentine", 3), ("spring", 9), ("easter", 4)])
 def test_made_looks_are_credited_as_ai_and_can_be_remade(season, count):
-    """Every New Year's, winter, Valentine's and spring look says it is AI made on its tile, has a CREDITS.md
+    """Every New Year's, winter, Valentine's, spring and Easter look says it is AI made on its tile, has a CREDITS.md
     row naming the models and the date, and keeps its prompt and seed in
     art/recipes, so any of them can be made again."""
     theme = (STATIC / "theme.js").read_text()
@@ -1994,7 +1995,7 @@ def test_valentines_garland_hangs_on_the_wall_the_phone_and_the_far_view():
     # room below the bar, on the wall and (a stronger rule there) on a phone
     assert ':where(:root[data-look^="valentine-"]) .topbar { margin-bottom: 22px; }' in CSS
     phone = re.search(r'\[data-look\]:is\(([^()]*)\) \.topbar \{ margin-bottom: 22px; \}   /\* icicles', CSS).group(1)
-    for season in ("winter", "valentine", "spring"):
+    for season in ("winter", "valentine", "spring", "easter"):
         assert f'[data-look^="{season}-"]' in phone
     assert ':where(:root[data-look^="valentine-"]) .far .topbar::after {' in CSS
     # on a phone one wall-size swag would stretch across the bar
@@ -2006,7 +2007,7 @@ def test_valentines_garland_hangs_on_the_wall_the_phone_and_the_far_view():
 def test_springs_petals_and_rain_stay_far_and_stop_when_asked():
     """Petals and rain fall only in the photo layer, never at night, never with
     motion off, and the petals never fall inside the Rain Window's room."""
-    assert ':root[data-look^="spring-"]:not([data-look="spring-rain-window"]) body > .season .sn-petals,\n.look-swatch[data-look^="spring-"] .sn-petals { display: block; }' in CSS
+    assert ':root[data-look^="spring-"]:not([data-look="spring-rain-window"]) body > .season .sn-petals,\n:root[data-look^="easter-"] body > .season .sn-petals,\n.look-swatch:is([data-look^="spring-"], [data-look^="easter-"]) .sn-petals { display: block; }' in CSS
     glows = re.search(r"([^{}]*)body > \.season-fx \.sn-lights \{ display: block; \}", CSS).group(1)
     assert '[data-look^="spring-"]' in glows, "Moonlit Blossom's lanterns"
     assert not re.search(r"\.season-fx[^{},]*\.sn-petal", CSS)
@@ -2028,6 +2029,51 @@ def test_the_spring_blossom_by_the_name_stays_pink():
     """In a look's green or teal accent the five petals read as a clover."""
     assert re.search(r'\[data-look\^="spring-"\] \.look-mark \{ --mark: url\("seasons/blossom\.webp"\); --mark-tint: #dc6594; \}', CSS)
     assert len(re.findall(r"background: var\(--mark-tint, var\(--accent\)\);", CSS)) == 2, "both marks take the tint"
+
+
+def test_easters_eggs_hang_everywhere_and_the_rabbit_takes_the_robins_place():
+    hang = re.search(r':where\(:root\[data-look\^="easter-"\]\) \.topbar::after \{([^}]*)\}', CSS).group(1)
+    assert "egg-garland.webp" in hang and "pointer-events: none" in hang and "animation" not in hang
+    # as deep as Valentine's hearts, so the eggs end above the section titles
+    assert "top: calc(100% - 5px); height: 36px;" in hang
+    assert ':where(:root[data-look^="easter-"]) .topbar { margin-bottom: 22px; }' in CSS
+    assert ':where(:root[data-look^="easter-"]) .far .topbar::after {' in CSS
+    assert '[data-look^="easter-"] .topbar::after { height: 27px;' in CSS
+    assert ':root[data-look^="easter-"] .wn-bird b { background: url("seasons/bunny.webp")' in CSS
+    assert '.look-swatch[data-look^="easter-"] .look-mark { --mark: url("seasons/easter-egg.webp"); }' in CSS
+    from PIL import Image
+    for art in ("egg-garland", "bunny", "easter-egg"):
+        f = STATIC / f"seasons/{art}.webp"
+        assert f.stat().st_size < 60_000
+        alpha = Image.open(f).convert("RGBA").getchannel("A")
+        assert alpha.getextrema() == (0, 255), f"{art} still has its black box"
+        assert alpha.getpixel((0, alpha.height - 1)) == 0, f"{art} still has its black box"
+    ends = Image.open(STATIC / "seasons/egg-garland.webp").convert("RGBA").getchannel("A")
+    tops = [next(y for y in range(ends.height) if ends.getpixel((x, y)) > 128) for x in (0, ends.width - 1)]
+    assert abs(tops[0] - tops[1]) <= 6, "the cord steps where the string repeats"
+
+
+def test_a_string_that_sags_is_leveled_or_refused():
+    """art/finish_trim.py --level: straight in, straight out; a cord that stops short is an error, not a tilted picture."""
+    import importlib.util
+    import numpy as np                       # a CI test dependency, like Pillow
+    from PIL import Image
+    spec = importlib.util.spec_from_file_location("finish_trim", STATIC.parents[3] / "art/finish_trim.py")
+    trim = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(trim)
+
+    def cord(stop, swags=1):
+        a = np.zeros((300, 1000, 3), np.uint8)
+        for x in range(stop):
+            u = (x * swags / 1000) % 1 * 2 - 1
+            a[(y := int(80 + 60 * (1 - u * u))):y + 4, x] = 220
+        return Image.fromarray(a)
+
+    tops = (np.asarray(trim.level(cord(1000), 62)).max(axis=2) > 62).argmax(axis=0)
+    assert tops.max() - tops.min() <= 2
+    for bad in (cord(920), cord(1000, swags=2)):
+        with pytest.raises(SystemExit):
+            trim.level(bad, 62)
 
 
 def test_springs_branch_hangs_everywhere_and_the_robin_has_its_own_picture():
@@ -3478,7 +3524,7 @@ def test_the_days_light_and_weather_static_guards():
 
 
 def test_real_weather_shows_one_thing_and_keeps_calm_screens_still():
-    warm = (':is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"])'
+    warm = (':is([data-look^="fall-"], [data-look^="thanksgiving-"], [data-look^="spring-"], [data-look^="easter-"])'
             ':not([data-look="spring-rain-window"])')
     start, _, _ = _last_reduced_motion_selectors()
     show = f':root[data-sky="rain"]{warm} body:not(.is-night) > .season .sn-rain'
@@ -3547,9 +3593,9 @@ def test_winters_small_things_stay_off_words_cameras_night_and_reduced_motion():
     for season in ("christmas-", "newyear-", "halloween-"):
         assert season in lit, f"{season} hangs lights that never twinkle"
     assert strand, "winter.js counts on the strand's left: 16px"
-    assert ':root:is([data-look^="winter-"], [data-look^="spring-"]) body > .season-fx .wn-drop { display: block; }' in CSS
+    assert ':root:is([data-look^="winter-"], [data-look^="spring-"], [data-look^="easter-"]) body > .season-fx .wn-drop { display: block; }' in CSS
     # the bird stands in a title row, outside that layer, so it needs its own
-    assert ':root:not([data-look^="winter-"], [data-look^="spring-"]) .wn-bird, .is-night .wn-bird, .far .wn-bird { display: none; }' in CSS
+    assert ':root:not([data-look^="winter-"], [data-look^="spring-"], [data-look^="easter-"]) .wn-bird, .is-night .wn-bird, .far .wn-bird { display: none; }' in CSS
     still = CSS[CSS.rindex("@media (prefers-reduced-motion: reduce)"):]
     assert "\n  .wn-bird { display: none; }" in still
     # beside the title it is under, taps pass through, and the card's edge hides it

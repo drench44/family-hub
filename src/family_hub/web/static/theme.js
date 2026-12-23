@@ -265,6 +265,14 @@
     // lights, a tree), `size` is a glow's width as a fraction of the photo.
     // `indoor` looks keep the snow outside: it falls only in `panes` (window
     // glass), or not at all when there is no window.
+    // Easter moves: `easter` counts days from Easter Sunday (Thursday to Sunday),
+    // and windowOf works out the dates for the year. Inside spring, so listed first.
+    { id: "easter", name: "Easter", easter: [-3, 0], looks: [
+      { id: "easter-bunny-garden", name: "Bunny Garden", blurb: "A rabbit among tulips and painted eggs", credit: "Made with FLUX.2 (AI)", default: true },
+      { id: "easter-egg-meadow", name: "Egg Meadow", blurb: "Pastel eggs in the daisies at sunrise", credit: "Made with FLUX.2 (AI)" },
+      { id: "easter-porch-basket", name: "Porch Basket", blurb: "Baskets of eggs on the porch steps", credit: "Made with FLUX.2 (AI)" },
+      { id: "easter-egg-tree", name: "Egg Tree", blurb: "Painted eggs on ribbons over the daffodils", credit: "Made with FLUX.2 (AI)" },
+    ] },
     { id: "spring", name: "Spring", from: [3, 1], to: [5, 31], looks: [
       { id: "spring-blossom-lane", name: "Blossom Lane", blurb: "Cherry trees over a lane of petals and daffodils", credit: "Made with FLUX.2 (AI)", default: true },
       { id: "spring-lamb-pasture", name: "Lamb Pasture", blurb: "Two lambs resting under the blossom", credit: "Made with FLUX.2 (AI)" },
@@ -525,10 +533,31 @@
   }
   // month*100+day compares calendar dates without a year; a window whose start
   // is later than its end wraps the new year.
+  // Easter Sunday of a year (Gregorian; the Meeus/Jones/Butcher method).
+  function easterSunday(year) {
+    var a = year % 19, b = Math.floor(year / 100), c = year % 100;
+    var e = b % 4, g = Math.floor((8 * b + 13) / 25);
+    var h = (19 * a + b - Math.floor(b / 4) - g + 15) % 30;
+    var l = (32 + 2 * e + 2 * Math.floor(c / 4) - h - (c % 4)) % 7;
+    var m = Math.floor((a + 11 * h + 22 * l) / 451);
+    var n = h + l - 7 * m + 114;
+    return new Date(year, Math.floor(n / 31) - 1, (n % 31) + 1);
+  }
+  // A season's { from, to } as [month, day] in a given year.
+  function windowOf(season, year) {
+    if (!season.easter) return season;
+    var sunday = easterSunday(year);
+    var md = function (days) {
+      var d = new Date(year, sunday.getMonth(), sunday.getDate() + days);
+      return [d.getMonth() + 1, d.getDate()];
+    };
+    return { from: md(season.easter[0]), to: md(season.easter[1]) };
+  }
   function inWindow(season, date) {
+    var win = windowOf(season, date.getFullYear());
     var md = (date.getMonth() + 1) * 100 + date.getDate();
-    var from = season.from[0] * 100 + season.from[1];
-    var to = season.to[0] * 100 + season.to[1];
+    var from = win.from[0] * 100 + win.from[1];
+    var to = win.to[0] * 100 + win.to[1];
     return from <= to ? (md >= from && md <= to) : (md >= from || md <= to);
   }
   // duck-typed, not instanceof: a Date from another realm (an iframe, a test
@@ -661,6 +690,14 @@
   window.followCalendar = followCalendar;
   window.pinnedLook = pinnedLook;
   window.seasonChoiceMade = seasonChoiceMade;
+  // A season's dates as Settings words them: this year's, or next year's once
+  // this year's are over (only Easter differs from year to year).
+  window.seasonWindow = function (season, date) {
+    var d = isDate(date) ? date : new Date();
+    var win = windowOf(season, d.getFullYear());
+    var over = (d.getMonth() + 1) * 100 + d.getDate() > win.to[0] * 100 + win.to[1];
+    return season.easter && over ? windowOf(season, d.getFullYear() + 1) : win;
+  };
   // The season whose window opens soonest after `date` (or null with no
   // seasons): lets the UI say "Fall starts Sep 1" when nothing is in season.
   window.nextSeason = function (date) {
@@ -668,9 +705,13 @@
     var today = (d.getMonth() + 1) * 100 + d.getDate();
     var best = null, bestGap = Infinity;
     for (var i = 0; i < SEASONS.length; i++) {
-      var start = SEASONS[i].from[0] * 100 + SEASONS[i].from[1];
       // days-ish ordering is enough: compare month*100+day, wrapping the year
-      var gap = start > today ? start - today : start + 1300 - today;
+      var from = windowOf(SEASONS[i], d.getFullYear()).from;
+      var gap = from[0] * 100 + from[1] - today;
+      if (gap <= 0) {
+        from = windowOf(SEASONS[i], d.getFullYear() + 1).from;
+        gap = from[0] * 100 + from[1] + 1300 - today;
+      }
       if (gap < bestGap) { bestGap = gap; best = SEASONS[i]; }
     }
     return best;
