@@ -15,7 +15,7 @@ const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)),
 // ESR: a finger landing or lifting on it (and the click) never reaches the
 // page, only its moves do. Anything else on the page hears everything.
 const KEPT_BY_FIREFOX = ['pointerdown', 'pointerup', 'click', 'dblclick'];
-function player({ w = 1000, h = 500, vw = 1600, vh = 800, firefox = false } = {}) {
+function player({ w = 1000, h = 500, vw = 1600, vh = 800, firefox = false, ios = false } = {}) {
   const heard = {}, props = {}, resize = [], pads = [];
   const video = vw === null ? null : { videoWidth: vw, videoHeight: vh, controls: true };
   const doc = {
@@ -28,6 +28,7 @@ function player({ w = 1000, h = 500, vw = 1600, vh = 800, firefox = false } = {}
     defaultView: { addEventListener: (t, fn) => { if (t === 'resize') resize.push(fn); } },
   };
   if (firefox) doc.defaultView.mozInnerScreenX = 0;
+  doc.defaultView.CSS = { supports: (k, v) => ios && k === '-webkit-touch-callout' && v === 'none' };
   // the pad's own rule says how much of the view it covers
   const padOver = (y) => {
     const m = /\.cam-zoom-pad \{[^}]*inset: 0 0 (\d+)px 0;/.exec(doc.head.css);
@@ -428,4 +429,40 @@ test('a Firefox error page with no body still loads without a pad', () => {
   delete p.doc.body;
   open(p);
   assert.equal(p.pads.length, 0);
+});
+
+test('an iPhone gets the pad too, clear of its controls along the top and the bottom', () => {
+  const p = player({ ios: true });
+  open(p);
+  assert.equal(p.pads.length, 1);
+  assert.equal(p.pads[0].className, 'cam-zoom-pad both');
+  assert.match(p.doc.head.css, /\.cam-zoom-pad\.both \{ top: 64px; \}/);
+  const wall = player({ firefox: true });
+  open(wall);
+  assert.equal(wall.pads[0].className, 'cam-zoom-pad', 'the wall keeps the whole top');
+  zoomIn(p);
+  near(p.at(), { s: 2, x: -500, y: -250 });
+});
+
+test('a tap on the pad starts a video that is waiting, and never touches one that plays', async () => {
+  const p = player({ ios: true });
+  const { warns } = open(p);
+  let plays = 0;
+  p.video.play = () => { plays += 1; return Promise.reject(new Error('no')); };
+  p.video.paused = false;
+  p.tap(500, 250);
+  assert.equal(plays, 0);
+  p.video.paused = true;
+  p.fire('pointerdown', 500, 250); p.fire('pointermove', 600, 250); p.fire('pointerup', 600, 250);
+  assert.equal(plays, 0, 'a drag is not a tap');
+  p.tap(200, 250);
+  assert.equal(plays, 1);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(warns.length, 1, 'a video that will not start is said, not hidden');
+  const other = player();
+  open(other);
+  other.video.paused = true;
+  other.video.play = () => { plays += 1; };
+  other.tap(500, 250);
+  assert.equal(plays, 1, 'without a pad the video hears the tap itself');
 });
