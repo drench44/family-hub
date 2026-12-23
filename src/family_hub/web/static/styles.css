@@ -1327,60 +1327,61 @@ button.person-name::after { content: ""; position: absolute; inset: -10px -4px -
 button.person-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 
 /* ---- one person, big (person.js) ---- */
-.pv { max-width: 1500px; margin: 0 auto; }
-.pv-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 24px; margin: 4px 0 20px; }
-.pv-head h2 { margin: 0; font-size: 72px; font-weight: 800; line-height: 1.05; letter-spacing: -.02em; overflow-wrap: anywhere; }
-.pv-said { margin: 0; font-size: 26px; font-weight: 600; color: var(--dim); }
-.pv-said.is-done { color: var(--good-text); }
-.pv-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; align-items: start; }
-.pv-side { display: grid; gap: 20px; }
-.pv .card { padding: 18px 24px; }
-.pv h3 { margin: 0 0 10px; font-size: 16px; font-weight: 600; color: var(--dim); }
-.pv .chore-row { min-height: 64px; font-size: 24px; }
-.pv .chore-title { font-size: 24px; }
-.pv .chore-check { width: 36px; height: 36px; font-size: 19px; }
-.pv .chore-icon { font-size: 28px; }
-.pv .chore-money { font-size: 18px; }
-.pv .chore-rot, .pv .chore-covering { font-size: 16px; }
-.pv-streak { text-align: center; }
-.pv-streak h3 { text-align: left; }
-.pv-ring { position: relative; width: 220px; height: 220px; margin: 0 auto; display: grid; place-content: center; }
-.pv-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
-.pv-ring circle { fill: none; stroke-width: 9; }
-.pv-track { stroke: var(--edge); }
-.pv-fill { stroke: var(--warn); stroke-linecap: round; }
-.pv-count { font-size: 76px; font-weight: 800; line-height: 1; }
-.pv-goal { margin-top: 4px; font-size: 16px; color: var(--dim); }
-.pv-week { display: flex; justify-content: center; gap: 12px; margin-top: 18px; }
-.pv-day { display: grid; justify-items: center; gap: 7px; }
-.pv-day .ws-cell { width: 28px; height: 28px; border-radius: 7px; flex: none; }
-.pv-day b { font-size: 14px; font-weight: 600; color: var(--dim); }
-.pv-shields { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 16px 0 0; font-size: 16px; color: var(--dim); }
-.pv-shields .shield { width: 18px; height: 21px; }
-.pv .wallet-line { margin: 0; padding: 0; border: 0; font-size: 18px; }
-.pv .wallet-amt b { font-size: 44px; margin-left: 0; display: block; }
-.pv-seals { display: flex; flex-wrap: wrap; gap: 18px; }
-.pv-seal { display: grid; justify-items: center; gap: 6px; font-size: 15px; color: var(--dim); }
-.pv-seal i {
+.solo { max-width: 1500px; margin: 0 auto; }
+.solo-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 24px; margin: 4px 0 20px; }
+.solo-head h2 { margin: 0; font-size: 72px; font-weight: 800; line-height: 1.05; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.solo-said { margin: 0; font-size: 26px; font-weight: 600; color: var(--dim); }
+.solo-said.is-done { color: var(--good-text); }
+.solo-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; align-items: start; }
+.solo-side { display: grid; gap: 20px; }
+.solo .card { padding: 18px 24px; }
+.solo h3 { margin: 0 0 10px; font-size: 16px; font-weight: 600; color: var(--dim); }
+.solo .chore-row { min-height: 64px; font-size: 24px; }
+.solo .chore-title { font-size: 24px; }
+.solo .chore-check { width: 36px; height: 36px; font-size: 19px; }
+.solo .chore-icon { font-size: 28px; }
+.solo .chore-money { font-size: 18px; }
+.solo .chore-rot, .solo .chore-covering { font-size: 16px; }
+.solo-streak { text-align: center; }
+.solo-streak h3 { text-align: left; }
+.solo-ring { position: relative; width: 220px; height: 220px; margin: 0 auto; display: grid; place-content: center; }
+.solo-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.solo-ring circle { fill: none; stroke-width: 9; }
+.solo-track { stroke: var(--edge); }
+.solo-fill { stroke: var(--warn); stroke-linecap: round; }
+.solo-count { font-size: 76px; font-weight: 800; line-height: 1; }
+.solo-goal { margin-top: 4px; font-size: 16px; color: var(--dim); }
+.solo-down { margin: 30px 0; font-size: 18px; color: var(--warn-text); }
+.solo-week { display: flex; justify-content: center; gap: 12px; margin-top: 18px; }
+.solo-day { display: grid; justify-items: center; gap: 7px; }
+.solo-day .ws-cell { width: 28px; height: 28px; border-radius: 7px; flex: none; }
+.solo-day b { font-size: 14px; font-weight: 600; color: var(--dim); }
+.solo-shields { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 16px 0 0; font-size: 16px; color: var(--dim); }
+.solo-shields .shield { width: 18px; height: 21px; }
+.solo .wallet-line { margin: 0; padding: 0; border: 0; font-size: 18px; }
+.solo .wallet-amt b { font-size: 44px; margin-left: 0; display: block; }
+.solo-seals { display: flex; flex-wrap: wrap; gap: 18px; }
+.solo-seal { display: grid; justify-items: center; gap: 6px; font-size: 15px; color: var(--dim); }
+.solo-seal i {
   display: grid; place-items: center; width: 84px; height: 84px;
   background: url("badges/seal.webp") center / contain no-repeat;
   font: 800 28px/1 var(--sans); letter-spacing: -1px; color: #4A2F00; text-shadow: 0 1px 0 rgba(255,250,225,.75);
 }
-.pv-seal i.long { font-size: 21px; }
+.solo-seal i.long { font-size: 21px; }
 @media (max-width: 1000px) {
-  .pv-head h2 { font-size: 46px; }
-  .pv-said { font-size: 19px; }
-  .pv-cols { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .pv-side { gap: 14px; }
-  .pv .card { padding: 14px 16px; }
-  .pv .chore-row { min-height: 54px; }
-  .pv .chore-title { font-size: 19px; }
-  .pv .chore-check { width: 30px; height: 30px; font-size: 16px; }
-  .pv .chore-icon { font-size: 23px; }
-  .pv .chore-money { font-size: 15px; }
-  .pv .chore-rot, .pv .chore-covering { font-size: 14px; }
-  .pv-ring { width: 170px; height: 170px; }
-  .pv-count { font-size: 58px; }
+  .solo-head h2 { font-size: 46px; }
+  .solo-said { font-size: 19px; }
+  .solo-cols { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .solo-side { gap: 14px; }
+  .solo .card { padding: 14px 16px; }
+  .solo .chore-row { min-height: 54px; }
+  .solo .chore-title { font-size: 19px; }
+  .solo .chore-check { width: 30px; height: 30px; font-size: 16px; }
+  .solo .chore-icon { font-size: 23px; }
+  .solo .chore-money { font-size: 15px; }
+  .solo .chore-rot, .solo .chore-covering { font-size: 14px; }
+  .solo-ring { width: 170px; height: 170px; }
+  .solo-count { font-size: 58px; }
 }
 .chip-streak {
   font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;

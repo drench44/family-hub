@@ -19,14 +19,16 @@ function personStreak(p) {
 const PERSON_RING_R = 54;
 
 function personRingHtml(p) {
+  // the plain count is a different number: never pass it off as the wallet's
+  if (p.reward && p.reward.error) return `<p class="solo-down">Streak unavailable right now</p>`;
   const { n, goal, part } = personStreak(p);
   const round = 2 * Math.PI * PERSON_RING_R;
   const say = `${n} ${n === 1 ? 'day' : 'days'} in a row${goal ? ` toward ${goal}` : ''}`;
-  return `<div class="pv-ring" role="img" aria-label="${say}">`
-    + `<svg viewBox="0 0 120 120" aria-hidden="true"><circle class="pv-track" cx="60" cy="60" r="${PERSON_RING_R}"/>`
-    + (part > 0 ? `<circle class="pv-fill" cx="60" cy="60" r="${PERSON_RING_R}" stroke-dasharray="${(round * part).toFixed(1)} ${round.toFixed(1)}"/>` : '')
-    + `</svg><span class="pv-count num">${n}</span>`
-    + `<span class="pv-goal">${goal ? `of ${goal} days` : n === 1 ? 'day in a row' : 'days in a row'}</span></div>`;
+  return `<div class="solo-ring" role="img" aria-label="${say}">`
+    + `<svg viewBox="0 0 120 120" aria-hidden="true"><circle class="solo-track" cx="60" cy="60" r="${PERSON_RING_R}"/>`
+    + (part > 0 ? `<circle class="solo-fill" cx="60" cy="60" r="${PERSON_RING_R}" stroke-dasharray="${(round * part).toFixed(1)} ${round.toFixed(1)}"/>` : '')
+    + `</svg><span class="solo-count num">${n}</span>`
+    + `<span class="solo-goal">${goal ? `of ${goal} days` : n === 1 ? 'day in a row' : 'days in a row'}</span></div>`;
 }
 
 const PERSON_DAY_WORDS = {
@@ -39,13 +41,13 @@ function personWeekHtml(p, day) {
   const saved = p.reward && !p.reward.error ? p.reward.outcomes7 : null;
   const [y, m, d] = String(day || '').split('-').map(Number);
   const week = Array.isArray(p.week) ? p.week : [];
-  return `<div class="pv-week">` + week.map((st, i) => {
+  return `<div class="solo-week">` + week.map((st, i) => {
     const at = new Date(y, m - 1, d - (week.length - 1 - i));
     const name = Number.isNaN(at.getTime()) ? '' : at.toLocaleDateString('en-US', { weekday: 'long' });
     const last = i === week.length - 1;
     const shown = saved && saved[i] === 'saved' ? 'saved' : String(st);
     const words = last && shown === 'none' ? 'not started' : PERSON_DAY_WORDS[shown] || '';
-    return `<span class="pv-day" role="img" aria-label="${escapeHtml([last ? 'Today' : name, words].filter(Boolean).join(', '))}">`
+    return `<span class="solo-day" role="img" aria-label="${escapeHtml([last ? 'Today' : name, words].filter(Boolean).join(', '))}">`
       + `<i class="ws-cell ws-${escapeHtml(shown)}${last ? ' ws-today' : ''}"></i><b aria-hidden="true">${escapeHtml(name.slice(0, 1))}</b></span>`;
   }).join('') + `</div>`;
 }
@@ -54,14 +56,14 @@ function personWeekHtml(p, day) {
 function personBadgesHtml(r) {
   const list = r && !r.error && Array.isArray(r.badges) ? r.badges : [];
   if (!list.length) return '';
-  return `<section class="card"><h3>Badges</h3><div class="pv-seals">` + list.map((b) => {
+  return `<section class="card"><h3>Badges</h3><div class="solo-seals">` + list.map((b) => {
     const at = Math.floor(Number(b.at)) || 0, times = Math.floor(Number(b.times)) || 1;
-    return `<span class="pv-seal"><i class="${at > 999 ? 'long' : ''}">${at}</i>${at} days${times > 1 ? `, ${times} times` : ''}</span>`;
+    return `<span class="solo-seal"><i class="${at > 999 ? 'long' : ''}">${at}</i>${at} days${times > 1 ? `, ${times} times` : ''}</span>`;
   }).join('') + `</div></section>`;
 }
 
 function personViewHtml(p, opts = {}) {
-  const { nameById = null, day = '', awayOk = true } = opts;
+  const { nameById = null, day = '', awayOk = true, old = false } = opts;
   const first = (p.person.name || '').split(' ')[0];
   const r = p.reward && !p.reward.error ? p.reward : null;
   const left = p.chores.filter((ch) => !ch.done).length;
@@ -71,18 +73,19 @@ function personViewHtml(p, opts = {}) {
   const max = r ? Math.max(0, Number(r.shield_max) || 0) : 0;
   const held = r ? Math.min(max, Math.max(0, Number(r.shields) || 0)) : 0;
   const wallet = walletLineHtml(p.reward, p.person.id);
-  return `<div class="pv" data-person="${Number(p.person.id)}" style="--pc:${safeColor(p.person.color)}">`
-    + `<header class="pv-head"><h2 class="pname" style="--pn:${safeColor(p.person.color)}">${escapeHtml(p.person.name)}</h2>`
-    + `<p class="pv-said${p.chores.length && !left && !p.away ? ' is-done' : ''}">${said}</p></header>`
+  return `<div class="solo" data-person="${Number(p.person.id)}" style="--pc:${safeColor(p.person.color)}">`
+    + `<header class="solo-head"><h2 class="pname" style="--pn:${safeColor(p.person.color)}">${escapeHtml(p.person.name)}</h2>`
+    + `<p class="solo-said${p.chores.length && !left && !p.away && !old ? ' is-done' : ''}">${said}</p></header>`
+    + (old ? `<div class="cal-note" role="status">Can’t reach the hub. This may be out of date.</div>` : '')
     + (awayOk === false ? `<div class="cal-note">away status unavailable</div>` : '')
-    + `<div class="pv-cols"><section class="card"><h3>Today</h3>`
+    + `<div class="solo-cols"><section class="card"><h3>Today</h3>`
     + momentReplayHtml(p.reward, p.person.id)
     + shieldOfferHtml(p.reward, p.person.id)
     + (p.chores.length
       ? p.chores.map((ch) => choreRowHtml(ch, first, { nameById, day })).join('')
       : `<div class="cal-empty">${p.away ? 'Nothing to do while away' : 'Nothing today'}</div>`)
-    + `</section><div class="pv-side"><section class="card pv-streak"><h3>Streak</h3>${personRingHtml(p)}${personWeekHtml(p, day)}`
-    + (max ? `<p class="pv-shields">${Array.from({ length: max }, (_, i) => SHIELD_SVG(i < held)).join('')} ${held} of ${max} saves</p>` : '')
+    + `</section><div class="solo-side"><section class="card solo-streak"><h3>Streak</h3>${personRingHtml(p)}${personWeekHtml(p, day)}`
+    + (max ? `<p class="solo-shields">${Array.from({ length: max }, (_, i) => SHIELD_SVG(i < held)).join('')} ${held} of ${max} saves</p>` : '')
     + `</section>`
     + (wallet ? `<section class="card">${wallet}</section>` : '')
     + personBadgesHtml(p.reward)
@@ -91,16 +94,23 @@ function personViewHtml(p, opts = {}) {
 
 const personOf = (view) => (String(view || '').startsWith('person:') ? view.slice(7) : null);
 
-/* Paint the open person from the newest poll. Someone deleted while their
-   screen was up has nothing to show, so the screen goes home. */
+/* Paint the open person from the newest poll, and again when a poll fails:
+   this screen covers the header's "offline", so it has to say so itself. Someone
+   deleted while their screen was up, or chores switched off, goes home. */
 function renderPersonFull() {
   const pid = personOf(openView);
   const host = document.getElementById('person-full');
   if (pid === null || !host || !hubData) return;
   const p = hubData.people.find((x) => String(x.person.id) === pid);
-  if (!p) { closeOverlay(); return; }
+  if (!p || !featureEnabled('chores')) { closeOverlay(); return; }
+  // a repaint must not lose a keyboard's place in the list
+  const at = document.activeElement;
+  const held = at && at.dataset && at.dataset.chore && host.contains(at) ? at.dataset.chore : null;
   host.innerHTML = personViewHtml(p, {
     nameById: new Map(hubData.people.map((x) => [x.person.id, x.person.name])),
     day: hubData.date, awayOk: hubData.away_ok,
+    old: document.body.dataset.conn === 'down' || Date.now() - hubDataAt > NOW_HUB_STALE_MS,
   });
+  const row = held && host.querySelector(`.chore-row[data-chore="${Number(held)}"]`);
+  if (row) row.focus({ preventScroll: true });
 }

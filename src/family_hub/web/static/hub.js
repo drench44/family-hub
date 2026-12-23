@@ -1225,7 +1225,6 @@ function renderPeople(data, now = Date.now()) {
     + awayNote
     + data.people.map((p) => personCardHtml(p, { readonly: false, editing: false, nameById, day: data.date,
       eveningNow: evening ? now : undefined })).join('');
-  renderPersonFull();   // someone's own screen, when it is open
   fireCelebrations(data.people);
   lastPeople = data.people;
 }
@@ -5213,6 +5212,7 @@ const RENDER_STEPS = {
   initCamGrid: { label: 'Cameras tab', panel: false },
   renderCalendar: { label: 'Calendar', panel: true },
   renderPeople: { label: 'Chores', panel: true },
+  renderPersonFull: { label: 'One person\'s screen', panel: false },
   renderTodoSlot: { label: 'To-dos', panel: true },
   renderYear: { label: 'Year in review', panel: false },
   renderNow: { label: 'Right now line', panel: false },
@@ -5280,6 +5280,7 @@ async function poll() {
       if (people) people.innerHTML = '<div class="empty-hub hub-down" role="status">Can’t reach the hub. Trying again.</div>';
     }
     stRefresh();        // an open Settings page says so too
+    renderStep('renderPersonFull', () => renderPersonFull());   // and so does one person's screen
     return false;
   }
   if (seq < pollApplied) return true;
@@ -5310,6 +5311,7 @@ async function poll() {
   renderStep('initCamGrid', () => initCamGrid());   // Cameras-tab 2x2 grid, also config-driven
   renderStep('renderCalendar', () => renderCalendar(data));
   renderStep('renderPeople', () => renderPeople(data));
+  renderStep('renderPersonFull', () => renderPersonFull());   // someone's own screen, when it is open
   renderStep('renderTodoSlot', () => renderTodoSlot(data));
   renderStep('renderYear', () => renderYear(data));
   nowBeat();
@@ -5542,7 +5544,7 @@ async function toggleChore(id, done, rowDay) {
   if (rowDay && data_date && rowDay !== data_date) {
     showToast(choreToggleMessage('', true));
     if (openView === 'chores') renderChoresFull(choreState.day === data_date && hubData ? hubData.people : null);
-    else if (hubData) renderPeople(hubData);
+    else if (hubData) { renderPeople(hubData); renderPersonFull(); }
     return;
   }
   // With the chore wallet on, an older day needs the parent PIN: the

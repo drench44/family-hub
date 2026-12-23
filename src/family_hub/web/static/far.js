@@ -171,7 +171,7 @@ function farTick(now = Date.now()) {
 }
 
 /* Runs before every other tap handler. A chore, or a person's folded chores,
-   works as always and the view stays. A person's name opens the chores as
+   works as always and the view stays. A person's name opens their screen as
    always. Any other tap only brings the full page back. */
 function farTap(e) {
   if (!farOn()) return;

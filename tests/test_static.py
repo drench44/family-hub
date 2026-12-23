@@ -503,6 +503,7 @@ def test_person_screen_loads_first_and_the_name_is_finger_sized():
     # the name looks like plain text; ::after is what makes it 44px tall
     grow = re.search(r"inset: -(\d+)px -\d+px -(\d+)px", _css_rule("button.person-name::after"))
     assert grow and 26 + int(grow[1]) + int(grow[2]) >= 44
+    assert "overflow: visible" in _css_rule(".person-head button.person-name"), "a clip would cut the tap area off"
 
 
 def test_every_phone_tab_has_a_line_icon_in_the_tabs_own_color():

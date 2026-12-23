@@ -5,3 +5,4 @@
 ### Changed
 
 - The phone's bottom tabs have simple line icons that take the tab's own color.
+- The screen says so when the hub can't be reached, so old chores never look current.
