@@ -73,6 +73,19 @@ def test_never_silently_replaces_a_shipped_photo(prep, tmp_path):
     assert not list(tmp_path.glob("*.tmp")), "no temp file left behind"
 
 
+def test_crop_keeps_only_the_part_asked_for(prep, tmp_path):
+    img = Image.new("RGB", (3200, 1800), (200, 30, 30))
+    img.paste((30, 30, 200), (320, 180, 3200, 1800))      # all but the left and top tenth is blue
+    src = _src(tmp_path, img)
+    assert _run(prep, src, "fall-crop", "--crop", ".1", ".1", "1", "1") == 0
+    with Image.open(tmp_path / "fall-crop.webp") as im:
+        assert im.size == (2560, 1440)
+        r, g, b = im.convert("RGB").getpixel((6, 6))
+    assert b > 150 > r
+    assert _run(prep, src, "fall-badcrop", "--crop", ".5", "0", ".4", "1") == 2
+    assert not (tmp_path / "fall-badcrop.webp").exists()
+
+
 @pytest.mark.parametrize("name", ["Fall-Aspen", "fall aspen", "../x", "aspen"])
 def test_names_must_be_registry_look_ids(prep, tmp_path, name):
     src = _src(tmp_path, Image.new("RGB", (2600, 100)))

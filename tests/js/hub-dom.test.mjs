@@ -11109,7 +11109,7 @@ test('a season of one day is worded as one day', () => {
 
 test('Settings tiles carry a still dusting of snow only on Christmas and winter looks', () => {
   const { sandbox } = newHub();
-  const xmas = sandbox.seasonSceneHtml('christmas-glowing-cabin');
+  const xmas = sandbox.seasonSceneHtml('christmas-cabin-eve');
   assert.equal((xmas.match(/class="sn-flake"/g) || []).length, 24);
   assert.match(xmas, /<span class="sn-snow still">/);
   assert.doesNotMatch(sandbox.seasonSceneHtml('fall-aspen-grove'), /sn-snow/, 'no hidden flakes in other tiles');

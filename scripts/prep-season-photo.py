@@ -51,6 +51,8 @@ def main(argv):
     ap.add_argument("--width", type=int, default=2560)
     ap.add_argument("--quality", type=int, default=82)
     ap.add_argument("--force", action="store_true", help="replace an existing photo of the same name")
+    ap.add_argument("--crop", type=float, nargs=4, metavar=("X0", "Y0", "X1", "Y1"), default=(0, 0, 1, 1),
+                    help="the part to keep, as fractions (a recipe's crop field), to slide the subject out from behind the cards")
     ap.add_argument("--out-dir", type=Path, default=None,
                     help="write there instead of static/seasons/ (a house look's private overlay "
                          "folder, e.g. .../static/seasons/house); its glass copy goes in <out-dir>/glass")
@@ -65,6 +67,9 @@ def main(argv):
         return fail(f"name must be a look id like fall-aspen-grove (lowercase, hyphens), got {name!r}")
     if not 320 <= args.width <= 8000 or not 1 <= args.quality <= 100:
         return fail("--width must be 320-8000 and --quality 1-100")
+    x0, y0, x1, y1 = args.crop
+    if not (0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1):
+        return fail("--crop takes fractions from 0 to 1, left before right and top before bottom")
     out = OUT_DIR / f"{name}.webp"
     if out.exists() and not args.force:
         return fail(f"{out.name} already ships; pass --force to replace it")
@@ -95,6 +100,8 @@ def main(argv):
         except (ImageCms.PyCMSError, OSError) as e:
             print(f"warning: could not apply the embedded colour profile ({e}); colours used as-is")
     img = img.convert("RGB")
+    if (x0, y0, x1, y1) != (0, 0, 1, 1):
+        img = img.crop((round(x0 * img.width), round(y0 * img.height), round(x1 * img.width), round(y1 * img.height)))
     if img.width < args.width:
         print(f"warning: the source is only {img.width}px wide; it will look soft on the wall. "
               f"Find an original at least {args.width}px wide.")
