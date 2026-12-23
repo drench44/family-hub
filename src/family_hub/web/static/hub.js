@@ -6470,6 +6470,32 @@ function seasonFoilHtml(depth = 'front') {
   return out + '</span>';
 }
 
+// Valentine's paper hearts: a few, slow, far only. They fall in the photo layer
+// and show in the gaps between the cards, never over a word. Most ride the
+// wall's open lanes (its edges and the gaps between columns), since the cards
+// hide the rest. Seeded like the snow.
+function seasonHeartsHtml(depth = 'back') {
+  if (depth !== 'back' && depth !== 'tile') return '';
+  const lanes = [20.6, 76.2, 42.8, 99, 30, 0.8, 58, 88, 42.6, 20.8, 76.4, 36, 66, 10];
+  let seed = 17;
+  const rnd = (a, b) => {
+    seed = (seed * 16807) % 2147483647;
+    return a + (seed / 2147483647) * (b - a);
+  };
+  let out = `<span class="sn-hearts ${depth === 'tile' ? 'still' : 'back'}">`;
+  for (let i = 0; i < (depth === 'tile' ? 6 : lanes.length); i++) {
+    const dur = rnd(48, 74);
+    const vars = depth === 'tile'
+      ? [`--x:${(8 + i * 16).toFixed(0)}%`, `--y:${rnd(48, 86).toFixed(0)}%`, `--s:${rnd(11, 16).toFixed(0)}px`, `--r0:${rnd(-28, 28).toFixed(0)}deg`]
+      : [`--x:${lanes[i]}%`, `--s:${rnd(22, 34).toFixed(0)}px`,
+        `--d:${dur.toFixed(1)}s`, `--dl:-${rnd(0, dur).toFixed(1)}s`, `--amp:${rnd(5, 12).toFixed(0)}px`,
+        `--sw:${rnd(5, 8).toFixed(1)}s`, `--rk:${rnd(3, 5).toFixed(1)}s`, `--drift:${rnd(-14, 14).toFixed(0)}px`,
+        `--r0:${rnd(-30, -10).toFixed(0)}deg`, `--r1:${rnd(10, 30).toFixed(0)}deg`];
+    out += `<span class="sn-heart" style="${vars.join(';')}"><b></b></span>`;
+  }
+  return out + '</span>';
+}
+
 // Light that belongs to the photo: an empty box in the layer over
 // the cards, filled by placeSeasonLights() for the look being painted.
 function seasonLightsHtml(depth = 'front') {
@@ -6480,13 +6506,13 @@ function seasonLightsHtml(depth = 'front') {
 // the set that belongs to the look being painted.
 function seasonFxHtml(depth = 'front') {
   return seasonLeavesHtml(depth) + seasonHauntHtml(depth) + seasonFlockHtml(depth)
-    + seasonSnowHtml(depth) + (depth === 'back' ? seasonSnowHtml('pane') : '') + seasonFoilHtml(depth) + seasonLightsHtml(depth)
+    + seasonSnowHtml(depth) + (depth === 'back' ? seasonSnowHtml('pane') : '') + seasonFoilHtml(depth) + seasonHeartsHtml(depth) + seasonLightsHtml(depth)
     + (depth === 'back' ? '<canvas class="sn-burst"></canvas>'   // newyear.js draws in these two
       : depth === 'front' ? '<span class="sn-burst-glow"></span><span class="sn-sleigh"></span>'   // xmas.js flies the sleigh
         + '<span class="wn-wink"></span><span class="wn-drop"></span>' : '');   // winter.js: a bulb's twinkle, a drop of ice
 }
 
-/* ---- The photo's own lights glow (Christmas, New Year's, winter) ----
+/* ---- The photo's own lights glow (Christmas, New Year's, Valentine's, winter) ----
    A look's `light` (theme.js) says where its lit windows, fire and string
    lights are, as fractions of the photo. The photo layer paints the photo at
    cover size anchored at --sn-pos, so a point maps through that same crop:
@@ -6657,7 +6683,8 @@ function watchSeasonLights() {
 // --sn-scene) with its leaves (or webs and bats) resting on it.
 function seasonSceneHtml(lookId = '') {
   const snow = /^(christmas|winter)-/.test(String(lookId)) ? seasonSnowHtml('tile')
-    : String(lookId).startsWith('newyear-') ? seasonFoilHtml('tile') : '';
+    : String(lookId).startsWith('newyear-') ? seasonFoilHtml('tile')
+      : String(lookId).startsWith('valentine-') ? seasonHeartsHtml('tile') : '';
   return `<span class="season" aria-hidden="true">${seasonLeavesHtml()}${seasonHauntHtml('back')}${seasonFlockHtml('back')}${snow}</span>`;
 }
 
@@ -6985,10 +7012,11 @@ async function spiderDrop() {
   }
 }
 
-// "Sep 1 to Nov 30" from a season's [month, day] window.
+const oneDay = (s) => String(s.from) === String(s.to);
+// "Sep 1 to Nov 30" from a season's [month, day] window; one day is just "Feb 14".
 function seasonWindowText(s) {
   const md = ([m, d]) => `${MONTHS[m - 1]} ${d}`;
-  return `${md(s.from)} to ${md(s.to)}`;
+  return oneDay(s) ? md(s.from) : `${md(s.from)} to ${md(s.to)}`;
 }
 
 /* Which cards are on. Reads the /api/hub `integrations` block each poll and

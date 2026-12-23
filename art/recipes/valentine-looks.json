@@ -1,0 +1,27 @@
+{
+ "what": "valentine-looks",
+ "generator": {
+  "model": "FLUX.2 klein 4B (gen.py klein)",
+  "width": 1536,
+  "height": 864,
+  "upscale": "SeedVR2 7B (gen.py upscale), seed 1"
+ },
+ "finish": "Seasonal look backgrounds. Finish: scripts/prep-season-photo.py (webp plus glass copy).",
+ "pictures": [
+  {
+   "output": "valentine-pink-lake",
+   "seed": 15201,
+   "prompt": "A still lake at sunset under a glowing pink and rose sky, the end of a simple wooden dock in the lower center of the frame with one lit lantern and a bunch of pink roses lying on the boards, dark pines along the left and right edges, soft clouds reflected in the water, no boat. Tender and warm, blush pink, soft red and cream with golden light, elegant and romantic, cinematic photograph, rich real detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no letters, no logos."
+  },
+  {
+   "output": "valentine-rose-window",
+   "seed": 14001,
+   "prompt": "A windowsill at dusk seen from inside, a vase of blush and red roses, a lit candle and a small box of chocolates along the lower center of the frame, soft snow and blurred warm street lights outside, sheer curtain at the left edge, warm lamp glow at the right edge. Tender and warm, blush pink, soft red and cream with golden light, elegant and romantic without being childish, shallow depth of field, cinematic photograph, rich real detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no letters, no logos."
+  },
+  {
+   "output": "valentine-paper-hearts",
+   "seed": 14103,
+   "prompt": "Strings of small red, pink and cream paper hearts hanging along the left and right edges, a wooden table in the lower center of the frame with a bunch of ranunculus, tied ribbon and two mugs of cocoa, soft golden string lights blurred across the top. Tender and warm, blush pink, soft red and cream with golden light, elegant and romantic without being childish, shallow depth of field, cinematic photograph, rich real detail, wide 16:9 landscape, soft calm background in the middle, no people, no text, no letters, no logos."
+  }
+ ]
+}

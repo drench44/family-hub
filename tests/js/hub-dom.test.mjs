@@ -11052,6 +11052,26 @@ test('New Year\'s foil: seeded, near pieces in three shapes, and only its own ti
   assert.doesNotMatch(sandbox.seasonSceneHtml('christmas-tree'), /sn-foil/);
 });
 
+test('Valentine\'s paper hearts: seeded, far only, and only its own tiles carry them', () => {
+  const { sandbox } = newHub();
+  const back = sandbox.seasonHeartsHtml('back');
+  assert.equal(back, sandbox.seasonHeartsHtml('back'), 'the same scatter every load');
+  assert.equal((back.match(/class="sn-heart"/g) || []).length, 14);
+  assert.doesNotMatch(back, /NaN|undefined/);
+  assert.ok(sandbox.seasonFxHtml('back').includes('sn-hearts back'));
+  assert.doesNotMatch(sandbox.seasonFxHtml('front'), /sn-heart/, 'never over the cards');
+  const tile = sandbox.seasonSceneHtml('valentine-pink-lake');
+  assert.match(tile, /sn-hearts still/);
+  assert.equal((tile.match(/--y:/g) || []).length, 6, 'every tile heart has its own height');
+  assert.doesNotMatch(sandbox.seasonSceneHtml('winter-birch-lane'), /sn-heart/);
+});
+
+test('a season of one day is worded as one day', () => {
+  const { sandbox } = newHub();
+  assert.equal(sandbox.seasonWindowText({ from: [2, 14], to: [2, 14] }), 'Feb 14');
+  assert.equal(sandbox.seasonWindowText({ from: [9, 1], to: [11, 30] }), 'Sep 1 to Nov 30');
+});
+
 test('Settings tiles carry a still dusting of snow only on Christmas and winter looks', () => {
   const { sandbox } = newHub();
   const xmas = sandbox.seasonSceneHtml('christmas-glowing-cabin');
@@ -13797,6 +13817,16 @@ async function seasonSettings({ seasons = 'on', pin = null } = {}) {
   return { ...s, seasonCalls: env.calls };
 }
 
+test('Look: a one-day season says "is", a longer one "runs"', async () => {
+  const env = seasonHub();
+  env.sandbox.FH_SEASONS = [{ id: 'valentine', name: 'Hearts', from: [2, 14], to: [2, 14],
+    looks: [{ id: 'valentine-a', name: 'A' }] }];
+  env.sandbox.activeSeason = () => 'valentine';
+  const s = await mountSettings({ env });
+  assert.match(s.html(), /Hearts is Feb 14/);
+  assert.doesNotMatch(s.html(), /Hearts runs|Feb 14 to Feb 14/);
+});
+
 test('Look: a switch of Off, calendar or one look, and a tile for each look of the season shown', async () => {
   const env = seasonHub();
   const s = await mountSettings({ env });
@@ -13807,7 +13837,7 @@ test('Look: a switch of Off, calendar or one look, and a tile for each look of t
     s.need(`[data-look-pick="${id}"]`);
     assert.match(html, new RegExp(`class="look-swatch" data-look="${id}"`), `${id} previews its own look`);
   }
-  assert.match(html, /Sep 1 to Nov 30/);
+  assert.match(html, /runs Sep 1 to Nov 30/);
   assert.match(html, /<em>in season<\/em>/);
   assert.doesNotMatch(html, /<drifting>|<NPS>/, 'registry text is never markup');
   assert.match(html, /class="look-credit">Photo by &lt;NPS&gt;</, 'the credit is escaped');
