@@ -113,9 +113,12 @@ festive, really feel like the holiday spirit and magic"):
 
 **Demo camera stills:**
 
-- A crisp home security camera view from above (driveway, back yard, front
-  walk, side gate) of one made-up house, daytime. The owner asked for "a more
-  luxury home/view", so it is a modern house above a lake.
+- A crisp home security camera view (driveway, back yard, front walk, side
+  gate) of one made-up house, daytime, looking out from the house.
+- A home people can picture as their own: nice and well kept, never a showpiece.
+  A modern house above a lake with an infinity pool was "a bit too luxury"
+  (the owner), and a plain house seen from across its yard looked drab. A cedar
+  deck, a swing set, flowers and warm late sun sit in between.
 - No people, no readable text, no license plates, no house numbers.
 - Say "no fisheye ring" in the prompt, or the model draws a black one.
 

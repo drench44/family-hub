@@ -6,31 +6,55 @@
   "height": 864,
   "upscale": "SeedVR2 7B (gen.py upscale), seed 1"
  },
- "finish": "Demo camera stills. Finish: art/finish_cameras.py (16:9, 1280 px webp).",
+ "finish": "Demo camera stills. Finish: cut to 'crop' (fractions, left top right bottom), then art/finish_cameras.py (16:9, 1280 px webp).",
  "pictures": [
   {
    "output": "back-yard",
-   "candidate": "back-yard-3",
-   "seed": 9103,
-   "prompt": "The back terrace of a beautiful upscale modern Pacific Northwest home of cedar, dark steel and natural stone, on a hillside above a lake with evergreen mountains beyond, with an infinity pool, a stone fire pit with cushioned outdoor sofas, a manicured lawn, and a wide open view over the lake to the mountains. Seen from a home security camera mounted high under the eaves, looking down and out, wide-angle lens, crisp 4K camera still, natural golden daylight, 16:9, no fisheye ring, no people, no animals, no readable text, no timestamp, no logos, no license plates, no house numbers."
+   "candidate": "back-yard-a",
+   "seed": 19101,
+   "crop": [
+    0,
+    0.1,
+    0.78,
+    0.88
+   ],
+   "prompt": "Looking out from the back of the house over a cedar deck with a patio table, chairs, a red umbrella and string lights, down to a green lawn with a wooden kids' play set and a soccer ball, raised vegetable beds, a neat straight cedar fence and tall evergreen trees behind it. Attractive, well cared for middle class family home, real and lived in, not a mansion, no pool. View from a home security camera on the house wall looking outward and slightly down, away from the house, moderate wide-angle lens with straight lines, sharp clean 4K camera still, warm golden late afternoon sunlight, rich natural color, 16:9, no fisheye, no people, no animals, no readable text, no timestamp, no logos, no license plates, no house numbers."
   },
   {
    "output": "driveway",
-   "candidate": "driveway-3",
-   "seed": 9003,
-   "prompt": "The wide stone paver driveway of a beautiful upscale modern Pacific Northwest home of cedar, dark steel and natural stone, on a hillside above a lake with evergreen mountains beyond, with a dark gray electric SUV parked, low landscape lights, tall ornamental grasses and Japanese maples, and the lake and mountains in view past the gate. Seen from a home security camera mounted high under the eaves, looking down and out, wide-angle lens, crisp 4K camera still, natural golden daylight, 16:9, no fisheye ring, no people, no animals, no readable text, no timestamp, no logos, no license plates, no house numbers."
+   "candidate": "driveway-b",
+   "seed": 19002,
+   "crop": [
+    0,
+    0.06,
+    0.78,
+    0.84
+   ],
+   "prompt": "Looking out from above the garage door over a clean concrete driveway to a quiet tree lined neighborhood street, one gray family SUV parked, a basketball hoop beside the driveway, a kid's bike lying on the green front lawn, flower beds with hydrangeas along the edge, friendly craftsman houses across the street under big maple trees. Attractive, well cared for middle class family home, real and lived in, not a mansion, no pool. View from a home security camera on the house wall looking outward and slightly down, away from the house, moderate wide-angle lens with straight lines, sharp clean 4K camera still, warm golden late afternoon sunlight, rich natural color, 16:9, no fisheye, no people, no animals, no readable text, no timestamp, no logos, no license plates, no house numbers."
   },
   {
    "output": "front-walk",
-   "candidate": "mailbox-1",
-   "seed": 9201,
-   "prompt": "The front entrance walk of a beautiful upscale modern Pacific Northwest home of cedar, dark steel and natural stone, on a hillside above a lake with evergreen mountains beyond, with large stone steps, a tall wood pivot door, a water feature, planters, warm wall lights and a neat garden, one plain cardboard parcel on the step. Seen from a home security camera mounted high under the eaves, looking down and out, wide-angle lens, crisp 4K camera still, natural golden daylight, 16:9, no fisheye ring, no people, no animals, no readable text, no timestamp, no logos, no license plates, no house numbers."
+   "candidate": "front-walk-c",
+   "seed": 19203,
+   "crop": [
+    0.25,
+    0.15,
+    0.87,
+    0.77
+   ],
+   "prompt": "Looking down from the front porch ceiling over a tidy covered porch with a doormat, two potted flowers and a porch bench, one plain cardboard parcel on the mat, porch steps leading to a brick path through a green front lawn to the sidewalk and a leafy neighborhood street. Attractive, well cared for middle class family home, real and lived in, not a mansion, no pool. View from a home security camera on the house wall looking outward and slightly down, away from the house, moderate wide-angle lens with straight lines, sharp clean 4K camera still, warm golden late afternoon sunlight, rich natural color, 16:9, no fisheye, no people, no animals, no readable text, no timestamp, no logos, no license plates, no house numbers."
   },
   {
    "output": "side-gate",
-   "candidate": "side-gate-3",
-   "seed": 9303,
-   "prompt": "The side garden path of a beautiful upscale modern Pacific Northwest home of cedar, dark steel and natural stone, on a hillside above a lake with evergreen mountains beyond, with large stepping stones set in river rock, a horizontal cedar fence with a black steel gate, bamboo, ferns and path lights. Seen from a home security camera mounted high under the eaves, looking down and out, wide-angle lens, crisp 4K camera still, natural golden daylight, 16:9, no fisheye ring, no people, no animals, no readable text, no timestamp, no logos, no license plates, no house numbers."
+   "candidate": "side-gate-c",
+   "seed": 19303,
+   "crop": [
+    0,
+    0.05,
+    0.85,
+    0.9
+   ],
+   "prompt": "Looking along the side of the house down a tidy side yard, a stepping stone path through gravel to a closed straight cedar gate, ferns and hostas along the cedar fence, a coiled garden hose on the wall, sunlight through the trees beyond. Attractive, well cared for middle class family home, real and lived in, not a mansion, no pool. View from a home security camera on the house wall looking outward and slightly down, away from the house, moderate wide-angle lens with straight lines, sharp clean 4K camera still, warm golden late afternoon sunlight, rich natural color, 16:9, no fisheye, no people, no animals, no readable text, no timestamp, no logos, no license plates, no house numbers."
   }
  ]
 }
