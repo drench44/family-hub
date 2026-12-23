@@ -176,7 +176,7 @@ Phones never use it.
 
 ## Seasonal looks
 
-*61 looks from fall leaves to northern lights.*
+*64 looks from fall leaves to northern lights.*
 
 Tap the gear, open **Look** and pick **Follow the calendar**: a real photograph
 fills the screen and the dashboard floats on it as frosted glass in your theme's
@@ -208,7 +208,9 @@ Frozen Falls, Starry Ice, Birch Lane, Sunrise Peaks, Bluebird Morning, Frosted
 Window and Pond Sunset. Icicles hang under the top bar and drip when it is above
 freezing outside, the frost creeps further in overnight, the snow leans in a
 breath of wind, and a few times a day a red cardinal hops up on a card for a
-minute. Each look is picked per
+minute. **Valentine's Day** takes February 14 for itself with **Pink Lake** (the default),
+Rose Window and Paper Hearts: a garland of felt hearts hangs under the top bar and a few
+paper hearts drift down between the cards. Each look is picked per
 device in Settings, under **Look**, from live preview tiles, and none is locked
 to its dates: **Follow the calendar** changes them with the season, while
 **Keep one look** holds a favorite all year. Each of the five themes keeps its own

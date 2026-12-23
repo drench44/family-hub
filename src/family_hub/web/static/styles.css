@@ -3719,6 +3719,47 @@ body.integ-off-todos .todo-slot { display: none; }
   --accent:#B05A3A; --accent-ink:#FFFFFF; --accent-soft:rgba(176,90,58,.12);
 }
 
+/* ---- Valentine's Day: shared by every valentine-* look ----
+   One day: a soft pink wash over the photo, a garland of felt hearts under the
+   top bar, and a few paper hearts drifting far behind the cards. */
+:root[data-look^="valentine-"],
+.look-swatch[data-look^="valentine-"] {
+  --sn-haze:radial-gradient(90% 60% at 50% 100%, rgba(255,150,175,.16), transparent 75%), linear-gradient(rgba(255,170,190,.08), rgba(255,170,190,.08));
+}
+
+/* ---- Pink Lake: roses and a lantern on a dock at sunset (made with FLUX.2, AI) ---- */
+:root[data-look="valentine-pink-lake"][data-theme][data-accent],
+.look-swatch[data-look="valentine-pink-lake"] {
+  --accent:#FFB3C4; --accent-ink:#3D0A18; --accent-soft:rgba(255,179,196,.18);
+  --sn-scene:url("seasons/valentine-pink-lake.webp"); --sn-glass:url("seasons/glass/valentine-pink-lake.webp"); --sn-pos:50% 60%;
+}
+:root[data-look="valentine-pink-lake"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="valentine-pink-lake"] {
+  --accent:#A83A56; --accent-ink:#FFFFFF; --accent-soft:rgba(168,58,86,.13);
+}
+
+/* ---- Rose Window: roses and chocolates by a snowy window (made with FLUX.2, AI) ---- */
+:root[data-look="valentine-rose-window"][data-theme][data-accent],
+.look-swatch[data-look="valentine-rose-window"] {
+  --accent:#FFB9B0; --accent-ink:#3D0F0A; --accent-soft:rgba(255,185,176,.18);
+  --sn-scene:url("seasons/valentine-rose-window.webp"); --sn-glass:url("seasons/glass/valentine-rose-window.webp"); --sn-pos:40% 60%;
+}
+:root[data-look="valentine-rose-window"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="valentine-rose-window"] {
+  --accent:#A23A3F; --accent-ink:#FFFFFF; --accent-soft:rgba(162,58,63,.13);
+}
+
+/* ---- Paper Hearts: strings of paper hearts and coffee for two (made with FLUX.2, AI) ---- */
+:root[data-look="valentine-paper-hearts"][data-theme][data-accent],
+.look-swatch[data-look="valentine-paper-hearts"] {
+  --accent:#FFB0B8; --accent-ink:#3D0A12; --accent-soft:rgba(255,176,184,.18);
+  --sn-scene:url("seasons/valentine-paper-hearts.webp"); --sn-glass:url("seasons/glass/valentine-paper-hearts.webp"); --sn-pos:50% 60%;
+}
+:root[data-look="valentine-paper-hearts"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="valentine-paper-hearts"] {
+  --accent:#AE2F42; --accent-ink:#FFFFFF; --accent-soft:rgba(174,47,66,.13);
+}
+
 /* ---- Winter: shared by every winter-* look ----
    After the holidays: Christmas's falling snow, frosted corners and drifts
    on the cards, with no lights and no candle glow. A low cool shine rises
@@ -4422,7 +4463,7 @@ body.integ-off-todos .todo-slot { display: none; }
   :root:not([data-layout="desktop"])[data-look]:not([data-look="none"]) .wordmark { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   /* a strand of lights needs room to hang on the phone too */
   :root:not([data-layout="desktop"])[data-look]:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"]) .topbar { margin-bottom: 22px; }
-  :root:not([data-layout="desktop"])[data-look^="winter-"] .topbar { margin-bottom: 22px; }   /* icicles, not lights */
+  :root:not([data-layout="desktop"])[data-look]:is([data-look^="winter-"], [data-look^="valentine-"]) .topbar { margin-bottom: 22px; }   /* icicles, hearts */
 }
 
 /* ---- still glass on wide screens ----
@@ -4634,6 +4675,25 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
   :root:not([data-layout="desktop"]) .sn-snow.pane .sn-flake:nth-child(n+31) { display: none; }
 }
 
+/* ---- Valentine's paper hearts (every valentine-* look) ----
+   Real cut paper, three colors (seasons/paper-heart-*.webp). They fall like the
+   leaves, far only, so they show in the gaps and never cross a word. */
+.sn-hearts { display: none; position: absolute; inset: 0; }
+:root[data-look^="valentine-"] body > .season .sn-hearts,
+.look-swatch[data-look^="valentine-"] .sn-hearts { display: block; }
+.sn-heart { position: absolute; left: var(--x); top: 0; width: var(--s); height: var(--s); margin-left: calc(var(--s) / -2); perspective: 260px;
+  animation: sn-fall var(--d) linear var(--dl) infinite; }
+.sn-heart b { display: block; width: 100%; height: 100%; background: url("seasons/paper-heart-red.webp") center / contain no-repeat;
+  animation: sn-sway var(--sw, 6s) ease-in-out var(--dl) infinite alternate, sn-rock var(--rk, 4s) ease-in-out var(--dl) infinite alternate; }
+.sn-heart:nth-child(3n+2) b { background-image: url("seasons/paper-heart-pink.webp"); }
+.sn-heart:nth-child(3n) b { background-image: url("seasons/paper-heart-cream.webp"); }
+.look-swatch .sn-hearts.still .sn-heart { animation: none; top: var(--y); }
+.look-swatch .sn-hearts.still .sn-heart b { animation: none; transform: rotate(var(--r0)); }
+:root[data-look]:not([data-look="none"]) body.is-night > .season .sn-hearts { display: none; }
+@media (max-width: 1000px) {
+  :root:not([data-layout="desktop"]) .sn-hearts.back .sn-heart:nth-child(n+7) { display: none; }
+}
+
 /* ---- New Year's foil (every newyear-* look) ----
    Near: a few pieces of foil confetti drifting down over the cards. A real
    piece of foil tumbles, so the inner <b> turns in 3D while the outer span
@@ -4783,6 +4843,19 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 .wn-bird b { position: absolute; left: 0; bottom: 0; width: 46px; height: 46px; background: url("seasons/cardinal.webp") center / contain no-repeat; transform: translateY(52px); }
 :root:not([data-look^="winter-"]) .wn-bird, .is-night .wn-bird, .far .wn-bird { display: none; }
 
+/* ---- Valentine's on the interface: a garland of felt hearts, still ---- */
+:where(:root[data-look^="valentine-"]) .topbar { margin-bottom: 22px; }
+:where(:root[data-look^="valentine-"]) .topbar::after {
+  content: ""; position: absolute; left: 16px; right: 16px; top: calc(100% - 5px); height: 36px; pointer-events: none;
+  background: url("seasons/heart-garland.webp") 0 0 / 221px 36px round no-repeat;
+  filter: drop-shadow(0 1px 1px rgba(60,10,20,.45));
+}
+
+/* a phone's bar is narrow: two short swags, or one would stretch across it */
+@media (max-width: 1000px) {
+  :root:not([data-layout="desktop"])[data-look^="valentine-"] .topbar::after { height: 27px; background-size: 166px 27px; }
+}
+
 /* ---- Halloween on the interface: cobwebs in the card corners ----
    The corner web (spider-web.svg, its center on the corner, so a quarter of
    it fans out) on some cards and not others, bottom right or top right, in
@@ -4884,14 +4957,14 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
   :root:not([data-layout="desktop"])[data-look^="thanksgiving-"] .topbar::after { display: none; }
 }
 
-/* ---- The photo's own lights glow (Christmas, New Year's, winter) ----
+/* ---- The photo's own lights glow (Christmas, New Year's, Valentine's, winter) ----
    Spots placed by hub.js (placeSeasonLights) over the photo's lit windows,
    fire and bulbs, in the layer over the cards: wide and faint, like a light
    behind frosted glass, so text over one stays easy to read. Opacity only, on
    uneven loops, so nothing blinks, chases or syncs: a lamp breathes, a fire
    flickers, a bulb shimmers. --i staggers neighbours. */
 .sn-lights { display: none; position: absolute; inset: 0; }
-:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="winter-"]) body > .season-fx .sn-lights { display: block; }
+:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="valentine-"], [data-look^="winter-"]) body > .season-fx .sn-lights { display: block; }
 .sn-glow { position: absolute; width: var(--g); height: var(--g); margin: calc(var(--g) / -2) 0 0 calc(var(--g) / -2);
   border-radius: 50%; pointer-events: none; }
 .sn-glow.lamp { background: radial-gradient(circle, rgba(255,204,128,.34), rgba(255,170,80,.12) 45%, transparent 70%);
@@ -5153,6 +5226,8 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 .look-swatch[data-look^="winter-"] .look-mark,
 [data-look^="christmas-"] .season-mark,
 .look-swatch[data-look^="christmas-"] .look-mark { --mark: url("seasons/snowflake.svg"); }
+[data-look^="valentine-"] .season-mark,
+.look-swatch[data-look^="valentine-"] .look-mark { --mark: url("seasons/paper-heart-red.webp"); }
 [data-look^="newyear-"] .season-mark,
 .look-swatch[data-look^="newyear-"] .look-mark { --mark: url("seasons/sparkle.svg"); }
 [data-look^="halloween-"] .season-mark,
@@ -5279,6 +5354,7 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 :where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .far .topbar::before,
 :where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .far .topbar::after {
   left: 0; right: 0; top: -14px; height: 58px; background-size: auto 58px; }
+:where(:root[data-look^="valentine-"]) .far .topbar::after { left: 0; right: 0; top: -10px; height: 60px; background-size: 368px 60px; }
 :where(:root[data-look^="winter-"]) .far .topbar::after { left: 0; right: 0; top: -14px; height: 58px; background-size: 520px 58px; }
 .far .far-card { position: relative; z-index: 21; }   /* the falling layer is 20 */
 :root[data-look]:not([data-look="none"]) body.far:not(.is-night) .far-card > .glass-pane { opacity: .82; }
@@ -5318,9 +5394,10 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
   :root[data-look]:not([data-look="none"]) body > .season .sn-flock { display: none; }
   :where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"])) .topbar::before { animation: none; }
   :where(:root:is([data-look^="fall-"], [data-look^="thanksgiving-"]) .wrap) .card.todo::before { animation: none; }
-  .sn-bit, .sn-bit b, .sn-foil.back .sn-bit b, .sn-foil.still .sn-bit b, .sn-flake, .sn-flake b, .sn-glow.lamp, .sn-glow.fire, .sn-glow.fire.spill, .sn-glow.twinkle { animation: none; }
+  .sn-bit, .sn-bit b, .sn-foil.back .sn-bit b, .sn-foil.still .sn-bit b, .sn-flake, .sn-flake b, .sn-heart, .sn-heart b, .sn-glow.lamp, .sn-glow.fire, .sn-glow.fire.spill, .sn-glow.twinkle { animation: none; }
   :root[data-look]:not([data-look="none"]) body > .season .sn-snow,
   :root[data-look]:not([data-look="none"]) body > .season .sn-foil,
+  :root[data-look]:not([data-look="none"]) body > .season .sn-hearts,
   :root[data-look^="newyear-"] body:not(.is-night) > .season .sn-burst { display: none; }
   :root[data-look]:not([data-look="none"]) body > .season-fx { display: none; }
   .wn-bird { display: none; }

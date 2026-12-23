@@ -1,0 +1,27 @@
+{
+ "what": "valentine-trim",
+ "generator": {
+  "model": "FLUX.2 klein 4B (gen.py klein)",
+  "width": 1536,
+  "height": 864,
+  "upscale": "SeedVR2 7B (gen.py upscale), seed 1"
+ },
+ "finish": [
+  "python art/finish_trim.py heart-garland.png heart-garland --crop 0 .35 1 .64 --width 720",
+  "python art/finish_trim.py paper-hearts.png paper-heart-red --crop .04 .26 .345 .76 --solid --width 96",
+  "python art/finish_trim.py paper-hearts.png paper-heart-pink --crop .347 .26 .645 .76 --solid --width 96",
+  "python art/finish_trim.py paper-hearts.png paper-heart-cream --crop .65 .26 .96 .76 --solid --width 96"
+ ],
+ "pictures": [
+  {
+   "output": "heart-garland",
+   "seed": 14401,
+   "prompt": "A long thin horizontal string of small felt hearts in red, blush pink and cream hanging from a thin cotton cord, evenly spaced, seen straight on, isolated on a pure solid black background, no surface, no reflection, no text, no logos."
+  },
+  {
+   "output": "paper-hearts",
+   "seed": 16102,
+   "prompt": "Three separate small hearts cut from thick handmade paper, one deep red, one blush pink, one cream, each with a soft center fold and gently curled edges, lying flat and seen straight from above, evenly spaced side by side in one row with wide empty space between them, crisp clean outlines, fine paper texture, soft even light, isolated on a pure solid black background, no shadow, no surface, no string, no text, no logos."
+  }
+ ]
+}

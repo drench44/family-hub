@@ -16,11 +16,12 @@ before adding Halloween, Christmas, winter, spring, or anything else.
 **Shipped so far:** fall (Sep 1 to Nov 30, nine looks), Halloween (Oct 1
 to Oct 31, five looks), Thanksgiving (Nov 1 to Nov 30, seven looks),
 Christmas (Dec 1 to Dec 26, twenty looks: eight real photos and paintings, and twelve AI-made pictures, see section 5),
-New Year's (Dec 27 to Jan 2, nine AI-made looks) and winter (Jan 3 to the end
-of February, eleven AI-made looks, Christmas's snow and frost with no lights).
+New Year's (Dec 27 to Jan 2, nine AI-made looks), winter (Jan 3 to the end
+of February, eleven AI-made looks, Christmas's snow and frost with no lights)
+and Valentine's Day (Feb 14 only, three AI-made looks).
 **What's next:** nothing is scheduled; a spring season would
 follow the checklist at the end of section 2. A holiday that sits inside
-a broad season (Halloween and Thanksgiving inside fall) is listed in
+a broad season (Halloween and Thanksgiving inside fall, Valentine's Day inside winter) is listed in
 `SEASONS` before it, since the first matching window wins.
 **Looks are not locked to their dates** (the owner: "themes shouldn't be
 locked by date"). Settings has Off / Follow the calendar / Keep one look: Keep one look
@@ -30,7 +31,8 @@ Windows are month/day and inclusive; a window ending [2, 28] leaves out
 Feb 29, so winter ends on [2, 29].
 Each gets its own photos, its own moving things (leaves for fall, bats and
 spiders for Halloween, leaves and a skein of geese for Thanksgiving, snow
-and glowing lights for Christmas, snow alone for winter, never cartoon props), a matching accent,
+and glowing lights for Christmas, snow alone for winter, a few paper hearts
+far behind the cards for Valentine's Day, never cartoon props), a matching accent,
 and decorations on the wall itself (section 2, the Christmas lessons).
 
 ---
@@ -388,7 +390,7 @@ Read everything above first. Then, in order:
    makes these too ("can also use it for smaller elements"): ask for the
    piece on pure black and cut it out with `art/finish_trim.py`.
 5. **Accent and mark:** from the photo; a Phosphor (MIT) or CC0 mark,
-   credited.
+   or the outline of one of the season's own cut-out pieces, credited.
 6. **Tests:** its prefix in `_SEASON_SHAPE_TOKENS` (`test_static.py`), its
    dates in `theme.test.mjs`, every new token defaulted on `:root`.
 7. **Every combination at full size** (section 6, step 6), then the three
@@ -535,7 +537,7 @@ This repo is public and MIT licensed, so every file must be redistributable.
   (CC-BY 3.0) is fine too. OpenGameArt has CC0 sprite sheets, but most are
   pixel art and read as cheap on a 1920px wall.
 
-**AI-made pictures from a permissively licensed model (Christmas, New Year's and winter so far)**
+**AI-made pictures from a permissively licensed model (Christmas, New Year's, winter and Valentine's Day so far)**
 - Allowed since 2026-11-26, made on the owner's request, because the
   public-domain Christmas photos were not festive enough. The twelve looks
   that begin `christmas-santa-moon` were made with FLUX.2 klein 4B (Black
@@ -675,8 +677,9 @@ accent carries white text, so pick one dark enough (a pale one warns).
   Settings tiles from the same markup. `spiderWalk` and `spiderDrop` walk
   the two spiders through `snMotion`, which also decides when they stand
   down (no look, night, reduced motion, a background tab). Christmas and
-  winter add the snow (`seasonSnowHtml`, both layers). `placeSeasonLights`
-  (Christmas, New Year's and any winter look with a `light` entry)
+  winter add the snow (`seasonSnowHtml`, both layers), Valentine's Day its hearts
+  (`seasonHeartsHtml`, the far layer only). `placeSeasonLights`
+  (Christmas, New Year's, Valentine's Day and any winter look with a `light` entry)
   fills `.season-fx .sn-lights` with glows over the photo's own lights and
   keeps an indoor look's snow outside; it re-runs when the look, the layout
   or the window size changes.
