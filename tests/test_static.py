@@ -1178,7 +1178,9 @@ def test_small_gray_words_stay_readable_over_any_photo():
             assert (b + .05) / (a + .05) >= 4.5, f"{th}: {word} is {(b + .05) / (a + .05):.2f} to 1 on a phone"
     live = re.findall(r"backdrop-filter: blur\((?:26|20)px\) saturate\([\d.]+\)([^;]*);", CSS)
     assert len(live) >= 6 and set(live) == {" var(--sn-tame)"}, "a live glass surface lost its bound"
-    assert CSS.count("background-blend-mode:") == 1, "a second blend list would undo the cap"
+    blends = [s for sels, body, _ in _rules() if "background-blend-mode:" in body for s in sels]
+    assert CSS.count("background-blend-mode:") == 2 and ':root[data-look]:not([data-look="none"]) body > .season' in blends, \
+        "a second blend list on the cards would undo the cap (the other one is the scene's own)"
 
 
 # Properties that make an element the containing block for its position:fixed
@@ -1856,7 +1858,7 @@ def test_the_scene_and_its_preview_paint_the_look_token():
     """The wall layer and the Settings preview both paint the wash over the
     photo at its focal point, so a preview always shows what the wall will."""
     for sel in (r"body > \.season", r"\.look-swatch"):
-        assert re.search(sel + r" \{[^}]*background:\s*(?:var\(--sn-haze[^)]*\)[^;]*?,\s*)?"
+        assert re.search(sel + r" \{[^}]*background:\s*(?:var\(--sn-day\),\s*)?(?:var\(--sn-haze[^)]*\)[^;]*?,\s*)?"
                          r"var\(--sn-wash\),\s*var\(--sn-scene\) var\(--sn-pos\) / cover", CSS), \
             f"{sel} must paint var(--sn-wash) over var(--sn-scene) at var(--sn-pos)"
 
@@ -3635,7 +3637,22 @@ def test_the_days_light_and_weather_static_guards():
                     r':not\(\[data-look="none"\]\) \{\s*--sn-day:([^;]*);', CSS)
     assert lit and "var(--sn-am" in lit.group(1) and "var(--sn-pm" in lit.group(1)
     off = (':root:not([data-layout="desktop"])[data-look]:not([data-look="none"]) '
-           '{ --sn-day: linear-gradient(transparent, transparent); }')
+           '{ --sn-day: linear-gradient(transparent, transparent), linear-gradient(transparent, transparent); }')
+    # it warms what is lit and leaves black black: laid flat it turned every
+    # night sky brown after sunset. The blend goes by position, so the light is
+    # always the first two layers and a haze of one to three keeps to normal.
+    scene = [body for sels, body, _ in _rules() if "var(--sn-day)" in body][0]
+    assert "background: var(--sn-day), var(--sn-haze," in scene
+    assert "background-blend-mode: soft-light, soft-light, normal, normal, normal, normal, normal, normal;" in scene
+    layers = [re.sub(r"\([^()]*\)", "", re.sub(r"\([^()]*\)", "", re.sub(r"\([^()]*\)", "", d)))
+              for d in re.findall(r"--sn-day:\s*([^;]*);", CSS)]
+    assert len(layers) == 3 and all(d.count("linear-gradient") == 2 for d in layers), layers
+    # after the shorthand, so nothing in it can put the blend back to normal
+    assert scene.index("background: var(--sn-day)") < scene.index("background-blend-mode:")
+    # eight blends: two for the light, up to three of haze, wash, photo, ground.
+    # One layer too many and the list starts over, on the photo itself.
+    hazes = re.findall(r"--sn-haze:\s*([^;]*);", CSS)
+    assert hazes and all(1 <= h.count("gradient(") <= 3 for h in hazes), hazes
     phone = re.findall(r"@media \(max-width: 1000px\) \{((?:[^{}]|\{[^{}]*\})*)\}", CSS)
     assert sum(off in block for block in phone) == 1
     assert CSS.index(off) > lit.start(), "equal weight, so the phone's rule must come later"
