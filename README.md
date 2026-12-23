@@ -141,7 +141,7 @@ docker compose up -d --build web       # just the hub; cameras come later
 curl -s http://<your-server>:8138/health   # {"status":"ok"}
 ```
 
-Open the wall at `http://<your-server>:8138/`, open **All chores**, tap **Edit chores**,
+Open the wall at `http://<your-server>:8138/`, tap the **Chores** title, tap **Edit chores**,
 and add your people and chores. The wall comes alive. Everything
 else is optional, so add the pieces you have:
 

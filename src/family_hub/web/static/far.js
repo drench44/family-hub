@@ -178,7 +178,8 @@ function farTap(e) {
   const hit = (sel) => e.target && e.target.closest && e.target.closest(sel);
   if (surfaceOpen() || hit('.people-col .chore-row') || hit('.people-col .fold-row')) return;
   farLeave();
-  if (hit('.people-col button, .people-col .person-head')) return;
+  // the Chores title shows no arrow here, so it only wakes the page too
+  if (!hit('.shead-open') && hit('.people-col button, .people-col .person-head')) return;
   e.preventDefault();
   e.stopPropagation();
 }

@@ -1555,12 +1555,12 @@ test('helpTopics: half-on cards name only what is on; weather and climate togeth
   const w = topic(ctxOf(['climate']), 'weather');
   assert.equal(w.title, 'House climate');
   assert.equal(w.paras.length, 1);
-  assert.ok(!/Full forecast/.test(w.paras[0]), 'no weather text when only climate is on');
+  assert.ok(!/full forecast/.test(w.paras[0]), 'no weather text when only climate is on');
   const both = topic(ctxOf(['weather', 'climate']), 'weather');
   assert.equal(both.title, 'Weather and house climate');
   assert.equal(both.paras.length, 2);
-  assert.match(both.paras[0], /Full forecast/);
-  assert.match(both.paras[1], /Full climate/);
+  assert.match(both.paras[0], /Tap its title for the full forecast/);
+  assert.match(both.paras[1], /Tap its title for every room/);
   const p = topic(ctxOf(['fleet']), 'printer');
   assert.equal(p.title, 'Servers');
   assert.ok(!/printer/i.test(p.paras.join(' ')));
@@ -1572,7 +1572,7 @@ test('helpTopics: the To-Do topic matches the list and whether it can be changed
   assert.match(ro, /iCloud Reminders/);
   assert.match(ro, /view-only/);
   assert.match(ro, /turn on Reminders can be checked off here/);
-  assert.match(ro, /overdue or due today, up to five\. Full list shows everything/);
+  assert.match(ro, /overdue or due today, up to five\. Tap the To-Do title to see everything/);
   const rw = topic(ctxOf(['todos'], { todoSource: 'icloud', todoReadonly: false }), 'todos').paras.join(' ');
   assert.match(rw, /Tap an item to check it off/);
   assert.ok(!/view-only/.test(rw));

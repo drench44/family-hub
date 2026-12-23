@@ -143,7 +143,7 @@ status enum + a remaining-time timestamp works. Fails soft like weather/climate.
 A glanceable weather card (temperature, a 24h temperature curve, UV index, air
 quality, humidity, dew point, and a 5-day high/low strip) and a per-room indoor
 climate card (temp + humidity, with a warn state when a room runs hot or a
-sensor goes stale). Tap **⛶ Full** on either to open your full weather or
+sensor goes stale). Tap the title of either to open your full weather or
 climate dashboard. Both fail soft: a dead feed quietly hides its card, never the
 wall. The weather feed's shape is documented in
 [`docs/weather-feed.md`](weather-feed.md) (the 5-day strip needs a
@@ -304,7 +304,7 @@ An optional card proxying a separate home-lab dashboard's compact status rollup:
 a system-health line ("N of M hosts up", the worst problem in words when
 something's down), the vitals grid and the internet line. Rides the panels
 column under Laundry (and the 3D printer card, when shown) on the wall and the
-Weather tab on the phone (no tab of its own). Tap **⛶ Console** to open the full
+Weather tab on the phone (no tab of its own). Tap its title to open the full
 dashboard full-screen, when configured. Fails soft like weather/climate; off
 entirely with no `fleet` config block.
 

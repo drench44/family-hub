@@ -2555,7 +2555,7 @@ function helpTopics(ctx) {
         'The 🔥 number is a streak. It counts days in a row where every chore got done. A day with nothing due is skipped, and today does not count against you until it is over.',
         'The little squares show the last seven days, with today outlined. Green means all done, amber means some, red means none, gray means nothing was due, and the accent color means away.',
         'Finish everything for the day and you get confetti.',
-        'Tap All chores (or a name) for the big view. Use ‹ and › there to look at other days. Only today can be checked off.',
+        'Tap the Chores title (or a name) for the big view. Use ‹ and › there to look at other days. Only today can be checked off.',
       ],
     });
     if (on('rewards')) {
@@ -2573,7 +2573,7 @@ function helpTopics(ctx) {
     topics.push({
       id: 'editing', title: 'Changing chores and people',
       paras: [
-        'Open All chores and tap Edit chores. This only works on today.',
+        'Tap the Chores title, then Edit chores. This only works on today.',
         'Tap + New chore to add one, the pencil to change one, or the trash can to delete one. The form asks how often and who does it, and shows who has it on the next few days before you save.',
         'Changes only affect today and later. Past days stay the way they were, so nobody’s streak changes.',
         'People are in Settings, under People and chores, and at the foot of that page. Add someone, rename or recolor them, or set them away. Turn off On the wall (the chores page calls it Deactivate) to take someone off but keep them. Delete removes them for good.',
@@ -2585,7 +2585,7 @@ function helpTopics(ctx) {
     if (c.todoSource === 'icloud') {
       paras = withStatus(['icloud_caldav'], [
         'The To-Do card shows your iCloud Reminders, so the same items show on your phone in Reminders.',
-        'The card shows what is overdue or due today, up to five. Full list shows everything.',
+        'The card shows what is overdue or due today, up to five. Tap the To-Do title to see everything.',
         c.todoReadonly
           ? 'Right now the list is view-only. To check items off here, turn on Reminders can be checked off here in Settings, under Calendars and lists.'
           : 'Tap an item to check it off. The change shows up in Reminders too.',
@@ -2593,7 +2593,7 @@ function helpTopics(ctx) {
     } else {
       paras = [
         'One shared list for things that are not a set chore. Anyone can add an item and anyone can check it off.',
-        'Items sit under Now, Soon or Later and stay until they are done. The card shows Now and Soon, and says how many wait under Later. Full list has them all.',
+        'Items sit under Now, Soon or Later and stay until they are done. The card shows Now and Soon, and says how many wait under Later. Tap the To-Do title to see them all.',
         'A checked item stays crossed out for five minutes, so a wrong tap can be undone. After that it moves to recently done for 30 days, where it can be put back.',
         'In the full list, drag an item by its handle to move it, or tap it to rename, move or delete it.',
       ];
@@ -2607,7 +2607,7 @@ function helpTopics(ctx) {
       paras: withStatus(calIds, [
         'The Calendar card shows the next few days. Tap any event for its details.',
         'On the wall it scrolls inside its own box, and the button at its foot names the days still below. A minute after you stop scrolling, it goes back to today.',
-        'Month view shows the whole month, a week list and single days.',
+        'Tap the Calendar title for the whole month, a week list and single days.',
         'The calendars update every five minutes. The ↻ button at the top updates them right away and reloads the page.',
       ]),
     });
@@ -2615,16 +2615,16 @@ function helpTopics(ctx) {
   if (on('cameras')) {
     topics.push({
       id: 'cameras', title: 'Cameras',
-      paras: ['Tap a camera to see it full size, then pinch or double tap to zoom in and drag to look around. Camera page shows them all.'],
+      paras: ['Tap a camera to see it full size, then pinch or double tap to zoom in and drag to look around. Tap the Cameras title to see them all.'],
     });
   }
   if (on('weather') || on('climate')) {
     const paras = [];
     if (on('weather')) {
-      paras.push('Weather shows the temperature now, a curve for the next day, UV, air quality, humidity and the next five days. Tap Full forecast for more.');
+      paras.push('Weather shows the temperature now, a curve for the next day, UV, air quality, humidity and the next five days. Tap its title for the full forecast.');
     }
     if (on('climate')) {
-      paras.push('House climate shows each room’s temperature and humidity. A room turns amber or red when it runs hot or its sensor stops reporting. Tap Full climate for more.');
+      paras.push('House climate shows each room’s temperature and humidity. A room turns amber or red when it runs hot or its sensor stops reporting. Tap its title for every room in full.');
     }
     topics.push({ id: 'weather', title: on('weather') && on('climate') ? 'Weather and house climate'
       : (on('weather') ? 'Weather' : 'House climate'), paras });
