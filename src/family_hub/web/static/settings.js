@@ -548,7 +548,7 @@ function stLookHtml() {
       + `<p class="st-note season-idle-note" hidden></p>`
       + stNote('Follow the calendar changes the look with the dates, and a tap on a picture chooses the one that season uses. Keep one look stays on the picture you tap all year.')
       + looks,
-      s ? `${escapeHtml(s.name)} runs ${seasonWindowText(s)}` : '', 'season')
+      s ? `${escapeHtml(s.name)} ${oneDay(s) ? 'is' : 'runs'} ${seasonWindowText(s)}` : '', 'season')
     + `</div>`;
 }
 
