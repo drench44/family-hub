@@ -457,6 +457,11 @@ the cards, kept few, small and slow (see Motion below).
   `backdrop-filter: blur(22px) saturate(1.35)`. Below about 70% opacity,
   small details (empty checkbox rings, streak pills) disappear over busy
   photos. Check them.
+- **The cap.** `--sn-cap` bounds the photo behind a card, a brightest on the dark
+  themes and a darkest on the light ones (`--sn-cap-mode`), and the small grays
+  (`--dim`, `--faint`) get stronger while a look paints. Before it, "Humidity" over
+  a sunny sky sat at 2 to 1. Phones and iPads blur live, so there `--sn-tame`
+  sets the same bound inside the blur. These belong to the theme, so a new look needs nothing.
 - **The theme owns the glass and the wash; the look owns the photo.** Every
   theme keeps its character with a season on ("they should still work with
   the seasons on"): Light is 80% white glass, Soft 82% warm cream, Blue 70%
