@@ -67,6 +67,16 @@ test('the frame runs no scripts, takes no focus, and is the size of this screen'
   assert.equal(box.style['--pv-k'], 0.5);
 });
 
+test('the picture is sized before it shows, without waiting for the observer', () => {
+  const p = page(), box = p.mkBox();
+  p.sandbox.pvMount(box);
+  box.clientWidth = 480;
+  let whenShown = null;
+  box.classList.add = () => { whenShown = box.style['--pv-k']; };
+  p.load(box);
+  assert.equal(whenShown, 0.25);
+});
+
 test('the copy holds the look, the styles and the page, and none of the passing states', () => {
   const p = page(), box = p.mkBox();
   p.sandbox.pvMount(box);
