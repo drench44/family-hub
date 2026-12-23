@@ -3839,6 +3839,49 @@ def test_winters_small_things_stay_off_words_cameras_night_and_reduced_motion():
         assert (STATIC / f"seasons/{art}.webp").stat().st_size < most
 
 
+def test_special_days_add_one_thing_and_stand_down_with_the_rest():
+    index = (STATIC / "index.html").read_text()
+    assert index.index("days.js?v=") < index.index("hub.js?v=")
+    assert "renderStep('dayTick'" in HUB
+    js = (STATIC / "days.js").read_text()
+    for name in ("first-fall", "halloween-night", "thanksgiving"):
+        assert f"name: '{name}'" in js and f'[data-day="{name}"]' in CSS, f"{name} is on one side only"
+    # the extras are the wall's, not a Settings tile's, and never more than double
+    assert "seasonLeavesHtml(depth, true) + seasonHauntHtml(depth, true)" in HUB
+    for piece, day, lanes in (("leaf", "first-fall", "leaves"), ("bat", "halloween-night", "haunt")):
+        hide, show = f".sn-{piece}.extra {{ display: none; }}", f':where(:root[data-day="{day}"]) .sn-{piece}.extra {{ display: block; }}'
+        assert CSS.index(hide) < CSS.index(show), "the same weight, so it has to come later"
+        for n in (7, 8, 9):    # after the usual ones, so their places stay theirs
+            assert f".sn-{lanes}.back .sn-{piece}.extra:nth-child({n}) {{" in CSS
+            if piece == "leaf":   # where it rests with reduced motion
+                assert re.search(rf"\.sn-leaves\.back \.sn-leaf\.extra:nth-child\({n}\) \{{[^}}]*--y:", CSS)
+            front = ".sn-haunt.front " if piece == "bat" else "\n"
+            assert f"{front}.sn-{piece}.extra:nth-child({n}) {{" in CSS
+    # the lights breathe that night, but not on a dim wall or with reduced motion
+    night = ':where(:root[data-day="halloween-night"][data-look^="halloween-"]) .topbar::before { animation: sn-strand-night'
+    assert CSS.index("animation: sn-strand 3.8s") < CSS.index(night), "the same weight again"
+    assert CSS.index(night) < CSS.index(".is-night .topbar::before { animation: none; opacity: .5; }")
+    _, stopped, _ = _last_reduced_motion_selectors()
+    assert ".sn-corner b" in stopped and ".is-night .sn-corner b { animation: none; }" in CSS
+    # and the spider waits half as long between visits
+    drop = HUB[HUB.index("async function spiderDrop() {"):]
+    assert "=== 'halloween-night' ? 0.5 : 1;\n    await snSleep(snRnd(40000, 110000) * eager);" in drop
+    # Thanksgiving Day's light: a third layer up from the table, never a fourth
+    haze = re.search(r':root\[data-day="thanksgiving"\]\[data-look\^="thanksgiving-"\] \{\s*--sn-haze:([^;]+);', CSS).group(1)
+    assert haze.count("radial-gradient(") == 3 and "at 50% 100%" in haze
+    assert ':root[data-day="thanksgiving"] body > .season .sn-corner.on { display: block; }' in CSS
+    assert 'url("seasons/pie.webp")' in CSS and 'url("seasons/steam.webp")' in CSS
+    # the pie: the size days.js counts on, behind the cards, cut clean
+    corner = re.search(r"\n\.sn-corner \{([^}]*)\}", CSS).group(1)
+    assert "display: none;" in corner and "width: 300px; height: 230px;" in corner and "CORNER_W = 300, CORNER_H = 230" in js
+    assert '<span class="sn-corner">' in HUB and ".season-fx .sn-corner" not in CSS
+    from PIL import Image
+    for art, most in (("pie", 40_000), ("steam", 20_000)):
+        f = STATIC / f"seasons/{art}.webp"
+        im = Image.open(f).convert("RGBA")
+        assert f.stat().st_size < most and im.getpixel((0, 0))[3] == 0, f"{art} still has its black box"
+
+
 def test_the_sleigh_flies_only_for_christmas_and_not_when_dim_or_still():
     index = (STATIC / "index.html").read_text()
     assert index.index("xmas.js?v=") < index.index("far.js?v=") < index.index("hub.js?v="), "far.js says its words"

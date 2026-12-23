@@ -4621,6 +4621,12 @@ body.integ-off-todos .todo-slot { display: none; }
   --sn-haze:radial-gradient(55% 60% at 0% 0%, rgba(226,172,74,.24), transparent 70%),
     radial-gradient(50% 60% at 100% 0%, rgba(168,28,58,.24), transparent 72%);
 }
+/* Thanksgiving Day itself (days.js): candlelight up from the table, all day */
+:root[data-day="thanksgiving"][data-look^="thanksgiving-"] {
+  --sn-haze:radial-gradient(55% 60% at 0% 0%, rgba(236,176,70,.30), transparent 70%),
+    radial-gradient(50% 60% at 100% 0%, rgba(168,28,58,.24), transparent 72%),
+    radial-gradient(95% 50% at 50% 100%, rgba(255,170,72,.24), transparent 78%);
+}
 
 /* ---- Harvest Table: warm pie, candles and cranberries (made with FLUX.2, AI) ---- */
 :root[data-look="thanksgiving-harvest-table"][data-theme][data-accent],
@@ -5220,6 +5226,16 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 .sn-leaves.back .sn-leaf:nth-child(4) { --x: 74%; --y: 80%; --s: 20px; --d: 55s; --dl: -38s; --amp: 16px; --o: .85; --drift: -30px; --rk: 4.6s; }
 .sn-leaves.back .sn-leaf:nth-child(5) { --x: 11%; --y: 70%; --s: 16px; --d: 60s; --dl: -22s; --amp: 12px; --o: .8; --drift: 30px; --rk: 5s; }
 .sn-leaves.back .sn-leaf:nth-child(6) { --x: 88%; --y: 50%; --s: 18px; --d: 58s; --dl: -50s; --amp: 14px; --o: .8; --drift: -50px; --rk: 4.4s; }
+/* The first day of fall (days.js) lets three more down at each depth, off the
+   chores column and between the lanes above. */
+.sn-leaf.extra { display: none; }
+:where(:root[data-day="first-fall"]) .sn-leaf.extra { display: block; }
+.sn-leaf.extra:nth-child(7) { --x: 45%; --s: 32px; --c1: var(--sn-leaf-3); --c2: var(--sn-leaf-2); --d: 35s; --dl: -7s; --drift: 60px; --rk: 2.9s; }
+.sn-leaf.extra:nth-child(8) { --x: 70%; --s: 30px; --c1: var(--sn-leaf-1); --c2: var(--sn-leaf-4); --d: 41s; --dl: -25s; --sw: 6.2s; --drift: -70px; --rk: 3.6s; }
+.sn-leaf.extra:nth-child(9) { --x: 34%; --s: 26px; --c1: var(--sn-leaf-4); --c2: var(--sn-leaf-1); --d: 46s; --dl: -38s; --o: .9; --amp: 20px; --drift: 50px; --rk: 4s; }
+.sn-leaves.back .sn-leaf.extra:nth-child(7) { --x: 27%; --y: 47%; --s: 20px; --d: 49s; --dl: -13s; --amp: 16px; --o: .85; --drift: 40px; }
+.sn-leaves.back .sn-leaf.extra:nth-child(8) { --x: 56%; --y: 90%; --s: 22px; --d: 54s; --dl: -33s; --amp: 18px; --o: .9; --drift: -60px; }
+.sn-leaves.back .sn-leaf.extra:nth-child(9) { --x: 4%; --y: 78%; --s: 18px; --d: 57s; --dl: -46s; --amp: 14px; --o: .8; --drift: 30px; }
 /* A wall left on overnight doesn't need leaves falling in a dark kitchen. */
 .is-night .sn-leaf, .is-night .sn-leaf b,
 .is-night .sn-bat, .is-night .sn-bat i, .is-night .sn-bat b,
@@ -5504,6 +5520,9 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
   animation: sn-strand 3.8s ease-in-out infinite alternate;
 }
 @keyframes sn-strand { from { opacity: .45; } to { opacity: 1; } }
+/* Halloween night (days.js): the whole string breathes, slow and deep */
+:where(:root[data-day="halloween-night"][data-look^="halloween-"]) .topbar::before { animation: sn-strand-night 6s ease-in-out infinite alternate; }
+@keyframes sn-strand-night { from { opacity: .12; } to { opacity: 1; } }
 /* room for the bulbs to hang clear of the section titles and buttons below. Every
    string gets this room: at 22px the bulbs, icicles, hearts and eggs all ran 3 to
    6px into the buttons (owner, 2026-12-22), blossoms just touched them. */
@@ -5852,6 +5871,33 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 .sn-haunt.back .sn-bat:nth-child(3) { --y: 30%; --s: 30px; --d: 46s; --dl: -12s; --rise: -6vh; --flap: .28s; }
 .sn-haunt.back .sn-bat:nth-child(4) { --y: 58%; --s: 24px; --d: 52s; --dl: -33s; --rise: -12vh; --flap: .3s; animation-name: sn-bat-rtl; }
 .sn-haunt.back .sn-bat:nth-child(5) { --y: 12%; --s: 26px; --d: 58s; --dl: -47s; --rise: 6vh; --flap: .26s; }
+/* Halloween night (days.js) sends three more across, front and back */
+.sn-bat.extra { display: none; }
+:where(:root[data-day="halloween-night"]) .sn-bat.extra { display: block; }
+.sn-haunt.front .sn-bat.extra:nth-child(7) { --y: 11%; --s: 54px; --d: 26s; --dl: -15s; --rise: -5vh; --bob: 2.2s; --flap: .36s; animation-name: sn-bat-rtl; }
+.sn-haunt.front .sn-bat.extra:nth-child(8) { --y: 27%; --s: 76px; --d: 34s; --dl: -9s; --rise: -10vh; --bob: 2.6s; }
+.sn-haunt.front .sn-bat.extra:nth-child(9) { --y: 60%; --s: 46px; --d: 30s; --dl: -21s; --rise: -20vh; --bob: 3s; --flap: .42s; animation-name: sn-bat-rtl; }
+.sn-haunt.back .sn-bat.extra:nth-child(7) { --y: 20%; --s: 28px; --d: 44s; --dl: -26s; --rise: 4vh; --flap: .27s; animation-name: sn-bat-rtl; }
+.sn-haunt.back .sn-bat.extra:nth-child(8) { --y: 44%; --s: 32px; --d: 50s; --dl: -7s; --rise: -8vh; --flap: .3s; }
+.sn-haunt.back .sn-bat.extra:nth-child(9) { --y: 72%; --s: 24px; --d: 56s; --dl: -40s; --rise: -14vh; --flap: .28s; }
+
+/* Thanksgiving Day's pie, on the bottom edge of the screen under the column
+   with the most room (days.js cornerTick), and one soft wisp of steam. Behind
+   the cards, still but for the steam. */
+.sn-corner { display: none; position: absolute; left: var(--cx, 0); bottom: 0; width: 300px; height: 230px; margin-left: -150px; overflow: hidden;
+  transform: scale(var(--ck, 1)); transform-origin: 50% 100%; }
+:root[data-day="thanksgiving"] body > .season .sn-corner.on { display: block; }
+/* seated on the edge like a pie on the counter in front of the picture: its foot
+   is cut off, a shadow holds it down, and its color is brought to the photo's */
+.sn-corner::before { content: ""; position: absolute; left: 0; right: 0; bottom: -34px; height: 90px;
+  background: radial-gradient(50% 50% at 50% 50%, rgba(12,6,2,.62), rgba(12,6,2,.34) 55%, transparent); }
+.sn-corner i { position: absolute; left: 50%; bottom: -91px; width: 291px; height: 291px; margin-left: -145px;
+  background: url("seasons/pie.webp") 50% 50% / contain no-repeat; filter: brightness(.84) sepia(.14); }
+.sn-corner b { position: absolute; left: 50%; bottom: 96px; width: 80px; height: 130px; margin-left: -40px; opacity: 0;
+  background: url("seasons/steam.webp") 50% 100% / contain no-repeat; -webkit-mask: linear-gradient(#000 60%, transparent); mask: linear-gradient(#000 60%, transparent);
+  animation: sn-steam 8s ease-in-out infinite; }
+@keyframes sn-steam { 0% { opacity: 0; transform: translate3d(0, 14px, 0); } 35% { opacity: .85; } 100% { opacity: 0; transform: translate3d(6px, -18px, 0); } }
+.is-night .sn-corner b { animation: none; }
 
 /* a spider on its thread. The span drops and climbs; everything hanging
    (the thread, drawn as ::before, and the spider) lives inside <i>, which
@@ -6146,9 +6192,10 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
   .sn-leaf.fall { top: var(--y); }
   .sn-bat, .sn-bat i, .sn-bat b::before, .sn-dangle.visiting i, .sn-crawl.walking b::before, .sn-dangle.walking b::before { animation: none; }
   :root[data-look]:not([data-look="none"]) body > .season .sn-bat { display: none; }
-  .sn-flock, .sn-goose b::before, .sn-fog { animation: none; }
+  .sn-flock, .sn-goose b::before, .sn-fog, .sn-corner b { animation: none; }
   :root[data-look]:not([data-look="none"]) body > .season .sn-flock { display: none; }
   :where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"])) .topbar::before { animation: none; }
+  :where(:root[data-day="halloween-night"][data-look^="halloween-"]) .topbar::before { animation: none; }
   :where(:root:is([data-look^="fall-"], [data-look^="thanksgiving-"]) .wrap) .card.todo::before { animation: none; }
   .sn-bit, .sn-bit b, .sn-foil.back .sn-bit b, .sn-foil.still .sn-bit b, .sn-flake, .sn-flake b, .sn-heart, .sn-heart b, .sn-petal, .sn-petal b, .sn-seed, .sn-seed b, .sn-fly, .sn-fly b, :root[data-look="spring-rain-window"] .sn-snow.pane .sn-flake, .sn-glow.lamp, .sn-glow.fire, .sn-glow.fire.spill, .sn-glow.twinkle { animation: none; }
   :root[data-look]:not([data-look="none"]) body > .season .sn-snow,

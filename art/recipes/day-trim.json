@@ -1,0 +1,25 @@
+{
+ "what": "day-trim",
+ "generator": {
+  "model": "FLUX.2 klein 4B (gen.py klein)",
+  "width": 1536,
+  "height": 864,
+  "upscale": "SeedVR2 7B (gen.py upscale), seed 1"
+ },
+ "finish": [
+  "python art/finish_trim.py pie.png pie --crop .16 .06 .9 .98 --solid --dark 30 --width 460",
+  "python art/finish_trim.py steam.png steam --crop .37 .22 .64 1 --floor .04 --width 180"
+ ],
+ "pictures": [
+  {
+   "output": "pie",
+   "seed": 32102,
+   "prompt": "A whole golden lattice top cranberry apple pie in a cream enamel dish, a few cranberries and a bay leaf beside it, seen from the side and very slightly above, soft warm realistic detail, isolated on a pure solid black background, no surface, no reflection, no text, no logos."
+  },
+  {
+   "output": "steam",
+   "seed": 32202,
+   "prompt": "A single soft wisp of white steam rising straight up from the bottom center of the frame, delicate curling and fading to nothing toward the top, softly lit, isolated on a pure solid black background, no surface, no reflection, no text, no logos."
+  }
+ ]
+}

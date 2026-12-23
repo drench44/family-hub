@@ -8836,15 +8836,30 @@ test('mountSeasonScene: photo + far leaves first in <body>, near leaves last (ov
   assert.equal(fx[0], 'beforeend', 'the near leaves come after the wall, so they drift over the cards');
   assert.match(fx[1], /^<span class="season-fx" aria-hidden="true"><span class="sn-leaves front">/);
   assert.equal((fx[1].match(/class="sn-leaf fall/g) || []).length, 6);
+  for (const layer of [photo[1], fx[1]]) {   // three more of each for a special day (days.js), after the usual ones
+    assert.match(layer, /<span class="sn-leaf fall"><b><\/b><\/span>(<span class="sn-leaf extra fall( slender)?"><b><\/b><\/span>){3}<\/span>/);
+    assert.match(layer, /(<span class="sn-bat extra"><i><b><\/b><\/i><\/span>){3}<\/span>/);
+  }
   // both layers also carry Halloween's creatures; CSS shows only the set
   // that belongs to the look being painted
   assert.match(photo[1], /<span class="sn-haunt back">/, 'the far layer carries the webs and far bats');
   assert.equal((photo[1].match(/class="sn-web"/g) || []).length, 2, 'two corner webs');
   assert.match(fx[1], /<span class="sn-haunt front">/);
+  assert.match(photo[1], /<span class="sn-corner"><i><\/i><b><\/b><\/span>/, 'days.js looks for the pie behind the cards');
+  assert.doesNotMatch(fx[1], /sn-corner/);
   assert.equal((fx[1].match(/class="sn-web"/g) || []).length, 0, 'the webs stay behind the glass');
   assert.match(fx[1], /<span class="sn-dangle"><i><b><\/b><\/i><\/span>/,
     'the thread and the spider hang inside one box, so they swing together');
   assert.match(fx[1], /<span class="sn-crawl"><b><\/b><\/span>/);
+});
+
+test('the clock runs the special days step every second, even while it fails', () => {
+  const { sandbox } = newHub();
+  let ticks = 0;
+  sandbox.dayTick = () => { ticks += 1; throw new Error('boom'); };
+  sandbox.tickClock();
+  sandbox.tickClock();
+  assert.equal(ticks, 2);
 });
 
 test('seasonHauntHtml: the creatures each layer carries, spans only, balanced', () => {
@@ -8864,6 +8879,7 @@ test('seasonHauntHtml: the creatures each layer carries, spans only, balanced', 
   assert.equal((front.match(/class="sn-dangle"/g) || []).length, 1);
   assert.equal((front.match(/class="sn-crawl"/g) || []).length, 1);
   assert.equal((back.match(/sn-dangle|sn-crawl/g) || []).length, 0, 'the spiders belong over the cards');
+  assert.doesNotMatch(front + back + sandbox.seasonLeavesHtml(), /extra/, 'a Settings tile never gets the special day extras');
   assert.match(front, /<span class="sn-bat"><i><b><\/b><\/i><\/span>/, 'a bat is travel, bob and wingbeat');
 });
 
