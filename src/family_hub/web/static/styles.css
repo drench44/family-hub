@@ -3573,6 +3573,8 @@ body.integ-off-todos .todo-slot { display: none; }
   padding: 0 12px;
 }
 .txt-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.bday-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.field-note { font-size: 14px; color: var(--dim); }
 .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
 .swatch {
   width: 32px; height: 32px; border-radius: 8px;

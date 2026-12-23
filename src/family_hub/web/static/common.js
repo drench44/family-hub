@@ -1651,6 +1651,32 @@ function freshPersonModel() {
   return { name: '', color: SWATCHES[0] };
 }
 
+/* The birthday row of the person form: a month, a day, and a year nobody has to
+   give. Three plain fields and not a date picker, which would insist on a year. */
+function birthdayFieldHtml(stored) {
+  const m = /^(?:(\d{4})-)?(\d{2})-(\d{2})$/.exec(stored || '') || [];
+  const pick = (label, options, on) => `<select class="txt-input" data-b${label.toLowerCase()} aria-label="Birthday ${label.toLowerCase()}">`
+    + `<option value="">${label}</option>` + options.map((text, i) => {
+      const v = String(i + 1).padStart(2, '0');
+      return `<option value="${v}"${v === on ? ' selected' : ''}>${text}</option>`;
+    }).join('') + `</select>`;
+  return `<div class="field"><label>Birthday</label><div class="bday-row">`
+    + pick('Month', MONTH_NAMES, m[2]) + pick('Day', Array.from({ length: 31 }, (_, i) => String(i + 1)), m[3])
+    + `<input class="txt-input" data-byear inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Year"`
+    + ` aria-label="Birthday year, optional" value="${escapeHtml(m[1] || '')}"></div>`
+    + `<div class="field-note">The year is optional. With one, the hub can say how old they turn.</div></div>`;
+}
+
+/* What the three fields add up to: { value } ('' for no birthday) or { error }
+   in words for the form. The hub checks for a real date. Pure. */
+function birthdayFrom(month, day, year) {
+  const y = String(year || '').trim();
+  if (!month && !day && !y) return { value: '' };
+  if (!month || !day) return { error: 'Pick a month and a day for the birthday, or clear all of it.' };
+  if (y && !/^\d{4}$/.test(y)) return { error: 'The birthday year needs four digits, or leave it empty.' };
+  return { value: `${y ? `${y}-` : ''}${month}-${day}` };
+}
+
 /* The PATCH body that maps a person to an iCloud chore list. The picker's
    "— none —" option is value '', which clears the mapping to null; any real
    list id maps straight through. Pure so the null-clear is unit-testable
@@ -1717,6 +1743,7 @@ function buildPersonForm(host, model, submitLabel, onsubmit, opts) {
     <div class="field"><label>Name / nickname</label>
       <input class="txt-input" data-pname maxlength="30" autocomplete="off"></div>
     <div class="field"><label>Color</label><div class="swatches" data-pswatches></div></div>
+    ${birthdayFieldHtml(model.birthday)}
     ${mirrorFieldHtml(opts)}
     <div class="form-error hidden" data-perror></div>
     <button class="btn-primary" type="button" data-psubmit>${escapeHtml(submitLabel)}</button>`;
@@ -1757,8 +1784,12 @@ function buildPersonForm(host, model, submitLabel, onsubmit, opts) {
     };
   }
 
-  $('[data-psubmit]').onclick = oneSaveAtATime($('[data-psubmit]'), () =>
-    onsubmit({ name: $('[data-pname]').value.trim(), color: model.color }, $('[data-perror]')));
+  $('[data-psubmit]').onclick = oneSaveAtATime($('[data-psubmit]'), () => {
+    const born = birthdayFrom($('[data-bmonth]').value, $('[data-bday]').value, $('[data-byear]').value);
+    const err = $('[data-perror]');
+    if (born.error) { err.textContent = born.error; err.classList.remove('hidden'); return undefined; }
+    return onsubmit({ name: $('[data-pname]').value.trim(), color: model.color, birthday: born.value || null }, err);
+  });
 }
 
 /* Attempt a chore check-off/uncheck; returns true on success, false if the

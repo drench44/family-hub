@@ -20,7 +20,8 @@ CREATE TABLE IF NOT EXISTS people(
   id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, color TEXT NOT NULL,
   sort INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1,
   reminder_list_id TEXT,    -- caldav:<slug> of this person's iCloud chore list (P2)
-  earns INTEGER NOT NULL DEFAULT 1);  -- chore wallet: 0 = streak only, no money
+  earns INTEGER NOT NULL DEFAULT 1,  -- chore wallet: 0 = streak only, no money
+  birthday TEXT);           -- 'MM-DD' or 'YYYY-MM-DD' (birthdays.py), NULL = not given
 CREATE TABLE IF NOT EXISTS chores(
   id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, icon TEXT NOT NULL DEFAULT '',
   schedule_kind TEXT NOT NULL CHECK(schedule_kind IN ('daily','days','once','interval')),
@@ -182,7 +183,7 @@ CREATE TABLE IF NOT EXISTS chore_mirror(
 """
 
 # Columns a caller may set through update_person / add_chore validation.
-_PERSON_FIELDS = {"name", "color", "sort", "active", "reminder_list_id"}
+_PERSON_FIELDS = {"name", "color", "sort", "active", "reminder_list_id", "birthday"}
 _CHORE_COLUMNS = {
     "title", "icon", "schedule_kind", "days_mask", "week_interval",
     "interval_days", "due_times", "assign_kind",
@@ -367,6 +368,9 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
         conn.commit()
     if "earns" not in {r["name"] for r in conn.execute("PRAGMA table_info(people)")}:
         conn.execute("ALTER TABLE people ADD COLUMN earns INTEGER NOT NULL DEFAULT 1")
+        conn.commit()
+    if "birthday" not in {r["name"] for r in conn.execute("PRAGMA table_info(people)")}:
+        conn.execute("ALTER TABLE people ADD COLUMN birthday TEXT")
         conn.commit()
     # A payout keeps the chore count it paid for, so the wallet summary can
     # count the chores since it (NULL on payouts made before this column).
@@ -581,10 +585,11 @@ def _rebuild_with_autoincrement(conn: sqlite3.Connection, table: str,
 
 # --- people ---------------------------------------------------------------
 
-def add_person(conn, name: str, color: str) -> int:
+def add_person(conn, name: str, color: str, birthday: str | None = None) -> int:
     with conn:
         cur = conn.execute(
-            "INSERT INTO people(name, color) VALUES(?, ?)", (name, color))
+            "INSERT INTO people(name, color, birthday) VALUES(?, ?, ?)",
+            (name, color, birthday))
     return int(cur.lastrowid)
 
 

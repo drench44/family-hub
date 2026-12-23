@@ -5883,7 +5883,7 @@ function openPersonEditor(seed) {
   if (seed.mode === 'edit') {
     const p = (choreAdminPeople || []).find((x) => x.id === seed.personId);
     if (!p) { showToast('That person is no longer here — refreshing.'); refreshPeopleAdmin(); return; }
-    model = { name: p.name, color: p.color };
+    model = { name: p.name, color: p.color, birthday: p.birthday };
     label = 'Save';
     onsubmit = (body, errEl) => submitPerson(`/api/admin/people/${p.id}`, 'PATCH', body, errEl);
     // The iCloud-list picker: mirroring only actually flows when two-way sync is
