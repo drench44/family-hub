@@ -276,6 +276,8 @@ test('the wind leans the snow one way, then the other, and lets it stand up agai
     const h = hub();
     h.box.wnGust(slot);
     const { frames } = h.plays[0];
+    // on top of a windy day's steady lean (sky.js), never instead of it
+    assert.equal(JSON.parse(JSON.stringify(h.plays[0])).o.composite, 'add');
     assert.match(frames[0].transform, /^skewX\(-?0deg\)$/);
     assert.match(frames.at(-1).transform, /^skewX\(-?0deg\)$/);
     return parseFloat(frames[3].transform.slice(6));

@@ -350,6 +350,8 @@ def demo_weather() -> dict:
         "sunset": "20:15",
         "moon_phase": "Waxing Gibbous",
         "moon_illum": 68,
+        "wind": 4,
+        "wind_unit": "mph",
     }
 
 
