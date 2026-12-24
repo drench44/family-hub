@@ -13,3 +13,4 @@
 ### Fixed
 
 - The "+30¢" that floats up from a ticked chore shows again. The refresh after the tap was wiping it before it could be seen.
+- "nothing this day" is easier to read on a card with no chores, and a long name is no longer cut short to make room for "All done".
