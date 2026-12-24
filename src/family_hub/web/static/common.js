@@ -1834,6 +1834,64 @@ function rewardHeadHtml(r, seal = '') {
     + `${seal || '🔥 '}<span class="num">${Number(r.streak)} / ${Number(r.goal)}</span></span>` + shields;
 }
 
+/* Dark or white words, whichever reads better on a person's own color: the
+   all-done band and the filled check sit on it, and a family may pick any
+   color. By contrast ratio, so the worse of the two is never chosen; the
+   better one is 4.5 to 1 or more on every color there is (4.58 at worst,
+   which only pure black and pure white can promise: a softer dark ink falls
+   to 4.3 on the mid tones). null for a color
+   that cannot be measured (a named one): the card then keeps its plain
+   all-done ring and paints no band. Pure. */
+const INK_DARK = '#000000', INK_LIGHT = '#FFFFFF';
+function inkOn(color) {
+  const m = /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$/.exec(String(color || '').trim());
+  if (!m) return null;
+  let h = m[1];
+  if (h.length === 3) h = h.split('').map((c) => c + c).join('');
+  const lin = (v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const lum = (x) => [0, 2, 4].reduce((a, i, k) =>
+    a + [2126, 7152, 722][k] / 10000 * lin(parseInt(x.slice(i, i + 2), 16) / 255), 0);
+  const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  const L = lum(h);
+  return ratio(L, lum(INK_DARK.slice(1))) >= ratio(L, 1) ? INK_DARK : INK_LIGHT;
+}
+
+/* Today's chores as a ring: one piece per chore, lit as each is ticked, and a
+   filled check once all are. It never carries a number (owner, 2026-12-24: two
+   sets of numbers by a name read as noise), so the count is said in words for
+   screen readers by choreCountText and the ring is hidden from them. A day
+   with nothing to do (no chores, or away) is a dotted circle, which must never
+   look like the finished one. One length for the drawing and its pieces. Pure. */
+const RING_R = 15;
+const RING_LEN = 2 * Math.PI * RING_R;
+const RING_MAX_PIECES = 12;   // past this the gaps would eat the ring: one arc
+function choreRingHtml(done, total, away) {
+  const n = Math.max(0, Math.floor(Number(total)) || 0);
+  const d = Math.min(n, Math.max(0, Math.floor(Number(done)) || 0));
+  const c = `cx="18" cy="18" r="${RING_R}"`;
+  const svg = (cls, inner) => `<span class="pring ${cls}" aria-hidden="true">`
+    + `<svg viewBox="0 0 36 36" focusable="false">${inner}</svg></span>`;
+  if (away || !n) return svg('is-idle', `<circle class="pring-track" ${c}/>`);
+  if (d === n) return svg('is-all', `<circle class="pring-disc" cx="18" cy="18" r="17"/><path class="pring-tick" d="M11.5 18.6l4.3 4.3 8.7-9.4"/>`);
+  const f = (x) => Number(x.toFixed(2));
+  if (n === 1 || n > RING_MAX_PIECES) {
+    return svg('', `<g><circle class="pring-track" ${c}/>`
+      + (d ? `<circle class="pring-arc pring-round" ${c} stroke-dasharray="${f(RING_LEN * d / n)} ${f(RING_LEN)}"/>` : '') + `</g>`);
+  }
+  const gap = 3.2, seg = f(RING_LEN / n - gap);
+  return svg('', `<g><circle class="pring-track" ${c} stroke-dasharray="${seg} ${gap}"/>`
+    + (d ? `<circle class="pring-arc" ${c} stroke-dasharray="${Array(d).fill(`${seg} ${gap}`).join(' ')} 0 ${f(RING_LEN)}"/>` : '') + `</g>`);
+}
+
+/* What the ring shows, in words, for a screen reader. Pure. */
+function choreCountText(done, total, away) {
+  const n = Math.max(0, Math.floor(Number(total)) || 0);
+  const d = Math.min(n, Math.max(0, Math.floor(Number(done)) || 0));
+  if (away) return n ? `Away. ${d} of ${n} done` : 'Away';
+  if (!n) return 'No chores this day';
+  return d === n ? `All ${n} done` : `${d} of ${n} done`;
+}
+
 /* The last week before a streak bonus: {days, text}, or null outside it.
    `days` counts today while today's chores are still open, so on the last day
    it says what to do. Pure. */

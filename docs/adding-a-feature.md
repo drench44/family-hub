@@ -294,6 +294,17 @@ gate below. A feature absent from demo is invisible everywhere that matters.*
       newer one: number the requests and ignore the stale ones. An older
       `/api/hub` reply once repainted a checked chore as undone and fired the
       confetti twice (see `pollSeq`, `choresFullSeq`, `lnEpoch` in hub.js).
+- [ ] Motion that answers a tap is a class added after the repaint and taken
+      off by a timer (`tickJust`), never a rule on a state class. The chore
+      check animated on `.done`, so every done row popped and its strike
+      swept again on each poll, and the "+30¢" put on the old row before the
+      repaint was wiped unseen. Guard:
+      `test_chore_motion_answers_a_tap_and_never_a_repaint`.
+- [ ] A row that reorders after a tap waits until the tap has settled and
+      the screen is quiet (`pagePlaced`, `choreFolded`), and its size follows
+      where it sits, not its state, so nothing moves or shrinks under a
+      finger. Words on a person's color use `inkOn`, never a fixed ink: a
+      soft dark ink falls to 4.3 to 1 on mid tones.
 - [ ] A new modal or popover goes in the set `surfaceOpen()` and
       `wallBusy()` read, closes on idle and on Escape, is a
       `role="dialog"` with `aria-modal`, and moves focus in on open and back

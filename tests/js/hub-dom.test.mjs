@@ -12486,13 +12486,13 @@ test('personCardHtml: the last week counts down and glows, the milestone card is
   const card = (reward, opts) => sandbox.personCardHtml({ ...WALLET_P,
     reward: { ...WALLET_P.reward, ...reward } }, opts);
   const near = card({ streak: 96 });
-  assert.match(near, /class="card person-card card-near"/);
+  assert.match(near, /class="card person-card card-near has-ink"/);
   assert.match(near, /--near:4"/);
   assert.match(near, /4 days to go for \$100/);
   assert.doesNotMatch(card({ streak: 47 }), /card-near|card-gold|--near/);
   const moment = { id: 'b1', day: '2026-12-28', at: 100, cents: 10000, gold: true };
   const gold = card({ streak: 100, bonus_today_cents: 10000, moment });
-  assert.match(gold, /person-card card-gold"/);
+  assert.match(gold, /person-card card-gold has-ink"/);
   assert.match(gold, /<button type="button" class="moment-replay" data-moment="1">/);
   assert.match(gold, /\+\$100 bonus today/);
   assert.doesNotMatch(gold, /to go for/);
@@ -12504,8 +12504,8 @@ test('personCardHtml: the last week counts down and glows, the milestone card is
   const chores = WALLET_P.chores.map((c) => ({ ...c, done: true }));
   const doneCard = (reward) => sandbox.personCardHtml({ ...WALLET_P, chores, reward: { ...WALLET_P.reward, ...reward } },
     { day: sandbox.todayISO(Date.now()) });
-  assert.match(doneCard({ streak: 96 }), /person-card card-done card-near"/);
-  assert.match(doneCard({ streak: 100, bonus_today_cents: 10000, moment }), /person-card card-done card-gold"/);
+  assert.match(doneCard({ streak: 96 }), /person-card card-done card-near has-ink"/);
+  assert.match(doneCard({ streak: 100, bonus_today_cents: 10000, moment }), /person-card card-done card-gold has-ink"/);
 });
 
 // The celebration through the real poll, timers, clicks and keys.
@@ -14335,7 +14335,7 @@ test('a person with every chore done stands out: a ring on the card, a banner in
   const who = (chores, more) => ({ person: { id: 1, name: 'Ava', color: '#ff00aa' }, chores, week: [], streak: 0, ...more });
   const card = (chores, opts, more) => sandbox.personCardHtml(who(chores, more), { day, ...opts });
   const done = [chore(1, true), chore(2, true)];
-  assert.match(card(done), /card person-card card-done"/);
+  assert.match(card(done), /card person-card card-done has-ink slim"/);
   assert.doesNotMatch(card([chore(1, true), chore(2, false)]), /card-done/, 'one still open');
   assert.doesNotMatch(card([]), /card-done/, 'nothing due is not an achievement');
   assert.doesNotMatch(card(done, {}, { away: true }), /card-done/, 'away');
@@ -16734,4 +16734,406 @@ test('opened pages: words that would sit bare on the photo are marked as glass',
   assert.match(read('todosFullHtml()'), /^<div class="cal-empty page-glass">/);
   read('todoState.reminders = { buckets: {} };');
   assert.match(read('todosFullHtml()'), /<div class="cal-empty page-glass">nothing on the list/);
+});
+
+// --- chores makeover: today's ring, the all-done band, the opened page ------
+
+const RING_P = (chores, more = {}) => ({ person: { id: 1, name: 'Ava', color: '#E86A9E' }, chores,
+  week: [], streak: 0, total: chores.length, done_count: chores.filter((c) => c.done).length, ...more });
+const RC = (id, done, more = {}) => ({ id, title: `c${id}`, icon: '', done, ...more });
+const contrast = (a, b) => {
+  const lum = (hex) => [0, 2, 4].reduce((s, i, k) => {
+    const v = parseInt(hex.slice(1 + i, 3 + i), 16) / 255;
+    return s + [2126, 7152, 722][k] / 10000 * (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  }, 0);
+  const [x, y] = [lum(a), lum(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+};
+
+test('inkOn: dark or white words, whichever reads on a person color, 4.5 to 1 on any color', () => {
+  const { sandbox } = newHub();
+  assert.equal(sandbox.inkOn('#E86A9E'), '#000000', 'demo pink takes dark');
+  assert.equal(sandbox.inkOn('#1B2A6B'), '#FFFFFF', 'navy takes white');
+  assert.equal(sandbox.inkOn('#fff'), '#000000', 'three-digit colors count');
+  assert.equal(sandbox.inkOn('tomato'), null, 'a named color cannot be measured');
+  assert.equal(sandbox.inkOn('transparent'), null);
+  let worst = 99;
+  for (let r = 0; r < 256; r += 15) for (let g = 0; g < 256; g += 15) for (let b = 0; b < 256; b += 15) {
+    const hex = '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
+    worst = Math.min(worst, contrast(hex, sandbox.inkOn(hex)));
+  }
+  assert.ok(worst >= 4.5, `worst custom color reads at ${worst.toFixed(2)} to 1`);
+});
+
+test('choreRingHtml: one piece for each chore, no number or letter, hidden from screen readers', () => {
+  const { sandbox } = newHub();
+  const ring = sandbox.choreRingHtml(2, 5, false);
+  assert.match(ring, /^<span class="pring " aria-hidden="true">/);
+  assert.doesNotMatch(ring, /<text|>[^<]*[A-Za-z0-9][^<]*</, 'nothing written inside it');
+  const seg = Number(/pring-track"[^>]*stroke-dasharray="([\d.]+) 3\.2"/.exec(ring)[1]);
+  assert.ok(Math.abs((seg + 3.2) * 5 - 2 * Math.PI * 15) < 0.1, 'five equal pieces go once around');
+  assert.equal(/pring-arc"[^>]*stroke-dasharray="([^"]*)"/.exec(ring)[1].split(' ').length, 6, 'two lit, then dark');
+  assert.doesNotMatch(sandbox.choreRingHtml(0, 5, false), /pring-arc/, 'nothing lit yet');
+  assert.match(sandbox.choreRingHtml(5, 5, false), /class="pring is-all"[^]*pring-disc[^]*pring-tick/);
+  assert.doesNotMatch(sandbox.choreRingHtml(4, 5, false), /is-all|pring-disc/);
+  assert.match(sandbox.choreRingHtml(0, 1, false), /class="pring "/);
+  assert.match(sandbox.choreRingHtml(1, 1, false), /is-all/);
+  assert.doesNotMatch(sandbox.choreRingHtml(3, 20, false), /3\.2/, 'too many for pieces: one arc');
+  assert.match(sandbox.choreRingHtml(9, 5, false), /is-all/, 'never more than all');
+});
+
+test('a day with nothing to do never looks finished: dotted ring, no band, its own words', () => {
+  const { sandbox } = newHub();
+  const day = sandbox.todayISO(Date.now());
+  for (const [ring, why] of [[sandbox.choreRingHtml(0, 0, false), 'no chores'],
+    [sandbox.choreRingHtml(2, 2, true), 'away with every chore done'], [sandbox.choreRingHtml(0, 3, true), 'away']]) {
+    assert.match(ring, /class="pring is-idle"/, why);
+    assert.doesNotMatch(ring, /is-all|pring-disc|pring-tick|pring-arc/, why);
+  }
+  const none = sandbox.personCardHtml(RING_P([]), { day });
+  assert.match(none, /pring is-idle/);
+  assert.match(none, /nothing this day/);
+  assert.doesNotMatch(none, /card-done|ph-done|All done/);
+  assert.match(none, /<span class="sr-only">No chores this day<\/span>/);
+  const away = sandbox.personCardHtml(RING_P([RC(1, true)], { away: true }), { day });
+  assert.match(away, /pring is-idle/);
+  assert.doesNotMatch(away, /card-done|ph-done/);
+});
+
+test('the card says how many are done in words for a screen reader', () => {
+  const { sandbox } = newHub();
+  const day = sandbox.todayISO(Date.now());
+  const said = (p, opts) => /<span class="sr-only">([^<]*)<\/span>/.exec(sandbox.personCardHtml(p, { day, ...opts }))[1];
+  assert.equal(said(RING_P([RC(1, true), RC(2, true), RC(3, false), RC(4, false), RC(5, false)])), '2 of 5 done');
+  assert.equal(said(RING_P([RC(1, false)])), '0 of 1 done');
+  assert.equal(said(RING_P([RC(1, true), RC(2, true)])), 'All 2 done');
+  assert.equal(said(RING_P([RC(1, true), RC(2, false)], { away: true })), 'Away. 1 of 2 done');
+  assert.equal(said(RING_P([], { away: true })), 'Away');
+  assert.equal(said(RING_P([RC(1, true), RC(2, false)]), { page: true, readonly: true, day: '2020-01-01' }), '1 of 2 done');
+  assert.equal(sandbox.choreCountText('x', null, false), 'No chores this day');
+});
+
+test('all done: the head takes the person color with an ink that reads on it, and says so once', () => {
+  const { sandbox } = newHub();
+  const day = sandbox.todayISO(Date.now());
+  const done = sandbox.personCardHtml(RING_P([RC(1, true), RC(2, true)]), { day });
+  assert.match(done, /class="card person-card card-done has-ink slim"/);
+  assert.match(done, /style="--pc:#E86A9E;--pci:#000000"/);
+  assert.equal(done.match(/All done/g).length, 1);
+  assert.match(done, /<span class="ph-done" aria-hidden="true"><i>All done<\/i><\/span>/, 'the hidden count already says it');
+  const navy = sandbox.personCardHtml(RING_P([RC(1, true)], { person: { id: 1, name: 'Ava', color: '#1B2A6B' } }), { day });
+  assert.match(navy, /--pci:#FFFFFF/);
+  const named = sandbox.personCardHtml(RING_P([RC(1, true)], { person: { id: 1, name: 'Ava', color: 'tomato' } }), { day });
+  assert.match(named, /class="card person-card card-done slim"/, 'no ink, so no band: the plain ring stays');
+  assert.doesNotMatch(named, /--pci/);
+  const part = sandbox.personCardHtml(RING_P([RC(1, true), RC(2, false)]), { day });
+  assert.doesNotMatch(part, /ph-done|card-done/);
+  assert.doesNotMatch(part + done, /just-ticked|card-celebrate/, 'motion is never part of the markup');
+});
+
+test('the head: ring, then the name with the week, then the streak under it; one line with no wallet', () => {
+  const { sandbox } = newHub();
+  const card = sandbox.personCardHtml(WALLET_P, { day: sandbox.todayISO(Date.now()) });
+  assert.match(card, /<div class="person-head"><span class="pring[^]*<div class="ph-lines"><div class="ph-l1">[^]*person-name[^]*week-strip[^]*<\/div><div class="ph-l2"><span class="chip-streak/);
+  assert.doesNotMatch(card, /class="[^"]*\bslim\b/, 'the wallet line gives the ring its height back');
+  assert.ok(card.indexOf('wallet-line') > card.indexOf('chore-row'), 'wallet under the rows on the card');
+  const plain = sandbox.personCardHtml({ ...WALLET_P, reward: null }, {});
+  assert.match(plain, /class="card person-card has-ink slim"/, 'nothing to give the height back');
+  const letter = /<span class="pring[^]*?<\/svg><\/span>/.exec(card)[0];
+  assert.doesNotMatch(letter, />\s*[A-Za-z0-9]/, 'no initial in the ring: two people can share one');
+});
+
+test('main card: rows never change places when one is ticked', () => {
+  const { sandbox } = newHub();
+  const order = (chores) => [...sandbox.personCardHtml(RING_P(chores), { day: '2026-08-14' }).matchAll(/data-chore="(\d+)"/g)].map((m) => m[1]);
+  assert.deepEqual(order([RC(1, false), RC(2, true), RC(3, false)]), ['1', '2', '3']);
+  assert.deepEqual(order([RC(1, true), RC(2, true), RC(3, false)]), ['1', '2', '3']);
+  assert.doesNotMatch(sandbox.personCardHtml(RING_P([RC(1, true), RC(2, false)]), {}), /chore-sec|sunk/);
+});
+
+const pageOrder = (html) => [...html.matchAll(/class="chore-sec">([^<]*)<|class="chore-row([^"]*)"[^>]*data-chore="(\d+)"|<div class="chore-row([^"]*)">[^]*?chore-title"><span>c(\d+)</g)]
+  .map((m) => (m[1] ? `[${m[1]}]` : `${m[3] || m[5]}${/ sunk/.test(m[2] || m[4]) ? 'v' : ''}`));
+
+test('opened page: what is left leads, done sinks, and a row moves only once the tick has settled', () => {
+  const { sandbox } = newHub();
+  const read = (code) => vm.runInContext(code, sandbox);
+  read("data_date = '2026-08-14'; lastInteraction = 0;");
+  const page = (chores, now, opts) => pageOrder(sandbox.personCardHtml(RING_P(chores), { day: '2026-08-14', page: true, now, ...opts }));
+  const t = 1_000_000;
+  assert.deepEqual(page([RC(1, true), RC(2, false), RC(3, true), RC(4, false)], t), ['[To do]', '2', '4', '[Done]', '1v', '3v']);
+  // ticked: it holds its place under the finger...
+  sandbox.t = t + 100; read('lastInteraction = t');
+  const ticked = [RC(1, true), RC(2, true), RC(3, true), RC(4, false)];
+  assert.deepEqual(page(ticked, t + 100), ['[To do]', '2', '4', '[Done]', '1v', '3v']);
+  assert.deepEqual(page(ticked, t + 1900), ['[To do]', '2', '4', '[Done]', '1v', '3v'], 'not yet');
+  // ...and someone still tapping keeps it there
+  sandbox.t = t + 2000; read('lastInteraction = t');
+  assert.deepEqual(page(ticked, t + 2200), ['[To do]', '2', '4', '[Done]', '1v', '3v'], 'a finger is still on the screen');
+  assert.deepEqual(page(ticked, t + 4100), ['[To do]', '4', '[Done]', '1v', '2v', '3v'], 'settled');
+  // tapped again in Done: unticked where it is, then back up
+  const undone = [RC(1, true), RC(2, false), RC(3, true), RC(4, false)];
+  sandbox.t = t + 5000; read('lastInteraction = t');
+  assert.deepEqual(page(undone, t + 5000), ['[To do]', '4', '[Done]', '1v', '2v', '3v']);
+  assert.deepEqual(page(undone, t + 7100), ['[To do]', '2', '4', '[Done]', '1v', '3v']);
+  // all done, and nothing left: only the one section
+  read('pagePlaceReset()');
+  assert.deepEqual(page([RC(1, true), RC(2, true)], t), ['[Done]', '1v', '2v']);
+  read('pagePlaceReset()');
+  assert.deepEqual(page([RC(1, false)], t), ['[To do]', '1']);
+});
+
+test('opened page: opening starts from where things are; other days are sorted; editing is not', () => {
+  const { sandbox } = newHub();
+  const read = (code) => vm.runInContext(code, sandbox);
+  read("data_date = '2026-08-14'; lastInteraction = 0;");
+  const page = (chores, opts) => pageOrder(sandbox.personCardHtml(RING_P(chores), { day: '2026-08-14', page: true, now: 5000, ...opts }));
+  assert.deepEqual(page([RC(1, false), RC(2, false)]), ['[To do]', '1', '2']);
+  assert.deepEqual(page([RC(1, true), RC(2, false)]), ['[To do]', '1', '2'], 'held: just ticked');
+  read('pagePlaceReset()');   // what openOverlay does
+  assert.deepEqual(page([RC(1, true), RC(2, false)]), ['[To do]', '2', '[Done]', '1v'], 'a page opened later is sorted');
+  assert.match(read('openOverlay.toString()'), /pagePlaceReset\(\)/);
+  // a past day cannot be ticked: sorted at once, and what was left is not "to do"
+  const past = sandbox.personCardHtml(RING_P([RC(1, true), RC(2, false)]), { day: '2026-08-13', page: true, readonly: true });
+  assert.deepEqual(pageOrder(past), ['[Not done]', '2', '[Done]', '1v']);
+  assert.doesNotMatch(past, /card-done|data-chore=/);
+  const next = sandbox.personCardHtml(RING_P([RC(1, false)]), { day: '2026-08-15', page: true, readonly: true });
+  assert.deepEqual(pageOrder(next), ['[To do]', '1']);
+  const allPast = sandbox.personCardHtml(RING_P([RC(1, true)]), { day: '2026-08-13', page: true, readonly: true });
+  assert.doesNotMatch(allPast, /card-done|ph-done/, 'another day is not today’s moment');
+  const edit = sandbox.personCardHtml(RING_P([RC(1, true), RC(2, false)]), { day: '2026-08-14', page: true, editing: true });
+  assert.doesNotMatch(edit, /chore-sec|sunk/);
+  assert.deepEqual([...edit.matchAll(/data-edit-chore="(\d+)"/g)].map((m) => m[1]), ['1', '2']);
+});
+
+test('opened page: the wallet moves up under the header and the week joins the streak', () => {
+  const { sandbox } = newHub();
+  const card = sandbox.personCardHtml(WALLET_P, { day: '2026-08-14', page: true });
+  assert.match(card, /class="card person-card has-ink on-page"/);
+  assert.ok(card.indexOf('wallet-line') < card.indexOf('chore-sec'), 'wallet above the rows');
+  assert.equal(card.match(/class="wallet-line/g).length, 1);
+  assert.match(card, /<div class="ph-l2"><span class="chip-streak[^]*<div class="week-strip"/);
+  assert.doesNotMatch(/<div class="ph-l1">[^]*?<div class="ph-l2">/.exec(card)[0], /week-strip/);
+});
+
+test('opened page: a repaint keeps the keyboard on its row and asks for one more once a tick may settle', () => {
+  const ctx = mountChoresFull([RING_P([RC(1, false), RC(2, true)])]);
+  const { sandbox, document, choresFull } = ctx;
+  const timers = [];
+  sandbox.setTimeout = (fn, ms) => { timers.push(ms); return timers.length; };
+  sandbox.clearTimeout = () => {};
+  const focused = [];
+  const find = choresFull.querySelector.bind(choresFull);
+  choresFull.querySelector = (sel) => { const el = find(sel); if (el && /chore-row/.test(sel)) el.focus = () => focused.push(sel); return el; };
+  choresFull.contains = () => true;
+  document.activeElement = { dataset: { chore: '1' } };
+  sandbox.renderChoresFull([RING_P([RC(1, true), RC(2, true)])]);
+  assert.deepEqual(focused, ['.chore-row[data-chore="1"]']);
+  assert.deepEqual(timers.filter((ms) => ms > 2000 && ms < 2200).length, 1, 'one repaint booked for the settle');
+  timers.length = 0;
+  ctx.read('pagePlaceReset()');
+  sandbox.renderChoresFull([RING_P([RC(1, true), RC(2, true)])]);
+  assert.deepEqual(timers.filter((ms) => ms > 2000 && ms < 2200), [], 'nothing waiting to move, nothing booked');
+});
+
+test('the tick pops once, on the row just ticked, after the repaint; a failed save pops nothing', async () => {
+  const { sandbox, document } = newHub();
+  const seen = [];
+  const order = [];
+  const row = () => ({ classList: { add: (c) => { seen.push(`+${c}`); order.push('pop'); }, remove: (c) => seen.push(`-${c}`) } });
+  const all = document.querySelectorAll.bind(document);
+  document.querySelectorAll = (sel) => (sel === '.chore-row.done[data-chore="42"]' ? [row(), row()] : all(sel));
+  const later = [];
+  sandbox.setTimeout = (fn, ms) => { later.push([fn, ms]); return later.length; };
+  sandbox.poll = async () => { order.push('poll'); };
+  sandbox.floatMoney = () => order.push('float');
+  sandbox.attemptToggle = async () => { sandbox.attemptToggle.lastPin = null; return true; };
+  await sandbox.toggleChore(42, false);
+  assert.deepEqual(seen, ['+just-ticked', '+just-ticked'], 'card and opened page both');
+  assert.deepEqual(order, ['poll', 'pop', 'pop', 'float'], 'after the repaint, or the new row wipes it');
+  later.filter(([, ms]) => ms === 700).forEach(([fn]) => fn());
+  assert.deepEqual(seen.slice(2), ['-just-ticked', '-just-ticked']);
+  seen.length = 0; order.length = 0;
+  await sandbox.toggleChore(42, true);   // unticking is quiet
+  assert.deepEqual(seen, []);
+  assert.deepEqual(order, ['poll']);
+  sandbox.attemptToggle = async () => { sandbox.attemptToggle.lastPin = null; sandbox.attemptToggle.lastError = ''; return false; };
+  await sandbox.toggleChore(42, false);
+  assert.deepEqual(seen, [], 'nothing was saved');
+  assert.match(document.getElementById('toast').textContent, /Couldn’t save/);
+});
+
+test('the all-done moment plays once: on the finishing tick, never on load, a poll or a second look', async () => {
+  const { sandbox } = newHub();
+  const played = [];
+  sandbox.celebrate = (card, color) => played.push(color);
+  const data = (done) => ({ ...hubPayload(done), people: [RING_P([RC(1, true), RC(2, done)])] });
+  const read = (code) => vm.runInContext(code, sandbox);
+  sandbox.fetch = async () => okResp(data(true));
+  await sandbox.poll();
+  assert.deepEqual(played, [], 'a page loaded on a finished day');
+  sandbox.fetch = async () => okResp(data(false));
+  await sandbox.poll();
+  sandbox.fetch = async () => okResp(data(true));
+  await sandbox.poll();
+  assert.deepEqual(played, ['#E86A9E'], 'the last one ticked while this screen was up');
+  await sandbox.poll(); await sandbox.poll();
+  assert.equal(played.length, 1, 'not on the next poll');
+  sandbox.renderPeople(read('hubData'));
+  assert.equal(played.length, 1, 'not on a repaint');
+  sandbox.fetch = async () => okResp(data(false));
+  await sandbox.poll();
+  sandbox.fetch = async () => okResp(data(true));
+  await sandbox.poll();
+  assert.equal(played.length, 2, 'unticked and finished again: earned again');
+});
+
+test('the all-done moment on the opened page: only the card in front, only from its own tap', async () => {
+  const ctx = mountChoresFull([RING_P([RC(1, true), RC(2, false)])]);
+  const { sandbox, document } = ctx;
+  const played = [];
+  sandbox.celebrate = (card) => played.push(card.where);
+  const one = document.querySelector.bind(document);
+  document.querySelector = (sel) => (sel === '#chores-full .person-card[data-person="1"]'
+    ? { where: 'page', style: { getPropertyValue: () => '#E86A9E' } }
+    : sel === '.person-card[data-person="1"]' ? { where: 'card' } : one(sel));
+  const full = [RING_P([RC(1, true), RC(2, true)])];
+  sandbox.attemptToggle = async () => { sandbox.attemptToggle.lastPin = null; return true; };
+  sandbox.poll = async () => { sandbox._now = full; ctx.read('hubData = { ...hubData, people: _now }; fireCelebrations(_now); lastPeople = _now;'); };
+  ctx.read('lastPeople = _people;');
+  await sandbox.toggleChore(2, false, '2026-08-14');
+  assert.deepEqual(played, ['card', 'page']);
+  sandbox.renderChoresFull(full); sandbox.renderChoresFull(full);
+  assert.equal(played.length, 2, 'a repaint of the page plays nothing');
+  // someone finishes on another screen while this page is open: the page does not start a show
+  ctx.read('celebrated.clear(); lastPeople = _people;');
+  await sandbox.poll();
+  assert.deepEqual(played.slice(2), ['card'], 'only the card behind, as before');
+  // and the next tap here does not replay their finish
+  sandbox.poll = async () => {};
+  await sandbox.toggleChore(1, true, '2026-08-14');
+  assert.equal(played.length, 3);
+});
+
+// --- review fixes: the settle repaint, forgotten rows, a finish seen early ---
+
+function settlePage(people) {
+  const ctx = mountChoresFull(people);
+  const timers = [];
+  let now = 1_000_000;
+  ctx.sandbox.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
+  const cleared = [];
+  ctx.sandbox.clearTimeout = (id) => { cleared.push(id); };
+  vm.runInContext('Date.now = () => testNow()', Object.assign(ctx.sandbox, { testNow: () => now }));
+  ctx.read('lastInteraction = 0; pointerHeld = false; pagePlaceReset();');
+  const paint = (p) => { ctx.sandbox._now = p; ctx.read('hubData = { people: _now }; renderChoresFull(_now);'); };
+  const settle = () => timers.filter((t) => t.ms === 2060);
+  const sunk = () => [...ctx.choresFull.innerHTML.matchAll(/class="chore-row([^"]*)"[^>]*data-chore="(\d+)"/g)]
+    .filter((m) => / sunk/.test(m[1])).map((m) => m[2]);
+  return Object.assign(ctx, { timers, cleared, paint, settle, sunk, tick: (ms) => { now += ms; }, at: () => now });
+}
+
+test('opened page: the booked repaint really moves the row, and waits while the screen is touched', () => {
+  const h = settlePage([RING_P([RC(1, false), RC(2, false)])]);
+  const ticked = [RING_P([RC(1, true), RC(2, false)])];
+  h.paint([RING_P([RC(1, false), RC(2, false)])]);
+  h.paint(ticked);
+  assert.deepEqual(h.sunk(), [], 'held where it was ticked');
+  assert.equal(h.settle().length, 1);
+  // someone presses the screen just before the timer: no repaint, booked again
+  h.tick(2060);
+  h.sandbox.t = h.at() - 300; h.read('lastInteraction = t');
+  const html = h.choresFull.innerHTML;
+  h.settle()[0].fn();
+  assert.equal(h.choresFull.innerHTML, html, 'the page was not redrawn under the finger');
+  assert.equal(h.settle().length, 2, 'it asked again');
+  // a press still held, however long ago it began
+  h.tick(5000); h.read('pointerHeld = true');
+  h.settle()[1].fn();
+  assert.deepEqual(h.sunk(), [], 'still held');
+  assert.equal(h.settle().length, 3);
+  // quiet at last: the row sinks, and nothing more is booked
+  h.read('pointerHeld = false'); h.tick(2060);
+  h.settle()[2].fn();
+  assert.deepEqual(h.sunk(), ['1']);
+  assert.equal(h.settle().length, 3, 'nothing left waiting');
+});
+
+test('opened page: the booked repaint does nothing once the page is closed, edited or on another day', () => {
+  for (const [why, code] of [['closed', 'openView = null'], ['editing', 'choreState.editing = true'],
+    ['another day', 'choreState.day = "2026-08-13"'], ['no data', 'hubData = null']]) {
+    const h = settlePage([RING_P([RC(1, false)])]);
+    h.paint([RING_P([RC(1, false)])]);
+    h.paint([RING_P([RC(1, true)])]);
+    h.read(code); h.tick(9000);
+    let painted = 0;
+    h.sandbox.renderChoresFull = () => { painted++; };
+    h.settle()[0].fn();
+    assert.equal(painted, 0, why);
+    assert.equal(h.settle().length, 1, `${why}: and it does not book another`);
+  }
+});
+
+test('opened page: a chore that vanished is forgotten, so the page stops repainting for it', () => {
+  const h = settlePage([RING_P([RC(1, false), RC(2, false)])]);
+  h.paint([RING_P([RC(1, false), RC(2, false)])]);
+  h.paint([RING_P([RC(1, true), RC(2, false)])]);
+  assert.equal(h.settle().length, 1, 'chore 1 waits to move');
+  // chore 1 is deleted on another screen before it settles
+  h.paint([RING_P([RC(2, false)])]);
+  assert.equal(h.read('pagePlace.size'), 1);
+  assert.equal(h.settle().length, 1, 'nothing waiting any more: no new repaint booked');
+  // the same when its person goes away (an away card draws its rows unsorted)
+  h.paint([RING_P([RC(2, true)])]);
+  assert.equal(h.settle().length, 2);
+  h.paint([RING_P([RC(2, true)], { away: true })]);
+  assert.equal(h.read('pagePlace.size'), 0);
+  assert.equal(h.settle().length, 2);
+});
+
+test('opened page: turning to another day or opening the editor forgets where rows sat; reset stops the timer', async () => {
+  const h = settlePage([RING_P([RC(1, false)])]);
+  h.paint([RING_P([RC(1, false)])]);
+  h.paint([RING_P([RC(1, true)])]);
+  assert.equal(h.read('pagePlace.size'), 1);
+  h.sandbox.fetch = async () => ({ ok: true, status: 200, json: async () => ({ date: '2026-08-13', people: [RING_P([RC(1, true)])], away_ok: true }) });
+  h.read('choreState.day = "2026-08-13"');
+  await h.sandbox.renderChoresFull();
+  assert.equal(h.read('pagePlace.size'), 0, 'another day');
+  h.read('choreState.day = "2026-08-14"');
+  h.paint([RING_P([RC(1, true)])]);
+  assert.deepEqual(h.sunk(), ['1'], 'back on today it is simply sorted');
+  // reset: the map is emptied and the booked repaint is called off
+  h.paint([RING_P([RC(1, false)])]);
+  const booked = h.settle().length;
+  assert.ok(booked >= 1);
+  h.cleared.length = 0;
+  h.read('pagePlaceReset()');
+  assert.equal(h.read('pagePlace.size'), 0);
+  assert.deepEqual(h.cleared, [h.timers.length], 'the timer it booked last');
+  assert.equal(h.read('pageSettleTimer'), null);
+});
+
+test('the all-done moment on the opened page survives a background poll that saw the finish first', async () => {
+  const ctx = mountChoresFull([RING_P([RC(1, true), RC(2, false)])]);
+  const { sandbox, document } = ctx;
+  const played = [];
+  sandbox.celebrate = (card) => played.push(card.where);
+  const one = document.querySelector.bind(document);
+  document.querySelector = (sel) => (sel === '#chores-full .person-card[data-person="1"]'
+    ? { where: 'page', style: { getPropertyValue: () => '#E86A9E' } }
+    : sel === '.person-card[data-person="1"]' ? { where: 'card' } : one(sel));
+  sandbox._full = [RING_P([RC(1, true), RC(2, true)])];
+  ctx.read('lastPeople = _people; celebratedNow.push(1);');   // left over from a finish no tap of ours caused
+  // the write lands, and the wall's own scheduled poll sees the finish before ours does
+  sandbox.attemptToggle = async () => {
+    sandbox.attemptToggle.lastPin = null;
+    ctx.read('hubData = { ...hubData, people: _full }; fireCelebrations(_full); lastPeople = _full;');
+    return true;
+  };
+  sandbox.poll = async () => { ctx.read('fireCelebrations(_full); lastPeople = _full;'); };   // nothing new for ours
+  await sandbox.toggleChore(2, false, '2026-08-14');
+  assert.deepEqual(played, ['card', 'page'], 'the card in front still plays, once, and not for the leftover');
+  assert.equal(ctx.read('celebratedNow.length'), 0);
+  await sandbox.toggleChore(1, true, '2026-08-14');
+  assert.deepEqual(played, ['card', 'page'], 'and never again');
 });
