@@ -1850,7 +1850,7 @@ function inkOn(color) {
   if (h.length === 3) h = h.split('').map((c) => c + c).join('');
   const lin = (v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
   const lum = (x) => [0, 2, 4].reduce((a, i, k) =>
-    a + [0.2126, 0.7152, 0.0722][k] * lin(parseInt(x.slice(i, i + 2), 16) / 255), 0);
+    a + [2126, 7152, 722][k] / 10000 * lin(parseInt(x.slice(i, i + 2), 16) / 255), 0);
   const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
   const L = lum(h);
   return ratio(L, lum(INK_DARK.slice(1))) >= ratio(L, 1) ? INK_DARK : INK_LIGHT;

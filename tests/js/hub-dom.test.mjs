@@ -16744,7 +16744,7 @@ const RC = (id, done, more = {}) => ({ id, title: `c${id}`, icon: '', done, ...m
 const contrast = (a, b) => {
   const lum = (hex) => [0, 2, 4].reduce((s, i, k) => {
     const v = parseInt(hex.slice(1 + i, 3 + i), 16) / 255;
-    return s + [0.2126, 0.7152, 0.0722][k] * (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return s + [2126, 7152, 722][k] / 10000 * (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
   }, 0);
   const [x, y] = [lum(a), lum(b)];
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
