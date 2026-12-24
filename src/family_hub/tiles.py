@@ -163,6 +163,7 @@ def reset_caches() -> None:
     _camera_inflight.clear()
     _camera_unreachable.clear()
     _ha_warned.clear()
+    _weather_warned.clear()
     _ha_auth_failed.clear()
     _ha_auth_strikes.clear()
 
@@ -347,27 +348,102 @@ def _pct(v):
     return round(v) if _real(v) and 0 <= v <= 100 else None
 
 
+# One log line for each distinct odd shape the weather feed shows, not one a
+# minute: the tile is rebuilt on every poll, and a feed that renamed a field
+# would otherwise fill the log (or, said nothing, hide the cause for weeks).
+_weather_warned: set = set()
+
+
+def _weather_warn_once(key: str, message: str) -> None:
+    if key not in _weather_warned:
+        _weather_warned.add(key)
+        log.warning("weather feed: %s", message)
+
+
+def _forecast_stale(wx: dict) -> bool:
+    """True when the feed says its forecast could not be refreshed
+    (``fcStale``). A missing flag (an older feed) or a plain ``False`` is
+    fresh; anything else is treated as stale, so a flag in a shape we do not
+    know never passes old chances off as current."""
+    return wx.get("fcStale") not in (None, False)
+
+
+def _iso_day(value):
+    """The date in a ``YYYY-MM-DD`` string (a longer ISO stamp counts by its
+    date part), or None."""
+    if not isinstance(value, str):
+        return None
+    try:
+        return dt.date.fromisoformat(value.strip()[:10])
+    except ValueError:
+        return None
+
+
+_WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+
 def _weather_day_pops(wx: dict, days: list) -> list:
     """Each ``dailyForecast`` day's chance of rain, in the same order, from the
-    feed's ``fcDaily`` rows (``{"day": "THU", "pp": 95, ...}``), which sit
-    beside ``dailyForecast`` but are a separate list. They are joined by
-    position AND by weekday name; one row that does not line up means the two
-    lists are out of step (a day rolled over in one and not yet in the other),
-    and a percent on the wrong day is worse than none, so every percent is
-    dropped. ``[]`` then, or when ``fcDaily`` is missing."""
+    feed's ``fcDaily`` rows (``{"day": "THU", "date": "2026-12-24", "today":
+    true, "pp": 95, ...}``), which sit beside ``dailyForecast`` but are a
+    separate list. ``[]`` when there is nothing to give.
+
+    A percent on the wrong day is worse than none, so the join is strict:
+
+    - A stale forecast (``fcStale``) gives none at all.
+    - When ``dailyForecast`` labels its days with ISO dates (the contract
+      allows it), each day takes the row with the same ``date``.
+    - Otherwise they are joined by position AND weekday name, and one row
+      that does not line up drops every percent (a day rolled over in one
+      list and not yet in the other).
+    - A row's ``date`` must fall on the weekday its ``day`` names.
+    - The first column is labeled "Today" by the card, so it only ever takes
+      the row the feed itself marks ``today`` (the feed's own local date,
+      which a hub in another timezone cannot work out for itself)."""
     rows = wx.get("fcDaily")
-    if not isinstance(rows, list) or len(rows) < len(days):
+    if rows is None or _forecast_stale(wx):
         return []
+    if not isinstance(rows, list) or any(not isinstance(r, dict) for r in rows):
+        _weather_warn_once("fcDaily:shape", "fcDaily is not a list of rows; no daily rain chances are shown")
+        return []
+    if not rows or not days:
+        return []
+
+    def give_up(key, why):
+        _weather_warn_once(f"fcDaily:{key}", f"fcDaily {why}; no daily rain chances are shown")
+        return []
+
+    for r in rows:
+        when = _iso_day(r.get("date"))
+        name = r.get("day")
+        if when is not None and isinstance(name, str) and name.strip()[:3].lower() in _WEEKDAYS \
+                and _WEEKDAYS[when.weekday()] != name.strip()[:3].lower():
+            return give_up("weekday", "has a date that is not on the weekday it names")
+
+    labels = [d.get("day") if isinstance(d, dict) else None for d in days]
     out = []
-    for d, row in zip(days, rows):
-        if not isinstance(row, dict) or not isinstance(d, dict):
-            return []
-        a, b = d.get("day"), row.get("day")
-        if not isinstance(a, str) or not isinstance(b, str) or not a.strip():
-            return []
-        if a.strip()[:3].lower() != b.strip()[:3].lower():
-            return []
-        out.append(_pct(row.get("pp")))
+    if all(_iso_day(x) is not None for x in labels):
+        by_date = {_iso_day(r.get("date")): r for r in rows if _iso_day(r.get("date")) is not None}
+        if not by_date:
+            return give_up("nodates", "rows carry no date to match the dated dailyForecast")
+        picked = [by_date.get(_iso_day(x)) for x in labels]
+    else:
+        if len(rows) < len(days):
+            return give_up("short", "has fewer days than dailyForecast")
+        picked = []
+        for d, row in zip(days, rows):
+            a, b = (d.get("day") if isinstance(d, dict) else None), row.get("day")
+            if not isinstance(a, str) or not isinstance(b, str) or not a.strip() \
+                    or a.strip()[:3].lower() != b.strip()[:3].lower():
+                return give_up("order", "does not line up with dailyForecast day by day")
+            picked.append(row)
+    for i, row in enumerate(picked):
+        if row is None or (i == 0 and row.get("today") is not True):
+            out.append(None)
+        else:
+            out.append(_pct(row.get("pp")))
+    if all(v is None for v in out):
+        return give_up("empty", "gave no usable rain chance (no row marked today, or no pp)")
     return out
 
 
@@ -382,10 +458,14 @@ def _weather_rain(wx: dict) -> list:
     0 to 100 percent is dropped on its own (the card places each bar by its
     time, never by its position, so a gap is harmless), times are kept in
     order with no repeats, and at most 48 are kept. A missing key (an older
-    feed) or anything that is not a list is ``[]``: the chart just has no
-    bars."""
+    feed) is ``[]``: the chart just has no bars. So is a stale forecast
+    (``fcStale``): old chances are not drawn as if current. Data that is
+    there but yields nothing is logged once."""
     raw = wx.get("fcHourlyPct")
+    if raw is None or _forecast_stale(wx):
+        return []
     if not isinstance(raw, list):
+        _weather_warn_once("fcHourlyPct:shape", "fcHourlyPct is not a list; the chart has no rain bars")
         return []
     seen = {}
     for e in raw:
@@ -395,12 +475,16 @@ def _weather_rain(wx: dict) -> list:
         if not _real(t) or t <= 0 or pct is None:
             continue
         seen[int(t)] = pct
+    if raw and not seen:
+        _weather_warn_once("fcHourlyPct:empty",
+                           "fcHourlyPct has entries but none is a [time, percent] pair; the chart has no rain bars")
     return [[t, seen[t]] for t in sorted(seen)][:RAIN_HOURS_MAX]
 
 
 # NWS product levels the card shows, as the feed spells them. "statement" and
 # "outlook" are left off the wall on purpose: they are not something to act on.
 _ALERT_LEVELS = ("warning", "watch", "advisory")
+_ALERT_QUIET_LEVELS = ("statement", "outlook")
 
 
 def _weather_alert(wx: dict):
@@ -408,29 +492,57 @@ def _weather_alert(wx: dict):
     feed's ``alerts`` (already sorted worst first) that is a warning, watch or
     advisory and has not ended. ``{"event", "level", "until"}`` with ``until``
     in epoch seconds or None, so the page can drop it the moment it ends
-    without waiting for the next poll.
+    without waiting for the next poll. The level is matched in any letter
+    case and returned in lower case.
 
     Never a stale one: the feed marks its alert list ``alertsStale`` when it
     could not be refreshed, and an alert that may have been cancelled must not
     stay on the wall. Only a plain ``False`` counts as fresh, so a feed with no
-    flag at all shows none."""
-    if wx.get("alertsStale") is not False:
-        return None
+    flag at all shows none.
+
+    Skipping quietly is right for a stale list, an ended alert and a
+    statement or outlook. An alert skipped because the feed's SHAPE is not
+    what this expects (no stale flag beside real alerts, a list that is not a
+    list, an unknown level word, an end time as text, no event name) is
+    logged once for each shape: a renamed field would otherwise hide a real
+    warning with nothing to show why."""
     raw = wx.get("alerts")
+    stale = wx.get("alertsStale")
+    if stale is not False:
+        if stale is not True and raw:
+            _weather_warn_once(f"alertsStale:{type(stale).__name__}",
+                               "alerts are present but alertsStale is not true or false; no alert is shown")
+        return None
+    if raw is None:
+        return None
     if not isinstance(raw, list):
+        _weather_warn_once(f"alerts:{type(raw).__name__}", "alerts is not a list; no alert is shown")
         return None
     now = time.time()
     for a in raw:
         if not isinstance(a, dict):
+            _weather_warn_once(f"alert:{type(a).__name__}", "an alert entry is not an object; it is skipped")
             continue
         level = a.get("level")
+        level = level.strip().lower() if isinstance(level, str) else None
+        if level in _ALERT_QUIET_LEVELS:
+            continue
+        if level not in _ALERT_LEVELS:
+            _weather_warn_once(f"alert:level:{str(a.get('level'))[:24]}",
+                               f"an alert has a level this card does not know ({str(a.get('level'))[:24]!r}); it is skipped")
+            continue
         event = _short_text(a.get("event"), 40)
-        if level not in _ALERT_LEVELS or event is None:
+        if event is None:
+            _weather_warn_once("alert:event", "an alert has no event name; it is skipped")
             continue
         until = a.get("until")
         if until is not None:
-            # ended, or an end time we cannot read: do not guess it is live
-            if not _real(until) or until <= now:
+            if not _real(until):
+                # an end time we cannot read: do not guess it is live
+                _weather_warn_once(f"alert:until:{type(until).__name__}",
+                                   "an alert's end time is not a number of seconds; it is skipped")
+                continue
+            if until <= now:
                 continue
             until = float(until)
         return {"event": event, "level": level, "until": until}

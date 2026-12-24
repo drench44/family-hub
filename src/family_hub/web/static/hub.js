@@ -3682,9 +3682,21 @@ function skyLoopDelay(key, nowMs, scale = 1) {
    cloud once. `prev` is the step in use now; the wind has to pass a boundary
    by a clear margin to leave it, or a wind sitting on a boundary would flip
    the step (and jump the clouds) every minute. No reading is a breeze. */
-const SKY_WIND_STEPS = [3, 10, 20];
-function wxWindBand(wind, prev = null) {
+const SKY_WIND_STEPS = [3, 10, 20];   // mph
+/* A wind speed in miles an hour, whatever unit the feed is set to (its
+   `windUnit`): the steps below and the gust rule are in mph, and 30 km/h is
+   not a 30 mph gale. A unit this does not know is taken as mph, the feed's
+   usual setting. null for no reading. */
+const WX_TO_MPH = { mph: 1, 'mi/h': 1, 'km/h': 0.621371, kph: 0.621371, kmh: 0.621371,
+  'm/s': 2.236936, mps: 2.236936, kn: 1.150779, kt: 1.150779, kts: 1.150779, knots: 1.150779 };
+function wxWindMph(wind, unit) {
   const w = _reading(wind);
+  if (w === null) return null;
+  const k = WX_TO_MPH[String(unit == null ? '' : unit).trim().toLowerCase()];
+  return w * (k || 1);
+}
+function wxWindBand(wind, prev = null, unit = 'mph') {
+  const w = wxWindMph(wind, unit);
   if (w === null) return 1;
   const band = w < SKY_WIND_STEPS[0] ? 0 : w < SKY_WIND_STEPS[1] ? 1 : w < SKY_WIND_STEPS[2] ? 2 : 3;
   if (Number.isInteger(prev) && prev >= 0 && prev <= 3 && band !== prev) {
@@ -3726,7 +3738,7 @@ function skyPlateUrl(cond, phase, big) { return `sky/${cond}-${phase}-${big ? 12
    wall clock that phases the loops (see SKY_LOOPS), `o.band` the wind step
    (wxWindBand) and `o.big` picks the larger plate. */
 function skySceneHtml(wx, hour, nowMs = Date.now(), o = {}) {
-  const band = Number.isInteger(o.band) && o.band >= 0 && o.band <= 3 ? o.band : wxWindBand(wx.wind);
+  const band = Number.isInteger(o.band) && o.band >= 0 && o.band <= 3 ? o.band : wxWindBand(wx.wind, null, wx.wind_unit);
   const drift = SKY_DRIFT[band] / SKY_DRIFT[1];
   const ph = (key, scale) => skyLoopDelay(key, nowMs, scale);
   const cond = wxCondKey(wx.conditions);
@@ -3908,9 +3920,11 @@ function wxReadingsHtml(wx) {
   const unit = wx.wind_unit != null && String(wx.wind_unit).trim() !== ''
     ? `<small> ${escapeHtml(String(wx.wind_unit))}</small>` : '';
   const dir = typeof wx.wind_dir === 'string' && /^[NESW]{1,3}$/.test(wx.wind_dir) ? wx.wind_dir : '';
+  // the gust and calm rules are in mph; the numbers shown stay in the feed's unit
+  const mph = wxWindMph(wind, wx.wind_unit), gustMph = wxWindMph(gust, wx.wind_unit);
   const windWord = wind === null ? ''
-    : (gust !== null && gust >= wind + 8) ? `Gusts ${Math.round(gust)}`
-      : (wind < 1 ? 'Calm' : dir ? `From ${dir}` : '');
+    : (gustMph !== null && gustMph >= mph + 8) ? `Gusts ${Math.round(gust)}`
+      : (mph < 1 ? 'Calm' : dir ? `From ${dir}` : '');
   return `<div class="wx-rd">`
     + wxReading('UV', wx.uv, '', uvB, wx.uv_desc)
     + wxReading('Air', wx.aqi, '', aqiB, wx.aqi_cat)
@@ -4217,6 +4231,8 @@ function weatherCardHtml(wx, hour = fracHour(), nowMs = Date.now(), o = {}) {
    own markup is the whole story. */
 let skyPlateEl = null;     // the plate on the page now
 let skyPlateNext = null;   // { name, img }: the picture fetched ahead
+let skyPlateBad = null;    // the plate whose picture did not load (tried again at the next redraw)
+const skyPlateWarned = new Set();   // addresses already reported as failing
 function skyPlateSync(host) {
   const fresh = host && typeof host.querySelector === 'function' ? host.querySelector('.sky-plate') : null;
   const box = fresh && fresh.parentNode;
@@ -4224,24 +4240,33 @@ function skyPlateSync(host) {
   // freshly drawn picture simply stays as it is
   if (!box || typeof fresh.getAttribute !== 'function' || !fresh.style
     || typeof box.replaceChild !== 'function' || typeof box.insertBefore !== 'function') {
-    skyPlateEl = null;
+    skyPlateEl = skyPlateBad = null;
     return;
   }
   const name = fresh.getAttribute('data-plate');
-  const old = skyPlateEl;
+  // a plate whose picture failed is not kept and not dissolved from: it shows
+  // nothing, so the fresh one is treated as a first paint and tried again
+  const old = skyPlateEl && skyPlateEl !== skyPlateBad ? skyPlateEl : null;
   if (old && old.getAttribute('data-plate') === name && old.style.backgroundImage === fresh.style.backgroundImage) {
     old.style.animationDelay = fresh.style.animationDelay;
     old.style.opacity = '';
     old.classList.remove('out');
-    fresh.parentNode.replaceChild(old, fresh);
+    box.replaceChild(old, fresh);
   } else {
     skyPlateEl = fresh;
+    skyPlateBad = null;
     const url = /url\((["']?)(.*?)\1\)/.exec(fresh.style.backgroundImage || '');
     if (url && typeof Image === 'function') {
       // hold the new picture back until it is loaded: over the fallback sky on
       // first paint, under the old picture on a change
       fresh.style.opacity = old ? '' : '0';
-      if (old) fresh.parentNode.insertBefore(old, fresh.nextSibling);
+      if (old) {
+        // the outgoing picture is put back into a rebuilt card, which restarts
+        // its slow pan from its stamp: give it this minute's stamp, as the
+        // same-sky branch does, or it would jump back by up to a minute
+        old.style.animationDelay = fresh.style.animationDelay;
+        box.insertBefore(old, fresh.nextSibling);
+      }
       const shown = () => {
         if (skyPlateEl !== fresh) return;            // rebuilt again meanwhile
         fresh.style.opacity = '';
@@ -4252,10 +4277,19 @@ function skyPlateSync(host) {
         }
       };
       const probe = new Image();
-      probe.onload = shown;
+      probe.onload = () => { skyPlateWarned.delete(url[2]); shown(); };
       // a picture that will not load: drop the old one too and leave the
-      // fallback sky (the gradient and veil under the plate)
-      probe.onerror = () => { shown(); console.warn(`weather sky picture failed to load: ${url[2]}`); };
+      // fallback sky (the gradient and veil under the plate). The plate is
+      // marked, so the next redraw asks for the picture again; one warning for
+      // each address, not one a minute.
+      probe.onerror = () => {
+        if (skyPlateEl === fresh) skyPlateBad = fresh;
+        shown();
+        if (!skyPlateWarned.has(url[2])) {
+          skyPlateWarned.add(url[2]);
+          console.warn(`weather sky picture failed to load: ${url[2]}`);
+        }
+      };
       probe.src = url[2];
     }
   }
@@ -4299,7 +4333,7 @@ function renderWeather(wx = weatherData) {
   // null = not fetched yet (boot): show a neutral placeholder, never the offline
   // note, so the card doesn't flash "unavailable" before the first fetch (T7).
   const live = !!(wx && wx.available);
-  skyBand = live ? wxWindBand(wx.wind, skyBand) : null;
+  skyBand = live ? wxWindBand(wx.wind, skyBand, wx.wind_unit) : null;
   const phone = phoneLayoutActive();
   let sharp = false;
   try { sharp = window.devicePixelRatio > 1.3; } catch (e) { /* the wall size */ }

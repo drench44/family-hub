@@ -174,9 +174,12 @@ def test_demo_weather_and_climate_tiles_are_canned(demo_client):
     assert wj["forecast"][0] == {"day": "Mon", "hi": 81, "lo": 59, "cond": "Clear & sunny", "pp": 5}
     # the chart's rain bars are placed by time, so the demo's hours must start
     # with the hour in progress or the demo card would draw none
+    # (read the clock on both sides of nothing: the request was made a moment
+    # ago, so if the hour turned since, the first bar's hour has just ended)
     import time
     ends = [e[0] for e in wj["rain"]]
-    assert 0 < ends[0] - time.time() <= 3600 and ends == sorted(ends)
+    assert -60 < ends[0] - time.time() <= 3600 and ends == sorted(ends)
+    assert ends[0] % 3600 == 0, "each entry is the END of a clock hour"
     assert all(b - a == 3600 for a, b in zip(ends, ends[1:]))
     assert max(e[1] for e in wj["rain"]) >= 30, "the demo chart should show some rain bars"
     assert wj["wind_dir"] == "NW" and wj["wind_gust"] is None and wj["alert"] is None

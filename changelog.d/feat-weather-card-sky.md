@@ -14,3 +14,6 @@
 - Chart labels no longer sit on the line or the bars.
 - On a phone the weather card is its own design: a taller sky, a bigger temperature, and the week as rows with a range bar.
 - The sky pictures are checked for changes each time they are asked for, so a redone picture shows up without a release.
+- An old forecast is no longer shown as current: when the weather feed could not refresh it, the rain bars and daily rain chances are left off, and Today only shows a chance the feed marks as today's.
+- A sky picture that fails to load is tried again a minute later.
+- Wind in km/h, m/s or knots now moves the clouds and the gust word correctly.
