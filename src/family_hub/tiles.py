@@ -8,6 +8,7 @@ import asyncio
 import datetime as dt
 import json
 import logging
+import math
 import re
 import time
 
@@ -335,12 +336,121 @@ def _weather_frozen(wx: dict) -> bool:
     return written is not None and time.time() - written > WEATHER_FROZEN_S
 
 
+def _real(v) -> bool:
+    """A finite number that is not a bool (bool is an int subclass)."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def _pct(v):
+    """A whole percent from 0 to 100, or None. A NaN or an off-scale number is
+    a broken feed, not a chance of rain."""
+    return round(v) if _real(v) and 0 <= v <= 100 else None
+
+
+def _weather_day_pops(wx: dict, days: list) -> list:
+    """Each ``dailyForecast`` day's chance of rain, in the same order, from the
+    feed's ``fcDaily`` rows (``{"day": "THU", "pp": 95, ...}``), which sit
+    beside ``dailyForecast`` but are a separate list. They are joined by
+    position AND by weekday name; one row that does not line up means the two
+    lists are out of step (a day rolled over in one and not yet in the other),
+    and a percent on the wrong day is worse than none, so every percent is
+    dropped. ``[]`` then, or when ``fcDaily`` is missing."""
+    rows = wx.get("fcDaily")
+    if not isinstance(rows, list) or len(rows) < len(days):
+        return []
+    out = []
+    for d, row in zip(days, rows):
+        if not isinstance(row, dict) or not isinstance(d, dict):
+            return []
+        a, b = d.get("day"), row.get("day")
+        if not isinstance(a, str) or not isinstance(b, str) or not a.strip():
+            return []
+        if a.strip()[:3].lower() != b.strip()[:3].lower():
+            return []
+        out.append(_pct(row.get("pp")))
+    return out
+
+
+RAIN_HOURS_MAX = 48
+
+
+def _weather_rain(wx: dict) -> list:
+    """Hourly chance of rain for the card's chart, from the feed's
+    ``fcHourlyPct``: ``[[epoch_seconds, percent], ...]``, oldest first, where
+    the epoch is the END of the hour the percent describes. Returned in the
+    same shape, cleaned: an entry that is not a pair of a real time and a
+    0 to 100 percent is dropped on its own (the card places each bar by its
+    time, never by its position, so a gap is harmless), times are kept in
+    order with no repeats, and at most 48 are kept. A missing key (an older
+    feed) or anything that is not a list is ``[]``: the chart just has no
+    bars."""
+    raw = wx.get("fcHourlyPct")
+    if not isinstance(raw, list):
+        return []
+    seen = {}
+    for e in raw:
+        if not isinstance(e, (list, tuple)) or len(e) != 2:
+            continue
+        t, pct = e[0], _pct(e[1])
+        if not _real(t) or t <= 0 or pct is None:
+            continue
+        seen[int(t)] = pct
+    return [[t, seen[t]] for t in sorted(seen)][:RAIN_HOURS_MAX]
+
+
+# NWS product levels the card shows, as the feed spells them. "statement" and
+# "outlook" are left off the wall on purpose: they are not something to act on.
+_ALERT_LEVELS = ("warning", "watch", "advisory")
+
+
+def _weather_alert(wx: dict):
+    """The one weather alert the card shows, or None: the first entry of the
+    feed's ``alerts`` (already sorted worst first) that is a warning, watch or
+    advisory and has not ended. ``{"event", "level", "until"}`` with ``until``
+    in epoch seconds or None, so the page can drop it the moment it ends
+    without waiting for the next poll.
+
+    Never a stale one: the feed marks its alert list ``alertsStale`` when it
+    could not be refreshed, and an alert that may have been cancelled must not
+    stay on the wall. Only a plain ``False`` counts as fresh, so a feed with no
+    flag at all shows none."""
+    if wx.get("alertsStale") is not False:
+        return None
+    raw = wx.get("alerts")
+    if not isinstance(raw, list):
+        return None
+    now = time.time()
+    for a in raw:
+        if not isinstance(a, dict):
+            continue
+        level = a.get("level")
+        event = _short_text(a.get("event"), 40)
+        if level not in _ALERT_LEVELS or event is None:
+            continue
+        until = a.get("until")
+        if until is not None:
+            # ended, or an end time we cannot read: do not guess it is live
+            if not _real(until) or until <= now:
+                continue
+            until = float(until)
+        return {"event": event, "level": level, "until": until}
+    return None
+
+
+def _weather_cardinal(value):
+    """A compass point ("SE", "NNW") or None."""
+    if isinstance(value, str) and re.fullmatch(r"[NESW]{1,3}", value.strip().upper()):
+        return value.strip().upper()
+    return None
+
+
 def _weather_forecast(wx: dict) -> list:
     """Daily forecast for the weather card's 5-day strip, from the feed's
     ``dailyForecast`` — a list of ``{day, hi, lo, cond}`` dicts, today first (see
     docs/weather-feed.md for the full contract). Normalizes each entry and keeps
     at most 7 (the card shows 5); an absent or malformed array yields ``[]`` and
-    the strip hides (the frontend needs >= 2 usable days).
+    the strip hides (the frontend needs >= 2 usable days). Each day also gets
+    ``pp``, its chance of rain, when ``fcDaily`` lines up (_weather_day_pops).
 
     A daily forecast is OPTIONAL: the single-station feed did not carry one as of
     2026-08-24, and older feeds won't either, so a missing key is SILENT — unlike
@@ -357,7 +467,8 @@ def _weather_forecast(wx: dict) -> list:
         return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
     out = []
-    for d in raw[:7]:
+    pops = _weather_day_pops(wx, raw[:7])
+    for i, d in enumerate(raw[:7]):
         if not isinstance(d, dict):
             continue
         hi = _num(d.get("hi", d.get("high")))
@@ -373,6 +484,7 @@ def _weather_forecast(wx: dict) -> list:
             "hi": hi,
             "lo": lo,
             "cond": str(cond) if cond is not None else None,
+            "pp": pops[i] if i < len(pops) else None,
         })
     # ABSENT dailyForecast is silent (handled above — a daily forecast is
     # optional). But a PRESENT, non-empty array that yields nothing means the
@@ -444,6 +556,15 @@ async def weather_tile(client, cfg) -> dict:
             "wind": next((v for v in (wx.get("windAvg"), wx.get("windSpd"))
                           if isinstance(v, (int, float)) and not isinstance(v, bool)), None),
             "wind_unit": wx.get("windUnit"),
+            # the gust is often null (calm air has none); the card then says
+            # where the wind is from instead
+            "wind_gust": wx.get("windGust") if _real(wx.get("windGust"))
+            and wx.get("windGust") >= 0 else None,
+            "wind_dir": _weather_cardinal(wx.get("windCardinal")),
+            # hourly chance of rain for the chart, [[end-of-hour epoch, %], ...]
+            "rain": _weather_rain(wx),
+            # a frozen feed's alert list is as old as the rest of it
+            "alert": None if _weather_frozen(wx) else _weather_alert(wx),
         }
         # A 200-but-empty upstream ({}, {"error": "warming up"}, temp
         # missing/null) would paint an all-dashes card that still looks LIVE.

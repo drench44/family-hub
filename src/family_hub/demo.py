@@ -15,6 +15,7 @@ placeholder instead of a live stream.
 from __future__ import annotations
 
 import datetime as dt
+import time
 
 from . import chores as chlogic
 from . import db as fdb
@@ -318,6 +319,7 @@ def demo_weather() -> dict:
     spark = [62.0, 60.0, 59.0, 59.0, 61.0, 64.0, 68.0, 72.0, 74.8, 77.0,
              79.0, 80.0, 81.0, 80.0, 78.0, 75.0, 72.0, 69.0, 66.0, 64.0,
              62.0, 61.0, 60.0, 59.0]
+    hour_end = (int(time.time()) // 3600 + 1) * 3600
     return {
         "available": True,
         "temp": 74.8,
@@ -338,12 +340,13 @@ def demo_weather() -> dict:
         # 5-day daily forecast strip (weather card foot); first entry is today,
         # so its hi/lo echo the "high"/"low" above. Shapes tiles.weather_tile's
         # 'forecast' list: [{day, hi, lo, cond}, ...].
+        # `pp` is the day's chance of rain; the strip shows it from 20% up.
         "forecast": [
-            {"day": "Mon", "hi": 81, "lo": 59, "cond": "Clear & sunny"},
-            {"day": "Tue", "hi": 84, "lo": 62, "cond": "Partly cloudy"},
-            {"day": "Wed", "hi": 78, "lo": 61, "cond": "Scattered showers"},
-            {"day": "Thu", "hi": 73, "lo": 57, "cond": "Thunderstorms"},
-            {"day": "Fri", "hi": 79, "lo": 58, "cond": "Mostly sunny"},
+            {"day": "Mon", "hi": 81, "lo": 59, "cond": "Clear & sunny", "pp": 5},
+            {"day": "Tue", "hi": 84, "lo": 62, "cond": "Partly cloudy", "pp": 15},
+            {"day": "Wed", "hi": 78, "lo": 61, "cond": "Scattered showers", "pp": 60},
+            {"day": "Thu", "hi": 73, "lo": 57, "cond": "Thunderstorms", "pp": 85},
+            {"day": "Fri", "hi": 79, "lo": 58, "cond": "Mostly sunny", "pp": 10},
         ],
         "stale": False,
         "sunrise": "06:15",
@@ -352,6 +355,13 @@ def demo_weather() -> dict:
         "moon_illum": 68,
         "wind": 4,
         "wind_unit": "mph",
+        "wind_gust": None,
+        "wind_dir": "NW",
+        # hourly chance of rain, [[end-of-hour epoch, percent], ...] from the
+        # hour in progress: a dry afternoon with showers building overnight
+        "rain": [[hour_end + i * 3600, pct] for i, pct in enumerate(
+            [0, 0, 0, 5, 5, 10, 20, 30, 45, 55, 60, 50, 35, 20, 10, 5])],
+        "alert": None,
     }
 
 
