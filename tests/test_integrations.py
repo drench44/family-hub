@@ -39,7 +39,8 @@ def test_available_only_filters_to_configured():
     # they're included alongside whatever's actually configured (weather here),
     # and so is the hub's own backup switch
     assert {i["id"] for i in fi.available_only(cfg, {})} == \
-        {"weather", "chores", "rewards", "todos", "year_review", "right_now", "evening", "backups"}
+        {"weather", "chores", "rewards", "todos", "year_review", "right_now", "evening", "backups",
+         "calendar_birthdays"}
 
 
 def test_backups_in_registry_as_feature():
