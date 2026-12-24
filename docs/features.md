@@ -42,6 +42,9 @@ schedules, one-time chores due on a single date, a browsable day history, an
 away/pause mode so a trip never breaks a streak, and a one-shot confetti
 celebration when someone clears their day.
 
+Tap a name to open that person big: today's chores, their streak and week,
+shields, wallet and every badge. Chores tick with one tap there too.
+
 ## Chore wallet (optional)
 
 *Pay for chores, bonuses for long streaks, badges to collect.*
