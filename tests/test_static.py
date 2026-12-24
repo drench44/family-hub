@@ -1089,8 +1089,9 @@ def test_theme_tokens_base_on_root_no_override_orphans():
     @media/[data-theme]/[data-accent] block. Proves light is the base."""
     root = _root_tokens()
     assert "--accent" in root and "--ink" in root, "expected theme tokens on :root"
-    # two belong to one part of the page, and that part's own plain rule is their base
+    # these belong to one part of the page, and that part's own plain rule is their base
     scoped = {"--dot": r'\n\.st-acc \[data-c="green"\] \{ --dot: ', "--band": r'\n:root\[data-cols="banners"\] \.wrap \.shead \{\s*--band: '}
+    scoped.update({t: r'\n:root\[data-look\]:not\(\[data-look="none"\]\) \.look-page \{[^}]*' + t + ": " for t in ("--page-name", "--page-ink", "--page-red")})
     for token, base in scoped.items():
         assert re.search(base, CSS), f"{token} lost its plain base rule"
     orphans = sorted(_override_tokens() - root - set(scoped))
@@ -3110,7 +3111,8 @@ def test_opened_pages_show_the_photo_and_hide_the_main_page():
 def test_opened_pages_are_the_same_glass_as_the_main_page():
     at = ":where(" + _ANY_LOOK + " .look-page) :is(.card, .page-glass)"
     live = [b for sels, b, _ in _rules() if _joined(sels).startswith(at)]
-    assert len(live) == 1 and "backdrop-filter: blur(26px)" in live[0] and "var(--glass)" in live[0]
+    assert len(live) == 2 and "backdrop-filter: blur(26px)" in live[0] and "var(--glass)" in live[0]
+    assert live[1].strip() == "background: linear-gradient(var(--page-tint), var(--page-tint)), var(--glass);"
     for layout in ("", '[data-layout="desktop"]'):
         wide = f':where(:root.glass-panes{layout}[data-look]:not([data-look="none"]) .look-page) :is(.card, .page-glass)'
         rules = [(_joined(sels), b) for sels, b, _ in _rules() if _joined(sels).startswith(wide)]
@@ -3125,6 +3127,43 @@ def test_opened_pages_are_the_same_glass_as_the_main_page():
 def _joined(sels):
     """_rules() splits a selector list on every comma, those inside :is() too."""
     return ", ".join(sels)
+
+
+def test_colored_words_on_the_opened_pages_read_over_any_photo():
+    """Names, amber and red words are made for a solid card: over the busiest photos
+    they fell to 3 to 1. The worst case is the photo at its cap (see the gray words'
+    test) under the glass and the page's own tint."""
+    num = lambda name, body: int(re.search(name + r": (?:color-mix\(in srgb, var\(--[\w-]+\) )?(\d+)%", body).group(1)) / 100
+    hexa = lambda h: [int(h[i:i + 2], 16) for i in (1, 3, 5)]
+    rgba = lambda t: [float(x) for x in t.split(",")]
+    over = lambda top, under: [top[i] * top[3] + under[i] * (1 - top[3]) for i in range(3)]
+    asx = lambda c: "#" + "".join(f"{round(v):02x}" for v in c)
+    every = re.search(r"\n" + re.escape(_ANY_LOOK) + r" \.look-page \{(\s*--page-tint[^}]*)\}", CSS).group(1)
+    pale = ':root:is([data-theme="light"], [data-theme="soft"])[data-look]:not([data-look="none"]) .look-page'
+    light = re.search(r"\n" + re.escape(pale) + r" \{([^}]*)\}", CSS).group(1)
+    assert _ANY_LOOK + " .look-page > div { --crit: color-mix(in srgb, var(--page-crit) var(--page-red), var(--page-ink)); }" in CSS
+    assert "--page-ink: #000" in light and "--page-ink: var(--ink)" in every
+    assert _ANY_LOOK + ' .look-page .glass-pane::after { content: ""; position: absolute; inset: 0; background: var(--page-tint); }' in CSS
+    assert "{ background: linear-gradient(var(--page-tint), var(--page-tint)), var(--glass); }" in CSS   # the live blur's
+    swatches = re.findall(r"#\w{6}", (STATIC / "common.js").read_text().split("const SWATCHES = [")[1].split("]")[0])
+    assert len(swatches) == 16
+    for th in ("light", "soft", "dark", "grey", "black"):
+        at = CSS.index("  --sans: system-ui") if th == "light" else CSS.index(f':root[data-theme="{th}"] {{\n  --glass:')
+        own = CSS[at:CSS.index("\n}", at)]
+        get = lambda name, pat: re.search(name + r":\s*" + pat, own).group(1)
+        color = lambda name: re.search(name + r":\s*(#\w{6})", _theme_block(th)).group(1)
+        wash = min((rgba(x) for x in re.findall(r"rgba\(([^)]*)\)", get("--sn-wash", r"linear-gradient\((.*)\);"))), key=lambda c: c[3])
+        card = over(rgba(get("--glass", r"rgba\(([^)]*)\)")), over(wash, hexa(get("--sn-cap", r"(#[0-9A-F]{6})"))))
+        card = over(hexa(color("--surface")) + [num("--page-tint", every)], card)
+        body, ink = (light, "#000000") if th in ("light", "soft") else (every, color("--ink"))
+        lean = lambda c, k: asx(over(hexa(c) + [k], hexa(ink)))
+        warn = lean(color("--warn"), num("--warn-text", body))
+        assert _contrast_ratio(warn, asx(card)) >= 4.5, f"amber on {th}"
+        assert _contrast_ratio(warn, asx(over(hexa(color("--warn")) + [.15], card))) >= 4.5, f"the streak chip on {th}"
+        crit = lean(color("--crit"), num("--page-red", body))
+        assert _contrast_ratio(crit, asx(card)) >= 4.5, f"red on {th}"
+        for name in swatches:
+            assert _contrast_ratio(lean(name, num("--page-name", body)), asx(card)) >= 4.5, f"{name} on {th}"
 
 
 def test_nothing_around_an_opened_pages_glass_unpins_it():
@@ -3170,6 +3209,13 @@ def test_the_opened_pages_trim_clears_the_home_pill_and_the_first_row():
     # the glass row takes the 64px it always did, or six weeks run off the wall
     nav = re.search(re.escape(_ANY_LOOK) + r" \.look-page \.cal-nav \{ padding: (\d+)px 12px; margin-bottom: (\d+)px; \}", CSS)
     assert 42 + 2 * int(nav.group(1)) + 2 + int(nav.group(2)) == 64
+
+
+def test_a_phones_day_bar_stays_two_rows_under_a_look():
+    """The glass edge took 26px, and at 390px Edit chores fell to a third row."""
+    phone = re.search(r':root:not\(\[data-layout="desktop"\]\)\[data-look\]:not\(\[data-look="none"\]\) \.look-page \.cal-nav \{ padding: 5px (\d+)px; gap: 10px (\d+)px; \}', CSS)
+    pad, gap = map(int, phone.groups())
+    assert 2 * pad + 4 * gap <= 44   # measured at 390px: 44 fits, 48 wraps
 
 
 def test_the_month_grid_counts_weeks_without_its_pane():
