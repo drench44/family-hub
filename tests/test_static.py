@@ -497,6 +497,24 @@ def test_camera_zoom_button_and_load_order():
     assert index.index("camzoom.js?v=") < index.index("hub.js?v=")
 
 
+def test_person_screen_loads_first_and_the_name_is_finger_sized():
+    index = (STATIC / "index.html").read_text()
+    assert index.index("person.js?v=") < index.index("hub.js?v=")
+    # the name looks like plain text; ::after is what makes it 44px tall
+    grow = re.search(r"inset: -(\d+)px -\d+px -(\d+)px", _css_rule("button.person-name::after"))
+    assert grow and 26 + int(grow[1]) + int(grow[2]) >= 44
+    assert "overflow: visible" in _css_rule(".person-head button.person-name"), "a clip would cut the tap area off"
+
+
+def test_every_phone_tab_has_a_line_icon_in_the_tabs_own_color():
+    index = (STATIC / "index.html").read_text()
+    tabs = re.findall(r'<button class="tab-btn[^>]*>(.*?)</button>', index)
+    assert len(tabs) == 6
+    for tab in tabs:
+        assert re.match(r'<span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24">.+</svg></span>\w', tab), tab
+    assert "stroke: currentColor" in _css_rule(".tab-ico svg")
+
+
 def test_mobile_tabbar_stays_tappable():
     """The phone tab bar must be an IN-FLOW row at the bottom of the body flex
     column (the app shell), NOT a fixed bar floating over the scrolling page.
