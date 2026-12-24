@@ -975,13 +975,16 @@ function personCardHtml(p, opts = {}) {
    Opening the page, or turning to another day, starts from where things
    really are (pagePlaceReset). */
 const PAGE_SETTLE_MS = 2000;
-const pagePlace = new Map();   // `day:person:chore` -> { sunk, was, at }
+const pagePlace = new Map();   // `day:person:chore` -> { sunk, was, at, pass }
 let pageSettleTimer = null;
+let pagePass = 0;              // which paint of the page an entry was last drawn in
+let pointerHeld = false;       // a finger or mouse button is down right now
 function pagePlaced(day, pid, ch, now) {
   const key = `${day}:${pid}:${ch.id}`;
   const done = !!ch.done;
   let s = pagePlace.get(key);
   if (!s) { s = { sunk: done, was: done, at: now }; pagePlace.set(key, s); }
+  s.pass = pagePass;
   if (s.was !== done) { s.was = done; s.at = now; }
   if (s.sunk !== done && now - s.at >= PAGE_SETTLE_MS && now - lastInteraction >= PAGE_SETTLE_MS) s.sunk = done;
   return s.sunk;
@@ -991,17 +994,24 @@ function pagePlaceReset() {
   clearTimeout(pageSettleTimer);
   pageSettleTimer = null;
 }
-/* A row still waiting to move gets one repaint once the wait is over; that
-   repaint asks again if someone was still tapping. */
+/* A chore that is no longer on the page (deleted on another screen, its
+   person gone away) is forgotten: one left "waiting to move" would have the
+   page repaint every two seconds for good. Called after each paint. */
+function pagePlacePrune() {
+  for (const [k, s] of pagePlace) if (s.pass !== pagePass) pagePlace.delete(k);
+}
+/* A row still waiting to move gets one repaint once the wait is over. While
+   someone is touching the screen it only books itself again: a repaint
+   replaces every row, and a press begun just before it would be lost. */
 function pageSettleSoon() {
   clearTimeout(pageSettleTimer);
   pageSettleTimer = null;
   if (![...pagePlace.values()].some((s) => s.sunk !== s.was)) return;
   pageSettleTimer = setTimeout(() => {
     pageSettleTimer = null;
-    if (openView === 'chores' && !choreState.editing && choreState.day === data_date && hubData) {
-      renderChoresFull(hubData.people);
-    }
+    if (openView !== 'chores' || choreState.editing || choreState.day !== data_date || !hubData) return;
+    if (pointerHeld || Date.now() - lastInteraction < PAGE_SETTLE_MS) { pageSettleSoon(); return; }
+    renderChoresFull(hubData.people);
   }, PAGE_SETTLE_MS + 60);
 }
 
@@ -1098,7 +1108,7 @@ async function renderChoresFull(prefetched) {
   // a repaint (a tick, a row sinking to Done) must not lose a keyboard's place
   const at = document.activeElement;
   const kept = at && at.dataset && at.dataset.chore && host.contains(at) ? at.dataset.chore : null;
-  for (const k of pagePlace.keys()) if (!k.startsWith(`${day}:`)) pagePlace.delete(k);
+  pagePass++;
   host.innerHTML = choresNavHtml()
     + (readonly ? '' : tripBlockHtml(hubData))
     + awayNote
@@ -1108,6 +1118,7 @@ async function renderChoresFull(prefetched) {
     + peopleAdmin;
   const back = kept && host.querySelector(`.chore-row[data-chore="${Number(kept)}"]`);
   if (back) back.focus({ preventScroll: true });
+  pagePlacePrune();   // another day or the editor drew none of them: all forgotten
   if (!readonly && !editing) pageSettleSoon();
 }
 
@@ -6009,12 +6020,15 @@ async function toggleChore(id, done, rowDay) {
   }
   // With the chore wallet on, an older day needs the parent PIN: the
   // server refuses, we ask once and retry (withParentPin).
+  // who finishes because of this tap. Cleared before the write, not after: a
+  // background poll can land between the write and our own poll and see the
+  // finish first, and clearing then would lose it for the card in front.
+  celebratedNow.length = 0;
   const res = await withParentPin(
     (headers) => attemptToggle(id, done, shown || undefined, headers || undefined),
     () => attemptToggle.lastPin,
     'Changing an older day needs a parent.');
   const ok = res.ok;
-  celebratedNow.length = 0;
   await poll();
   // A refused tap on a day that has since rolled over will never succeed on
   // retry, so don't tell anyone to tap again: say the day has ended.
@@ -6723,6 +6737,10 @@ document.addEventListener('click', (e) => {
 // no-op on the bare wall), home-feed event card included.
 ['pointerdown', 'touchstart', 'keydown'].forEach((evt) =>
   document.addEventListener(evt, () => { noteInteraction(); armIdle(); soonPlayMoment(); }, { passive: true }));
+// a press still held (pageSettleSoon waits for it); lifting it counts as a touch
+document.addEventListener('pointerdown', () => { pointerHeld = true; }, { passive: true });
+['pointerup', 'pointercancel'].forEach((evt) =>
+  document.addEventListener(evt, () => { pointerHeld = false; noteInteraction(); }, { passive: true }));
 // back to a phone tab left open since before the milestone
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') soonPlayMoment(); });
 

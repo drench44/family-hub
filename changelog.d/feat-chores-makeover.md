@@ -14,3 +14,8 @@
 
 - The "+30¢" that floats up from a ticked chore shows again. The refresh after the tap was wiping it before it could be seen.
 - "nothing this day" is easier to read on a card with no chores, and a long name is no longer cut short to make room for "All done".
+- On the opened Chores page a finished chore no longer moves while someone is touching the screen, so a tap begun just before the move is not lost.
+- The opened Chores page stops redrawing itself when a chore waiting to move is deleted on another screen or its person goes away.
+- The all-done moment on the opened page still plays when the wall refreshes at the same instant as the last tap.
+- A chore that rotates and is also covered for someone away shows whose turn it is after "covering for", not on top of the icon.
+- The line through a finished chore can be seen when a person's color is very dark on a dark card.
