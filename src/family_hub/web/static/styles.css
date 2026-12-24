@@ -2051,14 +2051,16 @@ body.integ-off-right_now .now-line + .spacer { display: block; }
   animation: check-ripple 520ms ease-out;
 }
 .chore-row.just-ticked .chore-title { animation: tick-settle 420ms ease-out; }
+/* a to-do or a reminder ticks the same way (toggleTodo, toggleReminder) */
+.todo-row.just-ticked .chore-check, .todo-row-full.just-ticked .chore-check { animation: tick-pop 340ms cubic-bezier(.3, 1.5, .5, 1); }
+.todo-row.just-ticked .chore-check::after, .todo-row-full.just-ticked .chore-check::after {
+  content: ""; position: absolute; inset: -2px; border-radius: 50%;
+  border: 2px solid var(--accent); opacity: 0;
+  animation: check-ripple 520ms ease-out;
+}
+.todo-row.just-ticked .todo-title, .todo-row-full.just-ticked .todo-title { animation: tick-settle 420ms ease-out; }
 @keyframes tick-pop {
   0% { transform: scale(0.55); }
-  100% { transform: scale(1); }
-}
-/* the to-do list's own check still uses this one */
-@keyframes check-pop {
-  0% { transform: scale(0.6); }
-  60% { transform: scale(1.18); }
   100% { transform: scale(1); }
 }
 @keyframes check-ripple {
@@ -2179,22 +2181,47 @@ body.integ-off-right_now .now-line + .spacer { display: block; }
    each non-empty tier is a .todo-grp with a small labelled head carrying its
    open count, then its rows, then an optional "+N more" tap-through. */
 .todo-grp-head {
-  display: flex; align-items: baseline; gap: 8px;
-  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
-  letter-spacing: 0.16em; text-transform: uppercase;
-  color: var(--faint);
+  display: flex; align-items: baseline; gap: 6px;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 12.5px; font-weight: 700; line-height: 17px;
+  color: var(--dim);
   padding: 12px 2px 2px;
 }
 /* first-of-type, not first-child: the card's first child is its glass pane */
 .todo-grp:first-of-type .todo-grp-head { padding-top: 4px; }
-.todo-grp-count { color: var(--dim); letter-spacing: normal; }
-/* "+N more" is a real tap target on the wall touchscreen (>= 44px, CLAUDE.md). */
+.todo-grp-count { font-weight: 600; color: var(--faint); }
+/* Now leads the card: its name in the accent, its rows larger. Soon is the
+   quiet group under it (smaller ring and words, the same row height, so a
+   finger still finds it). */
+.todo-grp[data-b="now"] .todo-grp-head { font-size: 15px; color: var(--accent-text); }
+.todo-grp[data-b="now"] .todo-grp-count { font-size: 12.5px; color: var(--dim); }
+.todo-grp:not([data-b="now"]) .todo-check { width: 22px; height: 22px; margin: 0 3px; }
+.todo-grp:not([data-b="now"]) .todo-title { font-size: 15px; font-weight: 500; letter-spacing: 0; }
+/* "+N more" is a real tap target on the wall touchscreen (>= 44px, CLAUDE.md).
+   It starts under the names, past the rings. */
 .todo-more {
   display: block; width: 100%; text-align: left;
   background: none; border: 0; cursor: pointer;
-  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; color: var(--dim);
-  padding: 4px 2px; min-height: 44px;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14.5px; font-weight: 600; color: var(--dim);
+  padding: 4px 2px 4px 43px; min-height: 44px;
 }
+/* Nothing to show (todoNoneHtml): a small drawing, what is true, and where the
+   rest is. One line on the card, the same height as the old gray words. */
+.todo-none { display: flex; align-items: center; gap: 10px; padding: 0 2px; min-height: 30px; }
+.todo-none-art { flex: none; width: 26px; height: 26px; }
+.todo-none-words { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.tn-sheet { fill: color-mix(in srgb, var(--ink) 16%, var(--surface)); stroke: color-mix(in srgb, var(--ink) 34%, var(--surface)); stroke-width: 1; }
+.tn-line { fill: none; stroke: color-mix(in srgb, var(--ink) 38%, var(--surface)); stroke-width: 1.6; stroke-linecap: round; }
+.tn-dot { fill: var(--good); }
+.tn-tick { fill: none; stroke: #06251A; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.todo-none b { font-size: 15px; font-weight: 650; color: var(--ink); line-height: 19px; white-space: nowrap; }
+.todo-none span { font-size: 12.5px; font-weight: 500; color: var(--dim); line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the big one: an empty Now on the opened page, an empty reminders page */
+.todo-none.is-big { padding: 14px 2px 16px; gap: 16px; }
+.todo-none.is-big .todo-none-art { width: 52px; height: 52px; }
+.todo-none.is-big .todo-none-words { display: block; }
+.todo-none.is-big :is(b, span) { display: block; white-space: normal; }
+.todo-none.is-big b { font-size: 22px; line-height: 27px; font-weight: 600; }
+.todo-none.is-big span { font-size: 14.5px; line-height: 20px; }
 .todo-more:hover { color: var(--ink); }
 .todo-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 /* .foot/.chip are retained for the iCloud reminders card (reminderCardHtml),
@@ -2203,12 +2230,17 @@ body.integ-off-right_now .now-line + .spacer { display: block; }
 .chip { font-size: 13px; font-weight: 600; letter-spacing: .04em; padding: 3px 9px; border-radius: 999px;
   background: var(--surface-2); color: var(--dim); }
 .chip.now { background: var(--accent-soft); color: var(--accent-text); }
+/* over a holiday photo the card is glass and a see-through chip lets the picture
+   dim its words: the chips get a solid face there, as on a plain page */
+:root[data-look]:not([data-look="none"]) .wrap .shead-chip { background: color-mix(in srgb, var(--surface) 70%, var(--surface-2)); color: color-mix(in srgb, var(--ink) 70%, var(--dim)); }
+:root[data-look]:not([data-look="none"]) .todo .foot .chip { background: color-mix(in srgb, var(--surface) 70%, var(--surface-2)); color: color-mix(in srgb, var(--ink) 70%, var(--dim)); }
+:root[data-look]:not([data-look="none"]) .todo .foot .chip.now { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface); color: var(--accent-text); }
 .todo-row, .todo-row-full {
   display: flex; align-items: center; gap: 12px;
   min-height: 52px; width: 100%;
   padding: 4px 2px;
   background: none; border: 0;
-  border-top: 1px solid var(--edge);
+  border-top: 1px solid var(--edge-soft);
   color: inherit; text-align: left;
 }
 .todo-row { cursor: pointer; }
@@ -2218,32 +2250,31 @@ body.integ-off-right_now .now-line + .spacer { display: block; }
    directly follows the bucket label instead. */
 .todo-sec-head + .todo-row-full { border-top: 0; }
 .todo-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
-.todo-check {
-  flex: none;
-  width: 26px; height: 26px; border-radius: 50%;
-  border: 2px solid var(--edge);
-  display: flex; align-items: center; justify-content: center;
-  font-size: 15px; color: transparent;
-}
-.todo-row.done .todo-check,
-.todo-row-full.done .todo-check {
+/* The check is the chores check (.chore-check draws the ring and the mark, and
+   pops on a tap). Nobody owns a shared to-do, so it fills with the theme's
+   accent. Nothing here animates on .done: a done row is drawn again on every
+   poll, and would pop each time. */
+.todo-check { --pc: var(--accent); border-color: color-mix(in srgb, var(--faint) 62%, var(--ink)); }
+.todo-row.done .todo-check:not(.todo-check-static),
+.todo-row-full.done .todo-check:not(.todo-check-static) {
   background: var(--accent-fill);
   border-color: var(--accent);
-  color: var(--accent-ink);
-  animation: check-pop 180ms ease-out;
 }
+.todo-row.done .todo-check:not(.todo-check-static)::before,
+.todo-row-full.done .todo-check:not(.todo-check-static)::before { opacity: 1; }
+/* a reminder list the hub may only read: the ring is there, fainter, and takes no tap */
+:is(.todo-row, .todo-row-full).readonly .todo-check { opacity: .6; }
 /* recently-done rows: a quiet static check, no circle */
-.todo-check-static { width: auto; height: auto; border: 0; color: var(--dim); }
-/* recently-done rows carry todo-row-full done, so .todo-row-full.done
-   .todo-check would otherwise re-fill/re-animate this static check */
-.todo-row-full.done .todo-check.todo-check-static {
-  background: none; border: 0; color: var(--dim); animation: none;
+.todo-check-static {
+  flex: none; display: flex; align-items: center; justify-content: center;
+  width: auto; height: auto; border: 0; font-size: 15px; color: var(--dim);
 }
-.todo-title { font-size: 17px; color: var(--ink); }
+.todo-title { font-size: 17px; font-weight: 650; letter-spacing: -.005em; color: var(--ink); }
 .todo-row.done .todo-title, .todo-row-full.done .todo-title {
   color: var(--dim);
   text-decoration: line-through;
   text-decoration-color: var(--dim);
+  text-decoration-thickness: 1.5px;
 }
 .todo-row-main, .todo-body {
   background: none; border: 0; padding: 0;
@@ -2262,7 +2293,7 @@ body.integ-off-right_now .now-line + .spacer { display: block; }
   padding: 0 14px; min-height: 44px; cursor: pointer;
   display: inline-flex; align-items: center;
 }
-.todo-act-del { color: color-mix(in srgb, var(--crit) 90%, transparent); }   /* the crit red */
+.todo-act-del { color: color-mix(in srgb, var(--crit) 78%, var(--ink)); }   /* the crit red, dark enough to read on every theme */
 /* three bucket columns at wall width; the mobile block below collapses to one */
 .todo-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; align-items: start; margin-top: 16px; }
 .todo-section { width: 100%; }
@@ -2272,26 +2303,44 @@ body.integ-off-right_now .now-line + .spacer { display: block; }
   color: var(--faint);
   margin: 20px 0 4px;
 }
-.todo-add { display: flex; gap: 10px; align-items: center; }
+.todo-add { display: flex; gap: 12px; align-items: center; }
 .todo-add input {
   flex: 1; min-width: 0;
-  font-size: 16px; color: var(--ink);
+  font-size: 18px; color: var(--ink);
   background: var(--surface-2);
   border: 1px solid var(--edge); border-radius: 10px;
-  padding: 10px 12px;
+  padding: 12px 16px; min-height: 52px;
 }
+.todo-add .seg-btn { min-height: 44px; font-size: 14.5px; font-weight: 650; letter-spacing: 0; text-transform: none; padding: 0 18px; }
+/* Add is the one filled button on the page */
+.todo-add .todo-add-btn {
+  min-height: 52px; padding: 0 26px; font-size: 16px; font-weight: 700; letter-spacing: 0; text-transform: none;
+  background: var(--accent-fill); color: var(--accent-ink); border-color: var(--accent);
+}
+:root:is([data-theme="light"], [data-theme="soft"]) .todo-add .todo-add-btn { background: color-mix(in srgb, var(--accent) 78%, #000); color: #FFF; }
+/* the narrowest phones: Now, Soon, Later and Add still share one line */
+@media (max-width: 380px) { .todo-add .seg-btn { padding: 0 12px; } }
 .todo-add input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* ---- the to-do board (full view; 2026-10-19 UX pass) ----
    Each list is a drop target; each open item has a grip (⋮⋮) that drags
    it; tapping an item opens its controls (rename, move, delete) under it. */
 .todo-section .todo-sec-head {
-  display: flex; align-items: center; gap: 8px;
-  margin: 0 0 6px; font-size: 13px; color: var(--dim);
+  display: flex; align-items: baseline; gap: 8px;
+  margin: 0 0 4px; font-size: 15px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--dim);
 }
 .todo-sec-count {
-  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; letter-spacing: 0; color: var(--ink);
-  background: var(--surface-2); border-radius: 999px; padding: 1px 8px;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 12.5px; font-weight: 650; letter-spacing: 0; color: var(--dim);
 }
+/* The list that leads (Now; Overdue and Today for reminders) is the big one:
+   a large name, tall rows, large words. The others sit beside it, quieter. */
+.todo-section .todo-title { font-size: 16px; font-weight: 500; letter-spacing: 0; }
+.todo-section .todo-check { width: 24px; height: 24px; }
+.todo-section:not([data-lead]) .todo-grip { color: var(--faint); }
+.todo-section[data-lead] .todo-sec-head { font-size: 28px; font-weight: 650; letter-spacing: -.015em; color: var(--accent-text); line-height: 34px; margin-bottom: 6px; }
+.todo-section[data-lead] .todo-sec-count { font-size: 17px; }
+.todo-section[data-lead] .todo-check { width: 34px; height: 34px; border-width: 2.5px; }
+.todo-section[data-lead] .todo-title { font-size: 22px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
+.todo-recent .todo-title { font-size: 16px; font-weight: 500; letter-spacing: 0; }
 .todo-section { transition: border-color 120ms ease, box-shadow 120ms ease; }
 .todo-section.drop-target { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .todo-row-full { flex-wrap: wrap; }
@@ -2323,23 +2372,29 @@ body.todo-dragging, body.todo-dragging * { cursor: grabbing !important; user-sel
 }
 .todo-panel { flex: 1 1 100%; display: flex; flex-direction: column; gap: 10px; padding: 6px 4px 12px 56px; }
 .todo-panel-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* "Move to" and its three lists never break apart */
+.todo-move { display: flex; align-items: center; gap: 8px; flex: none; }
 .todo-panel-row .todo-rename { flex: 1 1 220px; }
 .todo-panel-label { font-size: 14px; color: var(--dim); margin-right: 2px; }
 .todo-act { font-size: 14px; }
 .todo-act-save { color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 .todo-act-here { color: var(--ink); background: var(--accent-soft); border-color: transparent; cursor: default; }
-.todo-howto { margin: 10px 0 0; font-size: 14px; color: var(--dim); }
+.todo-howto { margin: 10px 0 0; font-size: 14.5px; color: var(--dim); }
 .grip-svg { fill: currentColor; display: block; }
 .todo-howto-grip { display: inline-block; vertical-align: -3px; color: var(--ink); margin: 0 2px; }
-.todo-empty { padding: 14px 0; }
-.todo-add-btn { color: var(--accent-text); }
+.cal-empty.todo-empty { padding: 10px 2px; font-size: 14.5px; color: var(--dim); text-align: left; }
 .todo-recent { margin-top: 24px; }
 .todo-recent summary {
-  cursor: pointer;
-  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
-  letter-spacing: 0.16em; text-transform: uppercase;
-  color: var(--faint);
+  cursor: pointer; list-style: none;
+  display: flex; align-items: center; gap: 8px; min-height: 44px;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14.5px; font-weight: 650;
+  color: var(--dim);
 }
+.todo-recent summary::-webkit-details-marker { display: none; }
+/* its own arrow: the browser's is a different shape in each one */
+.todo-recent summary::before { content: ""; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; rotate: -45deg; }
+.todo-recent[open] summary::before { rotate: 45deg; }
+.todo-recent summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 .todos-page { display: none; }
 
 /* ---- iCloud reminders: the To-Do surface backed by iCloud instead of the
@@ -2360,6 +2415,7 @@ body.todo-dragging, body.todo-dragging * { cursor: grabbing !important; user-sel
 /* The exact due date on overdue/upcoming rows, and a single "!" for a
    high-priority reminder — both quiet, both inline after the title. */
 .rem-due {
+  white-space: nowrap;
   font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; letter-spacing: 0.02em;
   color: var(--faint); margin-left: 8px;
 }
@@ -2745,7 +2801,7 @@ body.overlay-open { overflow: hidden; }
   border-radius: 10px; cursor: pointer;
 }
 /* 20px is for the arrows; a button with a word on it reads like the rest */
-.todo-add .cal-nav-btn, .ch-trip, .ch-new, .ch-edit-toggle { font-size: 14px; font-weight: 600; }
+.ch-trip, .ch-new, .ch-edit-toggle { font-size: 14px; font-weight: 600; }
 .cal-nav-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cal-nav-today { font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; padding: 0 14px; }
 .cal-nav-title { font-size: 22px; font-weight: 600; margin-left: 10px; }
@@ -3659,9 +3715,26 @@ body.integ-off-todos .todo-slot { display: none; }
 
   /* to-dos */
   .todo-slot { gap: 10px; }
-  .todo { padding: 4px 16px 8px; }
-  .todo-grp-head { padding-top: 8px; }
+  .todo { padding: 4px 14px 8px; }
+  .todo.is-none { padding: 5px 14px; }
+  .todo-grp-head { padding: 8px 2px 0; }
+  .todo-grp:first-of-type .todo-grp-head { padding-top: 5px; }
+  .todo-grp[data-b="now"] .todo-grp-head { line-height: 19px; }
   .todo-row, .todo-row-full { min-height: 42px; }
+  /* The opened page (.todo-board, the hub's own list): add on top, the three
+     lists with Now the wide one, then one quiet line: recently done at the
+     left, how to move things beside it. */
+  .todo-board { display: grid; grid-template-columns: minmax(380px, auto) minmax(0, 1fr); column-gap: 16px; align-items: start; }
+  .todo-board > .todo-add { grid-column: 1 / -1; grid-row: 1; }
+  .todo-board > .todo-cols { grid-column: 1 / -1; grid-row: 2; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); gap: 20px; margin-top: 18px; }
+  .todo-board > .todo-recent-box { grid-column: 1; grid-row: 3; margin-top: 18px; }
+  .todo-board > .todo-howto { grid-column: 2; grid-row: 3; margin-top: 18px; min-height: 44px; display: flex; align-items: center; gap: 5px; justify-self: start; align-self: center; }
+  .todo-board .todo-recent { margin-top: 0; }
+  .todo-section[data-lead] { padding: 18px 26px 14px; }
+  .todo-section[data-lead] .todo-row-full { min-height: 66px; gap: 14px; }
+  .todo-section[data-lead] .todo-row-main { min-width: 48px; min-height: 60px; }
+  .todo-section:not([data-lead]) { padding: 14px 18px 10px; }
+  .todo-section:not([data-lead]) .todo-row-full { min-height: 48px; gap: 6px; }
 }
 
 /* ---- the opened chores page: one person per column ----
@@ -3979,6 +4052,34 @@ body.integ-off-todos .todo-slot { display: none; }
   /* Now/Soon/Later collapse to one stacked column on the phone; keep a gap so
      the three cards don't butt together (they carry no margin of their own). */
   :root:not([data-layout="desktop"]) .todo-cols { grid-template-columns: 1fr; gap: 12px; }
+  /* the to-do page on a phone: the same order of things, one column, every tap 44px or more */
+  :root:not([data-layout="desktop"]) .todo-add input { min-height: 50px; font-size: 17px; }
+  :root:not([data-layout="desktop"]) .todo-add .todo-add-btn { min-height: 48px; margin-left: auto; }
+  :root:not([data-layout="desktop"]) .todo-howto { font-size: 13.5px; line-height: 1.35; }
+  :root:not([data-layout="desktop"]) .todo-row-full { gap: 4px; }
+  :root:not([data-layout="desktop"]) .todo-section[data-lead] .todo-sec-head { font-size: 24px; line-height: 30px; }
+  :root:not([data-layout="desktop"]) .todo-section[data-lead] .todo-row-full { min-height: 60px; }
+  :root:not([data-layout="desktop"]) .todo-section[data-lead] .todo-check { width: 30px; height: 30px; }
+  :root:not([data-layout="desktop"]) .todo-section[data-lead] .todo-title { font-size: 19px; }
+  :root:not([data-layout="desktop"]) .todo-section:not([data-lead]) .todo-row-full { min-height: 50px; }
+  :root:not([data-layout="desktop"]) .todo-none { min-height: 44px; }
+  :root:not([data-layout="desktop"]) .todo-recent { margin-top: 0; }
+  /* an item that was tapped: the name box and Save share a line, and Now, Soon
+     and Later stay on one row. The panel uses the full width of the card. */
+  :root:not([data-layout="desktop"]) .todo-panel { padding-left: 4px; }
+  :root:not([data-layout="desktop"]) .todo-panel-row:first-of-type { flex-wrap: nowrap; }
+  :root:not([data-layout="desktop"]) .todo-panel-row .todo-rename { flex: 1 1 0; min-width: 0; }
+  :root:not([data-layout="desktop"]) .todo-panel .todo-act { padding: 0 12px; }
+  :root:not([data-layout="desktop"]) .todo-panel .todo-move { gap: 6px; }
+  :root:not([data-layout="desktop"]) .todo-panel .todo-act-del { margin-left: auto; }
+  /* a tapped reminder: Delete drops to its own line, so the name keeps the row */
+  :root:not([data-layout="desktop"]) .todo-row-full > .todo-actions { flex: 1 1 100%; justify-content: flex-end; padding: 0 0 8px; }
+  /* with a holiday look on, the two lines that sit straight on the photo get a
+     solid plate (no blur, so nothing here can eat a tap) */
+  :root:not([data-layout="desktop"])[data-look]:not([data-look="none"]) .todos-page :is(.todo-howto, .todo-recent-box) {
+    background: color-mix(in srgb, var(--surface) 90%, transparent); border: 1px solid var(--edge-soft); border-radius: 12px; padding: 8px 14px;
+  }
+  :root:not([data-layout="desktop"])[data-look]:not([data-look="none"]) .todos-page .todo-recent-box { padding: 0 14px; margin-top: 14px; }
   :root:not([data-layout="desktop"]) .tab-btn { min-width: 0; }
 }
 
@@ -4013,7 +4114,9 @@ body.integ-off-todos .todo-slot { display: none; }
   .chore-row.just-ticked .chore-title,
   .card-celebrate.card-done.has-ink .person-head::before,
   .card-celebrate.card-done .pring, .card-celebrate.card-done .ph-done,
-  .todo-row.done .todo-check, .todo-row-full.done .todo-check,
+  .todo-row.just-ticked .chore-check, .todo-row-full.just-ticked .chore-check,
+  .todo-row.just-ticked .chore-check::after, .todo-row-full.just-ticked .chore-check::after,
+  .todo-row.just-ticked .todo-title, .todo-row-full.just-ticked .todo-title,
   .sky-plate, .sky-sun, .sky-stars, .sky-cloud, .sky-fog,
   .sky-rain::before, .sky-rain::after, .sky-rain i,
   .sky-snow, .sky-snow::before, .sky-snow::after, .sky-snow i,
@@ -7031,8 +7134,13 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 :root[data-look]:not([data-look="none"]) .look-page .todo-howto { width: fit-content; padding: 6px 14px; }
 :root[data-look]:not([data-look="none"]) .look-page .padmin { margin-top: 0; }
 :root[data-look]:not([data-look="none"]) .look-page .solo-head { width: fit-content; max-width: 100%; padding: 8px 24px 12px; }
-:root[data-look]:not([data-look="none"]) .look-page .todo-recent-box { margin-top: 24px; }
+:root[data-look]:not([data-look="none"]) .look-page .todo-recent-box { margin-top: 18px; padding-top: 0; padding-bottom: 0; }
 :root[data-look]:not([data-look="none"]) .look-page .todo-recent { margin-top: 0; }
+/* Add stays the one filled button over a photo. The rule below gives the
+   page's plain buttons a see-through face; naming both of this button's
+   classes outweighs it, wherever the two rules sit. */
+:root[data-look]:not([data-look="none"]) .look-page .todo-add .cal-nav-btn.todo-add-btn { background: var(--accent-fill); }
+:root[data-look]:not([data-look="none"]):is([data-theme="light"], [data-theme="soft"]) .look-page .todo-add .cal-nav-btn.todo-add-btn { background: color-mix(in srgb, var(--accent) 78%, #000); }
 /* controls on the glass let a little of it through; the ones that sat bare on the
    page get a face of their own */
 :root[data-look]:not([data-look="none"]) .look-page :is(.cal-nav-btn:not(.active), .segmented, .todo-add input, .todo-list-select) { background: color-mix(in srgb, var(--surface) 62%, transparent); }
