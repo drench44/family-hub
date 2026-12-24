@@ -2290,9 +2290,19 @@ body.overlay-open { overflow: hidden; }
   padding: 68px 24px 24px; background: var(--ground);
 }
 /* The all-chores overlay stacks the nav row, one .card per person, and (in edit
-   mode) the people-admin section. They're plain blocks with no margin, so space
+   mode) the people-admin section (a wide screen puts the people side by side). They're plain blocks with no margin, so space
    them evenly instead of letting the cards butt together (desktop + phone). */
 #chores-full { display: flex; flex-direction: column; gap: 12px; }
+/* A column is narrow, so the small words go under the chore instead of squeezing
+   it: "covering for Milo" always, whose week and "personal goal" while editing,
+   when a pencil and a bin take their share. */
+#chores-full :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 8px; }
+#chores-full :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) > * { grid-column: 1; grid-row: 1 / span 4; }
+#chores-full :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) > .chore-money { grid-column: 3; }
+#chores-full :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) > .chore-title { grid-column: 2; grid-row: 1; }
+#chores-full :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) > .chore-covering { grid-column: 2; grid-row: 2; }
+#chores-full :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) > .chore-rot { grid-column: 2; grid-row: 3; }
+#chores-full .is-editing > .chore-body > .chore-goal { grid-column: 2; grid-row: 4; justify-self: start; margin-left: 0; padding-left: 0; font-size: 13px; }
 .overlay-home {
   position: absolute; top: 16px; left: 16px; z-index: 10;
   font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
@@ -3303,6 +3313,17 @@ body.integ-off-todos .todo-slot { display: none; }
   .todo { padding: 4px 16px 8px; }
   .todo-grp-head { padding-top: 8px; }
   .todo-row, .todo-row-full { min-height: 42px; }
+}
+
+/* A wide screen has room for everyone side by side: one column each, sharing the
+   width (--people, set by renderChoresFull), and a second row once a column
+   would get narrower than the card on the main screen needs. Everything that is
+   not a person (the day bar, a trip, the edit panels) keeps the full width. */
+@media (min-width: 1001px) {
+  #chores-full { display: grid; gap: 16px; align-items: start;
+    grid-template-columns: repeat(auto-fill, minmax(max(330px, calc((100% - (var(--people, 1) - 1) * 16px) / var(--people, 1) - 1px)), 1fr)); }
+  #chores-full > * { grid-column: 1 / -1; min-width: 0; }
+  #chores-full > .person-card { grid-column: auto; }
 }
 
 /* Nothing running: on the wall the laundry and the printer each shrink to a

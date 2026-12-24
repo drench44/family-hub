@@ -45,6 +45,9 @@ celebration when someone clears their day.
 Tap a name to open that person big: today's chores, their streak and week,
 shields, wallet and every badge. Chores tick with one tap there too.
 
+Tap **Chores** for everyone's full list. On a wall or laptop each person gets a column,
+side by side; a phone keeps one long list.
+
 ## Chore wallet (optional)
 
 *Pay for chores, bonuses for long streaks, badges to collect.*
