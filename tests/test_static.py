@@ -4785,3 +4785,16 @@ def test_opened_chores_page_gives_air_under_the_header_when_there_is_no_wallet_l
     # the wallet line is still written between the header and the rows on the page
     assert "+ (page ? walletLine : '')\n    + replay\n    + shieldOfferHtml(p.reward, p.person.id, { readonly, editing })\n    + rows" in HUB
     assert ".on-page > .wallet-line { margin-top: 12px; padding-top: 10px;" in CSS
+
+
+def test_phone_day_list_stacks_the_time_over_the_title_and_drops_the_month_word():
+    # Side by side, "11:30am – 12:15pm" ran into the title at 390px. And "Dec 1"
+    # pushed the day's pictures out of a 52px cell, so a phone shows the 1 alone.
+    phone = ':root:not([data-layout="desktop"])'
+    assert phone + " .cp-ev { grid-template-columns: 4px minmax(0, 1fr);" in CSS
+    assert phone + " .cp-time { grid-column: 2; grid-row: 1;" in CSS
+    assert phone + " .cp-body { grid-column: 2; grid-row: 2; }" in CSS
+    assert phone + " :is(.mg-sp-name, .mg-mon) { display: none; }" in CSS
+    assert '<span class="mg-mon">${MONTH_NAMES[w.getMonth()].slice(0, 3)} </span>1' in HUB
+    # the taller phone rows center the time on the title
+    assert phone + " .cal-ev:not(.cal-ev-allday, .cal-special) { padding-right: 16px; align-items: center; }" in CSS

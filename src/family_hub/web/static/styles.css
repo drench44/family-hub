@@ -2796,6 +2796,7 @@ body.overlay-open { overflow: hidden; }
   min-width: 28px; height: 28px; padding: 0 5px; border-radius: 9px;
   font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 17px; font-weight: 650; color: var(--ink);
 }
+.mg-mon { white-space: pre; }
 /* a day that is over, or one of a neighbor month: the number steps back */
 :is(.mg-past, .mg-out) .mg-num { color: var(--faint); font-weight: 500; }
 /* today is a place on the page: a tinted cell with a ring, and the number on a plate */
@@ -3935,7 +3936,7 @@ body.integ-off-todos .todo-slot { display: none; }
   :root:not([data-layout="desktop"]) .cal-rail { min-height: 22px; }
   :root:not([data-layout="desktop"]) .cal-day.cal-today { padding-bottom: 8px; }
   :root:not([data-layout="desktop"]) .cal-dayhead { min-height: 52px; padding: 8px 16px; }
-  :root:not([data-layout="desktop"]) .cal-ev:not(.cal-ev-allday, .cal-special) { padding-right: 16px; }
+  :root:not([data-layout="desktop"]) .cal-ev:not(.cal-ev-allday, .cal-special) { padding-right: 16px; align-items: center; }
   :root:not([data-layout="desktop"]) .cal-ev.is-big .cal-title { font-size: 18px; }
   :root:not([data-layout="desktop"]) .cal-day.cal-row { padding: 6px 14px 6px 0; }
   :root:not([data-layout="desktop"]) .cal-ev-allday.is-slim .cal-title { font-size: 14.5px; }
@@ -3947,7 +3948,7 @@ body.integ-off-todos .todo-slot { display: none; }
   :root:not([data-layout="desktop"]) .mg-day { padding: 3px 0 0; }
   :root:not([data-layout="desktop"]) .mg-dh { justify-content: center; gap: 1px; overflow: hidden; }
   :root:not([data-layout="desktop"]) .mg-num { min-width: 22px; height: 26px; padding: 0 2px; font-size: 16px; border-radius: 8px; }
-  :root:not([data-layout="desktop"]) .mg-sp-name { display: none; }
+  :root:not([data-layout="desktop"]) :is(.mg-sp-name, .mg-mon) { display: none; }
   :root:not([data-layout="desktop"]) .mg-sp { gap: 0; }
   :root:not([data-layout="desktop"]) .mg-sp .cal-pic { width: 15px; height: 15px; }
   :root:not([data-layout="desktop"]) .mg-sp .cal-pic:nth-child(2) { margin-left: -2px; }
@@ -3966,8 +3967,12 @@ body.integ-off-todos .todo-slot { display: none; }
   :root:not([data-layout="desktop"]) .cal-pane-in { overflow: visible; padding: 12px 14px 14px; -webkit-mask-image: none; mask-image: none; }
   :root:not([data-layout="desktop"]) .cal-pane-in.is-opening { animation-name: cal-pane-up; }
   :root:not([data-layout="desktop"]) .cp-head b { font-size: 40px; }
-  :root:not([data-layout="desktop"]) .cp-ev { grid-template-columns: 4px 128px minmax(0, 1fr); column-gap: 8px; }
-  :root:not([data-layout="desktop"]) .cp-time { font-size: 14px; white-space: nowrap; padding-top: 0; }
+  /* the time goes above the title: side by side, "11:30am – 12:15pm" ran into it */
+  :root:not([data-layout="desktop"]) .cp-ev { grid-template-columns: 4px minmax(0, 1fr); column-gap: 12px; row-gap: 1px; align-items: start; }
+  :root:not([data-layout="desktop"]) .cp-ev::before { grid-row: 1 / 3; align-self: stretch; }
+  :root:not([data-layout="desktop"]) .cp-time { grid-column: 2; grid-row: 1; font-size: 14px; padding-top: 0; }
+  :root:not([data-layout="desktop"]) .cp-time b { display: inline; margin-right: 6px; }
+  :root:not([data-layout="desktop"]) .cp-body { grid-column: 2; grid-row: 2; }
   :root:not([data-layout="desktop"]) .cp-title { font-size: 18px; }
   :root:not([data-layout="desktop"]) .ev-card { padding: 20px 18px 22px 24px; }
   :root:not([data-layout="desktop"]) .ev-title { font-size: 21px; }
