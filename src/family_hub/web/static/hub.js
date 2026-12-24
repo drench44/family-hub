@@ -1028,6 +1028,7 @@ async function renderChoresFull(prefetched) {
   const nameById = new Map(people.map((p) => [p.person.id, p.person.name]));
   const awayNote = awayOk === false
     ? `<div class="cal-note">away status unavailable</div>` : '';
+  host.style.setProperty('--people', String(Math.max(1, people.length)));   // one column each on a wide screen
   host.innerHTML = choresNavHtml()
     + (readonly ? '' : tripBlockHtml(hubData))
     + awayNote
