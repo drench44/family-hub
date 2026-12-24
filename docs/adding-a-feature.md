@@ -229,6 +229,15 @@ gate below. A feature absent from demo is invisible everywhere that matters.*
 - [ ] **Open every menu over the new UI.** A new layer (backdrop-filter,
       transform, opacity) makes a stacking context, and the old
       gear menu once opened underneath the cards.
+- [ ] **A new picture file: load the page and look at it there.** The
+      calendar's day pictures were first asked for at `/static/cal/...` (the
+      app serves the static folder from the root, so it is `cal/...`) and
+      drew broken-image boxes, then shipped once on black squares because
+      the cutter's fill never took. Every test passed both times. Guard:
+      `test_calendar_pictures_ship_cut_out_credited_and_with_their_recipe`.
+- [ ] **Something listed in two places says "now" once.** An event that
+      crosses midnight is under both days; only today's row may light up
+      (common.js `calDayModel`).
 - [ ] **Asked "have you looked at all of them?"**, the answer must be yes,
       at full size. A thumbnail grid is not a review.
 

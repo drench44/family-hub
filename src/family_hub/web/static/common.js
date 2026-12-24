@@ -151,30 +151,6 @@ function dayLabel(dateStr, todayStr) {
   return `${wd} ${m}/${d}`;
 }
 
-/* Agenda day header: the relative name leads, the calendar date rides along
-   quietly, and once the day is more than a step away a distance hint sits on
-   the right edge so "Mon 8/17" reads as "four days out" at a glance. */
-function dayHeadHtml(dateStr, todayStr) {
-  const [y, m, dd] = dateStr.split('-').map(Number);
-  const [ty, tm, td] = todayStr.split('-').map(Number);
-  const diff = Math.round(
-    (new Date(y, m - 1, dd) - new Date(ty, tm - 1, td)) / 86400000);
-  const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(y, m - 1, dd).getDay()];
-  const date = `${wd} ${m}/${dd}`;
-  let name = date, sub = '', rel = '';
-  if (diff === 0) { name = 'Today'; sub = date; }
-  else if (diff === 1) { name = 'Tomorrow'; sub = date; }
-  else if (diff > 1) rel = `in ${diff} days`;
-  else if (diff === -1) rel = 'yesterday';
-  else rel = `${-diff} days ago`;
-  return `<div class="cal-dayhead">`
-    + `<span class="cal-daynum num">${dd}</span>`
-    + `<span class="cal-dayname">${escapeHtml(name)}</span>`
-    + (sub ? `<span class="cal-daydate">${escapeHtml(sub)}</span>` : '')
-    + (rel ? `<span class="cal-dayrel">${escapeHtml(rel)}</span>` : '')
-    + `</div>`;
-}
-
 /* Idle auto-return: the camera stays up longer (someone is watching a door),
    and the calendar gets planning time. */
 function idleReturnMs(view) {
@@ -479,7 +455,8 @@ function failedCalWindow(prev, message, todayStr) {
   // failure `prev` is the empty payload the first one produced: spreading a
   // fresh status over it without re-deriving the flag silently went back to
   // promising "the last events we saw" with none to show.
-  const cached = !!(prev && prev.events && prev.events.length);
+  // a birthday typed into Settings (kind 'birthday') is not from a calendar
+  const cached = !!(prev && prev.events && prev.events.some((ev) => ev && ev.kind !== 'birthday'));
   const status = { ok: false, error: message || 'unreachable' };
   if (!cached) status.nothing_cached = true;
   if (prev) return { ...prev, status };
@@ -511,22 +488,6 @@ function shiftMonth(y, m, delta) {
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December'];
 function monthName(y, m) { return `${MONTH_NAMES[m - 1]} ${y}`; }
-
-/* Text color that reads on a filled event bar of `color`. Google-style solid
-   bars carry dark text on the mid-tone calendar palette; a dark custom color
-   (navy, maroon) flips to light so the title never disappears. A non-hex
-   color (a named color, or the `transparent` safeColor hands back for a
-   malformed one) can't be measured, so the text falls back to the page ink —
-   readable on whatever surface shows through. */
-function inkFor(color) {
-  const m = /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$/.exec(String(color || '').trim());
-  if (!m) return 'var(--ink)';
-  let h = m[1];
-  if (h.length === 3) h = h.split('').map((c) => c + c).join('');
-  const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
-  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return lum < 0.45 ? '#F4F6FB' : '#0B1020';
-}
 
 /* Which days of a span an event covers: {first, last} 'YYYY-MM-DD'. Clamped
    so last is never before first: the sync layer lets an all-day event arrive
@@ -593,12 +554,194 @@ function assignLanes(events, days) {
    else its calendar's configured color, else quiet gray. */
 function eventColor(ev) { return ev.event_color || ev.color || '#8593A9'; }
 
-/* A timed event whose end has passed gets struck through on the wall.
-   All-day events never strike (the day itself isn't "over" until it is). */
+/* A timed event whose end has passed goes small and faint on the wall.
+   All-day events never do (the day itself isn't "over" until it is). */
 function eventEnded(ev, nowMs) {
   if (ev.all_day) return false;
   const t = Date.parse(ev.end_ts || ev.start_ts || '');
   return Number.isFinite(t) && t < nowMs;
+}
+
+/* ---------------------------------------------- calendar: pictures and rows
+   A holiday or a birthday is drawn as a small picture with its name instead of
+   a bar. A wrong picture is worse than none, so the WHOLE title has to be the
+   holiday ("Christmas Day", "Halloween"): a title that only holds the word
+   ("Christmas dinner", "Thanksgiving leftovers", a company's "Acme Holiday")
+   stays an ordinary event. "(observed)" after the name is fine. */
+const CAL_HOLIDAY_TAIL = "(?: \\(?(?:observed|substitute(?: day)?|regional holiday)\\)?)?$";
+const CAL_HOLIDAYS = [
+  ['christmas', "(?:christmas|xmas)(?: day| eve)?"],
+  ['newyear', "new year(?:'?s)?(?: day| eve)?"],
+  ['valentine', "(?:st\\.? |saint )?valentine'?s(?: day)?"],
+  ['easter', "easter(?: sunday| monday| day)?"],
+  ['july4', "(?:(?:fourth|4th) of july|july (?:4th|4|fourth))"],
+  ['halloween', "hallowe'?en"],
+  ['thanksgiving', "thanksgiving(?: day)?"],
+  ['stpatrick', "(?:st\\.?|saint) (?:patrick'?s|paddy'?s)(?: day)?"],
+].map(([kind, shape]) => [kind, new RegExp(`^${shape}${CAL_HOLIDAY_TAIL}`, 'i')]);
+// many countries have an Independence Day; only the one in early July gets the rosette
+const CAL_INDEPENDENCE = new RegExp(`^independence day${CAL_HOLIDAY_TAIL}`, 'i');
+const CAL_PICS = ['birthday', 'christmas', 'newyear', 'valentine', 'easter', 'july4',
+  'halloween', 'thanksgiving', 'stpatrick', 'star'];
+
+/* Which holiday `title` IS, or null. `day` is the event's 'YYYY-MM-DD'. Pure. */
+function calHolidayKind(title, day) {
+  const t = String(title == null ? '' : title).replace(/[‘’ʼ`´]/g, "'").replace(/\s+/g, ' ').trim();
+  for (const [kind, re] of CAL_HOLIDAYS) if (re.test(t)) return kind;
+  if (CAL_INDEPENDENCE.test(t) && /-07-0[345]$/.test(String(day || ''))) return 'july4';
+  return null;
+}
+
+/* True for an event that comes from a calendar of holidays (Google's
+   "Holidays in ...", a subscribed "US Holidays"), going by the calendar's own
+   id and name, never by the event's title. Pure. */
+function calFromHolidays(ev) {
+  return /#holiday@|(?:^|[^a-z])holidays?(?:[^a-z]|$)/i.test(String((ev && ev.calendar_id) || ''))
+    || /(?:^|[^\p{L}])holidays?(?:[^\p{L}]|$)/iu.test(String((ev && ev.label) || ''));
+}
+
+/* The small picture an event gets, or null for an ordinary event. Only a
+   one-day, all-day event can have one. A birthday is one the hub made from
+   Settings (kind 'birthday') or a title bday.js reads as plainly a birthday;
+   the star is for any other day on a holidays calendar. `people` are the
+   names on this hub (bdayName uses them for loose titles). Pure. */
+function calPicKind(ev, people) {
+  if (!ev || !ev.all_day) return null;
+  const sp = eventSpan(ev);
+  if (sp.first !== sp.last) return null;
+  if (ev.kind === 'birthday') return 'birthday';
+  const holiday = calHolidayKind(ev.title, sp.first);
+  if (holiday) return holiday;
+  if (typeof bdayName === 'function' && bdayName(ev.title, people) !== null) return 'birthday';
+  return calFromHolidays(ev) ? 'star' : null;
+}
+
+/* The picture itself. The files are small squares in static/cal (art/README.md
+   has the recipe); width and height are set so nothing moves while one loads. */
+function calPicHtml(kind, px) {
+  if (!CAL_PICS.includes(kind)) return '';
+  return `<img class="cal-pic" alt="" width="${Number(px)}" height="${Number(px)}" src="cal/${kind}.webp" draggable="false">`;
+}
+
+/* One day's events sorted into what every calendar surface draws:
+   specials  a holiday or birthday: { ev, kind }
+   spans     an all-day event or a day in the middle of a longer one: { ev, n, total }
+   timed     the rest, in time order: { ev, state, time } with state
+             'past' (over), 'now' (started, not over) or 'next'.
+   `nowMs` is the clock, read the way eventEnded reads it, and it alone says
+   what is over. `today` (the hub's own date, '' when the caller has none)
+   keeps "now" to today's row. Pure. */
+function calDayModel(evs, day, today, nowMs, people) {
+  const specials = [], spans = [], timed = [];
+  (evs || []).forEach((ev) => {
+    const kind = calPicKind(ev, people);
+    if (kind) { specials.push({ ev, kind }); return; }
+    const first = (ev.start_ts || '').slice(0, 10);
+    const cont = !ev.all_day && first < day;
+    const endDay = cont && day === lastVisibleDay(ev);
+    if (ev.all_day || (cont && !endDay)) {
+      const days = expandDays(ev);
+      spans.push({ ev, n: days.indexOf(day) + 1, total: days.length });
+      return;
+    }
+    // The clock says what is over. "Now" is said once, on today's row: a film
+    // from 11pm to 1am is also listed under tomorrow (its tail), and that row
+    // must not light up before midnight, nor yesterday's after it.
+    const from = Date.parse(ev.start_ts || '');
+    let state = 'next';
+    if (eventEnded(ev, nowMs)) state = 'past';
+    else if (Number.isFinite(from) && from <= nowMs && (!today || day === today)) state = 'now';
+    timed.push({ ev, state, time: endDay ? `→ ${fmtTime(ev.end_ts)}` : fmtTime(ev.start_ts) });
+  });
+  return { specials, spans, timed };
+}
+
+/* ------------------------------------------------- calendar: the month's rows
+   Each week of the month is as tall as what is in it, so a crowded week is
+   not cut to "+10 more" beside four empty ones. One set of sizes for the
+   script and the stylesheet (styles.css reads --mg-head and --mg-lane). */
+const MONTH_HEAD = 36;        // px: the row with the day number
+const MONTH_LANE = 26;        // px: one row of events
+const MONTH_MIN_LANES = 3;
+const MONTH_ROOM = 860;       // px for the weeks when the page cannot be measured
+
+/* How many event rows each week gets. `need` is the most any one day of each
+   week holds, `room` the height there is for all the weeks. A quiet month has
+   even weeks; otherwise every week gets three rows and what is left goes to
+   the week that is shortest of what it needs. Six weeks on a short screen may
+   get two. Pure. */
+function monthLanes(need, room) {
+  const n = need.length;
+  if (!n) return [];
+  const all = Math.floor(((Number(room) || MONTH_ROOM) - n * MONTH_HEAD) / MONTH_LANE);
+  const floor = Math.max(2, Math.min(MONTH_MIN_LANES, Math.floor(all / n)));
+  const even = Math.max(floor, Math.floor(all / n));
+  if (Math.max(...need) <= even) return new Array(n).fill(even);
+  const got = new Array(n).fill(floor);
+  for (let spare = all - floor * n; spare > 0; spare--) {
+    let w = 0;
+    for (let i = 1; i < n; i++) if (need[i] - got[i] > need[w] - got[w]) w = i;
+    if (need[w] - got[w] <= 0) w = got.indexOf(Math.min(...got));   // everything fits: share the rest
+    got[w]++;
+  }
+  return got;
+}
+
+/* Which of a week's laid-out items (assignLanes) fit in `lanes` rows, and how
+   many each day hides. A day that hides anything keeps its last row for the
+   "+N more" chip, so a bar that crosses such a day in the last row is hidden
+   too, on every day it covers; that can crowd a further day, so it repeats
+   until nothing changes. A shown item and a chip never share a cell. Pure. */
+function monthFit(items, lanes, already) {
+  // `already`: per day, what is hidden before any row is (day pictures that
+  // did not fit by the number). Such a day needs its last row for the chip.
+  const hidden = Array.from({ length: 7 }, (_, c) => Math.max(0, Number((already || [])[c]) || 0));
+  const out = new Set();
+  for (;;) {
+    let changed = false;
+    items.forEach((it) => {
+      if (out.has(it)) return;
+      let crowded = false;
+      for (let c = it.c0; c <= it.c1; c++) if (hidden[c] > 0) crowded = true;
+      if (it.lane >= lanes || (crowded && it.lane >= lanes - 1)) {
+        out.add(it);
+        for (let c = it.c0; c <= it.c1; c++) hidden[c]++;
+        changed = true;
+      }
+    });
+    if (!changed) break;
+  }
+  return { show: items.filter((it) => !out.has(it)), hidden };
+}
+
+/* The day pictures that fit beside a day number in the month. `specials` are
+   that day's [{ ev, kind }]. The same holiday on two calendars, or the same
+   birthday twice, counts once. Birthdays come first, so when there are more
+   than `max` a holiday is the one left out, never a person. Returns { show,
+   more (how many are left out: the day's "+N" counts them), names (every
+   title, for a screen reader) }. Pure. */
+const CAL_PICS_WALL = 3, CAL_PICS_PHONE = 2;
+function calDayPics(specials, max) {
+  const seen = new Set(), all = [];
+  (specials || []).forEach((s) => {
+    const title = String((s.ev && s.ev.title) || '').replace(/[‘’ʼ]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
+    const key = s.kind === 'birthday' || s.kind === 'star' ? `${s.kind}:${title}` : s.kind;
+    if (seen.has(key)) return;
+    seen.add(key);
+    all.push(s);
+  });
+  const ordered = all.filter((s) => s.kind === 'birthday').concat(all.filter((s) => s.kind !== 'birthday'));
+  const show = ordered.slice(0, Math.max(0, max));
+  return { show, more: ordered.length - show.length, names: ordered.map((s) => s.ev.title) };
+}
+
+/* The most rows any one day of a week needs, pictures left out (they sit by
+   the day number and take no row). Pure. */
+function monthNeed(events, days, people) {
+  const n = new Array(days.length).fill(0);
+  assignLanes((events || []).filter((ev) => !calPicKind(ev, people)), days)
+    .forEach((it) => { for (let c = it.c0; c <= it.c1; c++) n[c]++; });
+  return Math.max(0, ...n);
 }
 
 /* Google Calendar descriptions arrive as HTML. Convert to readable plain

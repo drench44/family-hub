@@ -1929,20 +1929,27 @@ def test_todos_repaint_preserves_focus_and_caret():
         "renderTodosPaint must restore the caret position after the rebuild"
 
 
-def test_month_lane_count_matches_css_row_template():
-    """The month renderer stops drawing events past MONTH_MAX_LANES and shows
-    "+N more" in the row after; the CSS week grid reserves exactly that many
-    lane rows. If one side changes without the other, bars either vanish
-    into a row the grid doesn't have or the more-chip lands on a lane."""
+def test_month_row_sizes_match_between_script_and_stylesheet():
+    """hub.js decides how many event rows each week of the month gets from
+    MONTH_HEAD and MONTH_LANE (common.js monthLanes); the stylesheet draws
+    those rows from --mg-head and --mg-lane. If one side changes without the
+    other, the weeks no longer add up to the screen: the last one runs off the
+    wall, or a gap opens under the month."""
     import re
-    js = (STATIC / "hub.js").read_text()
+    js = (STATIC / "common.js").read_text()
     css = (STATIC / "styles.css").read_text()
-    m = re.search(r"const MONTH_MAX_LANES = (\d+)", js)
-    assert m, "MONTH_MAX_LANES missing from hub.js"
-    lanes = int(m.group(1))
-    rows = re.findall(r"grid-template-rows:\s*\d+px repeat\((\d+), var\(--mg-lane\)\)", css)
-    assert rows, ".mg-week row template missing"
-    assert all(int(r) == lanes for r in rows), f"CSS lane rows {rows} != MONTH_MAX_LANES {lanes}"
+    head = int(re.search(r"const MONTH_HEAD = (\d+);", js).group(1))
+    lane = int(re.search(r"const MONTH_LANE = (\d+);", js).group(1))
+    assert f".mgrid {{\n  --mg-head: {head}px; --mg-lane: {lane}px;" in css
+    # the 2px a row gives to the gap comes back out of the row itself
+    assert ("grid-template-rows: calc(var(--mg-head) - 2px) repeat(var(--lanes, 3), calc(var(--mg-lane) - 2px)) minmax(0, 1fr);"
+            in css)
+    assert "row-gap: 2px; column-gap: 0;" in css
+    # the "+N more" chip sits in the week's last row, never a row the grid lacks
+    hub = (STATIC / "hub.js").read_text()
+    assert "grid-row:${lanes + 1}" in hub and "style=\"--lanes:${lanes};flex-grow:${MONTH_HEAD + lanes * MONTH_LANE}\"" in hub
+    assert int(re.search(r"const CAL_MONTH_HEADS = (\d+);", hub).group(1)) == int(
+        re.search(r"\.mg-heads \{\n  flex: none; height: (\d+)px;", css).group(1))
 
 
 # ------------------------------------------------------------ seasonal looks
@@ -4017,10 +4024,19 @@ def test_light_themes_deepen_colored_words():
 
 
 def test_six_week_month_fits_the_wall():
-    """132px down to the grid, 38 of day names, and six weeks of number row,
-    four lanes, "+N more" row, five gaps and a border, on a 1080px screen."""
-    lane = int(re.search(r"\.mgrid:has\(\.mg-week:nth-of-type\(7\)\) \{ --mg-lane: (\d+)px", CSS).group(1))
-    assert 132 + 38 + 6 * (30 + 4 * lane + 18 + 5 * 2 + 1) <= 1080
+    """A 1080px wall leaves about 860px for the weeks (132 down to the grid,
+    38 of day names, the edge under it). Six weeks still get three rows each
+    there, and monthLanes (common.js) never hands out more than fits: its own
+    tests pin that. Here: the stylesheet lets a week shrink no further than its
+    rows, so a month that is too tall scrolls instead of crushing its words."""
+    js = (STATIC / "common.js").read_text()
+    head = int(re.search(r"const MONTH_HEAD = (\d+);", js).group(1))
+    lane = int(re.search(r"const MONTH_LANE = (\d+);", js).group(1))
+    room = int(re.search(r"const MONTH_ROOM = (\d+);", js).group(1))
+    assert 132 + 38 + room + 24 <= 1080
+    assert 6 * (head + 3 * lane) <= room
+    week = CSS[CSS.index(".mg-week {"):]
+    assert "flex: 1 0 auto;" in week[:week.index("}")]
 
 
 def test_phone_buttons_are_44px():
@@ -4067,9 +4083,11 @@ def test_all_done_ring_yields_to_gold_and_survives_the_celebration():
 
 
 def test_evening_moves_the_highlight_to_tomorrow():
-    assert ".cal-day.is-over .cal-dayname, .cal-day.is-over .cal-daynum { color: var(--dim); }" in CSS
-    assert ".cal-day.is-next .cal-daynum { color: var(--accent-ink); background: var(--accent-fill); }" in CSS
-    assert ".cal-day.is-next .cal-dayname { color: var(--accent-text); }" in CSS
+    assert ".cal-day.is-over .cal-dayhead { background: none; border-bottom-color: var(--edge); }" in CSS
+    assert ".cal-day.is-over .cal-dayhead .cal-daynum { background: var(--edge); color: var(--ink); }" in CSS
+    assert ".cal-day.is-over .cal-dayhead .cal-dayname { color: var(--dim); }" in CSS
+    assert ".cal-day.is-next .cal-gut .cal-daynum { background: var(--accent-fill); color: var(--accent-ink); }" in CSS
+    assert ".cal-day.is-next .cal-gut .cal-dayname { color: var(--accent-text); font-weight: 700; }" in CSS
 
 
 def test_summers_seeds_and_fireflies_stay_far_still_when_asked_and_few_on_a_phone():
@@ -4724,3 +4742,186 @@ def test_reminder_count_chips_get_a_solid_face_over_a_holiday_photo():
     look = ':root[data-look]:not([data-look="none"]) .todo .foot .chip'
     assert look + " { background: color-mix(in srgb, var(--surface) 70%, var(--surface-2)); color: color-mix(in srgb, var(--ink) 70%, var(--dim)); }" in CSS
     assert look + ".now { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface); color: var(--accent-text); }" in CSS
+
+
+# ---- the calendar makeover --------------------------------------------------
+
+def _rule(selector):
+    """The declarations of the FIRST rule whose selector is exactly `selector`."""
+    m = re.search(r"(?m)^" + re.escape(selector) + r" \{([^}]*)\}", CSS)
+    assert m, f"no rule for {selector}"
+    return m.group(1)
+
+
+def test_calendar_pictures_ship_cut_out_credited_and_with_their_recipe():
+    """Each small picture exists for every name the script can ask for, is a
+    96px webp with a clear background (the first cut kept its black square and
+    every test passed), and is credited with a recipe that can make it again."""
+    from PIL import Image
+    folder = STATIC / "cal"
+    names = re.search(r"const CAL_PICS = \[([^\]]*)\]", COMMON).group(1)
+    names = re.findall(r"'(\w+)'", names)
+    assert len(names) == 10 and "birthday" in names and "star" in names
+    assert sorted(p.name for p in folder.iterdir()) == sorted([f"{n}.webp" for n in names] + ["CREDITS.md"])
+    credits = (folder / "CREDITS.md").read_text()
+    root = STATIC.parents[3]
+    recipe = json.loads((root / "art/recipes/calendar-pictures.json").read_text())
+    assert sorted(p["output"] for p in recipe["pictures"]) == sorted(names)
+    assert all(p["seed"] and len(p["prompt"]) > 40 for p in recipe["pictures"])
+    assert "art/recipes/calendar-pictures.json" in credits and "FLUX.2 klein 4B" in credits and "Apache 2.0" in credits
+    assert "`static/cal/*.webp` | `recipes/calendar-pictures.json` | `art/finish_calendar.py`" in (root / "art/README.md").read_text()
+    for n in names:
+        assert f"`{n}.webp`" in credits, f"{n}.webp has no credit"
+        im = Image.open(folder / f"{n}.webp")
+        assert im.format == "WEBP" and im.size == (96, 96), n
+        px = im.convert("RGBA")
+        assert all(px.getpixel(xy)[3] == 0 for xy in ((0, 0), (95, 0), (0, 95), (95, 95))), f"{n} is not cut out"
+        solid = sum(px.getchannel("A").histogram()[201:]) / (96 * 96)
+        assert 0.2 < solid < 0.8, f"{n}: {solid:.2f} of the square is solid"
+        assert (folder / f"{n}.webp").stat().st_size < 8192, n
+    # asked for by a path that works from the page and from /settings alike, never the open internet
+    assert 'src="cal/${kind}.webp"' in COMMON and "if (!CAL_PICS.includes(kind)) return '';" in COMMON
+
+
+def test_what_is_over_on_the_calendar_goes_faint_and_is_never_struck_through():
+    """Owner, 2026-12-24: past events go faint with no strike-through and stay
+    readable. Faint is an ink (4.5 to 1 on every theme, test_muted_inks...),
+    never opacity on the words, which sinks under a photo look."""
+    cal = CSS[CSS.index("/* The calendar card (hub.js agendaHtml)"):CSS.index(".fold-row {")]
+    page = CSS[CSS.index("/* the Week view: today's card"):CSS.index("/* ==================== event detail card")]
+    for block in (cal, page):
+        assert "line-through" not in block
+    assert ".cal-ev.ended :is(.cal-title, .cal-time) { font-size: 14.5px; font-weight: 500; color: var(--faint); }" in cal
+    assert ".mg-ev.ended :is(.mg-ev-title, .mg-ev-time) { color: var(--faint); }" in page
+    assert ".cp-ev.ended .cp-title { font-size: 16px; font-weight: 500; color: var(--faint); }" in page
+    # only the colored mark beside the words is dimmed with opacity
+    for block in (cal, page):
+        for sel, body in re.findall(r"([^{}]*\.ended[^{}]*)\{([^}]*)\}", block):
+            if "opacity" in body:
+                assert re.search(r"(\.cal-rail|\.mg-dot|::before)\s*$", sel.strip()), sel
+    # on today's tinted cell faint is too weak (4.2 to 1 measured), so the dim ink
+    assert ".mg-today ~ .mg-ev.ended :is(.mg-ev-title, .mg-ev-time) { color: var(--dim); }" in page
+    assert not re.search(r"\.(cal|mg|cp)-[\w-]*\.ended[^{]*\{[^}]*text-decoration", CSS)
+
+
+def test_words_on_a_calendar_color_use_the_measured_ink():
+    """A bar is filled with the family's own calendar color, so its words take
+    the black or white that inkOn measured for it (4.58 to 1 at worst). A
+    tinted row keeps the page ink: the tint is 16% of the color."""
+    assert "return `--evc:${escapeHtml(color)};--evi:${inkOn(color) || 'var(--ink)'}`;" in HUB
+    assert "background: var(--evc); color: var(--evi);" in _rule(".mg-bar")
+    assert "background: color-mix(in srgb, var(--evc) 16%, transparent);" in _rule(".cal-ev-allday")
+    assert "color: var(--ink);" in _rule(".cal-ev-allday .cal-title")
+    assert "color: var(--ink);" in _rule(".cal-spantag"), "the dim ink fell to 4.3 to 1 on a yellow tint"
+    assert ".cp-span :is(.cp-who, .cp-loc, .cp-note), .cp-ev.is-now :is(.cp-who, .cp-time, .cp-loc, .cp-note) { color: var(--ink); }" in CSS
+
+
+def test_the_day_beside_the_month_scrolls_inside_its_card_and_slides_in_only_when_allowed():
+    """The card is glass under a look, and glass that scrolls drags its blur:
+    the card holds still and an inner box scrolls. The slide-in moves the
+    inside only, with transform and opacity, and stands down for reduced motion."""
+    pane = _rule(".cal-pane")
+    assert "overflow: hidden;" in pane and "overflow-y" not in pane and "max-height: var(--cal-room, none);" in pane
+    inner = _rule(".cal-pane-in")
+    assert "overflow-y: auto;" in inner and "overscroll-behavior: contain;" in inner
+    assert ".cal-pane-in.is-opening { animation: cal-pane-in 0.22s ease-out both; }" in CSS
+    assert "@media (prefers-reduced-motion: reduce) { .cal-pane-in.is-opening { animation: none; } }" in CSS
+    for name in ("cal-pane-in", "cal-pane-up"):
+        frames = re.search(r"@keyframes " + name + r" \{ from \{([^}]*)\} \}", CSS).group(1)
+        assert set(re.findall(r"([\w-]+):", frames)) == {"opacity", "transform"}, name
+    # the timer in the script outlasts the animation, so the class is gone only after it has played
+    assert int(re.search(r"const CAL_PANE_IN_MS = (\d+);", HUB).group(1)) >= 220
+    assert "pane.classList.add('is-opening');" in HUB and "setTimeout(() => pane.classList.remove('is-opening'), CAL_PANE_IN_MS);" in HUB
+    assert "is-opening" not in HUB[HUB.index("function calPaneHtml("):HUB.index("function calNextAfter(")], "never in the markup: a poll would replay it"
+    # no glass blur and no transform on anything fixed here; the pane is in the page's flow
+    assert "position" not in pane and "backdrop-filter" not in pane
+
+
+def test_the_phone_calendar_has_44px_rows_and_lists_the_day_under_the_month():
+    phone = CSS[CSS.index("  /* Phone calendar. Every row that takes a tap is 44px."):]
+    phone = phone[:phone.index(".ev-card {")]
+    assert ':root:not([data-layout="desktop"]) :is(.cal-special, .cal-ev-allday, .cp-special, .cp-span, .cp-ev) { min-height: 44px; align-items: center; }' in phone
+    assert "min-height: 44px" in _rule(".cp-next") and "width: 44px; height: 44px;" in _rule(".cp-close")
+    assert ':root:not([data-layout="desktop"]) .cal-month { flex-direction: column;' in phone, "the day list goes under the month"
+    assert ':root:not([data-layout="desktop"]) .cal-pane { width: auto; max-height: none; overflow: visible; }' in phone
+    assert ':root:not([data-layout="desktop"]) .cal-pane-in { overflow: visible;' in phone, "the page scrolls, not a box inside it"
+    # seven columns are too narrow for words: bars and dots, and a tap on one falls through to its day
+    for sel in (".mg-bar", ".mg-ev", ".mg-more"):
+        rule = re.search(re.escape(f':root:not([data-layout="desktop"]) {sel} {{') + r"([^}]*)\}", phone).group(1)
+        assert "pointer-events: none;" in rule, sel
+    # a birthday on a holiday: both pictures still show beside the number
+    assert ':root:not([data-layout="desktop"]) .mg-sp .cal-pic:nth-child(n+3) { display: none; }' in phone
+    assert ".cal-pic:nth-child(n+2) { display: none" not in CSS
+
+
+def test_the_month_fills_the_screen_and_a_selected_day_is_marked():
+    assert ".cal-month { flex-direction: row; align-items: stretch; min-height: var(--cal-room, auto); }" in CSS
+    assert "host.style.setProperty('--cal-room', room ? `${room + CAL_MONTH_HEADS}px` : 'auto');" in HUB
+    assert ".mg-day.is-sel { box-shadow: inset 0 0 0 2.5px var(--ink); }" in CSS
+    assert CSS.index("\n.mg-today {") < CSS.index("\n.mg-day.is-sel {"), "the open day's ring wins on today's cell"
+    assert ".cal-day.cal-row + .cal-day.cal-row { border-top: 1px solid var(--edge-soft); }" in CSS
+
+
+def test_opened_chores_page_gives_air_under_the_header_when_there_is_no_wallet_line():
+    """Owner, 2026-12-24: for someone with no wallet line, "Done" and "nothing
+    this day" sat tight under the ring. Only the thing right after the header
+    moves, so a card with a wallet line (which sits between them) is as it was."""
+    assert ".on-page > .person-head + .chore-sec { margin-top: 20px; }" in CSS
+    assert ".on-page > .person-head + .cal-empty { margin-top: 16px; }" in CSS
+    assert CSS.index(".chore-sec { margin: 12px 0 2px;") < CSS.index(".on-page > .person-head + .chore-sec {")
+    # the wallet line is still written between the header and the rows on the page
+    assert "+ (page ? walletLine : '')\n    + replay\n    + shieldOfferHtml(p.reward, p.person.id, { readonly, editing })\n    + rows" in HUB
+    assert ".on-page > .wallet-line { margin-top: 12px; padding-top: 10px;" in CSS
+
+
+def _phone_calendar_block():
+    """The `@media (max-width: 1000px)` block that holds the phone calendar,
+    comments stripped. A rule moved out of it would reach the wall too."""
+    marker = "/* Phone calendar. Every row that takes a tap is 44px."
+    blocks = [b for b in _media_blocks(CSS, "(max-width: 1000px)") if marker in b]
+    assert len(blocks) == 1
+    return re.sub(r"/\*.*?\*/", "", blocks[0], flags=re.S)
+
+
+def _phone_rule(block, selector):
+    """The declarations of the one rule `:root:not([data-layout="desktop"]) <selector>` in the block."""
+    found = re.findall(re.escape(f':root:not([data-layout="desktop"]) {selector} {{') + r"([^{}]*)\}", block)
+    assert len(found) == 1, (selector, len(found))
+    return " ".join(found[0].split())
+
+
+def test_phone_day_list_stacks_the_time_over_the_title_and_drops_the_month_word():
+    # Side by side, "11:30am – 12:15pm" ran into the title at 390px. And "Dec 1"
+    # pushed the day's pictures out of a 52px cell, so a phone shows the 1 alone.
+    # Every rule is read out of the phone media block: the same text outside it
+    # would restyle the wall, and would have passed a plain search.
+    block = _phone_calendar_block()
+    assert _phone_rule(block, ".cp-ev") == "grid-template-columns: 4px minmax(0, 1fr); column-gap: 12px; row-gap: 1px; align-items: start;"
+    # the color rail runs the height of both rows, the time and the title
+    assert _phone_rule(block, ".cp-ev::before") == "grid-row: 1 / 3; align-self: stretch;"
+    assert _phone_rule(block, ".cp-time") == "grid-column: 2; grid-row: 1; font-size: 14px; padding-top: 0;"
+    assert _phone_rule(block, ".cp-body") == "grid-column: 2; grid-row: 2;"
+    assert _phone_rule(block, ":is(.mg-sp-name, .mg-mon)") == "display: none;"
+    # two 15px pictures fit beside a day number in a 52px cell; the third is never sent (CAL_PICS_PHONE)
+    assert _phone_rule(block, ".mg-sp .cal-pic") == "width: 15px; height: 15px;"
+    assert _phone_rule(block, ".mg-sp .cal-pic:nth-child(n+3)") == "display: none;"
+    assert "const CAL_PICS_WALL = 3, CAL_PICS_PHONE = 2;" in COMMON
+    assert "calDayPics(special[d], o.phone ? CAL_PICS_PHONE : CAL_PICS_WALL)" in HUB
+    assert '<span class="mg-mon">${MONTH_NAMES[w.getMonth()].slice(0, 3)} </span>1' in HUB
+    # the taller phone rows center the time on the title
+    assert _phone_rule(block, ".cal-ev:not(.cal-ev-allday, .cal-special)") == "padding-right: 16px; align-items: center;"
+    # and none of it reaches the wall: outside the phone blocks these selectors carry no such rule
+    wall = CSS
+    for body in _media_blocks(CSS, "(max-width: 1000px)"):
+        wall = wall.replace(body, "")
+    for sel in (".cp-ev::before { grid-row: 1 / 3", ".cp-time { grid-column: 2; grid-row: 1; font-size: 14px", ".cp-body { grid-column: 2", ".mg-mon) { display: none", ".mg-sp .cal-pic { width: 15px"):
+        assert sel not in wall, sel
+
+
+def test_the_opened_calendar_is_its_own_render_step_and_old_helpers_are_gone():
+    assert "renderStep('renderCalFull', () => renderCalFull())" in HUB
+    assert "renderStep('renderCalendar', () => renderCalFull())" not in HUB
+    assert "renderCalFull: { label: 'Opened calendar', panel: false }," in HUB
+    for gone in ("function eventRow(", "function inkFor(", "gets struck through on the wall"):
+        assert gone not in HUB and gone not in COMMON, gone
+    assert "A timed event whose end has passed goes small and faint on the wall." in COMMON

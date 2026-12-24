@@ -606,3 +606,16 @@ def test_demo_year_in_review_is_open_any_day_and_adds_up(demo_app, demo_client, 
     assert demo_client.get("/api/hub").json()["year"] == d["year"] == year
     assert d["total"] == sum(p["total"] for p in d["people"]) == sum(m["n"] for m in d["months"])
     assert [(p["name"], p["color"]) for p in d["people"]] == list(demo._PEOPLE)
+
+
+# ---- birthdays on the calendar ----------------------------------------------
+
+def test_demo_shows_a_family_birthday_on_the_calendar(demo_client):
+    """The demo is the reference rendering: one person has a birthday set a few
+    days out, so the card, the month and the day list all show the cake."""
+    import datetime as dt
+    hub = demo_client.get("/api/hub").json()
+    mine = [e for e in hub["calendar"]["events"] if e.get("kind") == "birthday"]
+    assert [e["title"] for e in mine] == ["Ruby\u2019s birthday"]
+    assert mine[0]["start_ts"] == (dt.date.fromisoformat(hub["date"]) + dt.timedelta(days=4)).isoformat()
+    assert next(i for i in hub["integrations"] if i["id"] == "calendar_birthdays")["enabled"] is True

@@ -1,0 +1,63 @@
+{
+ "what": "calendar-day-pictures",
+ "generator": {
+  "model": "FLUX.2 klein 4B (gen.py klein)",
+  "width": 1024,
+  "height": 1024,
+  "upscale": null
+ },
+ "why_no_upscale": "shown at 16 to 44 pixels and saved at 96, so SeedVR2 would add nothing",
+ "finish": "python art/finish_calendar.py <output>.png <output>",
+ "pictures": [
+  {
+   "output": "birthday",
+   "seed": 5302,
+   "prompt": "A birthday cake, one thick round layer of chocolate brown cake with bright pink frosting dripping over the top edge, one fat yellow candle with an orange flame, nothing white, drawn as one tiny flat app icon in a bold cut-paper style, big chunky simple shapes, thick forms, flat bright solid colors with one soft highlight, no thin lines, no small details, perfectly centered, seen straight from the front, fills most of the frame, one single object, isolated on a pure solid black background, no shadow, no surface, no border, no text, no letters, no numbers, no people"
+  },
+  {
+   "output": "christmas",
+   "seed": 5112,
+   "prompt": "A Christmas tree, three chunky green tiers, a yellow star on top, four big round red ornaments, a short brown trunk, drawn as one tiny flat app icon in a bold cut-paper style, big chunky simple shapes, thick forms, flat bright solid colors with one soft highlight, no thin lines, no small details, perfectly centered, seen straight from the front, fills most of the frame, one single object, isolated on a pure solid black background, no shadow, no surface, no border, no text, no letters, no numbers, no people"
+  },
+  {
+   "output": "newyear",
+   "seed": 5341,
+   "prompt": "A party hat, a wide cone with bold gold and hot pink diagonal stripes and a round fluffy pink pom-pom on top, drawn as one tiny flat app icon in a bold cut-paper style, big chunky simple shapes, thick forms, flat bright solid colors with one soft highlight, no thin lines, no small details, perfectly centered, seen straight from the front, fills most of the frame, one single object, isolated on a pure solid black background, no shadow, no surface, no border, no text, no letters, no numbers, no people"
+  },
+  {
+   "output": "valentine",
+   "seed": 5132,
+   "prompt": "A plump glossy red heart, drawn as one tiny flat app icon in a bold cut-paper style, big chunky simple shapes, thick forms, flat bright solid colors with one soft highlight, no thin lines, no small details, perfectly centered, seen straight from the front, fills most of the frame, one single object, isolated on a pure solid black background, no shadow, no surface, no border, no text, no letters, no numbers, no people"
+  },
+  {
+   "output": "easter",
+   "seed": 5312,
+   "prompt": "A decorated Easter egg in strong colors, bright purple with one wide yellow zigzag band across the middle and a turquoise band below it, nothing pale, drawn as one tiny flat app icon in a bold cut-paper style, big chunky simple shapes, thick forms, flat bright solid colors with one soft highlight, no thin lines, no small details, perfectly centered, seen straight from the front, fills most of the frame, one single object, isolated on a pure solid black background, no shadow, no surface, no border, no text, no letters, no numbers, no people"
+  },
+  {
+   "output": "july4",
+   "seed": 5331,
+   "prompt": "A round ribbon rosette badge, a blue center with one big white star, a ring of bold red and white pleats around it, two short red ribbon tails, drawn as one tiny flat app icon in a bold cut-paper style, big chunky simple shapes, thick forms, flat bright solid colors with one soft highlight, no thin lines, no small details, perfectly centered, seen straight from the front, fills most of the frame, one single object, isolated on a pure solid black background, no shadow, no surface, no border, no text, no letters, no numbers, no people"
+  },
+  {
+   "output": "halloween",
+   "seed": 5161,
+   "prompt": "A jack-o'-lantern pumpkin, bright orange, two triangle eyes and a wide grin glowing yellow, a short green stem, drawn as one tiny flat app icon in a bold cut-paper style, big chunky simple shapes, thick forms, flat bright solid colors with one soft highlight, no thin lines, no small details, perfectly centered, seen straight from the front, fills most of the frame, one single object, isolated on a pure solid black background, no shadow, no surface, no border, no text, no letters, no numbers, no people"
+  },
+  {
+   "output": "thanksgiving",
+   "seed": 5171,
+   "prompt": "A turkey with a round brown body and a big fan of tail feathers in orange, red and yellow, drawn as one tiny flat app icon in a bold cut-paper style, big chunky simple shapes, thick forms, flat bright solid colors with one soft highlight, no thin lines, no small details, perfectly centered, seen straight from the front, fills most of the frame, one single object, isolated on a pure solid black background, no shadow, no surface, no border, no text, no letters, no numbers, no people"
+  },
+  {
+   "output": "stpatrick",
+   "seed": 5181,
+   "prompt": "A three-leaf shamrock clover, bright green, with a short stem, drawn as one tiny flat app icon in a bold cut-paper style, big chunky simple shapes, thick forms, flat bright solid colors with one soft highlight, no thin lines, no small details, perfectly centered, seen straight from the front, fills most of the frame, one single object, isolated on a pure solid black background, no shadow, no surface, no border, no text, no letters, no numbers, no people"
+  },
+  {
+   "output": "star",
+   "seed": 5192,
+   "prompt": "A plump five-point gold star with rounded tips, drawn as one tiny flat app icon in a bold cut-paper style, big chunky simple shapes, thick forms, flat bright solid colors with one soft highlight, no thin lines, no small details, perfectly centered, seen straight from the front, fills most of the frame, one single object, isolated on a pure solid black background, no shadow, no surface, no border, no text, no letters, no numbers, no people"
+  }
+ ]
+}

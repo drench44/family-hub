@@ -108,6 +108,9 @@ def seed_demo(conn, today: dt.date) -> None:
     epoch = (today - dt.timedelta(days=30)).isoformat()   # every chore predates the window
 
     ava, milo, ruby = (fdb.add_person(conn, name, color) for name, color in _PEOPLE)
+    # Ruby's birthday is typed in (Settings, People) and falls in four days, so
+    # the calendar shows it with its cake. No year: the demo never states an age.
+    fdb.update_person(conn, ruby, birthday=(today + dt.timedelta(days=4)).strftime("%m-%d"))
 
     # Ava: four daily chores. Three are done today, "Brush the dog" is not, so
     # her card reads 3/4 today and her streak (which forgives an unfinished
