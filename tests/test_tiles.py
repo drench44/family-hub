@@ -455,6 +455,73 @@ def test_weather_tile_carries_forecast_through(monkeypatch):
     assert t2["available"] is True and t2["forecast"] == []
 
 
+def _today_tile(temp, *, stale=False, today=True, lo=42.0, hi=46.8):
+    tiles.reset_caches()
+    return run_tile(tiles.weather_tile, lambda req: httpx.Response(200, json={
+        "temp": temp, "tempUnit": "F", "fcLow": lo, "fcHigh": hi, "weatherStale": stale,
+        "tempSeries": {"temps": [46.0, 48.0, 46.0], "nowIndex": 1},
+        "fcDaily": [{"day": "THU", "today": today, "pp": 99}, {"day": "FRI", "today": False, "pp": 73}],
+        "dailyForecast": [{"day": "Thu", "hi": 47, "lo": 42, "cond": "Rain"},
+                          {"day": "Fri", "hi": 45, "lo": 41, "cond": "Clear"}]}))
+
+
+def test_weather_todays_range_reaches_the_temperature_right_now():
+    # the live wall said 48.2 beside "H 46.8" on its first day
+    t = _today_tile(48.5)
+    assert (t["high"], t["low"]) == (48.5, 42.0)
+    assert [(d["hi"], d["lo"]) for d in t["forecast"]] == [(49, 42), (45, 41)]
+    t = _today_tile(39.5)
+    assert (t["high"], t["low"]) == (46.8, 39.5)
+    assert [(d["hi"], d["lo"]) for d in t["forecast"]] == [(47, 40), (45, 41)]
+    t = _today_tile(44.0)
+    assert (t["high"], t["low"], t["forecast"][0]["hi"], t["forecast"][0]["lo"]) == (46.8, 42.0, 47, 42)
+
+
+def test_weather_todays_range_is_left_alone_when_the_reading_or_the_day_is_in_doubt():
+    t = _today_tile(48.2, stale=True)
+    assert t["high"] == 46.8 and t["forecast"][0]["hi"] == 47
+    # the first day is not marked as today: only the hero range moves
+    t = _today_tile(48.2, today=False)
+    assert t["high"] == 48.2 and t["forecast"][0]["hi"] == 47
+    t = _today_tile(48.2, lo=None, hi=None)
+    assert t["high"] is None and t["low"] is None
+
+
+@pytest.mark.parametrize("change", [
+    {"dailyForecast": [{"day": "Thu", "hi": None, "lo": None}, {"day": "Fri", "hi": 45, "lo": 41}]},   # today dropped
+    {"dailyForecast": [{"day": "Fri", "hi": 45, "lo": 41}, {"day": "Sat", "hi": 45, "lo": 41}]},       # rolled over early
+    {"dailyForecast": [{"day": "2026-12-25", "hi": 45, "lo": 41}, {"day": "2026-12-26", "hi": 45, "lo": 41}]},
+    {"dailyForecast": [{"day": None, "hi": 45, "lo": 41}, {"day": "Fri", "hi": 45, "lo": 41}]},
+    {"fcStale": True}, {"fcDaily": None}, {"fcDaily": []}, {"fcDaily": ["THU"]}, {"fcDaily": {"x": 1}},
+])
+def test_weather_never_puts_the_temperature_right_now_on_another_day(change):
+    wx = {"fcDaily": [{"day": "THU", "date": "2026-12-24", "today": True}],
+          "dailyForecast": [{"day": "Thu", "hi": 45, "lo": 41}, {"day": "Fri", "hi": 45, "lo": 41}], **change}
+    tile = {"temp": 60.0, "stale": False, "high": 45, "low": 41, "forecast": tiles._weather_forecast(wx)}
+    tiles._weather_widen_today(tile, wx)
+    assert tile["high"] == 60.0 and tile["forecast"][0]["hi"] == 45
+
+
+def test_weather_todays_range_with_no_strip_or_one_missing_end():
+    row = {"day": "THU", "date": "2026-12-24", "today": True}
+    tile = {"temp": 60.0, "high": 45, "low": 41, "forecast": []}
+    tiles._weather_widen_today(tile, {"fcDaily": [row]})
+    assert tile["high"] == 60.0 and tile["forecast"] == []
+    for end, other, now in (("hi", "lo", 30.0), ("lo", "hi", 60.0)):
+        wx = {"fcDaily": [row], "dailyForecast": [{"day": "Thu", other: 45}]}
+        tile = {"temp": now, "high": None, "low": None, "forecast": tiles._weather_forecast(wx)}
+        tiles._weather_widen_today(tile, wx)
+        assert tile["forecast"][0][end] is None and tile["forecast"][0][other] == now
+
+
+def test_weather_todays_range_is_joined_by_date_when_the_days_are_dates():
+    wx = {"fcDaily": [{"day": "THU", "date": "2026-12-24", "today": True}],
+          "dailyForecast": [{"day": "2026-12-24", "hi": 45, "lo": 41}, {"day": "2026-12-25", "hi": 45, "lo": 41}]}
+    tile = {"temp": 60.0, "stale": False, "high": 45, "low": 41, "forecast": tiles._weather_forecast(wx)}
+    tiles._weather_widen_today(tile, wx)
+    assert [d["hi"] for d in tile["forecast"]] == [60, 45]
+
+
 # ---- the card's newer inputs: rain by the hour and by the day, gust, alert ----
 
 def _days(*names):

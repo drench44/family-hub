@@ -613,6 +613,40 @@ def _weather_forecast(wx: dict) -> list:
     return out
 
 
+def _weather_widen_today(tile: dict, wx: dict) -> None:
+    """Today's high is never below the temperature right now, nor its low above
+    it. The feed widens its range to the hourly readings, but the current one
+    is newer, so the card could say "48.2" beside "H 46.8". Changes ``tile`` in
+    place, and the strip's first day too, but only when that day really is
+    today: the feed's first row is marked today, both lists name the same day,
+    and it was not dropped from the strip. A stale tile or a missing number is
+    left as it is."""
+    now = tile.get("temp")
+    if tile.get("stale") or not _real(now):
+        return
+    if _real(tile.get("high")):
+        tile["high"] = max(tile["high"], now)
+    if _real(tile.get("low")):
+        tile["low"] = min(tile["low"], now)
+    if not tile.get("forecast") or _forecast_stale(wx):
+        return
+    rows, first = wx.get("fcDaily"), tile["forecast"][0]
+    row = rows[0] if isinstance(rows, list) and rows else None
+    raw = wx["dailyForecast"][0]
+    if not isinstance(row, dict) or row.get("today") is not True \
+            or not isinstance(raw, dict) or not isinstance(raw.get("day"), str) or raw["day"] != first["day"]:
+        return
+    when = _iso_day(first["day"])
+    same = when == _iso_day(row.get("date")) if when is not None else \
+        first["day"].strip()[:3].lower() == str(row.get("day")).strip()[:3].lower() != ""
+    if not same:
+        return
+    if _real(first["hi"]):
+        first["hi"] = max(first["hi"], math.floor(now + 0.5))
+    if _real(first["lo"]):
+        first["lo"] = min(first["lo"], math.floor(now + 0.5))
+
+
 async def weather_tile(client, cfg) -> dict:
     base = cfg.weather_base
     if not base:
@@ -686,6 +720,7 @@ async def weather_tile(client, cfg) -> dict:
         if not isinstance(temp, (int, float)) or isinstance(temp, bool):
             _note_error("weather", "wx.json has no usable temp")
             return {"available": False}
+        _weather_widen_today(result, wx)
         if not result["spark"]:
             # A valid temp but no chart series is exactly the silent failure that
             # hid the temp chart for weeks (the old code read a feed key that

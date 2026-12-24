@@ -6272,6 +6272,30 @@ test('weather card renders temp, condition/feels and the five readings', () => {
   assert.equal((html.match(/<div class="rd">/g) || []).length, 5);
 });
 
+test('only the big temperature keeps its tenth: feels, high, low and UV are whole', () => {
+  const { html } = renderWeatherHtml({ ...WX_GOOD, temp: 48.2, feels: 43.3, high: 46.8, low: -0.2, uv: 0.15 });
+  assert.match(html, /class="temp num">48</);
+  assert.match(html, /Feels 43°</);
+  assert.match(html, /<span class="hl-k">H<\/span> 47° <span class="hl-k">L<\/span> 0°</);
+  assert.match(html, /<div class="rd-v num st-good">0<\/div><div class="rd-k">UV<\/div>/);
+  // the color goes by the number shown, and a true/false is not a reading
+  assert.match(renderWeatherHtml({ ...WX_GOOD, uv: 7.6 }).html, /<div class="rd-v num st-crit">8</);
+  assert.match(renderWeatherHtml({ ...WX_GOOD, uv: false, uv_desc: '' }).html, /<div class="rd-v num">–<\/div><div class="rd-k">UV</);
+  // not a number: escaped, never NaN
+  assert.match(renderWeatherHtml({ ...WX_GOOD, feels: '<b>' }).html, /Feels &lt;b&gt;°/);
+});
+
+test('a dry-looking day with rain likely wears a sun with rain, not a bare sun', () => {
+  const { sandbox } = newHub();
+  const day = (cond, pp) => sandbox.wxForecastHtml([{ day: 'Thu', hi: 47, lo: 42, cond, pp }, { day: 'Fri', hi: 49, lo: 41, cond: 'Rain', pp: 90 }], 'F').split('wf-day')[1];
+  for (const cond of ['Mainly Clear', 'Partly Cloudy']) {
+    assert.match(day(cond, 50), /g-sunrain"[\s\S]*wg-sun[\s\S]*wg-cloud[\s\S]*wg-drop/, cond);
+    for (const pp of [49, null, 'x']) assert.doesNotMatch(day(cond, pp), /wg-drop/, `${cond} ${pp}`);
+  }
+  assert.match(day('Overcast', 80), /g-cloudy/);
+  assert.match(day('Snow', 80), /g-snow/);
+});
+
 test('the wind reading shows a real gust, else the direction, and never invents either', () => {
   const { sandbox } = newHub();
   const wind = (over) => {

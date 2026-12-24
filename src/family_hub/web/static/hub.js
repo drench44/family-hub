@@ -3759,7 +3759,7 @@ function skySceneHtml(wx, hour, nowMs = Date.now(), o = {}) {
   const tp = wxTempParts(wx.temp, wx.unit);
   const condText = escapeHtml(wx.conditions != null ? String(wx.conditions) : '');
   const feelsPart = (wx.feels != null && String(wx.feels) !== '')
-    ? `<span class="feels">Feels ${escapeHtml(String(wx.feels))}°</span>` : '';
+    ? `<span class="feels">Feels ${escapeHtml(String(wxWhole(wx.feels)))}°</span>` : '';
   // the stale mark and a live weather alert are pinned pills in the sky's
   // top-left, NOT part of the conditions line: that line ellipsizes, and a
   // long conditions string must never silently swallow either signal
@@ -3770,8 +3770,8 @@ function skySceneHtml(wx, hour, nowMs = Date.now(), o = {}) {
   // emptiness test wxVal uses, so '' can't render a dangling "H – L –" box.
   const miss = (v) => v == null || String(v) === '';
   const hilo = (miss(wx.high) && miss(wx.low)) ? ''
-    : `<div class="hilo num"><span class="hl-k">H</span> ${wxVal(wx.high, '°')}`
-      + ` <span class="hl-k">L</span> ${wxVal(wx.low, '°')}</div>`;
+    : `<div class="hilo num"><span class="hl-k">H</span> ${wxVal(wxWhole(wx.high), '°')}`
+      + ` <span class="hl-k">L</span> ${wxVal(wxWhole(wx.low), '°')}</div>`;
   // the next turn of the sun, only from real feed times
   const sr = parseHmm(wx.sunrise), ss = parseHmm(wx.sunset);
   const sunEv = (sr !== null && ss !== null && sr < ss)
@@ -3880,6 +3880,16 @@ function wxVal(v, suffix) {
   return (v == null || String(v) === '') ? '–' : `${escapeHtml(String(v))}${suffix}`;
 }
 
+/* A feed number as a whole one, for the readings nobody needs in tenths
+   ("Feels 43.3", "UV 0.15"). Only the big temperature keeps its tenth.
+   Anything that is not a number comes back as it was, for the caller's own
+   escaping and dash. */
+function wxWhole(v) {
+  if (typeof v === 'boolean') return null;   // Number(false) is 0, a made-up reading
+  const n = _reading(v);
+  return n === null ? v : Math.round(n) || 0;   // || 0: never "-0"
+}
+
 /* One reading in the card's row of five: the number, its name, and the
    feed's own word for it. The meter contract is unchanged from the ring
    gauges this row replaced: the color follows the NUMBER when present
@@ -3920,7 +3930,8 @@ function dewComfort(dp) {
    the steady wind (the feed's gust is often null), otherwise where the wind
    is from. */
 function wxReadingsHtml(wx) {
-  const uvB = uvBand(wx.uv) || uvBandText(wx.uv_desc);
+  const uv = wxWhole(wx.uv);   // the color goes by the number shown
+  const uvB = uvBand(uv) || uvBandText(wx.uv_desc);
   const aqiB = aqiBand(wx.aqi) || aqiBandText(wx.aqi_cat);
   // dewComfort's thresholds are °F; only label when the feed's unit says F
   const isF = /^f$/i.test(String(wx.unit == null ? '' : wx.unit).replace(/^\s*°/, '').trim());
@@ -3936,7 +3947,7 @@ function wxReadingsHtml(wx) {
     : (gustMph !== null && gustMph >= mph + 8) ? `Gusts ${Math.round(gust)}`
       : (mph < 1 ? 'Calm' : dir ? `From ${dir}` : '');
   return `<div class="wx-rd">`
-    + wxReading('UV', wx.uv, '', uvB, wx.uv_desc)
+    + wxReading('UV', uv, '', uvB, wx.uv_desc)
     + wxReading('Air', wx.aqi, '', aqiB, wx.aqi_cat)
     + wxReading('Humidity', wx.humidity, '%', '', null)
     + wxReading('Dew point', dewN === null ? null : Math.round(dewN), '°', '', dew ? dew.word : null, dew ? dew.band : '')
@@ -4140,9 +4151,13 @@ function sparkSvg(spark, nowIndex, hour = new Date().getHours(), o = {}) {
    conditions); an unrecognized condition falls back to 'partly', matching
    the sky. The sun carries a warm color so clear days read at a glance
    across the room. */
+const WX_WET_PCT = 50;   // from this chance of rain, a dry-looking day wears a sun with rain
 const WX_CLOUD = 'M7.2 18.4h9a3.6 3.6 0 0 0 .5-7.16A5.1 5.1 0 0 0 7.1 9.9a3.9 3.9 0 0 0 .1 8.5Z';
-function wxGlyph(cond) {
-  const k = wxCondKey(cond);
+function wxGlyph(cond, pp = null) {
+  const sky = wxCondKey(cond);
+  // the feed names a day by its daytime sky, so rain overnight can sit beside a bare sun
+  const wet = pp !== null && pp >= WX_WET_PCT && (sky === 'clear' || sky === 'partly');
+  const k = wet ? 'sunrain' : sky;
   const r1 = (x) => Math.round(x * 10) / 10;
   const wrap = (inner) => `<svg class="wx-glyph g-${k}" viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
   const sun = (cx, cy, r, rays) => {
@@ -4159,6 +4174,7 @@ function wxGlyph(cond) {
   const drop = (x, y) => `<path class="wg-drop" d="M${x} ${y}c.9 1.3 1.5 2.1 1.5 2.9a1.5 1.5 0 0 1-3 0c0-.8.6-1.6 1.5-2.9Z"/>`;
   if (k === 'clear') return wrap(sun(12, 12, 4.6, true));
   if (k === 'partly') return wrap(sun(8.4, 7.6, 4.3, false) + cloud('', 2.2));
+  if (k === 'sunrain') return wrap(sun(8.4, 6.2, 4.3, false) + cloud('', -0.8) + drop(9.4, 19) + drop(14.4, 19));
   if (k === 'rain') return wrap(cloud('dk', -2.6) + drop(8.6, 17.3) + drop(12.4, 18.6) + drop(16.2, 17.3));
   if (k === 'storm') return wrap(cloud('dk', -2.6)
     + '<path class="wg-bolt" d="M13.4 15.2 9.6 20h2.5l-1.2 3.6 4.6-5.4h-2.6l1.4-3Z"/>');
@@ -4204,7 +4220,7 @@ function wxForecastHtml(forecast, unit) {
     const a = lo === null ? 0 : (lo - wkLo) / span, b = hi === null ? 1 : (hi - wkLo) / span;
     return `<div class="wf-day${i === 0 ? ' wf-today' : ''}">`
       + `<div class="wf-lbl">${lbl}</div>`
-      + `<div class="wf-ico">${wxGlyph(d.cond)}${pct}</div>`
+      + `<div class="wf-ico">${wxGlyph(d.cond, pp)}${pct}</div>`
       + `<div class="wf-temps num"><span class="wf-hi">${wxVal(d.hi, '°')}</span>`
       + `<span class="wf-lo">${wxVal(d.lo, '°')}</span>`
       + `<span class="wf-bar"><i style="left:${Math.round(a * 100)}%;right:${Math.round((1 - b) * 100)}%"></i></span></div>`
