@@ -16,7 +16,7 @@ before adding Halloween, Christmas, winter, spring, or anything else.
 **Shipped so far:** fall (Sep 1 to Nov 30, nine looks), Halloween (Oct 1
 to Oct 31, sixteen looks), Thanksgiving (Nov 1 to Nov 30, twelve looks; AI-made pictures
 joined the photos and paintings in all three on 2026-12-22, and four weak ones retired),
-Christmas (Dec 1 to Dec 26, eighteen looks: a real photo, a painting and sixteen AI-made pictures, see section 5),
+Christmas (Dec 1 to Dec 26, nineteen looks: two real photos, a painting and sixteen AI-made pictures, see section 5; Fairy Lights was retired as dull on 2026-12-22 and came back two days later because the family missed it, so ask before retiring a look),
 New Year's (Dec 27 to Jan 2, nine AI-made looks), winter (Jan 3 to the end
 of February, eleven AI-made looks, Christmas's snow and frost with no lights),
 Valentine's Day (Feb 14 only, three AI-made looks), spring (Mar 1 to May 31,
