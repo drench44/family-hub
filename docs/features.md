@@ -260,6 +260,10 @@ real weather too, one thing at a time. Real snow thickens the snow on a Christma
 winter look, real rain falls in place of the leaves or petals, and a windy day leans
 whatever is falling.
 
+Open chores, to-dos, the calendar or one person's day and the season comes along: the
+same picture behind the page, with the lights or garland across the top. It is calmer
+there, and snow or leaves stay behind the cards.
+
 When a column on the wall is short, a small piece of the season stands in the empty
 space under it: pumpkins, presents, a pot of tulips, a basket of eggs. On a birthday it
 is a cake with balloons.

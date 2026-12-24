@@ -87,7 +87,7 @@ test('the copy holds the look, the styles and the page, and none of the passing 
   assert.match(doc, /\.season, \.season-fx, \.wrap \*[^{]*\{ animation: none !important; \}/);
   assert.match(doc, /animation-play-state: paused/);
   assert.match(doc, /html \{ overflow: hidden !important; \}/);
-  assert.deepEqual(p.removed, ['is-night', 'overlay-open', 'far', 'pic', 'style']);
+  assert.deepEqual(p.removed, ['is-night', 'overlay-open', 'look-page-open', 'far', 'pic', 'style']);
   assert.deepEqual(p.stripped.map(([name]) => name), ['season', 'wrap', 'tabbar', 'fx']);
   assert.ok(p.stripped.every(([, sel]) => sel === 'iframe, video, canvas, script'), 'nothing that plays is copied');
 });

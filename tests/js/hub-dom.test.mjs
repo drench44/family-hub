@@ -2596,7 +2596,7 @@ test('people admin: edit mode renders a People section with a row + controls per
   assert.ok(!ctx.choresFull.innerHTML.includes('padmin'), 'no people editor in view mode');
   await enterEditWithPeople(ctx);
   const html = ctx.choresFull.innerHTML;
-  assert.match(html, /class="padmin"/, 'the people section rendered');
+  assert.match(html, /class="padmin page-glass"/, 'the people section rendered');
   assert.match(html, /Sam Rivera/);
   assert.match(html, /Alex Kim/);
   // per-person controls + the add-person affordance
@@ -2802,7 +2802,7 @@ test('people admin: a FAILED /api/admin/state keeps the cards and shows a visibl
   };
   await enterEditWithPeople(ctx);
   assert.match(ctx.choresFull.innerHTML, /Feed cat/, 'chore cards still present');
-  assert.ok(!ctx.choresFull.innerHTML.includes('class="padmin"'), 'no people editor on fetch failure');
+  assert.ok(!ctx.choresFull.innerHTML.includes('class="padmin'), 'no people editor on fetch failure');
   assert.match(ctx.choresFull.innerHTML, /couldn.t load people/i, 'a visible note explains the failure');
 });
 
@@ -3703,7 +3703,7 @@ test('todosFullHtml (iCloud): read-only shows the reminders but no add form and 
 test('todosFullHtml (iCloud): an unconfigured account points at Settings rather than faking an empty list', () => {
   const { document, sandbox } = newHub();
   vm.runInContext("todoState.source = 'icloud'; todoState.reminders = { configured: false, buckets: {} };", sandbox);
-  assert.match(sandbox.todosFullHtml(), /iCloud isn’t connected — add it in Settings/);
+  assert.match(sandbox.todosFullHtml(), /iCloud isn’t connected\. Add it in Settings/);
 });
 
 test('toggleReminder: POSTs the id + completed flag to /api/reminders/toggle', async () => {
@@ -10452,7 +10452,7 @@ test('chores edit mode lists chores nobody can do, and Reassign opens that chore
   const start = html.indexOf('padmin-unassigned');
   const unassigned = html.slice(start, html.indexOf('class="padmin', start + 1));
   assert.ok(!/Feed cat/.test(unassigned), 'an assigned chore is not listed');
-  assert.match(html, /class="padmin allch"[\s\S]*Feed cat[\s\S]*Walk dog/, 'every chore is in the full list');
+  assert.match(html, /class="padmin allch page-glass"[\s\S]*Feed cat[\s\S]*Walk dog/, 'every chore is in the full list');
   ctx.tap('[data-edit-chore="11"]');
   await flush();                       // openChoreEditor awaits /api/admin/state
   assert.ok(!ctx.document.getElementById('chore-modal').classList.contains('hidden'),
@@ -15853,4 +15853,71 @@ test('watchGlassBake: bakes at once, on a real change of <html>, and when the wi
   turned();
   assert.equal(asked.length, 4);
   assert.match(readFileSync(join(staticDir, 'hub.js'), 'utf8'), /\nwatchGlassBake\(\);\n/, 'and the page starts it');
+});
+
+// ---- the opened pages wear the seasonal look ----
+
+test('openOverlay: chores, to-dos, the calendar and a person are look pages; the other views are not', () => {
+  const { document, sandbox } = newHub();
+  vm.runInContext("links = { panels: [{ id: 'x', url: '/x' }], camera_page: [] };", sandbox);
+  const yes = ['chores', 'todos', 'calendar', 'person:2'];
+  const no = ['settings', 'cameras-page', 'camera:drive', 'panel:x'];
+  const is = (v) => vm.runInContext(`isLookPage(${JSON.stringify(v)})`, sandbox);
+  assert.deepEqual([...yes, ...no].filter(is), yes);
+  const on = () => document.body.classList.contains('look-page-open');
+  for (const view of ['chores', 'todos', 'calendar']) {
+    sandbox.openOverlay(view);
+    assert.ok(on(), view);
+    assert.match(document.getElementById('overlay-content').innerHTML,
+      /^<div class="overlay-panel look-page"><span class="page-trim" aria-hidden="true"><\/span><div id="\w+-full">/, view);
+    // straight on to a solid view: nothing of the look page may stay behind
+    sandbox.openOverlay('cameras-page');
+    assert.ok(!on(), 'the cameras stay as they are');
+    sandbox.openOverlay(view);
+    sandbox.openOverlay('panel:x');
+    assert.ok(!on(), 'and so does a panel');
+    sandbox.openOverlay(view);
+    sandbox.closeOverlay();
+    assert.ok(!on(), `${view} closed`);
+  }
+});
+
+test('a look page hides the main page after its opener is noted, and shows it before the focus goes back', () => {
+  const { document, sandbox } = newHub();
+  const hidden = () => document.body.classList.contains('look-page-open');
+  const seen = [];
+  const watch = (el, name) => { el.focus = () => { seen.push([name, hidden()]); document.activeElement = el; }; };
+  const opener = document.createElement('button');
+  const home = document.getElementById('overlay-home');
+  watch(opener, 'opener');
+  watch(home, 'home');
+  document.getElementById('overlay').contains = (el) => el === home;
+  document.activeElement = opener;
+  sandbox.openOverlay('chores');
+  assert.ok(hidden());
+  sandbox.closeOverlay();
+  assert.deepEqual(seen, [['home', false], ['opener', false]]);
+});
+
+test('opened pages: words that would sit bare on the photo are marked as glass', () => {
+  const { sandbox } = newHub();
+  const read = (code) => vm.runInContext(code, sandbox);
+  read("data_date = '2026-08-14'; choreState.day = '2026-08-14'; todoState.source = 'local'; todoState.data = null;");
+  assert.match(read('todosFullHtml()'), /^<div class="cal-empty page-glass">/, 'the list could not load');
+  read('todoState.data = { buckets: { now: [], soon: [], later: [] }, recent_done: [] };');
+  const todos = read('todosFullHtml()');
+  assert.match(todos, /class="todo-add page-glass"/);
+  assert.match(todos, /class="todo-howto page-glass"/);
+  // around the <details>, never on it: a closed one hides its pane with the rest
+  assert.match(todos, /<div class="todo-recent-box page-glass"><details class="todo-recent">/);
+  assert.match(todos, /<\/details><\/div>$/);
+  assert.match(read('choresNavHtml()'), /^<div class="cal-nav page-glass">/);
+  assert.match(read("calNavHtml('August')"), /^<div class="cal-nav page-glass">/);
+  const month = read("monthHtml(2026, 8, [], '2026-08-14', null)");
+  assert.match(month, /^<div class="mgrid page-glass">/);
+  assert.equal(month.match(/page-glass/g).length, 1, 'one pane for the whole month, not one for each day');
+  read("todoState.source = 'icloud'; todoState.reminders = { configured: false };");
+  assert.match(read('todosFullHtml()'), /^<div class="cal-empty page-glass">/);
+  read('todoState.reminders = { buckets: {} };');
+  assert.match(read('todosFullHtml()'), /<div class="cal-empty page-glass">nothing on the list/);
 });
