@@ -17204,7 +17204,7 @@ test('to-dos: every row that takes a tap draws the chores check, and motion is n
   const rem = mountReminders({ surface: 'home' });
   assert.ok(rem.host.innerHTML.includes(TODO_CHECK_HTML), 'reminders use it too');
   const ro = mountReminders({ surface: 'home', writable: false });
-  assert.match(ro.host.innerHTML, /<div class="todo-row readonly"><span class="chore-check todo-check">/);
+  assert.match(ro.host.innerHTML, /<div class="todo-row readonly"><span class="chore-check todo-check" aria-hidden="true">/);
   assert.doesNotMatch(ro.host.innerHTML, /data-reminder=/, 'a read-only row takes no tap');
 });
 
@@ -17485,6 +17485,235 @@ test('opened to-do page: an empty Now is drawn, and the reminders page leads wit
   const lead = [...html.matchAll(/class="card pad todo-section"( data-lead="1")?><div class="todo-sec-head">([^<]+)</g)].map((m) => [m[2], !!m[1]]);
   assert.ok(lead.length, 'sections drawn');
   lead.forEach(([name, big]) => assert.equal(big, name === 'Overdue' || name === 'Today', name));
+});
+
+// ---- to-dos, review round: what the three reviews found ----
+
+const DONE_AT = '2026-08-17T09:00:00Z';
+const mountPhonePage = (ctx) => {
+  const page = ctx.document.createElement('section'); page._id = 'todos-page'; ctx.document.body.appendChild(page);
+  return page;
+};
+
+test('wall: a tick on the to-do card never fills or lays out the hidden phone page', () => {
+  const ctx = newHub();
+  const { sandbox, document } = ctx;
+  const page = mountPhonePage(ctx);
+  const timers = captureTimers(sandbox);
+  sandbox.__open = { todos: nowWith(0) };
+  sandbox.__ticked = { todos: nowWith(1) };
+  vm.runInContext('lastInteraction = 0; todoState.data = { buckets: __open.todos, recent_done: [] }; hubData = __open; renderTodoSlot(hubData);', sandbox);
+  vm.runInContext('hubData = __ticked; renderTodoSlot(hubData); todoPlace.get("t:1").at -= 3000;', sandbox);
+  timers.filter((t) => t.ms === 2060)[0].fn();   // the settle repaint
+  assert.equal(page.innerHTML, '', 'nothing is painted into a page nobody opened');
+  assert.ok(!page.classList.contains('todo-board'), 'and it is not given the wall board layout');
+  // the phone tab really showing: painted, but never as the wall board
+  document.body.dataset.tab = 'todos';
+  sandbox.renderTodosPaint();
+  assert.match(page.innerHTML, /id="todo-add-form"/);
+  assert.ok(!page.classList.contains('todo-board'), 'the board class belongs to the opened page only');
+});
+
+test('to-do card: after a tick the settle timer runs and the row sinks on the card', () => {
+  const { sandbox, document } = newHub();
+  const timers = captureTimers(sandbox);
+  const host = document.getElementById('todo-slot');
+  sandbox.__open = { todos: nowWith(0) };
+  sandbox.__ticked = { todos: nowWith(1) };
+  vm.runInContext('lastInteraction = 0; hubData = __open; renderTodoSlot(hubData);', sandbox);
+  assert.equal(timers.filter((t) => t.ms === 2060).length, 0, 'nothing waiting, nothing booked');
+  vm.runInContext('hubData = __ticked; renderTodoSlot(hubData);', sandbox);
+  assert.deepEqual(todoTitles(host.innerHTML), ['t1', 't2', 't3'], 'held in place');
+  const booked = timers.filter((t) => t.ms === 2060);
+  assert.equal(booked.length, 1, 'the card paint booked the settle');
+  vm.runInContext('todoPlace.get("t:1").at -= 3000', sandbox);
+  booked[0].fn();
+  assert.deepEqual(todoTitles(host.innerHTML), ['t2', 't3', 't1'], 'the settle repaint sank it on the card');
+});
+
+test('opened to-do page: a drag made while a tick is still settling shows at once', () => {
+  // C is ticked and held at the top; A is then dragged below B
+  const b = mountTodoBoard({ now: [T(3, 'now'), T(1, 'now'), T(2, 'now')], soon: [], later: [] });
+  const rows = () => [...b.host.innerHTML.matchAll(/data-row="(\d+)"/g)].map((m) => m[1]);
+  b.read('lastInteraction = 0');
+  b.sandbox.__buckets = { now: [T(1, 'now'), T(2, 'now'), T(3, 'now', { done_at: DONE_AT })], soon: [], later: [] };
+  b.read('todoState.data = { buckets: __buckets, recent_done: [] }; renderTodosPaint();');
+  assert.deepEqual(rows(), ['3', '1', '2'], 'the ticked row holds its place');
+  b.sandbox.placeTodo(1, 'now', [2, 1]);   // not awaited: the board is drawn before the save answers
+  assert.deepEqual(rows(), ['3', '2', '1'], 'the drag is drawn, and the ticked row still has not moved');
+  b.read('todoState.data.buckets.soon.push(todoState.data.buckets.now.shift()); renderTodosPaint();');
+  assert.deepEqual(rows(), ['3', '1', '2'], 'a move to another list shows at once too (2 is in Soon now)');
+});
+
+test('reminder delete: a ticked reminder that is deleted is not kept up for five minutes', async () => {
+  const r = mountReminders({ surface: 'home', fetch: async (url) => {
+    if (url === '/api/reminders/toggle' || url === '/api/reminders/delete') return okResp({ ok: true });
+    throw new Error('offline in test');
+  } });
+  const firstId = JSON.parse(r.read('JSON.stringify(hubData)')).reminders.overdue[0].id;
+  r.tap('[data-reminder]');
+  await flush(); await flush();
+  assert.equal(r.read('remLinger.size'), 1);
+  await r.sandbox.deleteReminder(firstId);
+  assert.equal(r.read('remLinger.size'), 0, 'dropped with the delete');
+});
+
+test('reminder delete: a delete that failed keeps the ticked row', async () => {
+  const r = mountReminders({ surface: 'home', fetch: async (url) => {
+    if (url === '/api/reminders/toggle') return okResp({ ok: true });
+    if (url === '/api/reminders/delete') return failResp(500, 'boom');
+    throw new Error('offline in test');
+  } });
+  const firstId = JSON.parse(r.read('JSON.stringify(hubData)')).reminders.overdue[0].id;
+  r.tap('[data-reminder]');
+  await flush(); await flush();
+  await r.sandbox.deleteReminder(firstId);
+  assert.equal(r.read('remLinger.size'), 1);
+});
+
+// The rename box as the page finds it before a repaint (`old`) and after (`fresh`).
+const renameBoxes = (b, old, fresh) => {
+  const real = b.document.getElementById.bind(b.document);
+  let seen = 0;
+  b.document.getElementById = (id) => {
+    if (id !== 'todo-rename-1') return real(id);
+    seen += 1;
+    return seen === 1 ? old : fresh;
+  };
+};
+
+test('opened to-do page: an untouched rename box takes the newer name, typed text is kept', () => {
+  const b = mountTodoBoard({ now: [T(1, 'now')], soon: [], later: [] });
+  b.read('todoState.openId = 1; renderTodosPaint();');   // the box is drawn with "item 1"
+  // another screen renames it; this box was never typed in
+  const fresh = { value: 'Renamed elsewhere', focus() { this.focused = true; }, setSelectionRange(a, z) { this.sel = [a, z]; } };
+  const old = { value: 'item 1', selectionStart: 2, selectionEnd: 2 };
+  renameBoxes(b, old, fresh);
+  b.document.activeElement = old;
+  b.read('todoState.data.buckets.now[0].title = "Renamed elsewhere"; renderTodosPaint();');
+  assert.equal(fresh.value, 'Renamed elsewhere', 'the old name is not put back over the new one');
+  assert.equal(fresh.focused, true, 'the box keeps its focus all the same');
+  // now it is typed in: that text survives the next refresh
+  const typed = { value: 'Renamed elsewhere, twice' };
+  const fresh2 = { value: 'Renamed elsewhere', focus() { this.focused = true; }, setSelectionRange() {} };
+  renameBoxes(b, typed, fresh2);
+  b.document.activeElement = null;
+  b.read('renderTodosPaint();');
+  assert.equal(fresh2.value, 'Renamed elsewhere, twice', 'typed but unfocused text is carried over');
+  assert.equal(fresh2.focused, undefined, 'and focus is not taken');
+});
+
+test('reminder tick: a later answer that still lists it open unticks it here; an earlier one does not', async () => {
+  const r = mountReminders({ surface: 'home', fetch: async (url) => {
+    if (url === '/api/reminders/toggle') return okResp({ ok: true });
+    throw new Error('offline in test');
+  } });
+  const hub = JSON.parse(r.read('JSON.stringify(hubData)'));
+  const firstId = hub.reminders.overdue[0].id;
+  r.tap('[data-reminder]');
+  await flush(); await flush();
+  assert.equal(r.read('remLinger.size'), 1);
+  // the usual answer after a tick no longer lists it: it stays up, ticked
+  const gone = JSON.parse(JSON.stringify(hub));
+  gone.reminders.overdue = gone.reminders.overdue.filter((x) => x.id !== firstId);
+  r.sandbox.__gone = gone;
+  r.read(`hubData = __gone; pollApplied = remLinger.get(${JSON.stringify(firstId)}).poll + 1; renderTodoSlot(hubData);`);
+  assert.equal(r.read('remLinger.size'), 1);
+  assert.match(r.host.innerHTML, /class="todo-row done"/);
+  // an answer begun before the tick still lists it open: no evidence
+  r.sandbox.__same = hub;
+  r.read(`hubData = __same; pollApplied = remLinger.get(${JSON.stringify(firstId)}).poll; renderTodoSlot(hubData);`);
+  assert.equal(r.read('remLinger.size'), 1);
+  assert.match(r.host.innerHTML, /class="todo-row done"/, 'still shown ticked');
+  // one begun after it does: it was opened again on another screen
+  r.read(`pollApplied = remLinger.get(${JSON.stringify(firstId)}).poll + 1; renderTodoSlot(hubData);`);
+  assert.equal(r.read('remLinger.size'), 0);
+  assert.doesNotMatch(r.host.innerHTML, /class="todo-row done"/, 'open again, and counted');
+  assert.match(r.host.innerHTML, new RegExp(`>${hub.reminders.overdue.length} overdue<`));
+});
+
+test('opened reminders page: a ticked row stays through a refresh, until a later answer lists it open', () => {
+  const r = mountReminders({ surface: 'full' });
+  const firstId = REMINDERS.overdue[0].id;
+  r.read(`remLingerAdd(${JSON.stringify(firstId)})`);
+  // the refresh after the tick: iCloud no longer lists it
+  r.sandbox.__gone = { buckets: { ...REMINDERS, overdue: [] }, configured: true, writable: true };
+  r.read('todoState.reminders = __gone; renderTodosPaint();');
+  assert.match(r.host.innerHTML, new RegExp(`<div class="todo-row-full done"><button class="todo-row-main" type="button" data-reminder="${firstId}"`), 'kept, ticked');
+  // a later fetch of the page lists it open again
+  r.sandbox.__back = { buckets: REMINDERS, configured: true, writable: true };
+  r.read('todoState.reminders = __back; todosFullApplied = todosFullSeq + 1; renderTodosPaint();');
+  assert.equal(r.read('remLinger.size'), 0);
+  assert.doesNotMatch(r.host.innerHTML, /todo-row-full done/);
+});
+
+test('reminders card: a ticked reminder takes none of the five rows', () => {
+  const { sandbox } = newHub();
+  vm.runInContext("data_date = '2026-08-17';", sandbox);
+  const due = (n, extra = {}) => ({ id: `r${n}`, title: `Due ${n}`, due: '2026-08-17', ...extra });
+  const six = { overdue: [], today: [due(1, { done: true }), due(2), due(3), due(4), due(5), due(6)], upcoming: [], no_date: [] };
+  assert.deepEqual(todoTitles(sandbox.reminderCardHtml(six, true)), ['Due 1', 'Due 2', 'Due 3', 'Due 4', 'Due 5', 'Due 6'], 'the ticked one and all five open ones');
+  const seven = { ...six, today: [due(1), due(2), due(3), due(4), due(5), due(6), due(7)] };
+  assert.deepEqual(todoTitles(sandbox.reminderCardHtml(seven, true)), ['Due 1', 'Due 2', 'Due 3', 'Due 4', 'Due 5'], 'five open ones at most');
+});
+
+test('read-only reminder rows: the check is a drawing a screen reader skips', () => {
+  const ro = mountReminders({ surface: 'home', writable: false });
+  assert.match(ro.host.innerHTML, /<div class="todo-row readonly"><span class="chore-check todo-check" aria-hidden="true">/);
+  const full = mountRemindersFull(REMINDERS, { writable: false });
+  assert.match(full.html, /<div class="todo-row-full readonly"><span class="chore-check todo-check" aria-hidden="true">/);
+  assert.equal(full.html.split('<span class="chore-check todo-check">').length, 1, 'no read-only row is left with a spoken mark');
+});
+
+test('reminder tick: the row pops once and its five minutes are booked', async () => {
+  const r = mountReminders({ surface: 'home', fetch: async (url) => {
+    if (url === '/api/reminders/toggle') return okResp({ ok: true });
+    throw new Error('offline in test');
+  } });
+  const firstId = JSON.parse(r.read('JSON.stringify(hubData)')).reminders.overdue[0].id;
+  const seen = [];
+  const fakeRow = (id) => ({
+    matches: (s) => s === '[data-reminder]', getAttribute: () => id, querySelector: () => null,
+    classList: { add: (c) => seen.push(`+${c} ${id}`), remove: (c) => seen.push(`-${c} ${id}`) },
+  });
+  r.document.querySelectorAll = (sel) => (sel === '.todo-row.done[data-reminder], .todo-row-full.done' ? [fakeRow(firstId), fakeRow('another')] : []);
+  const later = [];
+  r.sandbox.setTimeout = (fn, ms) => { later.push([fn, ms]); return later.length; };
+  r.tap('[data-reminder]');
+  await flush(); await flush(); await flush();
+  assert.deepEqual(seen, [`+just-ticked ${firstId}`], 'the ticked row only');
+  const leave = later.filter(([, ms]) => ms === 5 * 60000 + 2000);
+  assert.equal(leave.length, 1, 'one refresh booked for when its time is up');
+  assert.equal(leave[0][0], r.sandbox.refreshTodos);
+});
+
+test('a canceled press releases the to-do paints it held, as a lifted one does', () => {
+  const { document, sandbox, fire } = newHub();
+  const timers = captureTimers(sandbox);
+  const host = document.getElementById('todo-slot');
+  const data = (title) => ({ todos: { now: [{ ...tItem(1, 'now'), title }], soon: [], later: [] } });
+  sandbox.renderTodoSlot(data('one'));
+  fire('pointerdown', PRESS);
+  sandbox.renderTodoSlot(data('two'));
+  assert.doesNotMatch(host.innerHTML, /two/);
+  fire('pointercancel', { ...LIFT, type: 'pointercancel' });
+  timers.filter((t) => t.ms === 60).forEach((t) => t.fn());
+  assert.match(host.innerHTML, /two/, 'the browser took the touch away: the waiting paint still lands');
+});
+
+test('chores and to-dos settle by one shared rule', () => {
+  const { sandbox } = newHub();
+  const read = (e) => vm.runInContext(e, sandbox);
+  read('lastInteraction = 0');
+  const t0 = 1e12;
+  const state = (now, done, held) => JSON.parse(read(`JSON.stringify(settlePlaced(__m, "k", ${done}, ${now}, ${held}))`));
+  read('var __m = new Map()');
+  assert.deepEqual(state(t0, false, false), { sunk: false, was: false, at: t0 });
+  assert.equal(state(t0 + 100, true, false).sunk, false, 'a fresh tick holds');
+  assert.equal(read('settleWaiting(__m)'), true);
+  assert.equal(state(t0 + 2200, true, true).sunk, false, 'a held finger holds it longer');
+  assert.equal(state(t0 + 2200, true, false).sunk, true, 'then it follows the tick');
+  assert.equal(read('settleWaiting(__m)'), false);
 });
 
 // ---- the calendar makeover: the day list on the home card, the month that

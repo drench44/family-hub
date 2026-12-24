@@ -4708,7 +4708,6 @@ def test_todo_board_is_a_wall_layout_and_the_phone_keeps_one_column():
     assert ".todo-board { display: grid;" in wall and CSS.count(".todo-board { display: grid;") == 1
     assert "grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr)" in wall, "Now is the wide one"
     assert ':root:not([data-layout="desktop"]) .todo-cols { grid-template-columns: 1fr; gap: 12px; }' in CSS
-    assert "host.classList.toggle('todo-board', todoState.source !== 'icloud');" in HUB
 
 
 def test_phone_tapped_todo_keeps_its_three_lists_on_one_row():
@@ -4742,6 +4741,38 @@ def test_reminder_count_chips_get_a_solid_face_over_a_holiday_photo():
     look = ':root[data-look]:not([data-look="none"]) .todo .foot .chip'
     assert look + " { background: color-mix(in srgb, var(--surface) 70%, var(--surface-2)); color: color-mix(in srgb, var(--ink) 70%, var(--dim)); }" in CSS
     assert look + ".now { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface); color: var(--accent-text); }" in CSS
+
+
+def test_todo_add_button_keeps_its_own_size_through_every_later_rule():
+    """A later rule naming the same button (the word-button group under
+    .cal-nav-btn) set it back to 14px. Rules of equal weight go by order, so
+    read every plain rule for the button in order and take the last word."""
+    said = {}
+    for sels, body, _ in _rules():
+        if ".todo-add .todo-add-btn" in sels:
+            for prop in ("font-size", "font-weight"):
+                m = re.search(rf"(?<![\w-]){prop}:\s*([^;]+);", body)
+                if m:
+                    said[prop] = m.group(1).strip()
+    assert said == {"font-size": "16px", "font-weight": "700"}, said
+
+
+def test_todo_board_layout_is_only_ever_put_on_the_opened_page():
+    """The phone's tab section is in the page on the wall too. With the board
+    class it would show there (display: grid beats its display: none)."""
+    assert "host.classList.toggle('todo-board', host === overlayHost && todoState.source !== 'icloud');" in HUB
+    assert "const host = overlayHost || (document.body.dataset.tab === 'todos' ? pageHost : null);" in HUB
+
+
+def test_section_chip_gets_a_solid_face_over_a_holiday_photo():
+    # it sits on the photo itself, so a see-through pill read 2.7 to 1 over the cabin lights
+    assert (':root[data-look]:not([data-look="none"]) .wrap .shead-chip { background: color-mix(in srgb, var(--surface) 70%, var(--surface-2));'
+            ' color: color-mix(in srgb, var(--ink) 70%, var(--dim)); }') in CSS
+
+
+def test_release_listeners_for_held_todo_paints_cover_a_canceled_press():
+    block = HUB[HUB.index("function todoPressEnded() {"):HUB.index("/* Where a to-do sits:")]
+    assert "['pointerup', 'pointercancel'].forEach((evt) =>\n  document.addEventListener(evt, todoPressEnded, { passive: true }));" in block
 
 
 # ---- the calendar makeover --------------------------------------------------
