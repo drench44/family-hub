@@ -1322,17 +1322,27 @@ function renderTodoSlot(data) {
   // iCloud Reminders (settings picker). Render whichever the operator chose —
   // but fall back to local if iCloud is no longer available (e.g. disconnected
   // out-of-band) so it never strands on a reassuring-but-empty iCloud card.
-  if (todoSourceOf(data) === 'icloud') {
-    host.innerHTML = reminderCardHtml(data.reminders, !!data.reminders_writable);
-    fitCalendar();
-    return;
-  }
   // todos_ok===false means the server's todos read/group threw and it shipped
   // empty buckets as a fail-soft. Render a "couldn't load" note, NOT a
   // reassuring empty card the family would read as "all caught up".
-  host.innerHTML = todoCardHtml(data.todos, data.todos_ok !== false);
+  const now = Date.now();
+  const html = todoSourceOf(data) === 'icloud'
+    ? reminderCardHtml(remWithLingering(data.reminders, now), !!data.reminders_writable)
+    : todoCardHtml(data.todos, data.todos_ok !== false, now);
+  // A finger is down: a rebuild now would replace the row under it and the tap
+  // would be lost. It paints when the finger lifts (todoPressEnded).
+  if (todoPressHeld()) { todoSlotWaiting = data; return; }
+  todoSlotWaiting = null;
+  // A poll that changes nothing leaves the card exactly as it is.
+  if (html !== todoSlotHtml || !host.innerHTML) {
+    todoSlotHtml = html;
+    host.innerHTML = html;
+  }
+  todoSettleSoon();
   fitCalendar();   // the calendar box takes the height the to-dos leave
 }
+let todoSlotHtml = '';       // what the card was last painted with
+let todoSlotWaiting = null;  // a payload that arrived while a finger was down
 
 /* ---------------------------------------------------------------- to-dos */
 
@@ -1354,12 +1364,117 @@ function todoSourceOf(data) {
    60s poll can never wipe a half-typed add box. */
 const todoState = { data: null, reminders: null, source: 'local', addBucket: 'now', openId: null };
 
+/* The check is the chores check (.chore-check: the same ring, drawn mark and
+   pop). Nobody owns a shared to-do, so the styles fill it with the theme's
+   accent, not a person's color. */
+const TODO_CHECK = '<span class="chore-check todo-check">✓</span>';
+/* Marks the list that leads the opened page (Now; Overdue and Today for
+   reminders): the styles make it the big one. */
+const TODO_LEAD = ' data-lead="1"';
+
+/* A finger or mouse button is down right now. The flag can stick if
+   the browser loses the pointer with no end event, and that would hold off
+   every repaint for good, so a press older than TODO_PRESS_STALE_MS is over.
+   Its own flag, not pointerHeld: that one is cleared by a listener added after
+   the grip's, too late for the repaint a drop makes. */
+let todoPressAt = 0;
+let todoPressDown = false;
+function todoPressHeld() {
+  return todoPressDown && Date.now() - todoPressAt < TODO_PRESS_STALE_MS;
+}
+/* The finger lifted: paint what waited. After the click this press may still
+   send, never before it, or the click would land on a row that is gone. */
+let todoPaintWaiting = false;
+function todoPressEnded() {
+  // cleared here, ahead of the grip's own handlers (they are added further
+  // down, so they run after this): a drop repaints the board at once
+  todoPressDown = false;
+  if (!todoPaintWaiting && !todoSlotWaiting) return;
+  setTimeout(() => {
+    if (todoPressHeld()) return;   // pressed again already: the next lift paints
+    if (todoSlotWaiting) renderTodoSlot(todoSlotWaiting);
+    if (todoPaintWaiting) renderTodosPaint();
+  }, 60);
+}
+document.addEventListener('pointerdown', () => { todoPressDown = true; todoPressAt = Date.now(); }, { passive: true });
+['pointerup', 'pointercancel'].forEach((evt) =>
+  document.addEventListener(evt, todoPressEnded, { passive: true }));
+
+/* Where a to-do sits: up with the open ones, or down with the done ones. The
+   chores rule (pagePlaced): it follows the tick only once the tick has stood
+   for PAGE_SETTLE_MS and nobody has touched the screen for as long, so a row
+   never moves under a finger and a second tap on it unticks that same item.
+   One memory for the card and the opened page; `key` is the item. */
+const todoPlace = new Map();   // key -> { sunk, was, at, seen }
+const todoOrder = new Map();   // list -> the ids as last drawn
+let todoSettleTimer = null;
+function todoSunk(key, done, now) {
+  let s = todoPlace.get(key);
+  if (!s) { s = { sunk: done, was: done, at: now }; todoPlace.set(key, s); }
+  s.seen = now;
+  if (s.was !== done) { s.was = done; s.at = now; }
+  if (s.sunk !== done && now - s.at >= PAGE_SETTLE_MS && now - lastInteraction >= PAGE_SETTLE_MS
+    && !todoPressHeld()) s.sunk = done;
+  return s.sunk;
+}
+/* One list in the order to draw it. The hub sends open items first and done
+   ones after; while any item here is still waiting to move, every row keeps
+   the place it was last drawn in. */
+function todoArrange(list, items, now) {
+  const rows = (items || []).map((t) => ({ t, moving: todoSunk(`t:${t.id}`, !!t.done_at, now) !== !!t.done_at }));
+  const prev = todoOrder.get(list);
+  if (prev && rows.some((r) => r.moving)) {
+    const at = (r) => { const i = prev.indexOf(r.t.id); return i < 0 ? prev.length : i; };
+    rows.sort((a, b) => at(a) - at(b));
+  }
+  todoOrder.set(list, rows.map((r) => r.t.id));
+  return rows.map((r) => r.t);
+}
+/* True while the item is drawn down with the done ones (todoDigest asks). */
+function todoIsSunk(t) {
+  const s = todoPlace.get(`t:${t.id}`);
+  return s ? s.sunk : !!t.done_at;
+}
+/* A row still waiting to move gets one repaint once the wait is over. While
+   someone is touching the screen it only books itself again. */
+const TODO_PLACE_KEEP_MS = 10 * 60000;   // an item not drawn for this long is forgotten
+function todoSettleSoon() {
+  clearTimeout(todoSettleTimer);
+  todoSettleTimer = null;
+  if (![...todoPlace.values()].some((s) => s.sunk !== s.was)) return;
+  todoSettleTimer = setTimeout(() => {
+    todoSettleTimer = null;
+    const now = Date.now();
+    if (todoPressHeld() || now - lastInteraction < PAGE_SETTLE_MS) { todoSettleSoon(); return; }
+    // settle here too: an item on a page that has since closed is drawn by
+    // nobody, and would otherwise book this timer every two seconds for good
+    for (const [k, s] of todoPlace) {
+      if (now - s.at >= PAGE_SETTLE_MS) s.sunk = s.was;
+      if (now - (s.seen || 0) > TODO_PLACE_KEEP_MS) todoPlace.delete(k);
+    }
+    if (hubData) renderTodoSlot(hubData);
+    renderTodosPaint();
+  }, PAGE_SETTLE_MS + 60);
+}
+
+/* The drawn "nothing here": a small sheet with a check, what is true, and
+   where the rest is. Fixed words only, never anything from the list. */
+const TODO_NONE_SVG = '<svg class="todo-none-art" viewBox="0 0 24 24" aria-hidden="true">'
+  + '<rect class="tn-sheet" x="3.5" y="2.5" width="14" height="18" rx="3"/>'
+  + '<path class="tn-line" d="M7 8h7M7 12h5"/>'
+  + '<circle class="tn-dot" cx="17" cy="17" r="5.5"/>'
+  + '<path class="tn-tick" d="M14.6 17.1l1.7 1.7 3.1-3.5"/></svg>';
+function todoNoneHtml(title, sub, cls) {
+  return `<div class="todo-none${cls ? ` ${cls}` : ''}">${TODO_NONE_SVG}`
+    + `<div class="todo-none-words"><b>${title}</b><span>${sub}</span></div></div>`;
+}
+
 function todoRowHtml(t, full) {
   const done = !!t.done_at;
   const checkLabel = done ? 'mark not done' : 'mark done';
   if (!full) {
     return `<button class="todo-row${done ? ' done' : ''}" type="button" data-todo="${t.id}" aria-label="${checkLabel}: ${escapeHtml(t.title)}">`
-      + `<span class="todo-check">✓</span>`
+      + TODO_CHECK
       + `<span class="todo-title">${escapeHtml(t.title)}</span></button>`;
   }
   const isOpen = todoState.openId === t.id;
@@ -1371,11 +1486,11 @@ function todoRowHtml(t, full) {
       + `<div class="todo-panel-row">`
       + `<input class="txt-input todo-rename" id="todo-rename-${t.id}" maxlength="120" autocomplete="off" value="${title}" aria-label="Rename">`
       + `<button class="todo-act todo-act-save" type="button" data-todo-rename="${t.id}">Save</button></div>`
-      + `<div class="todo-panel-row"><span class="todo-panel-label">Move to</span>`
+      + `<div class="todo-panel-row"><span class="todo-move"><span class="todo-panel-label">Move to</span>`
       + TODO_BUCKETS.map(([b, label]) => (b === t.bucket
         ? `<span class="todo-act todo-act-here" aria-current="true">${label}</span>`
         : `<button class="todo-act" type="button" data-todo-move="${b}" data-tid="${t.id}">${label}</button>`)).join('')
-      + `<span class="spacer"></span>`
+      + `</span><span class="spacer"></span>`
       + `<button class="todo-act todo-act-del" type="button" data-todo-del="${t.id}">Delete</button>`
       + `</div></div>`
     : '';
@@ -1386,7 +1501,7 @@ function todoRowHtml(t, full) {
     + `${GRIP_SVG}</button>`;
   return `<div class="todo-row-full${done ? ' done' : ''}${isOpen ? ' open' : ''}" data-row="${t.id}">`
     + `<button class="todo-row-main" type="button" data-todo="${t.id}" aria-label="${checkLabel}: ${title}">`
-    + `<span class="todo-check">✓</span></button>`
+    + `${TODO_CHECK}</button>`
     + `<button class="todo-body" type="button" data-todo-open="${t.id}" aria-expanded="${isOpen}">`
     + `<span class="todo-title">${title}</span></button>`
     + grip
@@ -1420,14 +1535,18 @@ const TODO_CARD_BUDGET = 6;
      they're checked, see todos.py) only fill budget LEFT OVER after every
      tier's open items are placed. They never displace actionable work and are
      never counted in `moreOpen`. */
-function todoDigest(buckets, budget) {
+function todoDigest(buckets, budget, sunk) {
   const b = buckets || {};
+  // `sunk` says which rows are drawn down with the done ones. A row ticked a
+  // moment ago is not yet (todoSunk), so it keeps its place and its budget.
+  const down = sunk || ((t) => !!t.done_at);
   const tiers = ['now', 'soon', 'later'].map((bucket) => {
     const items = b[bucket] || [];
     return {
       bucket,
-      open: items.filter((t) => !t.done_at),
-      done: items.filter((t) => t.done_at),
+      open: items.filter((t) => !down(t)),
+      done: items.filter((t) => down(t)),
+      left: items.filter((t) => !t.done_at).length,   // really open, whatever is still moving
       showOpen: 0,
       showDone: 0,
     };
@@ -1448,15 +1567,15 @@ function todoDigest(buckets, budget) {
   return tiers
     .map((t) => ({
       bucket: t.bucket,
-      openCount: t.open.length,
+      openCount: t.left,
       rows: [...t.open.slice(0, t.showOpen), ...t.done.slice(0, t.showDone)],
       moreOpen: t.open.length - t.showOpen,
     }))
     .filter((g) => g.rows.length);
 }
 
-function todoCardHtml(todos, ok = true) {
-  let body, later = 0;
+function todoCardHtml(todos, ok = true, now = Date.now()) {
+  let body, later = 0, none = false;
   if (!ok) {
     // NOT "is the hub reachable?" — /api/hub just answered, so it demonstrably
     // is; this is an internal read error (logged server-side at ERROR). Don't
@@ -1466,7 +1585,11 @@ function todoCardHtml(todos, ok = true) {
     // Later waits in the full list, so the calendar above keeps its height. The
     // header still says how many there are: an empty card must not read as done.
     later = ((todos && todos.later) || []).filter((t) => !t.done_at).length;
-    const groups = todoDigest({ now: todos && todos.now, soon: todos && todos.soon }, TODO_CARD_BUDGET);
+    const groups = todoDigest({
+      now: todoArrange('card:now', todos && todos.now, now),
+      soon: todoArrange('card:soon', todos && todos.soon, now),
+    }, TODO_CARD_BUDGET, todoIsSunk);
+    none = !groups.length;
     body = groups.length
       ? groups.map((g) => {
         const label = g.bucket[0].toUpperCase() + g.bucket.slice(1);
@@ -1480,18 +1603,19 @@ function todoCardHtml(todos, ok = true) {
           // alongside the titles in the click listener.
           ? `<button class="todo-more" type="button" data-overlay="todos">+${g.moreOpen} more</button>`
           : '';
-        return `<div class="todo-grp">`
+        return `<div class="todo-grp" data-b="${g.bucket}">`
           + `<div class="todo-grp-head">${label}${count}</div>`
           + g.rows.map((t) => todoRowHtml(t, false)).join('')
           + more
           + `</div>`;
       }).join('')
-      : `<div class="cal-empty">${later ? 'nothing for now or soon' : 'nothing on the list'}</div>`;
+      : (later ? todoNoneHtml('Nothing for now or soon', 'the rest is in Later')
+        : todoNoneHtml('Nothing on the list', 'open To-do to add one'));
   }
   // Header stays OUTSIDE the box (sectionHead); the tier groups are the boxed
   // unit, matching .cal-day/.person-card.
   return sectionHead('To-Do', { overlay: 'todos', opens: 'full list', chip: later ? `${later} later` : '' })
-    + `<div class="card todo">`
+    + `<div class="card todo${none ? ' is-none' : ''}">`
     + body
     + `</div>`;
 }
@@ -1528,6 +1652,10 @@ function reminderDueHtml(bucket, due) {
 function reminderRowHtml(r, full, writable) {
   const title = escapeHtml(r.title);
   const id = escapeHtml(r.id);
+  // ticked on this screen a moment ago (remWithLingering): struck through, and
+  // a second tap unticks it
+  const done = r.done ? ' done' : '';
+  const checkLabel = r.done ? 'mark not done' : 'mark done';
   // title + due + priority ride together in a .todo-body so the meta sits inline
   // beside the title (not as separate flex children of the row).
   const body = `<span class="todo-title">${title}</span>`
@@ -1536,27 +1664,27 @@ function reminderRowHtml(r, full, writable) {
     // Home card (wall): a compact tap-to-complete row, or an inert one when
     // read-only. The inert row carries no data-reminder, so a tap no-ops.
     if (!writable) {
-      return `<div class="todo-row"><span class="todo-check"></span>`
+      return `<div class="todo-row readonly">${TODO_CHECK}`
         + `<span class="todo-body">${body}</span></div>`;
     }
-    return `<button class="todo-row" type="button" data-reminder="${id}"`
-      + ` aria-label="mark done: ${title}"><span class="todo-check">✓</span>`
+    return `<button class="todo-row${done}" type="button" data-reminder="${id}"`
+      + ` aria-label="${checkLabel}: ${title}">${TODO_CHECK}`
       + `<span class="todo-body">${body}</span></button>`;
   }
   // Full view. Read-only: a plain row, no check button, no delete affordance.
   if (!writable) {
-    return `<div class="todo-row-full"><span class="todo-check"></span>`
+    return `<div class="todo-row-full readonly">${TODO_CHECK}`
       + `<span class="todo-body">${body}</span></div>`;
   }
   const isOpen = String(todoState.openId) === String(r.id);
   const actions = isOpen
     ? `<div class="todo-actions">`
-      + `<button class="todo-act todo-act-del" type="button" data-reminder-del="${id}">delete</button>`
+      + `<button class="todo-act todo-act-del" type="button" data-reminder-del="${id}">Delete</button>`
       + `</div>`
     : '';
-  return `<div class="todo-row-full">`
+  return `<div class="todo-row-full${done}${isOpen ? ' open' : ''}">`
     + `<button class="todo-row-main" type="button" data-reminder="${id}"`
-    + ` aria-label="mark done: ${title}"><span class="todo-check">✓</span></button>`
+    + ` aria-label="${checkLabel}: ${title}">${TODO_CHECK}</button>`
     + `<button class="todo-body" type="button" data-reminder-open="${id}">${body}</button>`
     + actions
     + `</div>`;
@@ -1569,14 +1697,18 @@ function reminderCardHtml(buckets, writable) {
   const b = buckets || {};
   const tag = (bk) => (b[bk] || []).map((r) => ({ ...r, bucket: bk }));
   const pressing = [...tag('overdue'), ...tag('today')].slice(0, 5);
+  const open = (bk) => (b[bk] || []).filter((r) => !r.done).length;
+  // nothing pressing is not the same as nothing at all: say where the rest is
+  const rest = open('upcoming') + open('no_date');
   const rows = pressing.length
     ? pressing.map((r) => reminderRowHtml(r, false, writable)).join('')
-    : `<div class="cal-empty">nothing on the list</div>`;
+    : (rest ? todoNoneHtml('Nothing due today', 'the rest is in the full list')
+      : todoNoneHtml('Nothing on the list', writable ? 'open To-do to add one' : 'add one in Reminders'));
   const chips = [['overdue', true], ['today', false], ['upcoming', false]]
     .map(([bk, lead]) => `<span class="chip${lead ? ' now' : ''}">`
-      + `${(b[bk] || []).length} ${bk}</span>`).join('');
+      + `${open(bk)} ${bk}</span>`).join('');
   return sectionHead('To-Do', { overlay: 'todos', opens: 'full list', chip: 'iCloud' })
-    + `<div class="card todo">`
+    + `<div class="card todo is-reminders${pressing.length ? '' : ' is-none'}">`
     + rows
     + `<div class="foot">${chips}</div>`
     + `</div>`;
@@ -1597,7 +1729,7 @@ function reminderAddHtml(lists) {
     + `<input id="todo-add-input" maxlength="120" placeholder="${escapeHtml(placeholder)}"`
     + ` autocomplete="off" aria-label="Add a reminder">`
     + select
-    + `<button class="cal-nav-btn" type="submit">Add</button>`
+    + `<button class="cal-nav-btn todo-add-btn" type="submit">Add</button>`
     + `</form>`;
 }
 
@@ -1610,12 +1742,13 @@ function remindersFullHtml() {
     return `<div class="cal-empty page-glass">iCloud isn’t connected. Add it in Settings.</div>`;
   }
   const writable = !!r.writable;
-  const buckets = r.buckets || {};
+  const buckets = remWithLingering(r.buckets, Date.now());
   const lists = (hubData && hubData.reminder_lists) || [];
   const total = REM_BUCKETS.reduce((n, [bk]) => n + (buckets[bk] || []).length, 0);
+  // what is late or due today leads, the way Now does on the local list
   const sections = REM_BUCKETS
     .filter(([bk]) => (buckets[bk] || []).length)
-    .map(([bk, label]) => `<div class="card pad todo-section">`
+    .map(([bk, label]) => `<div class="card pad todo-section"${bk === 'overdue' || bk === 'today' ? TODO_LEAD : ''}>`
       + `<div class="todo-sec-head">${label}</div>`
       + buckets[bk].map((rm) => reminderRowHtml({ ...rm, bucket: bk }, true, writable)).join('')
       + `</div>`).join('');
@@ -1623,8 +1756,38 @@ function remindersFullHtml() {
   return `<div class="shead"><span class="shead-chip">iCloud</span></div>`
     + add
     + `<div class="rem-list">`
-    + (total ? sections : `<div class="cal-empty page-glass">nothing on the list</div>`)
+    + (total ? sections : todoNoneHtml('Nothing on the list',
+      (writable && lists.length) ? 'Add a reminder above' : 'Add one in Reminders', 'is-big page-glass'))
     + `</div>`;
+}
+
+/* A reminder ticked on this screen. iCloud drops a completed reminder from
+   its answer at once, so the row would vanish under the finger and could not
+   be unticked. It is kept here, struck through and in its place, for as long
+   as a ticked to-do stays up (TODO_DONE_GRACE_MS), on this screen only. */
+const remLinger = new Map();   // id -> { r, bucket, index, at }
+function remLingerAdd(id) {
+  const sources = [todoState.reminders && todoState.reminders.buckets, hubData && hubData.reminders];
+  for (const b of sources) {
+    for (const [bk] of REM_BUCKETS) {
+      const index = ((b && b[bk]) || []).findIndex((r) => String(r.id) === String(id));
+      if (index >= 0) { remLinger.set(String(id), { r: b[bk][index], bucket: bk, index, at: Date.now() }); return; }
+    }
+  }
+}
+/* The buckets to draw: the hub's own, with each lingering reminder marked
+   done, or put back where it was if the hub no longer sends it. */
+function remWithLingering(buckets, now) {
+  const b = buckets || {};
+  for (const [id, l] of remLinger) if (now - l.at >= TODO_DONE_GRACE_MS) remLinger.delete(id);
+  if (!remLinger.size) return b;
+  const out = {};
+  REM_BUCKETS.forEach(([bk]) => { out[bk] = (b[bk] || []).map((r) => (remLinger.has(String(r.id)) ? { ...r, done: true } : r)); });
+  [...remLinger.entries()].sort((x, y) => x[1].index - y[1].index).forEach(([id, l]) => {
+    if (REM_BUCKETS.some(([bk]) => out[bk].some((r) => String(r.id) === id))) return;
+    out[l.bucket].splice(Math.min(l.index, out[l.bucket].length), 0, { ...l.r, done: true });
+  });
+  return out;
 }
 
 function todosFullHtml() {
@@ -1638,22 +1801,24 @@ function todosFullHtml() {
     return `<button class="seg-btn${active ? ' active' : ''}"`
       + ` type="button" data-todo-bucket="${bk}">${bk[0].toUpperCase()}${bk.slice(1)}</button>`;
   }).join('');
+  const now = Date.now();
   const section = (b, label) => {
     const items = d.buckets[b] || [];
     const open = items.filter((t) => !t.done_at).length;
     // Boxed like every other section (Task 3 consistency pass) — .pad is the
     // existing bare-.card padding utility, unused until now. data-bucket makes
     // the whole box a drop target.
-    return `<div class="card pad todo-section" data-bucket="${b}">`
+    const none = b === 'now' ? todoNoneHtml('Nothing for now', 'Drag one in, or add it above', 'is-big todo-empty')
+      : `<div class="cal-empty todo-empty">Nothing here. Drag an item in, or add one above.</div>`;
+    return `<div class="card pad todo-section" data-bucket="${b}"${b === 'now' ? TODO_LEAD : ''}>`
       + `<div class="todo-sec-head">${label}${open ? `<span class="todo-sec-count">${open}</span>` : ''}</div>`
-      + (items.length ? items.map((t) => todoRowHtml(t, true)).join('')
-        : `<div class="cal-empty todo-empty">Nothing here. Drag an item in, or add one above.</div>`)
+      + (items.length ? todoArrange(`page:${b}`, items, now).map((t) => todoRowHtml(t, true)).join('') : none)
       + `</div>`;
   };
   const recent = (d.recent_done || []).map((t) =>
     `<div class="todo-row-full done"><span class="todo-check todo-check-static">✓</span>`
     + `<span class="todo-title">${escapeHtml(t.title)}</span>`
-    + `<button class="todo-act" type="button" data-todo-restore="${t.id}">restore</button></div>`).join('');
+    + `<button class="todo-act" type="button" data-todo-restore="${t.id}">Put back</button></div>`).join('');
   return `<form id="todo-add-form" class="todo-add page-glass">`
     + `<input id="todo-add-input" maxlength="120" placeholder="Add a to-do…" autocomplete="off" aria-label="Add a to-do">`
     + `<div class="segmented">${seg}</div>`
@@ -1663,7 +1828,7 @@ function todosFullHtml() {
     + `<div class="todo-cols">`
     + section('now', 'Now') + section('soon', 'Soon') + section('later', 'Later')
     + `</div>`
-    + `<div class="todo-recent-box page-glass"><details class="todo-recent"><summary>recently done</summary>`
+    + `<div class="todo-recent-box page-glass"><details class="todo-recent"><summary>Recently done</summary>`
     + (recent || `<div class="cal-empty">nothing in the last 30 days</div>`)
     + `</details></div>`;
 }
@@ -1674,8 +1839,12 @@ function renderTodosPaint() {
   // never rebuild the board under a press on a grip (a drag, or a press that
   // may become one): its rows and grip must stay the ones it started on.
   // It paints once the press ends.
-  if (todoPressIsStale()) todoDragCleanup();
+  if (todoPressIsStale()) { todoDragCleanup(); todoPressDown = false; }
   if (todoDrag.id != null) { todoDrag.repaint = true; return; }
+  // nor under any other press: the row under the finger would be replaced and
+  // its tap lost. It paints when the finger lifts (todoPressEnded).
+  if (todoPressHeld()) { todoPaintWaiting = true; return; }
+  todoPaintWaiting = false;
   const overlayHost = document.getElementById('todos-full');
   const pageHost = document.getElementById('todos-page');
   const host = overlayHost || pageHost;
@@ -1693,7 +1862,28 @@ function renderTodosPaint() {
   const hadFocus = !!prev && document.activeElement === prev;
   const selStart = hadFocus ? prev.selectionStart : null;
   const selEnd = hadFocus ? prev.selectionEnd : null;
+  // The same for a name being typed into an open item, and for the reminder
+  // list that was picked: a refresh (this screen's own, after a tick or when
+  // a ticked item's time is up) must not put the old name or the first list back.
+  const renId = todoState.openId != null ? `todo-rename-${todoState.openId}` : '';
+  const ren = renId ? document.getElementById(renId) : null;
+  const renDraft = ren ? ren.value : null;
+  const renFocus = !!ren && document.activeElement === ren;
+  const renSel = renFocus ? [ren.selectionStart, ren.selectionEnd] : null;
+  const pick = document.getElementById('todo-list-select');
+  const picked = pick ? pick.value : null;
+  host.classList.toggle('todo-board', todoState.source !== 'icloud');
   host.innerHTML = todosFullHtml();
+  const ren2 = renId ? document.getElementById(renId) : null;
+  if (ren2 && renDraft != null) {
+    ren2.value = renDraft;
+    if (renFocus) {
+      ren2.focus();
+      try { ren2.setSelectionRange(renSel[0], renSel[1]); } catch (e) { /* unsupported */ }
+    }
+  }
+  const pick2 = document.getElementById('todo-list-select');
+  if (pick2 && picked != null && [...pick2.options].some((o) => o.value === picked)) pick2.value = picked;
   const inp = document.getElementById('todo-add-input');
   if (inp && draft) inp.value = draft;
   if (inp && hadFocus) {
@@ -1703,6 +1893,7 @@ function renderTodosPaint() {
   }
   const recent = host.querySelector('.todo-recent');
   if (recent && wasOpen) recent.open = true;
+  todoSettleSoon();
 }
 
 /* Same newest-wins numbering as poll(): a refresh started before a write can
@@ -1751,13 +1942,36 @@ async function refreshTodos() {
    pins the two together). */
 const TODO_DONE_GRACE_MS = 5 * 60000;
 
+/* To-do ids whose tick is still on its way to the hub. A fast double tap sent
+   two writes that could land in either order; a second tap waits for the first. */
+const todoWrites = new Set();
+
+/* The rows that show one to-do, on the card and on the opened page. */
+function todoRowsOf(id) {
+  const n = Number(id);
+  return [...document.querySelectorAll(`.todo-row.done[data-todo="${n}"], .todo-row-full.done[data-row="${n}"]`)];
+}
+
+/* Nothing is drawn until the hub has answered, so a save that fails leaves the
+   row as it was, and the toast says so. */
 async function toggleTodo(id, done) {
-  const r = await attemptTodo(`/api/todos/${id}/complete`, done ? 'DELETE' : 'POST');
+  const key = String(id);
+  if (todoWrites.has(key)) return;
+  todoWrites.add(key);
+  let r;
+  try {
+    r = await attemptTodo(`/api/todos/${id}/complete`, done ? 'DELETE' : 'POST');
+  } finally {
+    todoWrites.delete(key);
+  }
   if (!r.ok) showToast(todoFailMessage(r.error));
   await refreshTodos();
+  if (!r.ok || done) return;
+  // after the repaints: the row was just drawn new (tickJust)
+  tickJust(id, todoRowsOf(id));
   // The device that checked it off drops the row the moment its grace ends,
   // instead of up to a whole poll later. Other screens catch up on their poll.
-  if (r.ok && !done) setTimeout(refreshTodos, TODO_DONE_GRACE_MS + 2000);
+  setTimeout(refreshTodos, TODO_DONE_GRACE_MS + 2000);
 }
 
 /* One add at a time. A redraw during an add (the poll-driven refresh, the
@@ -2091,11 +2305,22 @@ async function toggleReminder(id, completed) {
     // the UNCHANGED cache instead — same as the chore/todo paths, which show the
     // unchanged row offline (they just never optimistically flip in the first
     // place). renderTodosPaint no-ops when no full view is mounted.
+    todoSlotHtml = '';   // the row was changed in place, so the card must be drawn again
     if (hubData) renderTodoSlot(hubData);
     renderTodosPaint();
     return;
   }
+  // keep the ticked row up, in its place, so it can be unticked (remLinger);
+  // read where it sits before the refresh takes it off the list
+  if (completed) remLingerAdd(id); else remLinger.delete(String(id));
   await refreshTodos();
+  if (!completed) return;
+  tickJust(id, [...document.querySelectorAll('.todo-row.done[data-reminder], .todo-row-full.done')]
+    .filter((row) => {
+      const at = row.matches && row.matches('[data-reminder]') ? row : row.querySelector('[data-reminder]');
+      return !!at && at.getAttribute('data-reminder') === String(id);
+    }));
+  setTimeout(refreshTodos, TODO_DONE_GRACE_MS + 2000);   // the row leaves when its time is up
 }
 
 async function addReminder() {
@@ -6058,8 +6283,9 @@ async function toggleChore(id, done, rowDay) {
 /* The check pops once on the row that was just ticked, on this screen only:
    a class added after the repaint, never part of the markup, so no poll or
    reopened page can play it again. */
-function tickJust(id) {
-  const rows = [...document.querySelectorAll(`.chore-row.done[data-chore="${Number(id)}"]`)];
+function tickJust(id, given) {
+  // `given` is the rows of something that is not a chore (a to-do, a reminder)
+  const rows = given || [...document.querySelectorAll(`.chore-row.done[data-chore="${Number(id)}"]`)];
   rows.forEach((r) => r.classList.add('just-ticked'));
   setTimeout(() => rows.forEach((r) => r.classList.remove('just-ticked')), 700);
 }

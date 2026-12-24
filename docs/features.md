@@ -118,15 +118,20 @@ change made a minute ago shows without waiting for the 5-minute sync.
 
 One shared household list for the stuff that isn't a scheduled chore. Anyone
 adds, anyone checks off. Grouped Now / Soon / Later, items carry over until
-done. The wall card shows Now and Soon and says how many wait under Later. A
-checked item stays struck-through for five minutes (tap it again to undo) and
-then moves to a 30-day "recently done" list that can restore it. In the full
-list, drag an item by its handle to another list or another place in its list
-(touch, mouse or arrow keys), or tap it to rename it, move it or delete it.
+done. The wall card shows Now and Soon and says how many wait under Later; Now
+leads in bigger words. The check is the one chores use. A checked item keeps its
+place for about two seconds, so nothing moves under a finger, then stays
+struck-through for five minutes (tap it again to undo) and moves to a 30-day
+"Recently done" list that can put it back. In the full list Now is the wide
+column. Drag an item by its handle to another list or another place in its list
+(touch, mouse or arrow keys), or tap it to rename it, move it or delete it. A
+save that fails says so and leaves the item as it was.
 
 The list can live in **iCloud Reminders** instead, so the wall and the family's
 iPhones share it. The hub only reads it until you turn on **Reminders can be checked
-off here**. A person's chores can also be copied to a Reminders list of their own.
+off here**. Then a reminder ticked on the hub stays up for five minutes on that
+screen, struck through, so it can be unticked. A person's chores can also be
+copied to a Reminders list of their own.
 See [iCloud with your own account](configuration.md#icloud-with-your-own-account).
 
 ## Laundry

@@ -4637,3 +4637,90 @@ def test_a_held_press_is_known_to_the_settle_timer():
     assert "document.addEventListener('pointerdown', () => { pointerHeld = true; }, { passive: true });" in HUB
     assert "document.addEventListener(evt, () => { pointerHeld = false; noteInteraction(); }, { passive: true }));" in HUB
     assert "['pointerup', 'pointercancel'].forEach((evt) =>" in HUB
+
+
+# ---- the to-dos makeover: one check, motion only on a tap, paints that wait ----
+
+def test_todo_check_is_the_chores_check_not_a_second_copy():
+    """The to-do rows draw .chore-check (its ring, drawn mark and pop). The
+    to-do's own rule only recolors it; a second drawn check would drift."""
+    assert "const TODO_CHECK = '<span class=\"chore-check todo-check\">✓</span>';" in HUB
+    assert 'class="todo-check">' not in HUB, "every tappable to-do row goes through TODO_CHECK"
+    assert ".todo-check { --pc: var(--accent); border-color: color-mix(in srgb, var(--faint) 62%, var(--ink)); }" in CSS
+    assert "@keyframes check-pop" not in CSS and "check-pop" not in CSS
+    own = [body for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", CSS, flags=re.S))
+           if re.fullmatch(r"\s*\.todo-check\s*", sel)]
+    assert len(own) == 1 and "width" not in own[0] and "content" not in own[0]
+
+
+def test_todo_motion_answers_a_tap_and_never_a_repaint():
+    """A done to-do is drawn again on every poll. Anything that animates on
+    .done would pop each time; only the class a tap adds (tickJust) may move."""
+    seen = 0
+    for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)):
+        m = re.search(r"animation:\s*([a-z-]+)", body)
+        if not m or m.group(1) == "none":
+            continue
+        for one in sel.split(","):
+            if re.search(r"\.todo-(row|check|title)", one):
+                seen += 1
+                assert ".just-ticked" in one, one.strip()
+    assert seen == 6, "the check, its ripple and the name, on the card row and the page row"
+    assert "tickJust(id, todoRowsOf(id));" in HUB
+    still = _block("@media (prefers-reduced-motion: reduce) {\n  /* kill every transition")
+    for one in (".todo-row.just-ticked .chore-check,", ".todo-row-full.just-ticked .chore-check::after,",
+                ".todo-row-full.just-ticked .todo-title,"):
+        assert one in still, one
+
+
+def test_todo_paints_wait_for_a_lifted_finger():
+    """A repaint under a finger replaces the row it is on and the tap is lost.
+    Both paints wait; the lift is seen ahead of the grip's own handlers, so a
+    drop still repaints at once."""
+    assert "if (todoPressHeld()) { todoSlotWaiting = data; return; }" in HUB
+    assert "if (todoPressHeld()) { todoPaintWaiting = true; return; }" in HUB
+    assert HUB.index("document.addEventListener(evt, todoPressEnded, { passive: true }));") \
+        < HUB.index("document.addEventListener('pointerup', onTodoGripUp);")
+    assert "return todoPressDown && Date.now() - todoPressAt < TODO_PRESS_STALE_MS;" in HUB
+
+
+def test_todo_board_is_a_wall_layout_and_the_phone_keeps_one_column():
+    m = re.search(r"@media\s*\(min-width:\s*1001px\)\s*\{(.*?)\n\}", CSS, re.S)
+    wall = m.group(1)
+    assert ".todo-board { display: grid;" in wall and CSS.count(".todo-board { display: grid;") == 1
+    assert "grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr)" in wall, "Now is the wide one"
+    assert ':root:not([data-layout="desktop"]) .todo-cols { grid-template-columns: 1fr; gap: 12px; }' in CSS
+    assert "host.classList.toggle('todo-board', todoState.source !== 'icloud');" in HUB
+
+
+def test_phone_tapped_todo_keeps_its_three_lists_on_one_row():
+    assert ".todo-move { display: flex; align-items: center; gap: 8px; flex: none; }" in CSS
+    assert ':root:not([data-layout="desktop"]) .todo-panel-row:first-of-type { flex-wrap: nowrap; }' in CSS
+    assert ':root:not([data-layout="desktop"]) .todo-panel-row .todo-rename { flex: 1 1 0; min-width: 0; }' in CSS
+    for later in re.findall(r"\.todo-act[^{]*\{([^}]*)\}", CSS):
+        h = re.search(r"min-height:\s*(\d+)px", later)
+        assert not h or int(h.group(1)) >= 44, "a .todo-act rule shrinks the tap target"
+
+
+def test_phone_todo_plate_over_a_photo_is_solid():
+    """No blur under anything that takes a tap (the Recently done line)."""
+    i = CSS.index(".todos-page :is(.todo-howto, .todo-recent-box) {")
+    rule = CSS[i:CSS.index("}", i)]
+    assert "backdrop-filter" not in rule and "background: color-mix(in srgb, var(--surface) 90%, transparent)" in rule
+
+
+def test_todo_add_is_the_one_filled_button_and_reads_on_light():
+    assert "background: var(--accent-fill); color: var(--accent-ink); border-color: var(--accent);" in _css_rule(".todo-add .todo-add-btn")
+    assert ':root:is([data-theme="light"], [data-theme="soft"]) .todo-add .todo-add-btn { background: color-mix(in srgb, var(--accent) 78%, #000); color: #FFF; }' in CSS
+    assert HUB.count('<button class="cal-nav-btn todo-add-btn" type="submit">Add</button>') == 2, "the list and reminders"
+    # over a holiday photo the page's plain buttons go see-through; Add must outweigh that rule
+    plain = ':root[data-look]:not([data-look="none"]) .look-page :is(.cal-nav-btn:not(.active),'
+    add = ':root[data-look]:not([data-look="none"]) .look-page .todo-add .cal-nav-btn.todo-add-btn { background: var(--accent-fill); }'
+    assert plain in CSS and add in CSS
+
+
+def test_reminder_count_chips_get_a_solid_face_over_a_holiday_photo():
+    # a see-through chip on a glass card let the picture dim its words (4.1 to 1 on Grey)
+    look = ':root[data-look]:not([data-look="none"]) .todo .foot .chip'
+    assert look + " { background: color-mix(in srgb, var(--surface) 70%, var(--surface-2)); color: color-mix(in srgb, var(--ink) 70%, var(--dim)); }" in CSS
+    assert look + ".now { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface); color: var(--accent-text); }" in CSS
