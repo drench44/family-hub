@@ -13611,7 +13611,10 @@ test('evening: the full calendar and the All chores page never fold', async () =
   await paint('cal-full', () => sandbox.renderCalFull(), /Dentist/);
   vm.runInContext("calState.mode = 'agenda'", sandbox);
   await paint('cal-full', () => sandbox.renderCalFull(), /Dentist/);
+  const set = {};
+  spot('chores-full').style.setProperty = (k, v) => { set[k] = v; };
   await paint('chores-full', () => sandbox.renderChoresFull(sandbox.testHub.people), /data-chore="1"/);
+  assert.equal(set['--people'], String(sandbox.testHub.people.length), 'a column each on a wide screen');
   assert.equal(seen.length, 3);
 });
 

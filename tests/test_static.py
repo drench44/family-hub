@@ -3339,6 +3339,16 @@ def _media_blocks(css, query):
     return out
 
 
+def test_all_chores_gives_each_person_a_column_on_a_wide_screen_only():
+    """Everyone side by side on a wall or laptop, never narrower than a card
+    needs; a phone keeps the one list, and only people share the columns."""
+    assert "#chores-full { display: flex; flex-direction: column; gap: 12px; }" in CSS
+    wide = next(b for b in _media_blocks(CSS, "(min-width: 1001px)") if "#chores-full" in b)
+    assert "repeat(auto-fill, minmax(max(330px, calc((100% - (var(--people, 1) - 1) * 16px) / var(--people, 1) - 1px)), 1fr))" in wide
+    assert "#chores-full > * { grid-column: 1 / -1; min-width: 0; }" in wide
+    assert "#chores-full > .person-card { grid-column: auto; }" in wide
+
+
 def test_wall_refresh_spin_stands_still_for_reduced_motion():
     """The refresh button turns its arrow while the hub syncs (up to 10 s).
     Under reduced motion that spin must stop: some reduced-motion rule whose
