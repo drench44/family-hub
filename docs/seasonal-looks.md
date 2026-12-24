@@ -763,6 +763,10 @@ cameras and embedded panels stay solid. How it is done:
   opened page wears `page-glass` in its markup: the day bar, the add row, the month
   grid, the edit lists, a "couldn't load" line. It gets the same still pane or live
   blur as a card. One pane for the whole month, never one for each day.
+- **The glass is about half as clear as the main page's** (`--page-tint`), and words in
+  color lean a little toward the ink (`--page-name`, `--accent-text`, `--warn-text`,
+  `--crit` on `.look-page`). Names and amber fell to 3.3 to 1 over the busiest photos
+  without it. A test holds them at 4.5 to 1 at the photo's cap.
 - **Do not fade words to say "less important".** Opacity is fine on a solid page and
   unreadable over a photo.
 - **No transform, filter or contain** on anything around the glass, as on the main

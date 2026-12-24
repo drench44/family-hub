@@ -5299,6 +5299,9 @@ body > .season-fx .sn-lights { opacity: calc(.78 + .22 * var(--sn-pm, 1)); }
   background: var(--card-bg, var(--glass)); border-color: var(--card-edge, var(--glass-edge));
   -webkit-backdrop-filter: blur(26px) saturate(1.4) var(--sn-tame); backdrop-filter: blur(26px) saturate(1.4) var(--sn-tame);
 }
+/* an opened page is for reading, so its glass is about half as clear again
+   (--page-tint below). On the still panes the same tint is painted on the pane. */
+:where(:root[data-look]:not([data-look="none"]) .look-page) :is(.card, .page-glass) { background: linear-gradient(var(--page-tint), var(--page-tint)), var(--glass); }
 /* At night the dim filter on the page's children makes .wrap a backdrop root,
    so the glass stops blurring and the photo showed through sharp and busy.
    With no blur to lean on, the glass goes nearly solid (the theme's own
@@ -6519,9 +6522,32 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
    part of the page, so it scrolls away with it and never passes over a word. */
 :root[data-look]:not([data-look="none"]) .page-trim { display: block; position: absolute; top: 0; left: 84px; right: 0; height: 0; pointer-events: none; }
 
+/* Words in color were made for a solid card, so on this glass each leans a little
+   toward the ink, just enough to reach 4.5 to 1 over the busiest photo. */
+:root[data-look]:not([data-look="none"]) .look-page {
+  --page-tint: color-mix(in srgb, var(--surface) 50%, transparent);
+  --page-name: 62%; --page-ink: var(--ink); --page-red: 87%; --page-crit: var(--crit);
+  --accent-text: color-mix(in srgb, var(--accent) 66%, var(--ink));
+  --warn-text: color-mix(in srgb, var(--warn) 92%, var(--ink));
+}
+:root:is([data-theme="light"], [data-theme="soft"])[data-look]:not([data-look="none"]) .look-page {
+  --page-name: 50%; --page-ink: #000; --page-red: 68%;
+  --accent-text: color-mix(in srgb, var(--accent) 56%, #000);
+  --accent-fill: color-mix(in srgb, var(--accent) 86%, #000);   /* white words sit on it: today's number */
+  --warn-text: color-mix(in srgb, var(--warn) 56%, #000);
+}
+:root[data-look]:not([data-look="none"]) .look-page > div { --crit: color-mix(in srgb, var(--page-crit) var(--page-red), var(--page-ink)); }
+:root[data-look]:not([data-look="none"]) .look-page .pname { color: color-mix(in srgb, var(--pn, var(--ink)) var(--page-name), var(--page-ink)); }
+:root[data-look]:not([data-look="none"]) .look-page input::placeholder { color: var(--faint); opacity: 1; }
+:root[data-look]:not([data-look="none"]) .look-page .cal-ev.ended .cal-time { opacity: 1; color: var(--faint); }
+:root[data-look]:not([data-look="none"]) .look-page .glass-pane::after { content: ""; position: absolute; inset: 0; background: var(--page-tint); }
+
 /* every word on a page needs glass under it: these had none of their own */
 :root[data-look]:not([data-look="none"]) .look-page .page-glass { border: 1px solid var(--glass-edge); border-radius: 14px; padding: 12px 16px; }
 :root[data-look]:not([data-look="none"]) .look-page .cal-nav { padding: 5px 12px; margin-bottom: 10px; }   /* 64px in all, as without a look: six weeks still fit */
+@media (max-width: 1000px) {   /* the glass edge took the room that kept a phone's day bar to two rows */
+  :root:not([data-layout="desktop"])[data-look]:not([data-look="none"]) .look-page .cal-nav { padding: 5px 6px; gap: 10px 7px; }
+}
 :root[data-look]:not([data-look="none"]) .look-page .mgrid { padding: 0; }
 :root[data-look]:not([data-look="none"]) .look-page .todo-howto { width: fit-content; padding: 6px 14px; }
 :root[data-look]:not([data-look="none"]) .look-page .padmin { margin-top: 0; }
