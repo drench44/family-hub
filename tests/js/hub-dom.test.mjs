@@ -1178,21 +1178,21 @@ test('renderCalendar keeps an in-progress timed event on today, marked with its 
   assert.match(html, /class="cal-time num">→ 6am</);
 });
 
-test('eventRow: a multi-day TIMED event shows start / all-day / end across its span', () => {
+test('the day list: a multi-day TIMED event shows start / all-day / end across its span', () => {
   const { sandbox } = newHub();
   const ev = { id: 'x', title: 'Conference', all_day: 0,
     start_ts: '2026-08-10T22:00:00-07:00', end_ts: '2026-08-12T06:00:00-07:00' };
   // start day: its start time
-  assert.match(sandbox.eventRow(ev, '2026-08-10'), /class="cal-time num">10pm</);
+  assert.match(sandbox.agendaHtml([ev], '2026-08-10', '', 1), /class="cal-time num">10pm</);
   // middle day: the event owns the whole day — the all-day bar tagged with its
   // place in the run, NOT a stale "→ <final end time>" that reads as if it
   // ended that day
-  const mid = sandbox.eventRow(ev, '2026-08-11');
+  const mid = sandbox.agendaHtml([ev], '2026-08-11', '', 1);
   assert.match(mid, /class="cal-ev cal-ev-allday"/);
   assert.match(mid, /class="cal-spantag num">Day 2 of 3</);
   assert.doesNotMatch(mid, /6am/, 'a middle day must not show the final end time');
   // end day: the end time, marked as a continuation
-  assert.match(sandbox.eventRow(ev, '2026-08-12'), /class="cal-time num">→ 6am</);
+  assert.match(sandbox.agendaHtml([ev], '2026-08-12', '', 1), /class="cal-time num">→ 6am</);
 });
 
 test('safeColor is applied at the color sinks: a hostile color can NOT inject extra CSS', () => {
@@ -8844,13 +8844,12 @@ test('month grid clicks: "+N more" and the day cell open that day; a bar opens t
   assert.match(document.getElementById('ev-card').innerHTML, /e0/);
 });
 
-test('eventRow: all-day run tags "day N of M" on each day; a one-day all-day event and the no-day call carry no tag', () => {
+test('the day list: an all-day run tags "day N of M" on each day; a one-day all-day event carries no tag', () => {
   const { sandbox } = newHub();
   const fair = allday('fair', '2026-08-26', '2026-09-01');
-  assert.match(sandbox.eventRow(fair, '2026-08-26'), /class="cal-spantag num">Day 1 of 6</);
-  assert.match(sandbox.eventRow(fair, '2026-08-31'), /class="cal-spantag num">Day 6 of 6</);
-  assert.doesNotMatch(sandbox.eventRow(allday('b', '2026-08-26', '2026-08-27'), '2026-08-26'), /cal-spantag/);
-  assert.doesNotMatch(sandbox.eventRow(fair), /cal-spantag/);
+  assert.match(sandbox.agendaHtml([fair], '2026-08-26', '', 1), /class="cal-spantag num">Day 1 of 6</);
+  assert.match(sandbox.agendaHtml([fair], '2026-08-31', '', 1), /class="cal-spantag num">Day 6 of 6</);
+  assert.doesNotMatch(sandbox.agendaHtml([allday('b', '2026-08-26', '2026-08-27')], '2026-08-26', '', 1), /cal-spantag/);
 });
 
 test('month bars: a hostile color fails closed and a dark calendar color gets light ink', () => {
@@ -10363,7 +10362,7 @@ test('calendar rows and day cells are buttons to assistive tech, reachable by Ta
   const ev = { id: 'e1', title: 'Dentist', all_day: false, start_ts: '2026-08-14T09:00:00',
     end_ts: '2026-08-14T10:00:00' };
   const allDay = { id: 'e2', title: 'Fair', all_day: true, start_ts: '2026-08-14', end_ts: '2026-08-15' };
-  for (const html of [sandbox.eventRow(ev, '2026-08-14'), sandbox.eventRow(allDay, '2026-08-14')]) {
+  for (const html of [sandbox.agendaHtml([ev], '2026-08-14', '', 1), sandbox.agendaHtml([allDay], '2026-08-14', '', 1)]) {
     assert.match(html, /role="button"[^>]*tabindex="0"|tabindex="0"[^>]*role="button"/);
   }
   const month = sandbox.monthHtml(2026, 8, [ev, allDay], '2026-08-14', null);
@@ -10377,8 +10376,8 @@ test('calendar rows and day cells are buttons to assistive tech, reachable by Ta
 test('Enter and Space activate a focused calendar row or day cell', () => {
   const { sandbox, fire } = newHub();
   const holder = new QueryNode('div', {});
-  holder.innerHTML = sandbox.eventRow({ id: 'e1', title: 'Dentist', all_day: false,
-    start_ts: '2026-08-14T09:00:00', end_ts: '2026-08-14T10:00:00' }, '2026-08-14');
+  holder.innerHTML = sandbox.agendaHtml([{ id: 'e1', title: 'Dentist', all_day: false,
+    start_ts: '2026-08-14T09:00:00', end_ts: '2026-08-14T10:00:00' }], '2026-08-14', '', 1);
   const row = keyTarget(holder.querySelector('.cal-ev'));
   const enter = keyEvent('Enter', row.node);
   fire('keydown', enter.ev);
@@ -10568,8 +10567,8 @@ test('idle return: the editor and the delete confirm arm the timer, a bare-wall 
 test('Enter on a real calendar row opens its event card (end to end, no stubbed handler)', () => {
   const { document, sandbox, fire } = idleWall();
   const holder = new QueryNode('div', {});
-  holder.innerHTML = sandbox.eventRow({ id: 'e1', title: 'Dentist', all_day: false,
-    start_ts: '2026-08-14T09:00:00', end_ts: '2026-08-14T10:00:00' }, '2026-08-14');
+  holder.innerHTML = sandbox.agendaHtml([{ id: 'e1', title: 'Dentist', all_day: false,
+    start_ts: '2026-08-14T09:00:00', end_ts: '2026-08-14T10:00:00' }], '2026-08-14', '', 1);
   const row = holder.querySelector('.cal-ev');
   row.closest = (sel) => (selectorMatches(row, sel) ? row : null);
   row.matches = (sel) => sel.split(',').some((x) => selectorMatches(row, x));
@@ -17564,4 +17563,327 @@ test('hostile calendar text is escaped on the card, in the month and in the day 
   }
   assert.match(h.host.innerHTML, /<strong>&lt;img src=x/, 'the "next on the calendar" line too');
   assert.equal((card.match(/<img /g) || []).length, 1, "the only picture is the hub's own cake");
+});
+
+// ---- review round: birthdays and the synced range, day pictures that do not
+// fit, the opened calendar's own step, and guards that passed when broken ----
+const calBday = (name, day, more = {}) => calAll(`${name}’s birthday`, day, sandboxAddDays(day, 1), { kind: 'birthday', calendar_id: 'birthdays', label: 'Birthdays', ...more });
+function sandboxAddDays(day, n) {
+  const [y, m, d] = day.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + n));
+  return t.toISOString().slice(0, 10);
+}
+const UNSYNCED = 'Not synced yet. This day is past what the calendars have sent.';
+
+test('a typed birthday never makes an unsynced day look synced: the card', () => {
+  const { sandbox } = newHub();
+  const evs = [calTimed('Pest', '2026-12-24T14:30:00', '2026-12-24T15:15:00'), calBday('Ruby', '2026-12-28')];
+  // the calendars were read up to the 26th; Ruby's birthday on the 28th was typed into Settings
+  const win = { from: '2026-12-01', to: '2026-12-26' };
+  const html = sandbox.agendaHtml(evs, '2026-12-24', '2026-12-24', 5, 2, win, undefined, CAL_NOW);
+  const day = html.slice(html.indexOf('data-day="2026-12-28"') - 60);
+  assert.match(day, /<div class="cal-day cal-row cal-day-unsynced" data-day="2026-12-28">/);
+  assert.match(day, /data-eid="Ruby’s birthday"[^>]*><img class="cal-pic"[^>]*src="cal\/birthday\.webp"/, 'the cake still shows');
+  assert.ok(day.includes(`<div class="cal-empty">${UNSYNCED}</div></div></div>`), 'with the note beside it');
+  assert.doesNotMatch(day, /Nothing planned/);
+  // never synced at all: today has a birthday and is still not called read
+  const none = sandbox.agendaHtml([calBday('Ruby', '2026-12-24')], '2026-12-24', '2026-12-24', 5, 2, sandbox.emptyWindow('2026-12-24'), undefined, CAL_NOW);
+  assert.match(none, /^<div class="card cal-day cal-today is-today cal-day-unsynced" data-day="2026-12-24">/);
+  assert.match(none, /src="cal\/birthday\.webp"/);
+  assert.ok(none.includes(`<div class="cal-empty">${UNSYNCED}</div></div>`));
+  // inside the synced range the same birthday is an ordinary day with no note
+  const fine = sandbox.agendaHtml(evs, '2026-12-24', '2026-12-24', 5, 2, { from: '2026-12-01', to: '2027-01-30' }, undefined, CAL_NOW);
+  assert.doesNotMatch(fine, /cal-day-unsynced|Not synced/);
+  // a birthday a calendar sent is something a calendar sent
+  const sent = sandbox.agendaHtml([calAll('Ruby’s birthday', '2026-12-28', '2026-12-29')], '2026-12-24', '2026-12-24', 5, 2, win, undefined, CAL_NOW);
+  assert.doesNotMatch(sent.slice(sent.indexOf('data-day="2026-12-28"') - 60), /cal-day-unsynced|Not synced/);
+});
+
+test('a typed birthday never makes an unsynced day look synced: the month, and what a screen reader is told', () => {
+  const { sandbox } = newHub();
+  const cell = (html, d) => html.match(new RegExp(`<div class="mg-day[^>]*data-date="${d}"[^>]*>.*?</div>`))[0];
+  const evs = [calBday('Ruby', '2026-12-28'), calTimed('Pest', '2026-12-24T14:30:00', '2026-12-24T15:15:00')];
+  const html = sandbox.monthHtml(2026, 12, evs, '2026-12-24', { from: '2026-12-01', to: '2026-12-26' }, { now: CAL_NOW, room: 860 });
+  const b = cell(html, '2026-12-28');
+  assert.match(b, /^<div class="mg-day mg-unsynced"/);
+  assert.match(b, /aria-label="Monday, December 28, Ruby’s birthday, not synced"/);
+  assert.match(b, /src="cal\/birthday\.webp"/);
+  assert.match(b, /<span class="mg-unsynced-mark">not synced<\/span>/);
+  // an empty day past the range says so too, and a day inside it does not
+  assert.match(cell(html, '2026-12-29'), /class="mg-day mg-unsynced"[^>]*aria-label="Tuesday, December 29, not synced"/);
+  assert.match(cell(html, '2026-12-25'), /class="mg-day"[^>]*aria-label="Friday, December 25"/);
+  assert.doesNotMatch(cell(html, '2026-12-24'), /not synced/);
+  // never synced: every day of the month is marked, the birthday's too
+  const none = sandbox.monthHtml(2026, 12, evs, '2026-12-24', sandbox.emptyWindow('2026-12-24'), { now: CAL_NOW, room: 860 });
+  assert.match(cell(none, '2026-12-28'), /mg-unsynced"[^>]*aria-label="[^"]*, not synced"/);
+  assert.equal((none.match(/class="mg-unsynced-mark"/g) || []).length, 30, 'all of December but the day with something a calendar sent');
+});
+
+test('a typed birthday never makes an unsynced day look synced: the opened day, and "next on the calendar"', () => {
+  const far = calTimed('Furnace', '2027-01-18T10:00:00', '2027-01-18T11:00:00');
+  const h = calOpenPage([calBday('Ruby', '2026-12-28'), calBday('Ava', '2027-01-05'), far]);
+  const pane = () => h.host.innerHTML.slice(h.host.innerHTML.indexOf('<aside'));
+  vm.runInContext("calWin.window = { from: '2026-11-01', to: '2026-12-26' };", h.sandbox);
+  h.tap(h.cell('2026-12-28'));
+  assert.match(pane(), /<div class="cp-special" data-eid="Ruby’s birthday"[^>]*><img class="cal-pic"[^>]*src="cal\/birthday\.webp"/);
+  assert.ok(pane().includes(`<div class="cp-none">${UNSYNCED}</div>`), 'the cake, and the note that the day was never read');
+  assert.doesNotMatch(pane(), /Nothing planned|cp-next/);
+  // an empty day inside the range: the next thing named is the next thing a calendar holds, not a typed birthday
+  vm.runInContext("calWin.window = { from: '2026-11-01', to: '2027-12-31' };", h.sandbox);
+  h.tap(h.cell('2026-12-30'));
+  assert.match(pane(), /<div class="cp-next" data-date="2027-01-18"[^>]*><span>Next on the calendar<\/span><strong>Furnace<\/strong>/);
+  // and inside the range the birthday's own day carries no note
+  h.tap(h.cell('2026-12-28'));
+  assert.doesNotMatch(pane(), /cp-none|Not synced/);
+  // never synced: a birthday today
+  const never = calOpenPage([calBday('Ruby', '2026-12-24')]);
+  vm.runInContext("calWin.window = emptyWindow('2026-12-24');", never.sandbox);
+  never.tap(never.cell('2026-12-24'));
+  const p = never.host.innerHTML.slice(never.host.innerHTML.indexOf('<aside'));
+  assert.match(p, /cp-special/);
+  assert.ok(p.includes(`<div class="cp-none">${UNSYNCED}</div>`));
+});
+
+test('a failed refresh with only typed birthdays in hand has nothing a calendar sent', () => {
+  const { sandbox } = newHub();
+  const only = sandbox.failedCalWindow({ status: { ok: true }, events: [calBday('Ruby', '2026-12-28')], window: { from: '2026-12-01', to: '2026-12-26' } }, 'down', '2026-12-24');
+  assert.equal(only.status.nothing_cached, true);
+  const real = sandbox.failedCalWindow({ status: { ok: true }, events: [calBday('Ruby', '2026-12-28'), CAL_DAY[3]], window: {} }, 'down', '2026-12-24');
+  assert.equal(real.status.nothing_cached, undefined);
+});
+
+test('month day pictures: a birthday is never the one left out, one holiday on two calendars counts once, the rest goes into the count', () => {
+  const { sandbox } = newHub();
+  const cell = (html, d) => html.match(new RegExp(`<div class="mg-day[^>]*data-date="${d}"[^>]*>.*?</div>`))[0];
+  const pics = (html, d) => [...cell(html, d).matchAll(/src="cal\/(\w+)\.webp"/g)].map((m) => m[1]);
+  const more = (html, d) => (html.match(new RegExp(`<span class="mg-more num" data-date="${d}"[^>]*>\\+(\\d+)<`)) || [])[1];
+  const xmas = (id) => calAll('Christmas Day', '2026-12-25', '2026-12-26', { id, calendar_id: id });
+  // a phone has room for two: Christmas from two calendars, then two birthdays
+  const evs = [xmas('holidays-us'), xmas('family'), calBday('Ruby', '2026-12-25'), calBday('Ava', '2026-12-25')];
+  const phone = sandbox.monthHtml(2026, 12, evs, '2026-12-24', undefined, { now: CAL_NOW, phone: true });
+  assert.deepEqual(pics(phone, '2026-12-25'), ['birthday', 'birthday'], 'both people, and the holiday is the one counted');
+  assert.equal(more(phone, '2026-12-25'), '1');
+  assert.match(cell(phone, '2026-12-25'), /aria-label="Friday, December 25, Ruby’s birthday, Ava’s birthday, Christmas Day"/, 'named once each');
+  // the wall has room for three
+  const wall = sandbox.monthHtml(2026, 12, evs, '2026-12-24', undefined, { now: CAL_NOW, room: 860 });
+  assert.deepEqual(pics(wall, '2026-12-25'), ['birthday', 'birthday', 'christmas']);
+  assert.equal(more(wall, '2026-12-25'), undefined, 'one holiday twice is one picture: nothing is left over');
+  // four different things on the wall: three show and the fourth is counted with that day's hidden events
+  const four = [...evs, calBday('Milo', '2026-12-25')];
+  const crowded = sandbox.monthHtml(2026, 12, four, '2026-12-24', undefined, { now: CAL_NOW, room: 860 });
+  assert.deepEqual(pics(crowded, '2026-12-25'), ['birthday', 'birthday', 'birthday']);
+  assert.equal(more(crowded, '2026-12-25'), '1');
+  // the same birthday typed in and on a calendar under the same words is one cake
+  const twice = [calBday('Ruby', '2026-12-25'), calAll('Ruby’s Birthday', '2026-12-25', '2026-12-26', { id: 'g1' })];
+  assert.deepEqual(pics(sandbox.monthHtml(2026, 12, twice, '2026-12-24', undefined, { now: CAL_NOW, phone: true }), '2026-12-25'), ['birthday']);
+});
+
+test('the opened calendar is its own step: its repaint neither hides nor clears a failure of the home card', () => {
+  const { sandbox } = newHub();
+  const failed = () => JSON.parse(vm.runInContext('JSON.stringify([...renderFailed])', sandbox));
+  vm.runInContext("hubData = { calendar: { status: { ok: true }, events: [] } }; openView = 'calendar'; calMinute = null;", sandbox);
+  sandbox.renderCalendar = () => { throw new Error('card'); };
+  sandbox.renderCalFull = () => {};
+  sandbox.tickClock();
+  assert.deepEqual(failed(), ['renderCalendar'], 'the opened page painting fine does not clear the card');
+  sandbox.renderCalendar = () => {};
+  sandbox.renderCalFull = () => { throw new Error('page'); };
+  vm.runInContext('calMinute = null;', sandbox);
+  sandbox.tickClock();
+  assert.deepEqual(failed(), ['renderCalFull']);
+  assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(RENDER_STEPS.renderCalFull)', sandbox)), { label: 'Opened calendar', panel: false });
+});
+
+test('words on a calendar color are black or white, whichever reads: light on a dark color, page ink when it cannot be measured', () => {
+  const { sandbox } = newHub();
+  assert.equal(sandbox.calEvStyle({ color: '#F6BF26' }), '--evc:#F6BF26;--evi:#000000');   // Google "banana"
+  assert.equal(sandbox.calEvStyle({ color: '#7BC8EE' }), '--evc:#7BC8EE;--evi:#000000');
+  assert.equal(sandbox.calEvStyle({ color: '#1F3A93' }), '--evc:#1F3A93;--evi:#FFFFFF');   // navy
+  assert.equal(sandbox.calEvStyle({ color: '#333' }), '--evc:#333;--evi:#FFFFFF');         // 3-digit form
+  assert.equal(sandbox.calEvStyle({ color: 'red;background:url(x)' }), '--evc:transparent;--evi:var(--ink)', 'never invisible, never injected');
+  assert.equal(sandbox.calEvStyle({ color: '#333', event_color: '#F6BF26' }), '--evc:#F6BF26;--evi:#000000', "the event's own color wins");
+});
+
+test('calMonthRoom: the height the weeks may take is measured off the page, and is 0 only when it cannot be', () => {
+  const { sandbox } = newHub({ innerHeight: 1080, innerWidth: 1920 });
+  const hostWith = (body) => ({ querySelector: (s) => (s === '.cal-body' ? body : null) });
+  const body = (top, width, offsetWidth) => ({ offsetWidth, getBoundingClientRect: () => ({ top, width }) });
+  assert.equal(sandbox.calMonthRoom(hostWith(body(130, 1872, 1872))), 1080 - 130 - 24 - 38);
+  assert.equal(sandbox.calMonthRoom(hostWith(body(130, 3744, 1872))), Math.floor((1080 - 130) / 2) - 24 - 38, 'a zoomed page is measured in its own pixels');
+  assert.equal(sandbox.calMonthRoom(hostWith(body(0, 1872, 1872))), 0, 'no layout yet');
+  assert.equal(sandbox.calMonthRoom(hostWith(null)), 0);
+  assert.equal(sandbox.calMonthRoom({}), 0);
+  const phone = newHub({ mobile: true, innerHeight: 844, innerWidth: 390 });
+  assert.equal(phone.sandbox.calMonthRoom(hostWith(body(130, 390, 390))), 0, 'a phone page scrolls: the default rows');
+});
+
+test('the opened month is laid out to the room it measured, and again when the window changes size', () => {
+  const h = calOpenPage();
+  const timers = captureTimers(h.sandbox);
+  let asked = 0, room = 600;
+  h.sandbox.calMonthRoom = () => { asked += 1; return room; };
+  vm.runInContext('calState.mode = "month";', h.sandbox);
+  h.host.calShown = '';
+  const props = {};
+  h.host.style = { setProperty: (k, v) => { props[k] = v; } };
+  h.sandbox.renderCalFull();
+  assert.ok(asked >= 1);
+  assert.equal(props['--cal-room'], '638px', 'the room plus the row of weekday names');
+  const lanes = () => [...h.host.innerHTML.matchAll(/class="mg-week" style="--lanes:(\d+)/g)].map((m) => Number(m[1]));
+  const small = lanes();
+  room = 1400;
+  // a resize: nothing changed in the data, and the month is still drawn again to the new height
+  let painted = 0;
+  const real = h.sandbox.renderCalFull;
+  h.sandbox.renderCalFull = () => { painted += 1; real(); };
+  h.fire('resize', {});
+  const t = nextTimer(timers, 150);
+  assert.ok(t, 'the repaint waits for the resize to settle');
+  t.done = true; t.fn();
+  assert.equal(painted, 1);
+  assert.ok(lanes().reduce((a, b) => a + b, 0) > small.reduce((a, b) => a + b, 0), 'more rows in a taller window');
+  // with the calendar shut a resize leaves it alone
+  vm.runInContext('openView = null;', h.sandbox);
+  h.fire('resize', {});
+  const t2 = nextTimer(timers, 150);
+  t2.done = true; t2.fn();
+  assert.equal(painted, 1);
+});
+
+test('calPaneCue: a day longer than the screen is marked until it has been read to the end, at paint and on every scroll', () => {
+  const { sandbox } = newHub();
+  const flags = {};
+  const pane = { scrollHeight: 1000, clientHeight: 400, scrollTop: 0, classList: { toggle: (c, on) => { flags[c] = on; } } };
+  sandbox.calPaneCue(pane);
+  assert.equal(flags['is-long'], true);
+  pane.scrollTop = 596;
+  sandbox.calPaneCue(pane);
+  assert.equal(flags['is-long'], false, 'read to the end');
+  pane.scrollHeight = 400; pane.scrollTop = 0;
+  sandbox.calPaneCue(pane);
+  assert.equal(flags['is-long'], false, 'a short day never is');
+  assert.doesNotThrow(() => sandbox.calPaneCue(null));
+  // the opened day asks at paint and listens to its own scrolling
+  const heard = [];
+  const proto = Object.getPrototypeOf(new QueryNode('div', {}));
+  const was = proto.addEventListener;
+  proto.addEventListener = function listen(type, fn) { heard.push([this, type, fn]); };
+  try {
+    const h = calOpenPage();
+    const seen = [];
+    h.sandbox.calPaneCue = (p) => { seen.push(p); };
+    h.tap(h.cell('2026-12-24'));
+    const inner = h.host.querySelector('.cal-pane-in');
+    assert.ok(seen.includes(inner), 'asked when the day was painted');
+    const on = heard.find(([node, type]) => node === inner && type === 'scroll');
+    assert.ok(on, 'and wired to the list');
+    seen.length = 0;
+    on[2]();
+    assert.deepEqual(seen, [inner]);
+  } finally { proto.addEventListener = was; }
+});
+
+test('the day list escapes the note, the title and the place, each on its own, even when the text arrives as entities', () => {
+  // descToText turns &lt;img ...&gt; back into a real tag: without escaping after it, the note would run
+  const coded = '&lt;img src=x onerror=alert(1)&gt;';
+  const raw = '<img src=x onerror=alert(1)>';
+  const esc = '&lt;img src=x onerror=alert(1)&gt;';
+  const evs = [
+    calTimed('note', '2026-12-24T09:00:00', '2026-12-24T10:00:00', { title: 'Note', description: coded }),
+    calTimed('title', '2026-12-24T11:00:00', '2026-12-24T12:00:00', { title: raw }),
+    calTimed('place', '2026-12-24T13:00:00', '2026-12-24T14:00:00', { title: 'Place', location: raw }),
+    calAll('stay', '2026-12-24', '2026-12-27', { title: raw, location: raw, description: coded, label: raw }),
+    calAll('cake', '2026-12-24', '2026-12-25', { title: raw, kind: 'birthday' }),
+  ];
+  const h = calOpenPage(evs);
+  h.tap(h.cell('2026-12-24'));
+  const pane = h.host.innerHTML.slice(h.host.innerHTML.indexOf('<aside'));
+  const row = (id) => pane.match(new RegExp(`data-eid="${id}".*?</div>`))[0];
+  assert.ok(row('note').includes(`<span class="cp-note">${esc}</span>`));
+  assert.ok(row('title').includes(`<span class="cp-title">${esc}</span>`));
+  assert.ok(row('place').includes(`<span class="cp-loc">${esc}</span>`));
+  assert.ok(row('stay').includes(`<span class="cp-title">${esc}</span>`));
+  assert.ok(row('stay').includes(`</i>${esc}</span><span class="cp-loc">${esc}</span><span class="cp-note">${esc}</span>`));
+  assert.ok(row('cake').includes(`<span>${esc}</span>`));
+  assert.equal((pane.match(/<img /g) || []).length, 1, "the only tag that draws a picture is the hub's own cake");
+  assert.doesNotMatch(pane, /<img src=x/);
+  // the card and the month show the title too
+  const card = h.sandbox.agendaHtml(evs, '2026-12-24', '2026-12-24', 2, null, undefined, undefined, CAL_NOW);
+  assert.equal((card.match(/<span class="cal-title">&lt;img src=x onerror=alert\(1\)&gt;/g) || []).length, 4, 'the timed row, the cake, and the stay on both days');
+  assert.doesNotMatch(card + h.host.innerHTML, /<img src=x/);
+  assert.match(h.host.innerHTML, /<span class="mg-ev-title">&lt;img src=x/);
+  assert.match(h.host.innerHTML, /<span class="mg-bar-title">&lt;img src=x/);
+});
+
+/* Run `fn` with the screen in another time zone. */
+function inZone(zone, fn) {
+  const was = process.env.TZ;
+  process.env.TZ = zone;
+  try { return fn(); } finally { if (was === undefined) delete process.env.TZ; else process.env.TZ = was; }
+}
+
+test('a screen in another time zone: the card and the month keep the house days and times, and "now" is the same instant', () => {
+  // the house is at UTC-8; these screens are 17 and 8 hours away from it
+  const evs = [
+    calTimed('Late', '2026-12-24T23:30:00-08:00', '2026-12-25T00:30:00-08:00'),
+    calTimed('School', '2026-12-24T09:30:00-08:00', '2026-12-24T15:00:00-08:00'),
+    calAll('Fair', '2026-12-26', '2026-12-28'),
+    calTimed('Supper', '2026-12-24T18:00:00-08:00', '2026-12-24T19:00:00-08:00'),
+  ];
+  const now = Date.parse('2026-12-24T22:00:00Z');   // 2pm in the house: school is on, the late show is ahead
+  for (const zone of ['Asia/Tokyo', 'UTC', 'America/Los_Angeles', 'Pacific/Auckland']) {
+    inZone(zone, () => {
+      const { sandbox } = newHub();
+      const card = sandbox.agendaHtml(evs, '2026-12-24', '2026-12-24', 4, null, undefined, undefined, now);
+      const day = (d) => card.slice(card.indexOf(`data-day="${d}"`), card.indexOf(`data-day="${sandboxAddDays(d, 1)}"`) > 0 ? card.indexOf(`data-day="${sandboxAddDays(d, 1)}"`) : card.length);
+      assert.match(card, /<span class="cal-daydate">Thu, Dec 24<\/span>/, zone);
+      assert.match(day('2026-12-24'), /class="cal-ev is-now is-big" data-eid="School".*?until 3pm/, zone);
+      assert.match(day('2026-12-24'), /class="cal-ev is-big" data-eid="Late"[^>]*>.*?<span class="cal-time num">11:30pm</, zone);
+      assert.match(day('2026-12-25'), /<b class="cal-daynum num">25<\/b><span class="cal-dayname">Tomorrow<\/span>.*?data-eid="Late"[^>]*>.*?→ 12:30am/, zone);
+      assert.match(day('2026-12-26'), /<span class="cal-dayname">Sat<\/span>.*?data-eid="Fair".*?Day 1 of 2/, zone);
+      assert.doesNotMatch(day('2026-12-24'), /Fair/, zone);
+      assert.match(day('2026-12-24'), /class="cal-ev is-big" data-eid="Supper"/, zone + ': four hours off still, wherever the screen is');
+      assert.equal((card.match(/is-now/g) || []).length, 1, zone);
+      const month = sandbox.monthHtml(2026, 12, evs, '2026-12-24', undefined, { now, room: 860 });
+      assert.match(month, /class="mg-day mg-today"[^>]*data-date="2026-12-24"[^>]*aria-label="Thursday, December 24, today"/, zone);
+      assert.match(month, /class="mg-ev is-now" data-eid="School" role="button" tabindex="0" style="grid-column:5 \/ 6;[^"]*"><span class="mg-dot"[^>]*><\/span><span class="mg-ev-time num">9:30am</, zone);
+      assert.match(month, /class="mg-bar" data-eid="Late"[^>]*style="grid-column:5 \/ 7;/, zone + ': over midnight it is a bar from Thursday into Friday');
+      assert.match(month, /class="mg-ev" data-eid="Supper"/, zone + ': not yet on');
+      assert.equal((month.match(/is-now/g) || []).length, 1, zone);
+      assert.match(month, /class="mg-bar mg-bar-contr" data-eid="Fair"[^>]*style="grid-column:7 \/ 8;/, zone);
+      // an hour and a minute later school is over, everywhere at once
+      const after = sandbox.monthHtml(2026, 12, evs, '2026-12-24', undefined, { now: Date.parse('2026-12-24T23:01:00Z'), room: 860 });
+      assert.match(after, /class="mg-ev ended" data-eid="School"/, zone);
+    });
+  }
+});
+
+test('the days the clocks change: the card lists each day once, in order, and the month keeps seven days a week', () => {
+  // US clocks go forward on 2027-03-14 and back on 2026-11-01; a screen in a zone with no such change sees the same
+  for (const zone of ['America/Los_Angeles', 'UTC', 'Europe/London']) {
+    inZone(zone, () => {
+      const { sandbox } = newHub();
+      for (const [change, y, mo] of [['2027-03-14', 2027, 3], ['2026-11-01', 2026, 11]]) {
+        const before = sandboxAddDays(change, -1), after = sandboxAddDays(change, 1);
+        const evs = [calTimed('Early', `${change}T01:30:00`, `${change}T03:30:00`), calTimed('Noon', `${change}T12:00:00`, `${change}T13:00:00`),
+          calAll('Stay', before, sandboxAddDays(change, 2)), calTimed('Next', `${after}T09:00:00`, `${after}T10:00:00`)];
+        const card = sandbox.agendaHtml(evs, before, before, 4, null, undefined, undefined, Date.parse(`${before}T12:00:00Z`));
+        assert.deepEqual([...card.matchAll(/data-day="(\d{4}-\d\d-\d\d)"/g)].map((m) => m[1]), [before, change, after, sandboxAddDays(change, 2)], `${zone} ${change}`);
+        const day = card.slice(card.indexOf(`data-day="${change}"`), card.indexOf(`data-day="${after}"`));
+        assert.deepEqual([...day.matchAll(/data-eid="(\w+)"/g)].map((m) => m[1]), ['Early', 'Noon', 'Stay'], `${zone} ${change}`);
+        assert.match(day, /<span class="cal-time num">1:30am<\/span>.*?<span class="cal-time num">12pm<\/span>.*?Day 2 of 3/, `${zone} ${change}`);
+        assert.match(day, new RegExp(`<b class="cal-daynum num">${Number(change.slice(8))}</b><span class="cal-dayname">Tomorrow</span>`), `${zone} ${change}`);
+        const month = sandbox.monthHtml(y, mo, evs, before, undefined, { now: Date.parse(`${before}T12:00:00Z`), room: 860 });
+        const dates = [...month.matchAll(/class="mg-day[^"]*" style="grid-column:(\d)" data-date="(\d{4}-\d\d-\d\d)"/g)].map((m) => [Number(m[1]), m[2]]);
+        assert.equal(dates.length % 7, 0);
+        dates.forEach(([col, d], i) => {
+          assert.equal(col, (i % 7) + 1, `${zone} ${d} sits in its own column`);
+          if (i) assert.equal(d, sandboxAddDays(dates[i - 1][1], 1), `${zone}: ${d} follows the day before it, once`);
+        });
+        const at = dates.find(([, d]) => d === change)[0];
+        assert.match(month, new RegExp(`class="mg-ev[^"]*" data-eid="Early"[^>]*style="grid-column:${at} / ${at + 1};`), `${zone} ${change}`);
+        assert.match(month, new RegExp(`class="mg-day[^"]*"[^>]*data-date="${change}"[^>]*aria-label="Sunday, `), `${zone} ${change}`);
+      }
+    });
+  }
 });

@@ -125,7 +125,7 @@ test('calDayModel: the clock says what is over, on any day and with no "today" g
   const state = (ev, day, today) => box.calDayModel([ev], day, today, now).timed[0].state;
   const old = timed('Old', '2026-12-23T09:00:00', '2026-12-23T10:00:00');
   assert.equal(state(old, '2026-12-23', '2026-12-24'), 'past');
-  assert.equal(state(old, '2026-12-23', ''), 'past', 'eventRow passes no today');
+  assert.equal(state(old, '2026-12-23', ''), 'past', 'a list with no today given');
   assert.equal(state(timed('Later', '2026-12-25T09:00:00', '2026-12-25T10:00:00'), '2026-12-25', '2026-12-24'), 'next');
   // exactly at the start it is on; exactly at the end it is still on (over only after)
   const edge = timed('Edge', '2026-12-24T14:50:00', '2026-12-24T15:00:00');
@@ -251,4 +251,34 @@ test('monthNeed: the most any one day of the week holds, pictures aside', () => 
   assert.equal(box.monthNeed(evs, days, []), 3, 'the trip and two timed events on the 24th; the holiday is a picture, not a row');
   assert.equal(box.monthNeed([], days, []), 0);
   assert.equal(box.monthNeed(null, days), 0);
+});
+
+// ---- review round: day pictures that fit by the number, and the count of the rest
+test('calDayPics: birthdays first, one holiday on two calendars once, and what is left out is counted', () => {
+  const sp = (kind, title) => ({ kind, ev: { title } });
+  const got = (list, max) => { const r = box.calDayPics(list, max); return plain({ show: r.show.map((s) => s.ev.title), more: r.more, names: r.names }); };
+  const xmas = sp('christmas', 'Christmas Day'), ruby = sp('birthday', 'Ruby’s birthday'), ava = sp('birthday', "Ava's birthday");
+  assert.deepEqual(got([xmas, ruby], 2), { show: ['Ruby’s birthday', 'Christmas Day'], more: 0, names: ['Ruby’s birthday', 'Christmas Day'] });
+  assert.deepEqual(got([xmas, sp('christmas', 'Christmas'), ruby, ava], 2),
+    { show: ['Ruby’s birthday', "Ava's birthday"], more: 1, names: ['Ruby’s birthday', "Ava's birthday", 'Christmas Day'] });
+  assert.deepEqual(got([xmas, ruby, ava], 3).more, 0);
+  // the same birthday twice (a curly and a straight apostrophe, another case) is one
+  assert.deepEqual(got([ruby, sp('birthday', "RUBY'S  Birthday")], 2), { show: ['Ruby’s birthday'], more: 0, names: ['Ruby’s birthday'] });
+  // two different stars are two days; the same one twice is one
+  assert.equal(got([sp('star', 'Labor Day'), sp('star', 'labor day'), sp('star', 'Founders Day')], 3).show.length, 2);
+  assert.deepEqual(got(undefined, 3), { show: [], more: 0, names: [] });
+  assert.deepEqual(got([xmas], 0), { show: [], more: 1, names: ['Christmas Day'] });
+  assert.equal(box.CAL_PICS_WALL, undefined, 'a const of the script, not a global');
+});
+
+test('monthFit: a day whose pictures did not all fit keeps its last row for the count', () => {
+  const item = (c0, c1, lane) => ({ c0, c1, lane });
+  const items = [item(4, 4, 0), item(4, 4, 1), item(4, 4, 2), item(2, 2, 2)];
+  const plainFit = box.monthFit(items, 3);
+  assert.deepEqual(plain(plainFit.hidden), [0, 0, 0, 0, 0, 0, 0]);
+  assert.equal(plainFit.show.length, 4);
+  const fit = box.monthFit(items, 3, [0, 0, 0, 0, 1, 0, 0]);
+  assert.deepEqual(plain(fit.hidden), [0, 0, 0, 0, 2, 0, 0], 'the picture left out, and the event that gave up the last row to the chip');
+  assert.deepEqual(plain(fit.show.map((it) => [it.c0, it.lane])), [[4, 0], [4, 1], [2, 2]]);
+  assert.deepEqual(plain(box.monthFit([], 3, [0, 2]).hidden), [0, 2, 0, 0, 0, 0, 0]);
 });

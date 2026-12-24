@@ -131,10 +131,20 @@ on the same day show both.
 
 **Family birthdays.** A birthday set for a person in Settings, People shows on
 the calendar every year with the cake, with no age. If one of your calendars
-already has that person's birthday on the day (their name and "birthday" or
-"bday" in an all-day event), it is shown once, not twice. Someone born on
+already has that person's birthday on the day, it is shown once, not twice.
+That needs an all-day event whose whole title is the birthday ("Ava's
+birthday", "Birthday: Ava", "Happy birthday Ava", "Ava's 9th birthday"), by
+the same rules the birthday greeting uses. A party, an errand ("Buy gift for
+Ava's birthday") or somebody else with a like name ("Mary Ann" for Ann, "Aunt
+Rose" for Rose) does not count, so the cake still shows. When the hub cannot
+tell, it shows the cake: twice is better than never. A typed birthday is not
+something a calendar sent, so a day past what the calendars have sent still
+says "not synced" beside the cake. In the month, up to three small pictures
+sit by a day number (two on a phone), people first; one holiday on two
+calendars counts once, and anything that does not fit is counted in that
+day's "+N more". Someone born on
 February 29 gets the 28th in other years. Turn it off under Settings, What's
-on the hub, **Birthdays on the calendar**.
+on the wall, **Birthdays on the calendar**.
 
 Each calendar keeps its own color (your Google sidebar colors come along), and
 words on a color are black or white, whichever reads better. The wall's **↻**
