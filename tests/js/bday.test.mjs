@@ -150,3 +150,31 @@ test('someone on this hub has the day, once, even when the calendar calls them s
   h.hubData.date = '2026-10-04';
   assert.equal(h.bdayGreeting(NOW), 'Happy birthday, Benjamin', "yesterday's answer is not today's birthday");
 });
+
+// ---- one list of titles, shared with the server (tests/test_birthdays.py, birthdays.is_theirs)
+const FIXTURE = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../fixtures/birthday_titles.json'), 'utf8'));
+const TITLES = FIXTURE.cases;
+
+/* The server's is_theirs, said with the page's bdayName: the title names the
+   person in full, by first name, or with one surname added. */
+function isTheirs(box, person, title) {
+  const first = person.split(' ')[0];
+  const said = box.bdayName(title, [person, first]);
+  if (!said) return false;
+  return said.split(/ (?:and|&|\+) /i).some((part) => {
+    const low = part.toLowerCase(), full = person.toLowerCase();
+    return low === full || low === first.toLowerCase()
+      || (low.startsWith(`${full} `) && !part.slice(person.length + 1).includes(' '));
+  });
+}
+
+test('bdayName and the server agree on whose birthday a title is (the shared list)', () => {
+  const box = hub();
+  assert.ok(TITLES.some((c) => c.theirs) && TITLES.some((c) => !c.theirs));
+  for (const c of TITLES) assert.equal(isTheirs(box, c.person, c.title), c.theirs, `${c.person} / ${c.title}`);
+});
+
+test('bdayName and the server agree on the name a title gives (the shared list)', () => {
+  const box = hub();
+  for (const c of FIXTURE.names) assert.equal(box.bdayName(c.title, c.people), c.name, c.title);
+});

@@ -1339,107 +1339,128 @@ button, input, select, textarea { font-family: inherit; }
   color: var(--dim);
   font-size: 15px; line-height: 1.5;
 }
-/* Every day is its own .card so the boundary between days is a real edge, not
-   a floating label; the box treatment lives on .card. Today is distinguished by
-   its larger title + name color (below), not a divergent surface — one card
-   system (Task 2). */
-.cal-day { padding: 10px 14px 8px; }
-.cal-day.is-today { padding: 10px 14px 10px; }
+/* The calendar card (hub.js agendaHtml). Today is a card of its own: a band
+   in the accent with the date plate, then the day. The days after it share
+   ONE card, each a row with its date in a gutter on the left, so the next
+   days read as a list and not as a stack of boxes. One family, tabular
+   numbers, sentence case, tokens only. Color that means something is the
+   accent (today, now) and the family's own calendar colors, and a calendar
+   color is only ever a mark beside ink-colored words, or a fill under the
+   black or white ink picked for it (--evi, hub.js calEvStyle).
+   What is over is said with a smaller size and the faint ink, never with
+   opacity on words and never struck through. */
+.cal-pic { flex: none; display: block; object-fit: contain; }
+.cal-day.cal-today { padding: 0 0 5px; }
 .cal-dayhead {
-  display: flex; align-items: baseline; gap: 9px;
-  font-family: var(--sans); font-variant-numeric: tabular-nums;
-  font-size: 13px; font-weight: 600;
-  letter-spacing: 0.18em; text-transform: uppercase;
-  color: var(--dim);
-  padding-bottom: 7px;
-  border-bottom: 1px solid var(--edge);
+  display: flex; align-items: center; gap: 10px;
+  min-height: 42px; padding: 4px 14px; margin-bottom: 3px;
+  border-radius: 13px 13px 0 0;
+  background: var(--accent-soft);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
 }
-.cal-daydate, .cal-dayrel { color: var(--dim); letter-spacing: 0.12em; }
-.cal-dayrel { margin-left: auto; text-align: right; }
-/* The date number leads each day as a small badge; today's fills with the
-   accent, and its header band tints the whole card top so "today" is a place
-   on the page, not just a word. */
-.cal-daynum {
-  flex: none; align-self: center;
-  min-width: 26px; height: 26px; padding: 0 6px;
+.cal-daynum { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+.cal-dayhead .cal-daynum {
+  flex: none; min-width: 32px; height: 32px; padding: 0 5px;
   display: inline-flex; align-items: center; justify-content: center;
-  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 700; letter-spacing: 0;
-  color: var(--ink); background: var(--edge); border-radius: 8px;
+  border-radius: 10px; background: var(--accent-fill); color: var(--accent-ink);
+  font-size: 20px; font-weight: 700; letter-spacing: -0.02em;
 }
-.cal-day.is-today .cal-dayhead {
-  margin: -10px -14px 6px; padding: 10px 14px 8px;
-  border-radius: 14px 14px 0 0;
-  background: var(--accent-soft); border-bottom-color: color-mix(in srgb, var(--accent) 35%, transparent);
-}
-.cal-day.is-today .cal-daynum { color: var(--accent-ink); background: var(--accent-fill); }
-.cal-day.is-today .cal-dayname { color: var(--accent-text); }
+.cal-dayhead .cal-dayname { font-size: 20px; font-weight: 650; letter-spacing: -0.01em; color: var(--accent-text); }
+.cal-daydate { margin-left: auto; font-size: 14.5px; font-weight: 500; color: var(--dim); font-variant-numeric: tabular-nums; }
 .cal-empty {
   font-size: 14px; font-style: italic; color: var(--faint);
   padding: 4px 0;
 }
-.cal-ev {
-  display: flex; align-items: baseline; gap: 12px;
-  padding: 8px 0;
-  border-top: 1px solid var(--edge);
+.cal-day .cal-empty { padding: 6px 14px; font-size: 14.5px; font-style: normal; color: var(--faint); }
+
+/* a holiday or a birthday: its small picture and its name */
+.cal-ev { cursor: pointer; }
+.cal-special { display: flex; align-items: center; gap: 9px; min-height: 28px; padding: 1px 14px; }
+.cal-special .cal-title { min-width: 0; overflow-wrap: anywhere; font-size: 16px; font-weight: 600; color: var(--ink); }
+
+/* An all-day event or a stay: a calm tinted row, a soft wash of the
+   calendar's color with a solid edge and the title in normal ink. --evc is
+   set per event by hub.js. The small words on the tint use the full ink: the
+   dim ink fell to 4.3 to 1 on a yellow tint. */
+.cal-ev-allday {
+  display: flex; align-items: baseline; gap: 10px;
+  margin: 4px 10px 0; padding: 5px 10px;
+  border-left: 4px solid var(--evc); border-radius: 7px;
+  background: color-mix(in srgb, var(--evc) 16%, transparent);
 }
-.cal-ev:first-of-type { border-top: 0; }
+.cal-ev-allday .cal-title { min-width: 0; overflow-wrap: anywhere; font-size: 16px; font-weight: 600; color: var(--ink); }
+.cal-spantag { flex: none; margin-left: auto; font-size: 12.5px; font-weight: 600; white-space: nowrap; color: var(--ink); }
+/* the same stay on a later day: one slim line, so a week away is not six big rows */
+.cal-ev-allday.is-slim { margin-top: 2px; padding: 1px 10px; border-left-width: 3px; background: none; }
+.cal-ev-allday.is-slim .cal-title { font-size: 13.5px; font-weight: 500; color: var(--dim); }
+.cal-ev-allday.is-slim .cal-spantag { font-weight: 400; }
+
+/* a timed event: the time, a rail in the calendar's color, the title.
+   min-width: 0 and overflow-wrap let one very long word (a pasted link)
+   break instead of pushing past the row. */
+.cal-ev:not(.cal-ev-allday, .cal-special) {
+  display: grid; grid-template-columns: 60px 3px minmax(0, 1fr); column-gap: 9px; align-items: baseline;
+  padding: 4px 14px 4px 8px;
+}
 .cal-rail {
-  flex: none; align-self: stretch;
-  width: 3px; border-radius: 3px;
-  background: var(--dim);
+  grid-column: 2; grid-row: 1; align-self: stretch; border-radius: 3px;
+  background: var(--dim); box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--ink) 30%, transparent);
 }
 .cal-time {
-  flex: none; width: 64px; text-align: right;
-  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; color: var(--dim);
+  grid-column: 1; grid-row: 1; text-align: right; white-space: nowrap;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14.5px; font-weight: 500; color: var(--dim);
 }
-/* All-day (and mid-run multi-day) events are a filled bar in the calendar
-   color — the same bar the month grid draws — so a stay or a fair reads as
-   one continuous thing wherever it appears. --evc / --evi (bar color / text
-   ink) are set inline per event by eventRow. */
-/* In the agenda (home feed + week / day view) an all-day event is a calm
-   tinted row — a soft wash of its color with a solid colored left edge, title
-   in normal ink — NOT the saturated block a solid fill would make. A top-to-
-   bottom list has no span to draw, and a multi-day event repeats one row per
-   day, so a saturated bar per day reads as noise. The solid spanning bar lives
-   in the month grid (.mg-bar), where it actually spans days. */
-.cal-ev-allday {
-  align-items: center; gap: 10px;
-  margin: 4px 0; padding: 6px 14px;
-  border-top: 0; border-radius: 7px;
-  border-left: 3px solid var(--evc);
-  background: color-mix(in srgb, var(--evc) 15%, transparent);
-  color: var(--ink);
+.cal-title { grid-column: 3; grid-row: 1; min-width: 0; overflow-wrap: anywhere; font-size: 16px; font-weight: 500; line-height: 1.25; color: var(--ink); }
+/* still to come today: the size that reads from across the kitchen */
+.cal-ev.is-big { padding-top: 6px; padding-bottom: 6px; }
+.cal-ev.is-big .cal-title {
+  font-size: 19px; font-weight: 600; letter-spacing: -0.005em;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
-.cal-ev-allday .cal-title { color: var(--ink); font-weight: 500; }
-.cal-ev-allday + .cal-ev-allday { margin-top: 0; }
-.cal-ev-allday + .cal-ev:not(.cal-ev-allday) { border-top: 0; }
-.cal-spantag {
-  flex: none; margin-left: auto;
-  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; letter-spacing: 0.08em;
-  text-transform: uppercase; color: var(--dim);
+.cal-ev.is-big .cal-time { font-size: 15px; font-weight: 600; color: var(--ink); }
+/* over: quieter and smaller, in the faint ink */
+.cal-ev.ended { padding-top: 2px; padding-bottom: 2px; }
+.cal-ev.ended :is(.cal-title, .cal-time) { font-size: 14.5px; font-weight: 500; color: var(--faint); }
+.cal-ev.ended .cal-rail { opacity: 0.45; }
+/* happening now: the one filled plate in the card. It does not move. */
+.cal-ev.is-now {
+  margin: 3px 8px; padding: 7px 6px 8px 0; border-radius: 10px;
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 60%, transparent);
 }
-/* min-width: 0 lets a flex child shrink below its longest word, and
-   overflow-wrap: anywhere breaks a single very long word (a pasted URL) so it
-   can never push past the row (review, 2026-09-22). */
-.cal-title { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 15px; color: var(--ink); }
-.cal-day.is-today .cal-title { font-size: 17px; }
-/* a timed event whose end has passed quiets down and strikes through */
-.cal-ev.ended .cal-title {
-  color: var(--faint);
-  text-decoration: line-through;
-  text-decoration-color: var(--faint);
+.cal-ev.is-now .cal-title { font-size: 20px; font-weight: 650; -webkit-line-clamp: 3; }
+.cal-ev.is-now .cal-time b { font-size: 15px; font-weight: 750; color: var(--accent-text); }
+.cal-until { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 650; letter-spacing: 0; color: var(--accent-text); }
+
+/* the days after today: one card, the date in a gutter on the left */
+.cal-next { padding: 2px 0; }
+.cal-day.cal-row {
+  display: grid; grid-template-columns: 72px minmax(0, 1fr);
+  padding: 7px 12px 7px 0;
 }
-.cal-ev.ended .cal-time { opacity: 0.55; }
-.cal-ev.ended .cal-rail { opacity: 0.4; }
+/* a rule between days, by sibling: a glass card's first child is its pane */
+.cal-day.cal-row + .cal-day.cal-row { border-top: 1px solid var(--edge-soft); }
+.cal-gut { display: flex; flex-direction: column; align-items: center; gap: 1px; padding-top: 1px; }
+.cal-gut .cal-daynum {
+  min-width: 32px; height: 28px; padding: 0 4px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 9px; font-size: 22px; font-weight: 650; letter-spacing: -0.02em; color: var(--ink);
+}
+.cal-gut .cal-dayname { font-size: 12.5px; font-weight: 600; color: var(--faint); white-space: nowrap; }
+.cal-list { min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.cal-list .cal-ev:not(.cal-ev-allday, .cal-special) { grid-template-columns: 58px 3px minmax(0, 1fr); padding: 3px 0; }
+.cal-list .cal-special { padding: 1px 0; }
+.cal-list .cal-ev-allday { margin: 3px 0 1px; }
+.cal-list .cal-ev-allday.is-slim { margin: 1px 0 0; }
+.cal-list .cal-empty { padding: 3px 0; }
 
 /* ---- the evening (hub.js isEvening) ----
    Today with nothing left goes quiet and tomorrow takes the highlight. The
    accent marks one day at a time, so it always says where to look. */
-.cal-day.is-over .cal-dayname, .cal-day.is-over .cal-daynum { color: var(--dim); }
-.cal-day.is-next { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
-.cal-day.is-next .cal-daynum { color: var(--accent-ink); background: var(--accent-fill); }
-.cal-day.is-next .cal-dayname { color: var(--accent-text); }
-.cal-day.is-next .cal-title { font-size: 17px; }
+.cal-day.is-over .cal-dayhead { background: none; border-bottom-color: var(--edge); }
+.cal-day.is-over .cal-dayhead .cal-daynum { background: var(--edge); color: var(--ink); }
+.cal-day.is-over .cal-dayhead .cal-dayname { color: var(--dim); }
+.cal-day.is-next .cal-gut .cal-daynum { background: var(--accent-fill); color: var(--accent-ink); }
+.cal-day.is-next .cal-gut .cal-dayname { color: var(--accent-text); font-weight: 700; }
 /* one line for what is finished: a tap opens it, for a look or to undo a tick */
 .fold-row {
   display: flex; align-items: center; gap: 12px;
@@ -1453,6 +1474,9 @@ button, input, select, textarea { font-family: inherit; }
 .fold-label { flex: none; }
 .fold-icons { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; opacity: .7; }
 .fold-more { flex: none; margin-left: auto; padding-right: 4px; }
+/* on today's calendar card it lines up with the titles above it */
+.cal-today .fold-row { padding: 0 14px 0 80px; border-top: 0; font-size: 14.5px; font-weight: 500; }
+.cal-today .fold-row .fold-check { display: none; }
 /* everything done for today: a banner in the person's own color */
 .fold-row.is-all {
   margin-top: 2px; padding: 2px 8px; border-top: 0; border-radius: 10px;
@@ -2648,7 +2672,6 @@ body.overlay-open { overflow: hidden; }
 .overlay-home:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* big overlay versions of calendar / chores reuse the hub DOM */
-.overlay-panel .cal-day.is-today .cal-title { font-size: 19px; }
 .overlay-title {
   font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600;
   letter-spacing: 0.18em; text-transform: uppercase;
@@ -2761,8 +2784,7 @@ body.overlay-open { overflow: hidden; }
 }
 
 /* ================== full calendar (overlay) ================== */
-.cal-ev { cursor: pointer; }
-.cal-ev:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.cal-ev:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 8px; }
 
 .cal-nav {
   display: flex; align-items: center; gap: 10px;
@@ -2780,76 +2802,77 @@ body.overlay-open { overflow: hidden; }
 .cal-nav-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cal-nav-today { font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; padding: 0 14px; }
 .cal-nav-title { font-size: 22px; font-weight: 600; margin-left: 10px; }
-.cal-back {
-  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; letter-spacing: 0.08em;
-  text-transform: uppercase; color: var(--dim);
-  background: none; border: 0; cursor: pointer;
-  padding: 4px 2px 14px;
-}
-.cal-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* week / day agenda in the overlay: each day is its own card, so give them
-   air between — stacked flush they read as one endless list */
+/* the Week view: today's card and the days around it, as on the home card */
 .cal-body { min-height: 0; display: flex; flex-direction: column; gap: 16px; }
-.cal-body > .cal-day { padding: 12px 18px 10px; }
-.cal-body > .cal-day.is-today .cal-dayhead { margin: -12px -18px 8px; padding: 12px 18px 9px; }
+.cal-body:not(.cal-month) { width: 100%; max-width: 980px; align-self: center; }
 
-/* One sheet, hairline-ruled, corners rounded on the outside only — the days
-   are places on a page, not seven floating cards. Each .mg-week is its own
-   grid: 7 day cells span every row as the backdrop; events sit in lanes
-   above them (row 2..5), the "+N more" chip in the last row. Row heights are
-   fixed so every week is the same height and an all-day bar lands on the same
-   baseline from week to week. */
-.mgrid:has(.mg-week:nth-of-type(7)) { --mg-lane: 20px; }   /* six weeks on one screen */
+/* The month fills the screen (hub.js calMonthRoom sets --cal-room). One
+   sheet, hairline-ruled: the days are places on a page. Each .mg-week is its
+   own grid: 7 day cells span every row as the backdrop and events sit in
+   lanes over them. A week has as many lanes as hub.js gives it (--lanes), so
+   a crowded week is tall and a quiet one short; the "+N more" chip takes the
+   last lane of a day that needs it. --mg-head and --mg-lane are the same
+   numbers as MONTH_HEAD and MONTH_LANE in common.js (2px of each is the gap). */
+.cal-month { flex-direction: row; align-items: stretch; min-height: var(--cal-room, auto); }
 .mgrid {
-  --mg-lane: 24px;
+  --mg-head: 36px; --mg-lane: 26px;
+  flex: 1; min-width: 0; display: flex; flex-direction: column;
   border: 1px solid var(--edge); border-radius: 12px;
   background: var(--surface); overflow: hidden;
 }
 .mg-heads {
-  display: grid; grid-template-columns: repeat(7, 1fr);
+  flex: none; height: 38px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: center;
   border-bottom: 1px solid var(--edge);
 }
-.mg-head {
-  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
-  letter-spacing: 0.16em; text-transform: uppercase;
-  color: var(--faint); text-align: center; padding: 10px 0 8px;
-}
+.mg-head { text-align: center; font-size: 13.5px; font-weight: 600; color: var(--faint); }
+.mg-weeks { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .mg-week {
-  display: grid; grid-template-columns: repeat(7, 1fr);
-  grid-template-rows: 30px repeat(4, var(--mg-lane)) minmax(18px, auto);
+  flex: 1 0 auto;
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: calc(var(--mg-head) - 2px) repeat(var(--lanes, 3), calc(var(--mg-lane) - 2px)) minmax(0, 1fr);
   row-gap: 2px; column-gap: 0;
   border-bottom: 1px solid var(--edge);
 }
 .mg-week:last-of-type { border-bottom: 0; }
 .mg-day {
-  grid-row: 1 / -1;
-  min-height: 132px;
+  grid-row: 1 / -1; min-width: 0;
   border-right: 1px solid var(--edge);
-  padding: 6px 8px;
+  padding: 4px 8px;
   cursor: pointer;
 }
-.mg-day:last-of-type { border-right: 0; }
+.mg-day:nth-child(7) { border-right: 0; }
 .mg-day:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.mg-weekend { background: color-mix(in srgb, var(--edge) 28%, transparent); }
-.mg-out { opacity: 0.38; }
+.mg-weekend { background: color-mix(in srgb, var(--edge) 24%, transparent); }
+.mg-dh { display: flex; align-items: center; gap: 7px; height: 28px; min-width: 0; }
 .mg-num {
-  display: inline-flex; align-items: center; justify-content: center;
-  min-width: 24px; height: 24px; padding: 0 5px; border-radius: 12px;
-  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; color: var(--dim);
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  min-width: 28px; height: 28px; padding: 0 5px; border-radius: 9px;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 17px; font-weight: 650; color: var(--ink);
 }
+.mg-mon { white-space: pre; }
+/* a day that is over, or one of a neighbor month: the number steps back */
+:is(.mg-past, .mg-out) .mg-num { color: var(--faint); font-weight: 500; }
+/* today is a place on the page: a tinted cell with a ring, and the number on a plate */
+.mg-today { background: var(--accent-soft); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 65%, transparent); }
 .mg-today .mg-num { color: var(--accent-ink); background: var(--accent-fill); font-weight: 700; }
+/* the day open beside the month */
+.mg-day.is-sel { box-shadow: inset 0 0 0 2.5px var(--ink); }
+/* a holiday or a birthday: its small picture by the number, its name while there is room */
+.mg-sp { min-width: 0; display: inline-flex; align-items: center; gap: 4px; }
+.mg-sp-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; color: var(--dim); }
 /* events float in the lane rows, over the day cells */
 .mg-bar, .mg-ev, .mg-more { position: relative; z-index: 1; min-width: 0; margin: 0 3px; }
 .mg-bar {
   display: flex; align-items: center;
-  padding: 0 9px; border-radius: 6px;
+  padding: 0 8px; border-radius: 6px;
   background: var(--evc); color: var(--evi);
-  font-size: 14px; font-weight: 500; line-height: var(--mg-lane);
+  font-size: 14px; font-weight: 650;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 16%, transparent);
   cursor: pointer; overflow: hidden;
 }
 .mg-bar-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* a bar that carries into the previous / next week loses that end's radius
-   and gets a clipped arrow tip — the "this keeps going" cue */
+   and gets a clipped arrow tip: the "this keeps going" cue */
 .mg-bar-contr { margin-right: 0; border-radius: 6px 0 0 6px;
   clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%); padding-right: 14px; }
 .mg-bar-contl { margin-left: 0; border-radius: 0 6px 6px 0;
@@ -2858,39 +2881,96 @@ body.overlay-open { overflow: hidden; }
   clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%); }
 .mg-ev {
   display: flex; align-items: center; gap: 6px;
-  padding: 0 5px; border-radius: 6px;
-  font-size: 14px; color: var(--ink); line-height: var(--mg-lane);
+  padding: 0 6px; border-radius: 6px;
+  font-size: 14.5px; color: var(--ink);
   cursor: pointer;
 }
 .mg-ev-time { flex: none; font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; color: var(--dim); }
-.mg-ev.ended .mg-ev-title { color: var(--faint); text-decoration: line-through; }
-.mg-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
-.mg-ev-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mg-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--ink) 35%, transparent); }
+.mg-ev-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+/* over: the faint ink, no strike. On today's tinted cell faint is too weak, so the dim ink. */
+.mg-ev.ended :is(.mg-ev-title, .mg-ev-time) { color: var(--faint); }
+.mg-ev.ended .mg-dot { opacity: 0.45; }
+.mg-today ~ .mg-ev.ended :is(.mg-ev-title, .mg-ev-time) { color: var(--dim); }
+.mg-ev.is-now { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+.mg-ev.is-now .mg-ev-title { font-weight: 700; }
+.mg-ev.is-now .mg-ev-time { color: var(--ink); }
 .mg-more {
-  align-self: start; padding: 0 5px; cursor: pointer;
-  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; line-height: 18px; color: var(--dim);
+  display: flex; align-items: center; padding: 0 6px; cursor: pointer;
+  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 650; color: var(--dim);
 }
+.mg-more-w { white-space: pre; }
 .mg-bar:focus-visible, .mg-ev:focus-visible, .mg-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* A day past the calendar sync window (issue #37): the month view can page
    further than the backend actually caches, so mark those cells "not synced"
-   rather than let them read as confident-empty. A faint hatch (not a flat
-   dim, which would read the same as .mg-out's "other month" treatment) plus a
-   small caption keeps it legible without being a decoration for its own sake. */
+   rather than let them read as confident-empty: a faint hatch plus a small
+   caption. */
 .mg-unsynced {
   background-image: repeating-linear-gradient(135deg,
     var(--edge) 0, var(--edge) 1px, transparent 1px, transparent 8px);
 }
-.mg-unsynced-mark {
-  display: block; margin-top: 4px;
-  font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 600;
-  letter-spacing: 0.08em; text-transform: uppercase;
-  color: var(--faint);
+.mg-unsynced-mark { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 600; color: var(--faint); }
+/* the same state in a list of days: a dashed edge, and the words say why */
+.cal-day-unsynced.card, .cal-day-unsynced.cal-row.cal-row { border-style: dashed; }
+
+/* The day beside the month (hub.js calPaneHtml). The card holds still and
+   its inside scrolls, so the glass behind it never moves. The slide-in is on
+   the inside too, plays once for a tap (hub.js openCalDay), and is off when
+   motion is turned down. */
+.cal-pane { flex: none; width: 480px; padding: 0; display: flex; max-height: var(--cal-room, none); overflow: hidden; }
+.cal-pane-in { flex: 1; min-width: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 14px 18px 18px; }
+.cal-pane-in.is-long { -webkit-mask-image: linear-gradient(#000 calc(100% - 44px), transparent); mask-image: linear-gradient(#000 calc(100% - 44px), transparent); }
+.cal-pane-in.is-opening { animation: cal-pane-in 0.22s ease-out both; }
+@keyframes cal-pane-in { from { opacity: 0; transform: translateX(14px); } }
+@keyframes cal-pane-up { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) { .cal-pane-in.is-opening { animation: none; } }
+.cal-pane-hint { width: auto; padding: 16px 18px; font-size: 16px; color: var(--dim); }
+.cp-head { display: flex; align-items: center; gap: 14px; padding-bottom: 12px; margin-bottom: 6px; border-bottom: 1px solid var(--edge-soft); }
+.cp-head b { font-size: 48px; font-weight: 650; line-height: 1; letter-spacing: -0.035em; color: var(--ink); }
+.cp-head strong { display: block; font-size: 20px; font-weight: 650; color: var(--ink); }
+.cp-head em { display: block; margin-top: 1px; font-style: normal; font-size: 14.5px; font-weight: 500; color: var(--dim); }
+.cp-close {
+  margin-left: auto; flex: none; width: 44px; height: 44px;
+  border: 1px solid var(--edge); border-radius: 10px; background: none; color: var(--ink); font-size: 17px; cursor: pointer;
 }
-/* Same "not synced" state in the day/week agenda view (a day drilled into, or
-   paged to, past the sync window); the .cal-empty caption text already carries
-   the explanation, this just mutes the card a touch so it scans differently
-   from a genuinely free day at a glance. */
-.cal-day-unsynced { opacity: 0.72; }
+:is(.cp-special, .cp-span, .cp-ev, .cp-next) { cursor: pointer; }
+:is(.cp-special, .cp-span, .cp-ev, .cp-next, .cp-close):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 9px; }
+.cp-special { display: flex; align-items: center; gap: 12px; padding: 8px 2px; font-size: 20px; font-weight: 650; color: var(--ink); }
+.cp-special span { min-width: 0; overflow-wrap: anywhere; }
+.cp-span {
+  display: flex; align-items: flex-start; gap: 10px; margin: 6px 0; padding: 9px 12px;
+  border-left: 5px solid var(--evc); border-radius: 9px; background: color-mix(in srgb, var(--evc) 16%, transparent);
+}
+.cp-span .cal-spantag { font-size: 13.5px; padding-top: 4px; }
+.cp-ev { display: grid; grid-template-columns: 4px 150px minmax(0, 1fr); column-gap: 10px; padding: 9px 6px 9px 2px; border-top: 1px solid var(--edge-soft); }
+.cp-ev::before { content: ''; grid-column: 1; grid-row: 1; border-radius: 4px; background: var(--evc); box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--ink) 30%, transparent); }
+.cp-time { grid-column: 2; grid-row: 1; padding-top: 3px; font-size: 15px; font-weight: 600; color: var(--dim); font-variant-numeric: tabular-nums; }
+.cp-time b { display: block; font-weight: 750; color: var(--accent-text); }
+.cp-body { grid-column: 3; grid-row: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.cp-span .cp-body { flex: 1; }
+.cp-title { font-size: 20px; font-weight: 650; line-height: 1.2; color: var(--ink); overflow-wrap: anywhere; }
+.cp-who { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; color: var(--dim); }
+.cp-who i { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--ink) 35%, transparent); }
+.cp-loc { font-size: 14.5px; font-weight: 500; color: var(--dim); overflow-wrap: anywhere; }
+.cp-note { font-size: 14.5px; line-height: 1.35; color: var(--dim); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* on a tinted row and on the "now" plate the small words use the full ink */
+.cp-span :is(.cp-who, .cp-loc, .cp-note), .cp-ev.is-now :is(.cp-who, .cp-time, .cp-loc, .cp-note) { color: var(--ink); }
+/* over: one quiet line each, so what is left of the day stays on the screen */
+.cp-ev.ended { padding-top: 5px; padding-bottom: 5px; }
+.cp-ev.ended .cp-title { font-size: 16px; font-weight: 500; color: var(--faint); }
+.cp-ev.ended .cp-time { padding-top: 1px; font-weight: 500; color: var(--faint); }
+.cp-ev.ended :is(.cp-who, .cp-loc, .cp-note) { display: none; }
+.cp-ev.ended::before { opacity: 0.45; }
+.cp-ev.is-now {
+  margin: 4px -6px; padding: 10px 12px 10px 8px; border-top: 0; border-radius: 10px;
+  background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+.cp-ev.is-now + .cp-ev { border-top: 0; }
+.cp-none { padding: 18px 4px; font-size: 17px; color: var(--dim); }
+.cp-next { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; padding: 12px 14px; min-height: 44px; border: 1px solid var(--edge); border-radius: 10px; }
+.cp-next span { font-size: 12.5px; font-weight: 600; color: var(--faint); }
+.cp-next strong { font-size: 20px; font-weight: 650; color: var(--ink); overflow-wrap: anywhere; }
+.cp-next em { font-style: normal; font-size: 14.5px; font-weight: 500; color: var(--dim); }
 
 /* ==================== event detail card ====================== */
 .ev-modal {
@@ -3629,13 +3709,6 @@ body.integ-off-todos .todo-slot { display: none; }
   /* calendar */
   .cal, .cal-days { gap: 10px; }
   .cal-note { padding: 12px 16px; margin-bottom: 4px; }
-  .cal-day { padding: 7px 14px 6px; }
-  .cal-day.is-today { padding: 9px 14px 8px; }
-  .cal-dayhead { padding-bottom: 5px; }
-  /* timed rows only — the all-day/multi-day bar keeps its own horizontal
-     inset (.cal-ev-allday below) so its title and span tag don't end up
-     flush against the bar's edges on the wall's desktop width */
-  .cal-ev:not(.cal-ev-allday) { padding: 6px 0; }
 
   /* to-dos */
   .todo-slot { gap: 10px; }
@@ -3691,6 +3764,8 @@ body.integ-off-todos .todo-slot { display: none; }
 .on-page.card-done.has-ink > .wallet-line { border-top-color: transparent; }
 .chore-sec { margin: 12px 0 2px; font-size: 15px; font-weight: 700; color: var(--dim); }
 .chore-sec + .chore-row { border-top: 0; }
+.on-page > .person-head + .chore-sec { margin-top: 20px; }
+.on-page > .person-head + .cal-empty { margin-top: 16px; }
 .on-page:not(.is-editing) .chore-row:not(.sunk, .chore-add) { min-height: 58px; }
 .on-page:not(.is-editing) .chore-row:not(.sunk) .chore-title { font-size: 21px; }
 .on-page:not(.is-editing) .chore-row:not(.sunk) .chore-icon { font-size: 21px; }
@@ -3923,21 +3998,52 @@ body.integ-off-todos .todo-slot { display: none; }
   :root:not([data-layout="desktop"]) .overlay-panel { padding: 64px 12px 20px; }
   :root:not([data-layout="desktop"]) .cal-nav { flex-wrap: wrap; row-gap: 8px; }
   :root:not([data-layout="desktop"]) .cal-nav-title { font-size: 17px; }
-  /* phone month: bars shrink to colored strips, timed events to dots —
-     titles are one tap away in the day view. Lanes stay 14px so a strip is
-     still a tappable target (a mis-tap falls to the day cell, which opens
-     the same day, so the worst case is one extra tap). */
-  :root:not([data-layout="desktop"]) .mgrid { --mg-lane: 14px; }
-  :root:not([data-layout="desktop"]) .mg-week { grid-template-rows: 24px repeat(4, var(--mg-lane)) minmax(12px, auto); }
-  :root:not([data-layout="desktop"]) .mg-day { min-height: 88px; padding: 2px 3px; }
-  :root:not([data-layout="desktop"]) .mg-num { min-width: 20px; height: 20px; font-size: 13px; }
-  :root:not([data-layout="desktop"]) .mg-bar { padding: 0 4px; margin: 0 1px; border-radius: 4px; }
-  :root:not([data-layout="desktop"]) .mg-dot { width: 7px; height: 7px; }
+  /* Phone calendar. Every row that takes a tap is 44px. The month is bars
+     and dots with no words (seven columns are too narrow for a title), and
+     the tapped day's list sits under it, today's to begin with. A tap on a
+     bar or dot falls through to its day (pointer-events), which shows it. */
+  :root:not([data-layout="desktop"]) :is(.cal-special, .cal-ev-allday, .cp-special, .cp-span, .cp-ev) { min-height: 44px; align-items: center; }
+  :root:not([data-layout="desktop"]) .cal-rail { min-height: 22px; }
+  :root:not([data-layout="desktop"]) .cal-day.cal-today { padding-bottom: 8px; }
+  :root:not([data-layout="desktop"]) .cal-dayhead { min-height: 52px; padding: 8px 16px; }
+  :root:not([data-layout="desktop"]) .cal-ev:not(.cal-ev-allday, .cal-special) { padding-right: 16px; align-items: center; }
+  :root:not([data-layout="desktop"]) .cal-ev.is-big .cal-title { font-size: 18px; }
+  :root:not([data-layout="desktop"]) .cal-day.cal-row { padding: 6px 14px 6px 0; }
+  :root:not([data-layout="desktop"]) .cal-ev-allday.is-slim .cal-title { font-size: 14.5px; }
+  :root:not([data-layout="desktop"]) .cal-month { flex-direction: column; gap: 12px; min-height: 0; }
+  :root:not([data-layout="desktop"]) .mgrid { --mg-head: 34px; --mg-lane: 9px; flex: none; }
+  :root:not([data-layout="desktop"]) .mg-heads { height: 30px; }
+  :root:not([data-layout="desktop"]) .mg-head { font-size: 12.5px; }
+  :root:not([data-layout="desktop"]) .mg-week { grid-template-rows: calc(var(--mg-head) - 2px) repeat(var(--lanes, 3), calc(var(--mg-lane) - 2px)) 16px; padding-bottom: 3px; }
+  :root:not([data-layout="desktop"]) .mg-day { padding: 3px 0 0; }
+  :root:not([data-layout="desktop"]) .mg-dh { justify-content: center; gap: 1px; overflow: hidden; }
+  :root:not([data-layout="desktop"]) .mg-num { min-width: 22px; height: 26px; padding: 0 2px; font-size: 16px; border-radius: 8px; }
+  :root:not([data-layout="desktop"]) :is(.mg-sp-name, .mg-mon) { display: none; }
+  :root:not([data-layout="desktop"]) .mg-sp { gap: 0; }
+  :root:not([data-layout="desktop"]) .mg-sp .cal-pic { width: 15px; height: 15px; }
+  :root:not([data-layout="desktop"]) .mg-sp .cal-pic:nth-child(2) { margin-left: -2px; }
+  :root:not([data-layout="desktop"]) .mg-sp .cal-pic:nth-child(n+3) { display: none; }   /* two fit beside the number; hub.js sends no more (CAL_PICS_PHONE) and counts the rest in the day's +N */
+  :root:not([data-layout="desktop"]) .mg-bar { margin: 0 1px; padding: 0; border-radius: 3px; clip-path: none; pointer-events: none; }
+  :root:not([data-layout="desktop"]) .mg-bar-contl { margin-left: 0; border-radius: 0 3px 3px 0; }
+  :root:not([data-layout="desktop"]) .mg-bar-contr { margin-right: 0; border-radius: 3px 0 0 3px; }
+  :root:not([data-layout="desktop"]) .mg-bar-contl.mg-bar-contr { border-radius: 0; }
   :root:not([data-layout="desktop"]) .mg-bar-title, :root:not([data-layout="desktop"]) .mg-ev-time,
-  :root:not([data-layout="desktop"]) .mg-ev-title { display: none; }
-  :root:not([data-layout="desktop"]) .mg-ev { padding: 0 2px; margin: 0 1px; }
-  :root:not([data-layout="desktop"]) .mg-more { font-size: 12px; line-height: 12px; padding: 0 2px; }
+  :root:not([data-layout="desktop"]) .mg-ev-title, :root:not([data-layout="desktop"]) .mg-more-w { display: none; }
+  :root:not([data-layout="desktop"]) .mg-ev { justify-content: center; padding: 0; margin: 0; background: none; pointer-events: none; }
+  :root:not([data-layout="desktop"]) .mg-dot { width: 7px; height: 7px; }
+  :root:not([data-layout="desktop"]) .mg-more { justify-content: center; padding: 0; margin: 0; font-size: 12px; pointer-events: none; }
   :root:not([data-layout="desktop"]) .mg-unsynced-mark { display: none; }   /* hatch alone at this size; tap the day for the note */
+  :root:not([data-layout="desktop"]) .cal-pane { width: auto; max-height: none; overflow: visible; }
+  :root:not([data-layout="desktop"]) .cal-pane-in { overflow: visible; padding: 12px 14px 14px; -webkit-mask-image: none; mask-image: none; }
+  :root:not([data-layout="desktop"]) .cal-pane-in.is-opening { animation-name: cal-pane-up; }
+  :root:not([data-layout="desktop"]) .cp-head b { font-size: 40px; }
+  /* the time goes above the title: side by side, "11:30am – 12:15pm" ran into it */
+  :root:not([data-layout="desktop"]) .cp-ev { grid-template-columns: 4px minmax(0, 1fr); column-gap: 12px; row-gap: 1px; align-items: start; }
+  :root:not([data-layout="desktop"]) .cp-ev::before { grid-row: 1 / 3; align-self: stretch; }
+  :root:not([data-layout="desktop"]) .cp-time { grid-column: 2; grid-row: 1; font-size: 14px; padding-top: 0; }
+  :root:not([data-layout="desktop"]) .cp-time b { display: inline; margin-right: 6px; }
+  :root:not([data-layout="desktop"]) .cp-body { grid-column: 2; grid-row: 2; }
+  :root:not([data-layout="desktop"]) .cp-title { font-size: 18px; }
   :root:not([data-layout="desktop"]) .ev-card { padding: 20px 18px 22px 24px; }
   :root:not([data-layout="desktop"]) .ev-title { font-size: 21px; }
   /* Now/Soon/Later collapse to one stacked column on the phone; keep a gap so
@@ -7000,7 +7106,6 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 :root:is([data-theme="light"], [data-theme="soft"])[data-look]:not([data-look="none"]) .is-night .look-page { --accent-fill: color-mix(in srgb, var(--accent) 60%, #000); }
 :root[data-look]:not([data-look="none"]) .look-page .pname { color: color-mix(in srgb, var(--pn, var(--ink)) var(--page-name), var(--page-ink)); }
 :root[data-look]:not([data-look="none"]) .look-page input::placeholder { color: var(--faint); opacity: 1; }
-:root[data-look]:not([data-look="none"]) .look-page .cal-ev.ended .cal-time { opacity: 1; color: var(--faint); }
 :root[data-look]:not([data-look="none"]) .look-page .glass-pane::after { content: ""; position: absolute; inset: 0; background: var(--page-tint); }
 
 /* every word on a page needs glass under it: these had none of their own */
@@ -7009,7 +7114,9 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 @media (max-width: 1000px) {   /* the glass edge took the room that kept a phone's day bar to two rows */
   :root:not([data-layout="desktop"])[data-look]:not([data-look="none"]) .look-page .cal-nav { padding: 5px 6px; gap: 10px 7px; }
 }
-:root[data-look]:not([data-look="none"]) .look-page .mgrid { padding: 0; }
+:root[data-look]:not([data-look="none"]) .look-page :is(.mgrid, .cal-pane) { padding: 0; }
+:root[data-look]:not([data-look="none"]) .look-page .cal-next { padding: 2px 0; }
+:root[data-look]:not([data-look="none"]) .look-page .cal-day.cal-today { padding: 0 0 5px; }
 :root[data-look]:not([data-look="none"]) .look-page .todo-howto { width: fit-content; padding: 6px 14px; }
 :root[data-look]:not([data-look="none"]) .look-page .padmin { margin-top: 0; }
 :root[data-look]:not([data-look="none"]) .look-page .solo-head { width: fit-content; max-width: 100%; padding: 8px 24px 12px; }
@@ -7024,12 +7131,7 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
    page get a face of their own */
 :root[data-look]:not([data-look="none"]) .look-page :is(.cal-nav-btn:not(.active), .segmented, .todo-add input, .todo-list-select) { background: color-mix(in srgb, var(--surface) 62%, transparent); }
 :root[data-look]:not([data-look="none"]) .look-page .todo-act:not(.todo-act-here) { background: var(--surface); }
-:root[data-look]:not([data-look="none"]) .look-page .cal-back { align-self: flex-start; min-height: 44px; padding: 0 16px; background: var(--surface); border: 1px solid var(--edge); border-radius: 999px; }
 /* faded words are fine on a solid page and gone over a photo: say it another way */
-:root[data-look]:not([data-look="none"]) .look-page :is(.mg-out, .cal-day-unsynced) { opacity: 1; }
-:root[data-look]:not([data-look="none"]) .look-page .cal-day-unsynced { border-style: dashed; }
-:root[data-look]:not([data-look="none"]) .look-page .mg-day:not(.mg-out, .mg-today) .mg-num { color: var(--ink); font-weight: 600; }
-:root[data-look]:not([data-look="none"]) .look-page .mg-out:not(.mg-today) .mg-num { color: var(--faint); }
 :root[data-look]:not([data-look="none"]) .look-page .padmin-row.inactive { opacity: 1; }
 :root[data-look]:not([data-look="none"]) .look-page .padmin-row.inactive .padmin-name { color: var(--faint); font-weight: 400; }
 

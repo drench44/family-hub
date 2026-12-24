@@ -66,6 +66,7 @@ README_NAMES = {
     "fleet": ("fleet console",),
     "printer": ("3d printer",),
     "away_dim": ("dim when nobody is home",),
+    "calendar_birthdays": ("family birthdays",),
 }
 # Registry ids that are deliberately not in the README. Say why.
 README_EXEMPT: dict[str, str] = {}

@@ -77,7 +77,7 @@ through together with everyone's own numbers.
 |---|---|
 | **Chores** | A card per person that opens big with a tap on the name, turns that rotate, streaks, one-time chores, and a pause for trips |
 | **Chore wallet** | Optional pay per chore, streak bonuses, shields for a missed day, and a payout button |
-| **Calendar** | Google Calendar, iCloud and any ICS feed, by day, week and month |
+| **Calendar** | Google Calendar, iCloud and any ICS feed, by day, week and month, with family birthdays and a small picture on holidays |
 | **To-Dos** | One shared list, sorted into now, soon and later. Two-way with iCloud Reminders if you like |
 | **Cameras** | Live UniFi, Wyze and other cameras, video only, full screen with a tap, pinch to zoom in |
 | **Laundry** | How long is left, and whether the wash is still waiting |

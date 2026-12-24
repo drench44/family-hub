@@ -104,13 +104,54 @@ more each one.
 Google Calendar, iCloud and any ICS feed (school, sports, holidays) together, each
 in its own color. [How to connect them](configuration.md#calendars-google).
 
-Next-5-days home feed that scrolls in its own box on the wall (a button names
-the days still below, and it returns to today by itself), full-screen month grid
-+ week agenda + day drill-in, tap-any-event detail cards, your own Google
-sidebar colors, multi-day events drawn as one bar across their span
-(Google-style), ended events struck through. The wall's **↻** button pulls the
-calendars right away (it waits up to 10 seconds) and then reloads the page, so a
-change made a minute ago shows without waiting for the 5-minute sync.
+**On the home page** today has a card of its own: what is over goes small and
+faint, the thing happening now sits on one filled plate ("Now, until 3:15pm"),
+and what is still to come is in the largest type, so the day reads from across
+the room. The next days follow as one list, each with its date on the left. A
+trip or a stay shows in full once ("Day 2 of 4") and then as one slim line on
+the days after, so a week away is not seven big rows. On the wall the list
+scrolls in its own box (a button names the days still below, and it returns to
+today by itself). After 5pm the evening view folds what is over and lights up
+tomorrow once today has nothing left.
+
+**Opened**, the month fills the screen. A crowded week is taller and a quiet
+one shorter, so far less ends up behind "+3 more". A stay is one bar across its
+days, with an arrow where it runs into the next week. Tap a day and it opens
+beside the month with every event, who it belongs to, the place and the note;
+tap an event for its card. An empty day names the next thing on the calendar.
+A second tap, the ✕ or Escape shuts the day. **Week** shows seven days as the
+same list as the home page. On a phone the month is bars and dots with the
+tapped day listed under it, today's to begin with.
+
+**Holidays and birthdays** get a small picture beside the day: a tree, a
+pumpkin, a cake. A holiday picture needs the title to be the holiday itself
+("Christmas Day", "Halloween"), so "Christmas dinner" stays an ordinary event,
+and any other day on a holidays calendar gets a star. A birthday and a holiday
+on the same day show both.
+
+**Family birthdays.** A birthday set for a person in Settings, People shows on
+the calendar every year with the cake, with no age. If one of your calendars
+already has that person's birthday on the day, it is shown once, not twice.
+That needs an all-day event whose whole title is the birthday ("Ava's
+birthday", "Birthday: Ava", "Happy birthday Ava", "Ava's 9th birthday"), by
+the same rules the birthday greeting uses. A party, an errand ("Buy gift for
+Ava's birthday") or somebody else with a like name ("Mary Ann" for Ann, "Aunt
+Rose" for Rose) does not count, so the cake still shows. When the hub cannot
+tell, it shows the cake: twice is better than never. A typed birthday is not
+something a calendar sent, so a day past what the calendars have sent still
+says "not synced" beside the cake. In the month, up to three small pictures
+sit by a day number (two on a phone), people first; one holiday on two
+calendars counts once, and anything that does not fit is counted in that
+day's "+N more". Someone born on
+February 29 gets the 28th in other years. Turn it off under Settings, What's
+on the wall, **Birthdays on the calendar**.
+
+Each calendar keeps its own color (your Google sidebar colors come along), and
+words on a color are black or white, whichever reads better. The wall's **↻**
+button pulls the calendars right away (it waits up to 10 seconds) and then
+reloads the page, so a change made a minute ago shows without waiting for the
+5-minute sync. The wall shows events; add and change them in your own calendar
+app.
 
 ## To-Dos
 
