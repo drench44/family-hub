@@ -2296,7 +2296,8 @@ body.overlay-open { overflow: hidden; }
 /* A column is narrow, so the small words go under the chore instead of squeezing
    it: "covering for Milo" always, whose week and "personal goal" while editing,
    when a pencil and a bin take their share. */
-#chores-full :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 8px; }
+#chores-full :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0; }
+#chores-full :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) > .chore-icon { margin-right: 8px; }   /* not a gap: a chore without one stays in line */
 #chores-full :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) > * { grid-column: 1; grid-row: 1 / span 4; }
 #chores-full :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) > .chore-money { grid-column: 3; }
 #chores-full :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) > .chore-title { grid-column: 2; grid-row: 1; }
