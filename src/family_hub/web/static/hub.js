@@ -33,6 +33,7 @@ let warnedNoWeatherSlot = false;   // one-time warn: weather_base set, no 'weath
 let warnedNoClimateSlot = false;   // one-time warn: climate_base set, no 'climate' panel
 let lastPeople = [];      // remember done-counts to fire the celebration once
 const celebrated = new Set();
+const celebratedNow = [];   // who finished in the repaint a tap just caused (toggleChore)
 
 /* Transient iCloud (CalDAV) state for settings.js (Calendars and lists). Deliberately NEVER the password; that only ever
    lives in the #caldav-pw-input's own value, read at submit time and sent
@@ -806,7 +807,7 @@ function choreRowHtml(ch, firstName, opts = {}) {
   // `day` is the date these rows show. A tappable row carries it, so a tap
   // writes to the day on screen (see toggleChore), not whatever data_date a
   // later poll moved on to.
-  const { readonly = false, editing = false, nameById = null, day = '' } = opts;
+  const { readonly = false, editing = false, nameById = null, day = '', sunk = false } = opts;
   const icon = ch.icon ? `<span class="chore-icon">${escapeHtml(ch.icon)}</span>` : '';
   // a weekly turn says whose week it is ("↻ Ruby's week"); a per-time turn
   // keeps the plain "↻ Ruby"
@@ -819,7 +820,7 @@ function choreRowHtml(ch, firstName, opts = {}) {
   const coveringName = ch.covering_for != null && nameById ? nameById.get(ch.covering_for) : null;
   const covering = coveringName
     ? `<span class="chore-covering">covering for ${escapeHtml(coveringName)}</span>` : '';
-  const cls = `chore-row${ch.done ? ' done' : ''}${readonly ? ' readonly' : ''}${editing ? ' is-editing' : ''}`;
+  const cls = `chore-row${ch.done ? ' done' : ''}${readonly ? ' readonly' : ''}${editing ? ' is-editing' : ''}${sunk ? ' sunk' : ''}`;
   const body = `<span class="chore-check">✓</span>`
     + `<span class="chore-body">${icon}<span class="chore-title"><span>${escapeHtml(ch.title)}</span></span>${rot}${covering}${choreMoneyHtml(ch)}</span>`;
   if (readonly) return `<div class="${cls}">${body}</div>`;   // past/future: look, don't touch
@@ -865,7 +866,8 @@ function badgesHtml(r, name) {
 }
 
 function personCardHtml(p, opts = {}) {
-  const { readonly = false, editing = false, nameById = null, day = '', eveningNow } = opts;
+  const { readonly = false, editing = false, nameById = null, day = '', eveningNow,
+    page = false, now = Date.now() } = opts;
   const first = (p.person.name || '').split(' ')[0];
   // The 🔥 count is chore-days finished in a row (a day with no chores neither
   // counts nor breaks it; see chores.streak), NOT today's completed count. The
@@ -879,6 +881,7 @@ function personCardHtml(p, opts = {}) {
     : p.streak >= 2
       ? `<span class="chip-streak" title="${p.streak} chore days finished in a row (a day with no chores neither counts nor breaks it)">`
         + `🔥 ${p.streak}</span>` : '';
+  const row = (ch) => choreRowHtml(ch, first, { readonly, editing, nameById, day });
   let rows;
   if (p.away) {
     // Away: their fixed chores are reassigned to a backup (or paused) and
@@ -888,13 +891,21 @@ function personCardHtml(p, opts = {}) {
     // still render under it: a one-time chore nobody could cover stays with
     // its away owner (chores.plan_rows keeps a dated commitment rather than
     // destroying it), and hiding it would lose the task entirely.
-    rows = `<div class="away-badge">Away ✈️</div>`
-      + p.chores.map((ch) => choreRowHtml(ch, first, { readonly, editing, nameById, day })).join('');
+    rows = `<div class="away-badge">Away ✈️</div>` + p.chores.map(row).join('');
+  } else if (page && !editing && p.chores.length) {
+    // the opened page: what is left on top, done at the bottom. Today a row
+    // keeps its place until the tick has settled (pagePlaced); another day
+    // cannot be ticked, so it is simply sorted.
+    const sunk = (ch) => (readonly ? !!ch.done : pagePlaced(day, p.person.id, ch, now));
+    const left = p.chores.filter((ch) => !sunk(ch)), done = p.chores.filter(sunk);
+    const sec = (label, list, down) => (list.length ? `<div class="chore-sec">${label}</div>`
+      + list.map((ch) => choreRowHtml(ch, first, { readonly, editing, nameById, day, sunk: down })).join('') : '');
+    rows = sec(readonly && day < data_date ? 'Not done' : 'To do', left, false) + sec('Done', done, true);
   } else {
     rows = p.chores.length
       ? (eveningNow
         ? eveningChores(p, day, eveningNow, (ch) => choreRowHtml(ch, first, { nameById, day }))
-        : p.chores.map((ch) => choreRowHtml(ch, first, { readonly, editing, nameById, day })).join(''))
+        : p.chores.map(row).join(''))
       : (editing ? '' : `<div class="cal-empty">nothing this day</div>`);
   }
   // edit mode grows a per-person "+ Add chore" row (wired in Task 5); it's the
@@ -915,19 +926,37 @@ function personCardHtml(p, opts = {}) {
   // everything ticked for today: the card wears a ring in the person's color.
   // Not on a stale answer left up past midnight.
   const allDone = live && day === todayISO(eveningNow || Date.now()) && !p.away && p.chores.length > 0 && p.chores.every((ch) => ch.done);
-  const mood = (allDone ? ' card-done' : '') + (replay ? ' card-gold' : near ? ' card-near' : '');
-  // --pc drives the done check + strike color: completion wears YOUR color
-  return `<div class="card person-card${editing ? ' is-editing' : ''}${mood}" data-person="${p.person.id}" style="--pc:${safeColor(p.person.color)}${near ? `;--near:${8 - near.days}` : ''}">`
+  // --pc drives the done check + strike color: completion wears YOUR color,
+  // and --pci is the ink that reads on it (inkOn). Without one the card keeps
+  // its plain all-done ring and paints no band.
+  const ink = inkOn(p.person.color);
+  const doneCount = p.chores.filter((ch) => ch.done).length;
+  const week = weekStripHtml(p.week, wallet ? p.reward.outcomes7 : null);
+  // on the opened page the wallet sits up in the header, with color, today's
+  // ring, streak and week. A card with no wallet line (wallet off, streak
+  // only) has nothing to give the ring's height back, so it stays one line.
+  const walletLine = walletLineHtml(p.reward, readonly ? null : p.person.id);
+  const mood = (allDone ? ' card-done' : '') + (replay ? ' card-gold' : near ? ' card-near' : '')
+    + (ink ? ' has-ink' : '') + (page ? ' on-page' : walletLine ? '' : ' slim');
+  return `<div class="card person-card${editing ? ' is-editing' : ''}${mood}" data-person="${p.person.id}" style="--pc:${safeColor(p.person.color)}${ink ? `;--pci:${ink}` : ''}${near ? `;--near:${8 - near.days}` : ''}">`
     + `<div class="person-head">`
+    + choreRingHtml(doneCount, p.chores.length, p.away)
+    + `<div class="ph-lines"><div class="ph-l1">`
     // today's name opens that person big (person.js); in the editor, or on
     // another day, it is only a name
     + (live
       ? `<button type="button" class="person-name pname" data-overlay="person:${Number(p.person.id)}" style="--pn:${safeColor(p.person.color)}"`
         + ` aria-label="${escapeHtml(p.person.name)}${p.birthday ? ', birthday today' : ''}, open their day"><span>${p.birthday ? '<i class="bday-balloon" aria-hidden="true"></i>' : ''}${escapeHtml(p.person.name)}</span></button>`
       : `<span class="person-name pname" style="--pn:${safeColor(p.person.color)}">${escapeHtml(p.person.name)}</span>`)
-    + streak
-    + weekStripHtml(p.week, wallet ? p.reward.outcomes7 : null)
+    + (allDone ? `<span class="ph-done" aria-hidden="true"><i>${page ? 'All done today' : 'All done'}</i></span>` : '')
+    + (page ? '' : week)
     + `</div>`
+    + (streak || page ? `<div class="ph-l2">${streak}${page ? week : ''}</div>` : '')
+    + `</div>`
+    // the ring in words; the ring itself is hidden from a screen reader
+    + `<span class="sr-only">${choreCountText(doneCount, p.chores.length, p.away)}</span>`
+    + `</div>`
+    + (page ? walletLine : '')
     + replay
     + shieldOfferHtml(p.reward, p.person.id, { readonly, editing })
     + rows
@@ -935,8 +964,45 @@ function personCardHtml(p, opts = {}) {
     // another day whose goal tags and pay couldn't be worked out: say so,
     // so a row with no tag never reads as "pays nothing"
     + (p.pay_unknown ? `<div class="wallet-line wallet-down">Pay and goal tags unavailable right now</div>` : '')
-    + walletLineHtml(p.reward, readonly ? null : p.person.id)
+    + (page ? '' : walletLine)
     + `</div>`;
+}
+
+/* Where a chore sits on the opened chores page: down in Done, or up with what
+   is left. It follows the tick only once the tick has stood for
+   PAGE_SETTLE_MS and nobody has touched the screen for as long, so a row never
+   moves under a finger and a second tap on it still unticks that same chore.
+   Opening the page, or turning to another day, starts from where things
+   really are (pagePlaceReset). */
+const PAGE_SETTLE_MS = 2000;
+const pagePlace = new Map();   // `day:person:chore` -> { sunk, was, at }
+let pageSettleTimer = null;
+function pagePlaced(day, pid, ch, now) {
+  const key = `${day}:${pid}:${ch.id}`;
+  const done = !!ch.done;
+  let s = pagePlace.get(key);
+  if (!s) { s = { sunk: done, was: done, at: now }; pagePlace.set(key, s); }
+  if (s.was !== done) { s.was = done; s.at = now; }
+  if (s.sunk !== done && now - s.at >= PAGE_SETTLE_MS && now - lastInteraction >= PAGE_SETTLE_MS) s.sunk = done;
+  return s.sunk;
+}
+function pagePlaceReset() {
+  pagePlace.clear();
+  clearTimeout(pageSettleTimer);
+  pageSettleTimer = null;
+}
+/* A row still waiting to move gets one repaint once the wait is over; that
+   repaint asks again if someone was still tapping. */
+function pageSettleSoon() {
+  clearTimeout(pageSettleTimer);
+  pageSettleTimer = null;
+  if (![...pagePlace.values()].some((s) => s.sunk !== s.was)) return;
+  pageSettleTimer = setTimeout(() => {
+    pageSettleTimer = null;
+    if (openView === 'chores' && !choreState.editing && choreState.day === data_date && hubData) {
+      renderChoresFull(hubData.people);
+    }
+  }, PAGE_SETTLE_MS + 60);
 }
 
 /* ------------------------------------------------- full chores day browser */
@@ -1029,13 +1095,20 @@ async function renderChoresFull(prefetched) {
   const awayNote = awayOk === false
     ? `<div class="cal-note">away status unavailable</div>` : '';
   host.style.setProperty('--people', String(Math.max(1, people.length)));   // one column each on a wide screen
+  // a repaint (a tick, a row sinking to Done) must not lose a keyboard's place
+  const at = document.activeElement;
+  const kept = at && at.dataset && at.dataset.chore && host.contains(at) ? at.dataset.chore : null;
+  for (const k of pagePlace.keys()) if (!k.startsWith(`${day}:`)) pagePlace.delete(k);
   host.innerHTML = choresNavHtml()
     + (readonly ? '' : tripBlockHtml(hubData))
     + awayNote
     + (people.length
-      ? people.map((p) => personCardHtml(p, { readonly, editing, nameById, day })).join('')
+      ? people.map((p) => personCardHtml(p, { readonly, editing, nameById, day, page: true })).join('')
       : `<div class="cal-empty page-glass">no people yet</div>`)
     + peopleAdmin;
+  const back = kept && host.querySelector(`.chore-row[data-chore="${Number(kept)}"]`);
+  if (back) back.focus({ preventScroll: true });
+  if (!readonly && !editing) pageSettleSoon();
 }
 
 /* Fetch the flat people list, cache it, and repaint the chores view once — but
@@ -2055,6 +2128,7 @@ function fireCelebrations(people) {
     const prev = lastPeople.find((q) => q.person.id === p.person.id);
     if (!prev || prev.done_count === prev.total) { celebrated.add(key); return; }
     celebrated.add(key);
+    celebratedNow.push(p.person.id);
     const card = document.querySelector(`.person-card[data-person="${p.person.id}"]`);
     if (card) celebrate(card, p.person.color);
   });
@@ -3245,6 +3319,7 @@ function openOverlay(view) {
     fetchCalWindow().then(renderCalFull);  // then refresh from the API
   } else if (view === 'chores') {
     content.innerHTML = lookPageHtml('chores-full');
+    pagePlaceReset();             // rows start where they really are
     choreState.day = data_date;
     choreState.editing = false;   // always open in check-off mode
     renderChoresFull(hubData ? hubData.people : null);  // instant paint, today
@@ -5939,7 +6014,7 @@ async function toggleChore(id, done, rowDay) {
     () => attemptToggle.lastPin,
     'Changing an older day needs a parent.');
   const ok = res.ok;
-  if (ok && !done) floatMoney(id);
+  celebratedNow.length = 0;
   await poll();
   // A refused tap on a day that has since rolled over will never succeed on
   // retry, so don't tell anyone to tap again: say the day has ended.
@@ -5952,7 +6027,27 @@ async function toggleChore(id, done, rowDay) {
       Boolean(shown && data_date && data_date !== shown)));
   }
   // keep the full-screen chores view in step when it's open on today
-  if (openView === 'chores') renderChoresFull(hubData ? hubData.people : null);
+  if (openView === 'chores') {
+    renderChoresFull(hubData ? hubData.people : null);
+    // the card in front finishes its day too: the one behind it is out of sight
+    celebratedNow.forEach((pid) => {
+      const card = document.querySelector(`#chores-full .person-card[data-person="${Number(pid)}"]`);
+      if (card) celebrate(card, card.style.getPropertyValue('--pc'));
+    });
+  }
+  celebratedNow.length = 0;
+  // after the repaints: the row they sit on was just drawn new, and one put
+  // on the old row went out with it (the "+30¢" never showed)
+  if (ok && !done) { tickJust(id); floatMoney(id); }
+}
+
+/* The check pops once on the row that was just ticked, on this screen only:
+   a class added after the repaint, never part of the markup, so no poll or
+   reopened page can play it again. */
+function tickJust(id) {
+  const rows = [...document.querySelectorAll(`.chore-row.done[data-chore="${Number(id)}"]`)];
+  rows.forEach((r) => r.classList.add('just-ticked'));
+  setTimeout(() => rows.forEach((r) => r.classList.remove('just-ticked')), 700);
 }
 
 /* A child's answer to "a shield saved your streak": keep, give it back, or

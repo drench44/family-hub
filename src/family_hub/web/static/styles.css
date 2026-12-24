@@ -1469,10 +1469,57 @@ button, input, select, textarea { font-family: inherit; }
 /* box lives on .card now; .person-card keeps only its padding (the person color
    rides --pc on the check + name, its section accent) */
 .person-card { padding: 10px 16px; }
+/* The head leads with today's ring (choreRingHtml), then two short lines: the
+   name with the week squares, and the streak with its shields under it. The
+   pill ends level with the ring, with the head's own gap between it and any
+   banner under it. The head grew 9px for the ring and the wallet line below
+   gives the same back, so the card is no taller. */
 .person-head {
-  display: flex; align-items: center; gap: 10px;
+  position: relative; isolation: isolate;   /* the all-done band paints behind its words */
+  display: flex; align-items: flex-start; gap: 11px;
   margin-bottom: 6px;
 }
+.ph-lines { flex: 1; min-width: 0; min-height: 38px; display: flex; flex-direction: column; }
+.ph-lines:not(:has(.ph-l2)) { justify-content: center; }
+.ph-l1, .ph-l2 { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.ph-l1 { height: 21px; }
+.ph-l2 { height: 16px; margin-top: 1px; }
+.ph-l2 .chip-streak { box-sizing: border-box; height: 16px; padding: 0 8px; line-height: 14px; }
+.person-card:not(.slim, .on-page) .ph-l2 .badge { width: 20px; height: 20px; margin: -3px 5px -3px -10px; font-size: 8px; }
+.person-card:not(.slim, .on-page) .ph-l2 .badge::after { inset: -15px -12px -9px; }   /* still a 44px tap */
+.person-card:not(.slim, .on-page) .ph-l2 .badge.long { font-size: 7px; }
+/* "All done" shows whole or not at all: it takes only the room the name
+   leaves, and a word that does not fit wraps onto a second line that is cut
+   off. The band and the check already say it. */
+.ph-done { flex: 1 1 0; min-width: 0; height: 20px; overflow: hidden; display: flex; flex-wrap: wrap; align-items: center; font-size: 14px; font-weight: 700; color: var(--pci, var(--ink)); }
+.ph-done::before { content: ""; width: 0; height: 100%; }
+.ph-done i { flex: none; font-style: normal; white-space: nowrap; line-height: 20px; }
+/* no ink to put it in, or the evening's own "All 3 done" line already says it */
+.person-card:not(.has-ink) .ph-done, .person-card:has(.fold-row.is-all) .ph-done { display: none; }
+/* no wallet line to give the height back (wallet off, streak only): the head
+   stays one line, as it always was, with a smaller ring in front */
+.person-card.slim .person-head { align-items: center; gap: 10px; }
+.person-card.slim .pring { --ring: 29px; }
+.person-card.slim :is(.ph-lines, .ph-l1, .ph-l2) { display: contents; }
+.person-card.slim .person-name { order: 1; }
+.person-card.slim .ph-done { order: 2; }
+.person-card.slim :is(.chip-streak, .shields) { order: 3; }
+.person-card.slim .week-strip { order: 4; }
+.person-card.slim .ph-l2 .chip-streak { height: auto; padding: 2px 8px; line-height: inherit; }
+/* today's ring. One piece per chore; it never carries a number. */
+.pring { flex: none; display: block; width: var(--ring, 38px); height: var(--ring, 38px); }
+.pring svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.pring g { transform: rotate(-90deg); transform-origin: 18px 18px; }
+.pring circle { fill: none; stroke-width: 5; }
+.pring-track { stroke: color-mix(in srgb, var(--ink) 24%, transparent); }
+.pring-arc { stroke: var(--pc, var(--good)); }
+.pring-round { stroke-linecap: round; }
+.pring .pring-disc { fill: var(--pc, var(--good)); stroke: none; }
+.pring-tick { fill: none; stroke: var(--pci, var(--accent-ink)); stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }
+/* nothing to do this day (no chores, or away): dotted, never the finished disc */
+.pring.is-idle .pring-track { stroke: color-mix(in srgb, var(--ink) 38%, transparent); stroke-width: 3; stroke-dasharray: 1.6 4.68; stroke-linecap: round; }
+/* said for a screen reader, drawn for nobody */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 /* on a narrow card the week squares give way first, then a very long name */
 .person-head .person-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .person-head .chip-streak, .person-head .shields { flex: none; }
@@ -1586,7 +1633,7 @@ button.person-name:focus-visible { outline: 2px solid var(--accent); outline-off
 .chore-money.chore-goal { font-weight: 500; color: var(--dim); font-style: italic; }
 .wallet-line {
   display: flex; align-items: baseline; gap: 12px;
-  margin-top: 6px; padding-top: 8px;
+  margin-top: 1px; padding-top: 4px;
   border-top: 1px solid var(--edge);
   font-size: 14px; color: var(--dim);
 }
@@ -1624,6 +1671,29 @@ button.person-name:focus-visible { outline: 2px solid var(--accent); outline-off
   border-color: var(--pc, var(--good));
   box-shadow: 0 0 0 1px var(--pc, var(--good)), 0 0 18px color-mix(in srgb, var(--pc, var(--good)) 38%, transparent);
 }
+/* ...and the head turns the person's color, edge to edge, with a check in
+   the ring and "All done" by the name (owner, 2026-12-24: all done "needs to
+   stand out a bit more"). Everything on the band goes to the one ink that
+   reads on that color (--pci, from inkOn): the name, the streak, the shields
+   and the week. A week square is then told by its shape, not its hue: done is
+   solid, a missed day is an empty box, part done or saved is half full, and a
+   day with nothing to do is a short dash. */
+.person-card.card-done.has-ink .person-head::before {
+  content: ""; position: absolute; z-index: -1; inset: -8px -16px -3px;
+  border-radius: 13px 13px 0 0; background: var(--pc); transform-origin: 0 50%;
+}
+.person-card.card-done.has-ink:not(.slim) .person-head { margin: -2px 0 8px; }
+.person-card.card-done.has-ink.slim .person-head::before { inset: -10px -16px -4px; }
+.card-done.has-ink .person-head .person-name { color: var(--pci); }
+.card-done.has-ink .person-head .chip-streak { background: none; border-color: color-mix(in srgb, var(--pci) 55%, transparent); color: var(--pci); }
+.card-done.has-ink .person-head .shield-on path { fill: var(--pci); stroke: var(--pci); }
+.card-done.has-ink .person-head .shield-off path { stroke: var(--pci); }
+.card-done.has-ink .person-head .pring .pring-disc { fill: var(--pci); }
+.card-done.has-ink .person-head .pring-tick { stroke: var(--pc); }
+.card-done.has-ink .person-head .ws-cell { background: linear-gradient(var(--pci), var(--pci)) center / 100% 2px no-repeat; box-shadow: none; outline-color: var(--pci); }
+.card-done.has-ink .person-head .ws-done { background: var(--pci); }
+.card-done.has-ink .person-head .ws-none { background: none; box-shadow: inset 0 0 0 1.5px var(--pci); }
+.card-done.has-ink .person-head :is(.ws-partial, .ws-saved) { background: linear-gradient(to top, var(--pci) 50%, transparent 50%); box-shadow: inset 0 0 0 1.5px var(--pci); }
 /* the last week before a streak bonus: --near runs 1 to 7, a stronger edge
    and glow each day. A still glow: nothing here repaints. */
 .person-card.card-near {
@@ -1924,24 +1994,62 @@ body.integ-off-right_now .now-line + .spacer { display: block; }
 .chore-row:first-of-type { border-top: 0; }
 .chore-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 .chore-check {
-  flex: none;
-  width: 26px; height: 26px; border-radius: 50%;
-  border: 2px solid var(--edge);
+  position: relative; flex: none;
+  width: 28px; height: 28px; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--pc, var(--edge)) 62%, var(--ink));   /* an empty circle already hints whose it is */
   display: flex; align-items: center; justify-content: center;
   font-size: 15px; color: transparent;
+}
+/* the check is drawn, not a letter: it stays crisp at every size and takes the
+   ink that reads on the person's color */
+.chore-check:not(.chore-add-plus) { font-size: 0; }
+.chore-check:not(.chore-add-plus)::before {
+  content: ""; width: 43%; height: 22%; margin-top: -10%;
+  border-left: 3px solid var(--pci, var(--accent-ink)); border-bottom: 3px solid var(--pci, var(--accent-ink));
+  border-radius: 1px; transform: rotate(-45deg); opacity: 0;
 }
 /* completion wears the person's own color (--pc set on the card) */
 .chore-row.done .chore-check {
   background: var(--pc, var(--good));
   border-color: var(--pc, var(--good));
-  color: var(--accent-ink);
-  animation: check-pop 180ms ease-out;
 }
+.chore-row.done .chore-check::before { opacity: 1; }
+/* A tick answers the tap, once, on the screen it was tapped on (tickJust):
+   never on a repaint, or every done row would pop again each minute. */
+.chore-row.just-ticked .chore-check { animation: tick-pop 340ms cubic-bezier(.3, 1.5, .5, 1); }
+.chore-row.just-ticked .chore-check::after {
+  content: ""; position: absolute; inset: -2px; border-radius: 50%;
+  border: 2px solid var(--pc, var(--good)); opacity: 0;
+  animation: check-ripple 520ms ease-out;
+}
+.chore-row.just-ticked .chore-title { animation: tick-settle 420ms ease-out; }
+@keyframes tick-pop {
+  0% { transform: scale(0.55); }
+  100% { transform: scale(1); }
+}
+/* the to-do list's own check still uses this one */
 @keyframes check-pop {
   0% { transform: scale(0.6); }
   60% { transform: scale(1.18); }
   100% { transform: scale(1); }
 }
+@keyframes check-ripple {
+  0% { transform: scale(1); opacity: .7; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+@keyframes tick-settle {
+  0% { opacity: .35; transform: translateX(5px); }
+  100% { opacity: 1; transform: none; }
+}
+/* the all-done moment, inside the card's own celebration (celebrate): the
+   color sweeps across the head, the ring lands as a check, the words rise.
+   Under a second, so a streak celebration that follows never overlaps it. */
+.card-celebrate.card-done.has-ink .person-head::before { animation: band-sweep 460ms cubic-bezier(.2, .8, .2, 1); }
+.card-celebrate.card-done .pring { animation: ring-land 620ms cubic-bezier(.3, 1.6, .5, 1); }
+.card-celebrate.card-done .ph-done { animation: done-rise 420ms 180ms ease-out backwards; }
+@keyframes band-sweep { 0% { transform: scaleX(0); } 100% { transform: scaleX(1); } }
+@keyframes ring-land { 0% { transform: scale(.4) rotate(-40deg); } 100% { transform: none; } }
+@keyframes done-rise { 0% { opacity: 0; transform: translateY(6px); } 100% { opacity: 1; transform: none; } }
 .chore-body { flex: 1; display: flex; align-items: center; gap: 8px; }
 .chore-icon { font-size: 17px; }
 /* a chore finished before it came off today's plan (paused, or edited off
@@ -1949,17 +2057,14 @@ body.integ-off-right_now .now-line + .spacer { display: block; }
 .chore-row.locked { cursor: default; }
 .chore-title { font-size: 17px; color: var(--ink); position: relative; min-width: 0; overflow-wrap: anywhere; }
 .chore-row.done .chore-title { color: var(--dim); }
-/* the strike sweeps through in their color: one-shot, like the check pop. It is
-   the background of the inline text, so a name on two lines is struck on both
-   (one bar across the box ran between the lines). */
+/* struck through in their color. It is the background of the inline text, so
+   a name on two lines is struck on both (one bar across the box ran between
+   the lines). Still: a moving background is neither transform nor opacity. */
 .chore-row.done .chore-title > span {
   background: linear-gradient(var(--pc, var(--good)), var(--pc, var(--good))) no-repeat 0 58% / 100% 2px;
-  animation: strike-sweep 260ms ease-out;
 }
-@keyframes strike-sweep {
-  from { background-size: 0 2px; }
-  to { background-size: 100% 2px; }
-}
+.chore-row.done .chore-icon { opacity: .62; }
+.chore-row:not(.done) .chore-title { font-weight: 600; }
 /* past/future days in the day browser: state is visible but not tappable */
 .chore-row.readonly { cursor: default; }
 .chore-row.readonly .chore-check { opacity: 0.85; }
@@ -3456,6 +3561,9 @@ body.integ-off-todos .todo-slot { display: none; }
   .people-list { gap: 8px; }
   .person-card { padding: 7px 16px; }
   .person-head { margin-bottom: 4px; }
+  .person-card.card-done.has-ink:not(.slim) .person-head { margin: -2px 0 6px; }
+  .person-card.card-done.has-ink .person-head::before { inset: -5px -16px -3px; }
+  .person-card.card-done.has-ink.slim .person-head::before { inset: -7px -16px -3px; }
   .chore-row { min-height: 40px; }
   .fold-row { min-height: 34px; }
   .away-badge { padding: 8px 4px; }
@@ -3477,6 +3585,72 @@ body.integ-off-todos .todo-slot { display: none; }
   .todo-grp-head { padding-top: 8px; }
   .todo-row, .todo-row-full { min-height: 42px; }
 }
+
+/* ---- the opened chores page: one person per column ----
+   Its header carries what a card's head and foot do: the person's color, a
+   bigger ring for today, the streak with its shields, the week, then the
+   wallet. Under it, what is left leads in big rows and what is done sinks to
+   the bottom in smaller ones (.sunk, from pagePlaced: a row changes size only
+   when it moves, never under the finger that ticked it). */
+.person-card.on-page { padding: 16px 20px 10px; container-type: inline-size; }
+.on-page .person-head { gap: 16px; margin-bottom: 0; }
+.on-page .pring { --ring: 76px; }
+.on-page .pring circle { stroke-width: 4; }
+.on-page .ph-lines { min-height: 76px; justify-content: center; gap: 8px; }
+.on-page .ph-l1 { height: 40px; }
+.on-page .ph-l2 { height: 28px; gap: 12px; margin-top: 0; }
+.on-page .person-head .person-name { flex: 0 1 auto; font-size: 34px; font-weight: 700; line-height: 40px; letter-spacing: -.015em; }
+.on-page .ph-done { height: 40px; font-size: 20px; margin-left: 4px; }
+.on-page .ph-done i { line-height: 40px; }
+.on-page .ph-l2 .chip-streak { height: auto; font-size: 15px; padding: 3px 11px; line-height: 20px; }
+.on-page .ph-l2 .badge { width: 32px; height: 32px; margin: -8px 6px -8px -15px; font-size: 12px; }
+.on-page .ph-l2 .badge::after { inset: -6px; }
+.on-page .ph-l2 .badge.long { font-size: 9.5px; }
+.on-page .person-head .shield { width: 17px; height: 20px; }
+.on-page .week-strip { flex: none; min-width: 0; gap: 6px; }
+.on-page .ws-cell { flex: none; width: 16px; height: 16px; border-radius: 4px; }
+.on-page > .wallet-line { margin-top: 12px; padding-top: 10px; font-size: 15px; border-top-color: var(--edge-soft); }
+.on-page > .wallet-line .wallet-amt b { font-size: 22px; }
+.person-card.on-page.card-done.has-ink .person-head { margin: 0; }
+.person-card.on-page.card-done.has-ink .person-head::before { inset: -16px -20px -12px; }
+.on-page.card-done.has-ink > .wallet-line { border-top-color: transparent; }
+.chore-sec { margin: 12px 0 2px; font-size: 15px; font-weight: 700; color: var(--dim); }
+.chore-sec + .chore-row { border-top: 0; }
+.on-page:not(.is-editing) .chore-row:not(.sunk, .chore-add) { min-height: 58px; }
+.on-page:not(.is-editing) .chore-row:not(.sunk) .chore-title { font-size: 21px; }
+.on-page:not(.is-editing) .chore-row:not(.sunk) .chore-icon { font-size: 21px; }
+.on-page:not(.is-editing) .chore-row:not(.sunk) .chore-check:not(.chore-add-plus) { width: 34px; height: 34px; border-width: 2.5px; }
+.on-page:not(.is-editing) .chore-row:not(.sunk) .chore-money { font-size: 16px; }
+.on-page .chore-row.sunk { min-height: 48px; }
+.on-page .chore-row.sunk .chore-title { font-size: 16px; }
+.on-page .chore-row.sunk .chore-check { width: 24px; height: 24px; margin: 0 5px; }
+.on-page .chore-row.sunk .chore-check::before { border-width: 2.5px; }
+/* five or more people on the wall, or a phone: the column is about 360px, so
+   the header steps down a size and the week squares may squeeze */
+@container (max-width: 440px) {
+  .on-page .person-head { gap: 12px; }
+  .on-page .pring { --ring: 62px; }
+  .on-page .ph-lines { min-height: 62px; gap: 4px; }
+  .on-page .ph-l1 { height: 34px; }
+  .on-page .ph-l2 { height: 24px; gap: 7px; }
+  .on-page .person-head .person-name { font-size: 28px; line-height: 34px; }
+  .on-page .ph-done { height: 34px; font-size: 17px; }
+  .on-page .ph-done i { line-height: 34px; }
+  .on-page .ph-l2 :is(.chip-streak, .shields) { flex: none; }
+  .on-page .week-strip { flex: 0 1 auto; gap: 3px; }
+  .on-page .ws-cell { flex: 1 1 8px; width: auto; min-width: 6px; max-width: 12px; height: 12px; border-radius: 3px; }
+  .on-page:not(.is-editing) .chore-row:not(.sunk) .chore-title { font-size: 19px; }
+  .person-card.on-page.card-done.has-ink .person-head::before { inset: -16px -20px -10px; }
+}
+
+/* "covering for Milo" sits under the chore's name on the main card too, as it
+   does on the opened page, so the name keeps its one line */
+.people-list .chore-body:has(> .chore-covering) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0; }
+.people-list .chore-body:has(> .chore-covering) > * { grid-column: 1; grid-row: 1 / span 2; }
+.people-list .chore-body:has(> .chore-covering) > .chore-icon { margin-right: 8px; }
+.people-list .chore-body:has(> .chore-covering) > .chore-money { grid-column: 3; }
+.people-list .chore-body:has(> .chore-covering) > .chore-title { grid-column: 2; grid-row: 1; line-height: 1.15; }
+.people-list .chore-body:has(> .chore-covering) > .chore-covering { grid-column: 2; grid-row: 2; line-height: 1.15; }
 
 /* A wide screen has room for everyone side by side: one column each, sharing the
    width (--people, set by renderChoresFull), and a second row once a column
@@ -3720,8 +3894,10 @@ body.integ-off-todos .todo-slot { display: none; }
      named animations below are additionally pinned off. */
   * { transition: none !important; }
   .breath-dot,
-  .chore-row.done .chore-check,
-  .chore-row.done .chore-title > span,
+  .chore-row.just-ticked .chore-check, .chore-row.just-ticked .chore-check::after,
+  .chore-row.just-ticked .chore-title,
+  .card-celebrate.card-done.has-ink .person-head::before,
+  .card-celebrate.card-done .pring, .card-celebrate.card-done .ph-done,
   .todo-row.done .todo-check, .todo-row-full.done .todo-check,
   .sky-plate, .sky-sun, .sky-stars, .sky-cloud, .sky-fog,
   .sky-rain::before, .sky-rain::after, .sky-rain i,
