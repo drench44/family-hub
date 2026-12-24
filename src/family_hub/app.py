@@ -517,6 +517,28 @@ def _calendar_status_agg(c) -> dict:
     return {"ok": False, "error": "; ".join(errs) if errs else "not configured"}
 
 
+def _birthday_events(c, shown: list, today: dt.date, days: int,
+                     past_days: int) -> list[dict]:
+    """The birthdays typed in for people, as all-day events for the calendar
+    (birthdays.events). Empty when the switch is off or nobody has one. Never
+    raises: this is inlined into /api/hub, and a birthday must not blank the wall."""
+    try:
+        if not _integration_on(c, "calendar_birthdays"):
+            return []
+        people = [p for p in fdb.list_people(c) if p.get("birthday")]
+        if not people:
+            return []
+        titles: dict = {}
+        for e in shown:
+            if e["all_day"]:
+                titles.setdefault(e["start_ts"][:10], []).append(e["title"])
+        return birthdays.events(people, today - dt.timedelta(days=past_days),
+                                today + dt.timedelta(days=days), titles)
+    except Exception:
+        log.error("birthdays for the calendar could not be built", exc_info=True)
+        return []
+
+
 def _calendar_block(c, today: dt.date, days: int, past_days: int = 0) -> dict:
     status = _calendar_status_agg(c)
     cal_map = {cal["id"]: cal for cal in cfg.calendars}
@@ -592,6 +614,7 @@ def _calendar_block(c, today: dt.date, days: int, past_days: int = 0) -> dict:
             "label": label,
             "event_color": GOOGLE_EVENT_COLORS.get(e["color_id"] or ""),
         })
+    events.extend(_birthday_events(c, events, today, days, past_days))
     # The range for which THIS payload is authoritative (a missing day in it is
     # really free): the INTERSECTION of what was fetched (past_days .. days),
     # what config asks the sync to cache, and what the last SUCCESSFUL sync

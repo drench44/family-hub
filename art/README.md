@@ -30,6 +30,7 @@ ones; each was learned the hard way.
 | Valentine's trim (the garland, three paper hearts) | `static/seasons/heart-garland.webp`, `paper-heart-*.webp` | `recipes/valentine-trim.json` | `art/finish_trim.py` |
 | New Year's trim (glitter, confetti) | `static/seasons/glitter-corner*.webp`, `confetti-edge.webp` | `recipes/newyear-trim.json` | `art/finish_trim.py` |
 | Weather skies (28) and the clouds, mist and lightning over them | `static/sky/*.webp` | `recipes/weather-sky.json` | `art/finish_sky.py` |
+| Calendar day pictures (10: a cake, a tree, a pumpkin and so on) | `static/cal/*.webp` | `recipes/calendar-pictures.json` | `art/finish_calendar.py` |
 | Streak badge (1) | `static/badges/seal.webp` | `recipes/streak-badge.json` | `art/finish_trim.py --solid` |
 | Demo camera stills (4) | `static/demo-cams/*.webp` | `recipes/demo-cameras.json` | `art/finish_cameras.py` |
 | Kitchen scenes (10) | `art/kitchen/*.jpg` | `recipes/kitchen-scenes.json` | `art/find_screen.py` |
@@ -121,6 +122,19 @@ festive, really feel like the holiday spirit and magic"):
 - `finish_trim.py` cuts it out, fades it away from its corner and makes an
   edge strip repeat without a seam. Look at it on the Light theme too, where
   pale gold is the first thing to vanish.
+
+**Calendar day pictures** (the small picture beside a holiday or a birthday):
+
+- One matching set: the same flat cut-paper style, bright solid colors, one
+  object that fills the square, on pure black, with no text.
+- They are shown at 16 to 44 pixels, so judge them at 20 and 28 pixels on a
+  dark card AND a white one, never enlarged. A white cake and a pale egg
+  vanished on the Light theme; say "nothing white" or "nothing pale".
+- Thin parts (a rocket's trail, a party popper's streamers) turn to noise at
+  that size. Ask for chunky shapes.
+- No SeedVR2 pass: they are saved at 96 pixels.
+- A new one needs its name in `CAL_PICS` and a title rule in `CAL_HOLIDAYS`
+  (common.js), and a row in `static/cal/CREDITS.md`.
 
 **Demo camera stills:**
 

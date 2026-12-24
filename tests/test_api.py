@@ -9707,3 +9707,83 @@ def test_other_days_show_no_tags_when_the_wallet_state_is_unreadable(
                                 for ch in rows)
             assert all(p["pay_unknown"] is True for p in r.json()["people"])
     assert "chore wallet state unreadable" in caplog.text
+
+
+# ---- birthdays on the calendar (app._birthday_events) -----------------------
+
+def _birthday_person(client, name="Ruby", birthday="2016-10-08"):
+    r = client.post("/api/admin/people", json={"name": name, "color": "#E39A2A", "birthday": birthday})
+    assert r.status_code == 200
+    return r.json()["id"]
+
+
+def _calendar_titles(client, url="/api/hub"):
+    body = client.get(url).json()
+    return [(e["title"], e["start_ts"]) for e in body.get("calendar", body)["events"]]
+
+
+def test_a_birthday_from_settings_shows_on_the_calendar(client, app_mod, monkeypatch):
+    monkeypatch.setattr(app_mod, "_today", lambda: dt.date(2026, 10, 5))
+    assert _calendar_titles(client) == [], "nobody has a birthday set: the calendar is as it was"
+    pid = _birthday_person(client)
+    assert _calendar_titles(client) == [("Ruby\u2019s birthday", "2026-10-08")]
+    ev = client.get("/api/hub").json()["calendar"]["events"][0]
+    assert ev["kind"] == "birthday" and ev["all_day"] == 1 and ev["end_ts"] == "2026-10-09"
+    assert ev["id"] == f"birthday:{pid}:2026-10-08" and ev["color"] == "#E39A2A"
+    assert "2016" not in str(ev) and "10\u2019" not in ev["title"], "no birth year and no age"
+    # the opened calendar reaches back and forward further: last year's is out of range, next year's is in
+    wide = _calendar_titles(client, "/api/calendar?days=400&past=45")
+    assert wide == [("Ruby\u2019s birthday", "2026-10-08"), ("Ruby\u2019s birthday", "2027-10-08")]
+    # a day that is over but inside the past window still shows in the month
+    monkeypatch.setattr(app_mod, "_today", lambda: dt.date(2026, 10, 20))
+    assert ("Ruby\u2019s birthday", "2026-10-08") in _calendar_titles(client, "/api/calendar?days=28&past=45")
+    assert _calendar_titles(client) == [], "the home card looks forward only"
+    # cleared in Settings: gone
+    assert client.patch(f"/api/admin/people/{pid}", json={"birthday": None}).status_code == 200
+    assert _calendar_titles(client, "/api/calendar?days=400&past=45") == []
+
+
+def test_birthdays_on_the_calendar_can_be_switched_off(client, app_mod, monkeypatch):
+    monkeypatch.setattr(app_mod, "_today", lambda: dt.date(2026, 10, 5))
+    _birthday_person(client)
+    card = {i["id"]: i for i in client.get("/api/hub").json()["integrations"]}["calendar_birthdays"]
+    assert card["enabled"] is True and card["group"] == "feature" and card["name"] == "Birthdays on the calendar"
+    assert client.patch("/api/integrations/calendar_birthdays", json={"enabled": False}).status_code == 200
+    assert _calendar_titles(client) == []
+    assert _calendar_titles(client, "/api/calendar?days=400&past=45") == []
+    assert client.get("/api/hub").json()["people"][0].get("birthday") is None   # not the day: the greeting is its own thing
+    assert client.patch("/api/integrations/calendar_birthdays", json={"enabled": True}).status_code == 200
+    assert _calendar_titles(client) == [("Ruby\u2019s birthday", "2026-10-08")]
+
+
+def test_a_birthday_already_on_a_calendar_is_shown_once(client, app_mod, monkeypatch):
+    monkeypatch.setattr(app_mod, "_today", lambda: dt.date(2026, 10, 5))
+    _birthday_person(client, "Ruby Santos")
+    _birthday_person(client, "Theo", "10-08")
+    c = app_mod._db()
+    fdb.replace_events(c, [
+        {"id": "g1", "calendar_id": "cal", "title": "RUBY\u2019S BDAY", "start_ts": "2026-10-08", "end_ts": "2026-10-09", "all_day": 1},
+        {"id": "g2", "calendar_id": "cal", "title": "Theo's birthday dinner", "start_ts": "2026-10-08T18:00:00-07:00",
+         "end_ts": "2026-10-08T20:00:00-07:00", "all_day": 0}])
+    got = _calendar_titles(client)
+    assert ("RUBY\u2019S BDAY", "2026-10-08") in got
+    assert ("Ruby Santos\u2019s birthday", "2026-10-08") not in got, "the calendar's own entry stands in for hers"
+    assert ("Theo\u2019s birthday", "2026-10-08") in got, "a timed dinner is not the day itself, so his still shows"
+    assert len(got) == 3
+
+
+def test_a_broken_birthday_never_blanks_the_wall(client, app_mod, monkeypatch, caplog):
+    monkeypatch.setattr(app_mod, "_today", lambda: dt.date(2026, 10, 5))
+    _birthday_person(client)
+    c = app_mod._db()
+    fdb.replace_events(c, [{"id": "g1", "calendar_id": "cal", "title": "Camp", "start_ts": "2026-10-06",
+                            "end_ts": "2026-10-07", "all_day": 1}])
+    def boom(*a, **k):
+        raise RuntimeError("bad row")
+    monkeypatch.setattr(app_mod.birthdays, "events", boom)
+    with caplog.at_level("ERROR"):
+        r = client.get("/api/hub")
+    assert r.status_code == 200
+    assert [e["title"] for e in r.json()["calendar"]["events"]] == ["Camp"], "the synced events still show"
+    assert r.json()["people"], "and so does everything else"
+    assert "birthdays for the calendar could not be built" in caplog.text, "and it is said out loud in the log"
