@@ -455,7 +455,8 @@ function failedCalWindow(prev, message, todayStr) {
   // failure `prev` is the empty payload the first one produced: spreading a
   // fresh status over it without re-deriving the flag silently went back to
   // promising "the last events we saw" with none to show.
-  const cached = !!(prev && prev.events && prev.events.length);
+  // a birthday typed into Settings (kind 'birthday') is not from a calendar
+  const cached = !!(prev && prev.events && prev.events.some((ev) => ev && ev.kind !== 'birthday'));
   const status = { ok: false, error: message || 'unreachable' };
   if (!cached) status.nothing_cached = true;
   if (prev) return { ...prev, status };
@@ -487,22 +488,6 @@ function shiftMonth(y, m, delta) {
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December'];
 function monthName(y, m) { return `${MONTH_NAMES[m - 1]} ${y}`; }
-
-/* Text color that reads on a filled event bar of `color`. Google-style solid
-   bars carry dark text on the mid-tone calendar palette; a dark custom color
-   (navy, maroon) flips to light so the title never disappears. A non-hex
-   color (a named color, or the `transparent` safeColor hands back for a
-   malformed one) can't be measured, so the text falls back to the page ink —
-   readable on whatever surface shows through. */
-function inkFor(color) {
-  const m = /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$/.exec(String(color || '').trim());
-  if (!m) return 'var(--ink)';
-  let h = m[1];
-  if (h.length === 3) h = h.split('').map((c) => c + c).join('');
-  const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
-  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return lum < 0.45 ? '#F4F6FB' : '#0B1020';
-}
 
 /* Which days of a span an event covers: {first, last} 'YYYY-MM-DD'. Clamped
    so last is never before first: the sync layer lets an all-day event arrive
@@ -569,8 +554,8 @@ function assignLanes(events, days) {
    else its calendar's configured color, else quiet gray. */
 function eventColor(ev) { return ev.event_color || ev.color || '#8593A9'; }
 
-/* A timed event whose end has passed gets struck through on the wall.
-   All-day events never strike (the day itself isn't "over" until it is). */
+/* A timed event whose end has passed goes small and faint on the wall.
+   All-day events never do (the day itself isn't "over" until it is). */
 function eventEnded(ev, nowMs) {
   if (ev.all_day) return false;
   const t = Date.parse(ev.end_ts || ev.start_ts || '');
@@ -707,8 +692,10 @@ function monthLanes(need, room) {
    "+N more" chip, so a bar that crosses such a day in the last row is hidden
    too, on every day it covers; that can crowd a further day, so it repeats
    until nothing changes. A shown item and a chip never share a cell. Pure. */
-function monthFit(items, lanes) {
-  const hidden = new Array(7).fill(0);
+function monthFit(items, lanes, already) {
+  // `already`: per day, what is hidden before any row is (day pictures that
+  // did not fit by the number). Such a day needs its last row for the chip.
+  const hidden = Array.from({ length: 7 }, (_, c) => Math.max(0, Number((already || [])[c]) || 0));
   const out = new Set();
   for (;;) {
     let changed = false;
@@ -725,6 +712,27 @@ function monthFit(items, lanes) {
     if (!changed) break;
   }
   return { show: items.filter((it) => !out.has(it)), hidden };
+}
+
+/* The day pictures that fit beside a day number in the month. `specials` are
+   that day's [{ ev, kind }]. The same holiday on two calendars, or the same
+   birthday twice, counts once. Birthdays come first, so when there are more
+   than `max` a holiday is the one left out, never a person. Returns { show,
+   more (how many are left out: the day's "+N" counts them), names (every
+   title, for a screen reader) }. Pure. */
+const CAL_PICS_WALL = 3, CAL_PICS_PHONE = 2;
+function calDayPics(specials, max) {
+  const seen = new Set(), all = [];
+  (specials || []).forEach((s) => {
+    const title = String((s.ev && s.ev.title) || '').replace(/[‘’ʼ]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
+    const key = s.kind === 'birthday' || s.kind === 'star' ? `${s.kind}:${title}` : s.kind;
+    if (seen.has(key)) return;
+    seen.add(key);
+    all.push(s);
+  });
+  const ordered = all.filter((s) => s.kind === 'birthday').concat(all.filter((s) => s.kind !== 'birthday'));
+  const show = ordered.slice(0, Math.max(0, max));
+  return { show, more: ordered.length - show.length, names: ordered.map((s) => s.ev.title) };
 }
 
 /* The most rows any one day of a week needs, pictures left out (they sit by

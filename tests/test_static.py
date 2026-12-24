@@ -4787,14 +4787,54 @@ def test_opened_chores_page_gives_air_under_the_header_when_there_is_no_wallet_l
     assert ".on-page > .wallet-line { margin-top: 12px; padding-top: 10px;" in CSS
 
 
+def _phone_calendar_block():
+    """The `@media (max-width: 1000px)` block that holds the phone calendar,
+    comments stripped. A rule moved out of it would reach the wall too."""
+    marker = "/* Phone calendar. Every row that takes a tap is 44px."
+    blocks = [b for b in _media_blocks(CSS, "(max-width: 1000px)") if marker in b]
+    assert len(blocks) == 1
+    return re.sub(r"/\*.*?\*/", "", blocks[0], flags=re.S)
+
+
+def _phone_rule(block, selector):
+    """The declarations of the one rule `:root:not([data-layout="desktop"]) <selector>` in the block."""
+    found = re.findall(re.escape(f':root:not([data-layout="desktop"]) {selector} {{') + r"([^{}]*)\}", block)
+    assert len(found) == 1, (selector, len(found))
+    return " ".join(found[0].split())
+
+
 def test_phone_day_list_stacks_the_time_over_the_title_and_drops_the_month_word():
     # Side by side, "11:30am – 12:15pm" ran into the title at 390px. And "Dec 1"
     # pushed the day's pictures out of a 52px cell, so a phone shows the 1 alone.
-    phone = ':root:not([data-layout="desktop"])'
-    assert phone + " .cp-ev { grid-template-columns: 4px minmax(0, 1fr);" in CSS
-    assert phone + " .cp-time { grid-column: 2; grid-row: 1;" in CSS
-    assert phone + " .cp-body { grid-column: 2; grid-row: 2; }" in CSS
-    assert phone + " :is(.mg-sp-name, .mg-mon) { display: none; }" in CSS
+    # Every rule is read out of the phone media block: the same text outside it
+    # would restyle the wall, and would have passed a plain search.
+    block = _phone_calendar_block()
+    assert _phone_rule(block, ".cp-ev") == "grid-template-columns: 4px minmax(0, 1fr); column-gap: 12px; row-gap: 1px; align-items: start;"
+    # the color rail runs the height of both rows, the time and the title
+    assert _phone_rule(block, ".cp-ev::before") == "grid-row: 1 / 3; align-self: stretch;"
+    assert _phone_rule(block, ".cp-time") == "grid-column: 2; grid-row: 1; font-size: 14px; padding-top: 0;"
+    assert _phone_rule(block, ".cp-body") == "grid-column: 2; grid-row: 2;"
+    assert _phone_rule(block, ":is(.mg-sp-name, .mg-mon)") == "display: none;"
+    # two 15px pictures fit beside a day number in a 52px cell; the third is never sent (CAL_PICS_PHONE)
+    assert _phone_rule(block, ".mg-sp .cal-pic") == "width: 15px; height: 15px;"
+    assert _phone_rule(block, ".mg-sp .cal-pic:nth-child(n+3)") == "display: none;"
+    assert "const CAL_PICS_WALL = 3, CAL_PICS_PHONE = 2;" in COMMON
+    assert "calDayPics(special[d], o.phone ? CAL_PICS_PHONE : CAL_PICS_WALL)" in HUB
     assert '<span class="mg-mon">${MONTH_NAMES[w.getMonth()].slice(0, 3)} </span>1' in HUB
     # the taller phone rows center the time on the title
-    assert phone + " .cal-ev:not(.cal-ev-allday, .cal-special) { padding-right: 16px; align-items: center; }" in CSS
+    assert _phone_rule(block, ".cal-ev:not(.cal-ev-allday, .cal-special)") == "padding-right: 16px; align-items: center;"
+    # and none of it reaches the wall: outside the phone blocks these selectors carry no such rule
+    wall = CSS
+    for body in _media_blocks(CSS, "(max-width: 1000px)"):
+        wall = wall.replace(body, "")
+    for sel in (".cp-ev::before { grid-row: 1 / 3", ".cp-time { grid-column: 2; grid-row: 1; font-size: 14px", ".cp-body { grid-column: 2", ".mg-mon) { display: none", ".mg-sp .cal-pic { width: 15px"):
+        assert sel not in wall, sel
+
+
+def test_the_opened_calendar_is_its_own_render_step_and_old_helpers_are_gone():
+    assert "renderStep('renderCalFull', () => renderCalFull())" in HUB
+    assert "renderStep('renderCalendar', () => renderCalFull())" not in HUB
+    assert "renderCalFull: { label: 'Opened calendar', panel: false }," in HUB
+    for gone in ("function eventRow(", "function inkFor(", "gets struck through on the wall"):
+        assert gone not in HUB and gone not in COMMON, gone
+    assert "A timed event whose end has passed goes small and faint on the wall." in COMMON

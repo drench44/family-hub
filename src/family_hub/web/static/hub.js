@@ -92,7 +92,7 @@ function tickClock() {
     calMinute = minute;
     if (hubData && hubData.calendar) {
       renderStep('renderCalendar', () => renderCalendar(hubData));
-      if (openView === 'calendar') renderStep('renderCalendar', () => renderCalFull());
+      if (openView === 'calendar') renderStep('renderCalFull', () => renderCalFull());
     }
   }
   const dayKey = d.toDateString();
@@ -195,15 +195,6 @@ function calTimedRow(t, big) {
     + `<span class="cal-time num">${now ? '<b>Now</b>' : escapeHtml(t.time)}</span>`
     + `<span class="cal-title">${escapeHtml(t.ev.title)}${until ? `<span class="cal-until num">${escapeHtml(until)}</span>` : ''}</span>`
     + `</div>`;
-}
-
-/* One event as the row it gets on `day`. `o.today` and `o.now` say what is on
-   now and what is over; without them the clock alone decides what is over. */
-function eventRow(ev, day, o = {}) {
-  const m = calDayModel([ev], day, o.today || '', o.now === undefined ? Date.now() : o.now, o.people);
-  if (m.specials.length) return calSpecialRow(m.specials[0], o.px || 24);
-  if (m.spans.length) return calSpanRow(m.spans[0], !!o.slim);
-  return calTimedRow(m.timed[0], !!o.big);
 }
 
 /* ------------------------------------------------- the wall follows the day
@@ -351,9 +342,12 @@ function agendaHtml(events, startStr, todayStr, maxDays, skipEmptyAfter, win, ev
     const evs = byDay[d] || [];
     if (skipEmptyAfter != null && i >= skipEmptyAfter && evs.length === 0) continue;
     const isToday = d === todayStr;
-    const unsynced = evs.length === 0 && isDayOutsideWindow(d, win);
+    // a birthday typed into Settings is not something a calendar sent: a day
+    // past the synced range stays "not synced" with the cake beside the note
+    const unsynced = !evs.some(calSynced) && isDayOutsideWindow(d, win);
     const m = calDayModel(evs, d, todayStr, now, people);
     const empty = `<div class="cal-empty">${unsynced ? CAL_UNSYNCED_TEXT : isToday ? 'Nothing planned today' : 'Nothing planned'}</div>`;
+    const note = unsynced && evs.length ? empty : '';
     if (isToday) {
       const tonight = evening && evs.length ? eveningTodayRows(m, evening.now) : null;
       if (evening) todayOver = evening.sure && !isDayOutsideWindow(d, win) && !(tonight && tonight.left);
@@ -364,7 +358,7 @@ function agendaHtml(events, startStr, todayStr, maxDays, skipEmptyAfter, win, ev
         + (tonight ? tonight.html : !evs.length ? empty
           : m.specials.map((s) => calSpecialRow(s, 26)).join('') + m.spans.map((s) => calSpanRow(s, false)).join('')
             + m.timed.map((t) => calTimedRow(t, true)).join(''))
-        + `</div>`;
+        + note + `</div>`;
       continue;
     }
     const fresh = m.spans.filter((s) => !seen.has(s.ev.id)), going = m.spans.filter((s) => seen.has(s.ev.id));
@@ -376,13 +370,17 @@ function agendaHtml(events, startStr, todayStr, maxDays, skipEmptyAfter, win, ev
       + (!evs.length ? empty
         : m.specials.map((s) => calSpecialRow(s, 24)).join('') + fresh.map((s) => calSpanRow(s, false)).join('')
           + m.timed.map((t) => calTimedRow(t, false)).join('') + going.map((s) => calSpanRow(s, true)).join(''))
-      + `</div></div>`;
+      + note + `</div></div>`;
   }
   flush();
   return html;
 }
 
 const CAL_UNSYNCED_TEXT = 'Not synced yet. This day is past what the calendars have sent.';
+/* An event a calendar sent. A birthday typed into Settings (kind 'birthday')
+   is made by the hub itself, for any day, so it says nothing about whether
+   the calendars have been read for that day. */
+const calSynced = (ev) => !!ev && ev.kind !== 'birthday';
 const CAL_WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 // Dates are built from their own parts (local midnight), so the weekday does
 // not depend on the time zone of the screen.
@@ -584,10 +582,11 @@ async function fetchCalWindow() {
    cached event on an out-of-window day never happens in practice, but this
    keeps one from rendering under a contradictory "not synced" mark); and
    `.mg-out` (adjacent-month padding) is excluded so the mark never lands on
-   the grid's own filler cells. `specials` are the day's holidays and
-   birthdays: their small pictures sit by the day number (two that share a
-   day both show), with the names beside them while there is room. */
-function monthCellHtml(cell, col, hasEvents, todayStr, win, specials = [], sel = '') {
+   the grid's own filler cells. `hasEvents` counts what a calendar sent, never
+   a birthday typed into Settings. `pics` (common.js calDayPics) are the day's
+   holidays and birthdays: the small pictures that fit sit by the day number,
+   with the names beside them while there is room. */
+function monthCellHtml(cell, col, hasEvents, todayStr, win, pics = null, sel = '') {
   const unsynced = cell.inMonth && !hasEvents && isDayOutsideWindow(cell.date, win);
   const cls = ['mg-day'];
   if (!cell.inMonth) cls.push('mg-out');
@@ -599,13 +598,15 @@ function monthCellHtml(cell, col, hasEvents, todayStr, win, specials = [], sel =
   const w = calDate(cell.date), dayNum = w.getDate();
   // the first of a month says which month; a phone's narrow cell drops the word (the stylesheet)
   const label = dayNum === 1 ? `<span class="mg-mon">${MONTH_NAMES[w.getMonth()].slice(0, 3)} </span>1` : String(dayNum);
-  const names = specials.map((s) => s.ev.title).join(', ');
-  const said = `${CAL_WEEKDAYS[w.getDay()]}, ${MONTH_NAMES[w.getMonth()]} ${dayNum}${cell.date === todayStr ? ', today' : ''}${names ? `, ${names}` : ''}`;
-  const pics = specials.slice(0, 3).map((s) => calPicHtml(s.kind, specials.length > 1 ? 20 : 22)).join('');
+  const shown = (pics && pics.show) || [];
+  const names = ((pics && pics.names) || []).join(', ');
+  const said = `${CAL_WEEKDAYS[w.getDay()]}, ${MONTH_NAMES[w.getMonth()]} ${dayNum}${cell.date === todayStr ? ', today' : ''}${names ? `, ${names}` : ''}`
+    + (unsynced ? ', not synced' : '');
+  const imgs = shown.map((s) => calPicHtml(s.kind, shown.length > 1 ? 20 : 22)).join('');
   return `<div class="${cls.join(' ')}" style="grid-column:${col + 1}" data-date="${cell.date}" role="button" tabindex="0"`
     + ` aria-label="${escapeHtml(said)}" aria-pressed="${cell.date === sel}">`
     + `<span class="mg-dh"><span class="mg-num num">${label}</span>`
-    + (pics ? `<span class="mg-sp">${pics}<span class="mg-sp-name">${escapeHtml(names)}</span></span>` : '')
+    + (imgs ? `<span class="mg-sp">${imgs}<span class="mg-sp-name">${escapeHtml(names)}</span></span>` : '')
     + `</span>`
     + (unsynced ? `<span class="mg-unsynced-mark">not synced</span>` : '')
     + `</div>`;
@@ -616,7 +617,8 @@ function monthCellHtml(cell, col, hasEvents, todayStr, win, specials = [], sel =
    covers (an arrow where it carries into the next week or began before this
    one); a timed event is dot + time + title. The week has `lanes` rows
    (common.js monthLanes); what does not fit folds into a per-day "+N more"
-   chip that opens the day (monthFit). `o`: { sel, now, people }. */
+   chip that opens the day (monthFit). A day picture that does not fit by the
+   number is counted in that chip too. `o`: { sel, now, people, phone }. */
 function monthWeekHtml(cells, events, todayStr, win, lanes = MONTH_MIN_LANES, o = {}) {
   const days = cells.map((c) => c.date);
   const now = o.now === undefined ? Date.now() : o.now;
@@ -627,10 +629,11 @@ function monthWeekHtml(cells, events, todayStr, win, lanes = MONTH_MIN_LANES, o 
     else if (!kind) plain.push(ev);
   });
   const items = assignLanes(plain, days);
-  const covered = new Set(Object.keys(special));
+  const covered = new Set(Object.keys(special).filter((d) => special[d].some((s) => calSynced(s.ev))));
   items.forEach((it) => { for (let c = it.c0; c <= it.c1; c++) covered.add(days[c]); });
-  const fit = monthFit(items, lanes);
-  const cellHtml = cells.map((c, i) => monthCellHtml(c, i, covered.has(c.date), todayStr, win, special[c.date], o.sel)).join('');
+  const pics = days.map((d) => calDayPics(special[d], o.phone ? CAL_PICS_PHONE : CAL_PICS_WALL));
+  const fit = monthFit(items, lanes, pics.map((p) => p.more));
+  const cellHtml = cells.map((c, i) => monthCellHtml(c, i, covered.has(c.date), todayStr, win, pics[i], o.sel)).join('');
   const evHtml = fit.show.map((it) => {
     const place = `grid-column:${it.c0 + 1} / ${it.c1 + 2};grid-row:${it.lane + 2}`;
     const eid = escapeHtml(it.ev.id);
@@ -703,21 +706,25 @@ function calPaneHtml(day, events, todayStr, now, win, o = {}) {
     + `<span class="cp-body"><span class="cp-title">${escapeHtml(t.ev.title)}</span>${who(t.ev)}${note(t.ev)}</span></div>`;
   const span = (s) => `<div class="cp-span" data-eid="${escapeHtml(s.ev.id)}" role="button" tabindex="0" style="${calEvStyle(s.ev)}">`
     + `<span class="cp-body"><span class="cp-title">${escapeHtml(s.ev.title)}</span>${who(s.ev)}${note(s.ev)}</span>${calSpanTag(s)}</div>`;
+  const todays = bucketByDay(events)[day] || [];
   const empty = !x.specials.length && !x.spans.length && !x.timed.length;
-  const unsynced = empty && isDayOutsideWindow(day, win);
+  // a typed birthday does not make the day synced (calSynced)
+  const unsynced = !todays.some(calSynced) && isDayOutsideWindow(day, win);
   return `<aside class="card page-glass cal-pane" role="region" aria-label="${escapeHtml(said)}"><div class="cal-pane-in" data-pane-day="${day}">`
     + `<div class="cp-head"><b class="num">${w.getDate()}</b><span><strong>${CAL_WEEKDAYS[w.getDay()]}</strong>`
     + `<em>${rel ? `${rel}, ` : ''}${MONTH_NAMES[w.getMonth()]} ${w.getDate()}</em></span>`
     + (o.close ? `<button class="cp-close" type="button" data-calback="1" aria-label="Close ${escapeHtml(said)}">✕</button>` : '') + `</div>`
     + x.specials.map((s) => `<div class="cp-special" data-eid="${escapeHtml(s.ev.id)}" role="button" tabindex="0">${calPicHtml(s.kind, 44)}<span>${escapeHtml(s.ev.title)}</span></div>`).join('')
     + x.spans.map(span).join('') + x.timed.map(row).join('')
-    + (empty ? `<div class="cp-none">${unsynced ? CAL_UNSYNCED_TEXT : 'Nothing planned.'}</div>${unsynced ? '' : calNextAfter(day, events)}` : '')
+    + (unsynced ? `<div class="cp-none">${CAL_UNSYNCED_TEXT}</div>`
+      : empty ? `<div class="cp-none">Nothing planned.</div>${calNextAfter(day, events)}` : '')
     + `</div></aside>`;
 }
 
-/* The first thing on the calendar after `day`. A tap goes to its day. */
+/* The first thing the calendars hold after `day` (a typed birthday is not
+   one of them). A tap goes to its day. */
 function calNextAfter(day, events) {
-  const later = (events || []).filter((ev) => (ev.start_ts || '').slice(0, 10) > day)
+  const later = (events || []).filter((ev) => calSynced(ev) && (ev.start_ts || '').slice(0, 10) > day)
     .sort((a, b) => a.start_ts.localeCompare(b.start_ts))[0];
   if (!later) return '';
   const d = later.start_ts.slice(0, 10), w = calDate(d);
@@ -5936,6 +5943,7 @@ const RENDER_STEPS = {
   initTiles: { label: 'Cameras', panel: true },
   initCamGrid: { label: 'Cameras tab', panel: false },
   renderCalendar: { label: 'Calendar', panel: true },
+  renderCalFull: { label: 'Opened calendar', panel: false },
   renderPeople: { label: 'Chores', panel: true },
   renderPersonFull: { label: 'One person\'s screen', panel: false },
   renderTodoSlot: { label: 'To-dos', panel: true },

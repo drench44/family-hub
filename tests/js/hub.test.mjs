@@ -1254,13 +1254,6 @@ test('assignLanes: events outside the week are dropped; a timed overnighter is a
   assert.deepEqual([out[0].ev.id, out[0].c0, out[0].c1, out[0].bar], ['n', 5, 6, true]);
 });
 
-test('inkFor: dark text on mid/light bar colors, light text on dark ones, dark fallback for non-hex', () => {
-  assert.equal(sandbox.inkFor('#F6BF26'), '#0B1020');   // Google "banana"
-  assert.equal(sandbox.inkFor('#7BC8EE'), '#0B1020');
-  assert.equal(sandbox.inkFor('#1F3A93'), '#F4F6FB');   // navy
-  assert.equal(sandbox.inkFor('#333'), '#F4F6FB');      // 3-digit form
-  assert.equal(sandbox.inkFor('transparent'), 'var(--ink)');   // unmeasurable → page ink, never invisible
-});
 
 test('assignLanes: an all-day event with end == start (server allows it) is a one-day bar, never dropped or negative', () => {
   // Sunday start: the old negative span fell before the week and vanished.

@@ -3952,7 +3952,7 @@ body.integ-off-todos .todo-slot { display: none; }
   :root:not([data-layout="desktop"]) .mg-sp { gap: 0; }
   :root:not([data-layout="desktop"]) .mg-sp .cal-pic { width: 15px; height: 15px; }
   :root:not([data-layout="desktop"]) .mg-sp .cal-pic:nth-child(2) { margin-left: -2px; }
-  :root:not([data-layout="desktop"]) .mg-sp .cal-pic:nth-child(n+3) { display: none; }   /* two fit beside the number (a birthday on a holiday); the list names them all */
+  :root:not([data-layout="desktop"]) .mg-sp .cal-pic:nth-child(n+3) { display: none; }   /* two fit beside the number; hub.js sends no more (CAL_PICS_PHONE) and counts the rest in the day's +N */
   :root:not([data-layout="desktop"]) .mg-bar { margin: 0 1px; padding: 0; border-radius: 3px; clip-path: none; pointer-events: none; }
   :root:not([data-layout="desktop"]) .mg-bar-contl { margin-left: 0; border-radius: 0 3px 3px 0; }
   :root:not([data-layout="desktop"]) .mg-bar-contr { margin-right: 0; border-radius: 3px 0 0 3px; }
