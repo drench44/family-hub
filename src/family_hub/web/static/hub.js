@@ -578,7 +578,7 @@ function monthHtml(y, m, events, todayStr, win) {
   for (let w = 0; w < grid.length / 7; w++) {
     weeks += monthWeekHtml(grid.slice(w * 7, w * 7 + 7), events, todayStr, win);
   }
-  return `<div class="mgrid"><div class="mg-heads">${heads}</div>${weeks}</div>`;
+  return `<div class="mgrid page-glass"><div class="mg-heads">${heads}</div>${weeks}</div>`;
 }
 
 function calNavHtml(title) {
@@ -588,7 +588,7 @@ function calNavHtml(title) {
     return `<button class="seg-btn${active ? ' active' : ''}"`
       + ` type="button" data-calview="${mode}">${label}</button>`;
   };
-  return `<div class="cal-nav">`
+  return `<div class="cal-nav page-glass">`
     + `<button class="cal-nav-btn" type="button" data-calnav="prev">‹</button>`
     + `<button class="cal-nav-btn cal-nav-today" type="button" data-calnav="today">Today</button>`
     + `<button class="cal-nav-btn" type="button" data-calnav="next">›</button>`
@@ -957,7 +957,7 @@ function choresNavHtml() {
       + `<button class="cal-nav-btn ch-edit-toggle${choreState.editing ? ' active' : ''}"`
       + ` type="button" data-chedit="1">${choreState.editing ? 'Done' : 'Edit chores'}</button>`
     : '';
-  return `<div class="cal-nav">`
+  return `<div class="cal-nav page-glass">`
     + `<button class="cal-nav-btn" type="button" data-chnav="prev">‹</button>`
     + `<button class="cal-nav-btn cal-nav-today" type="button" data-chnav="today">Today</button>`
     + `<button class="cal-nav-btn" type="button" data-chnav="next">›</button>`
@@ -997,7 +997,7 @@ async function renderChoresFull(prefetched) {
     } catch (e) {
       if (stale()) return;   // a stale failure must not paint its error either
       host.innerHTML = choresNavHtml()
-        + `<div class="cal-empty">couldn’t load that day — is the hub reachable?</div>`;
+        + `<div class="cal-empty page-glass">couldn’t load that day. Is the hub reachable?</div>`;
       return;
     }
   }
@@ -1015,7 +1015,7 @@ async function renderChoresFull(prefetched) {
         + allChoresHtml(choreAdminChores, choreAdminPeople)
         + peopleAdminHtml(choreAdminPeople, choreAdminAway);
     }
-    else if (choreAdminError) peopleAdmin = `<div class="cal-empty">couldn’t load people — is the hub reachable? Tap Done, then Edit to retry.</div>`;
+    else if (choreAdminError) peopleAdmin = `<div class="cal-empty page-glass">couldn’t load people. Is the hub reachable? Tap Done, then Edit to retry.</div>`;
     else ensurePeopleThenRerender();
   } else {
     choreAdminPeople = null;   // drop stale cache when leaving edit
@@ -1034,7 +1034,7 @@ async function renderChoresFull(prefetched) {
     + awayNote
     + (people.length
       ? people.map((p) => personCardHtml(p, { readonly, editing, nameById, day })).join('')
-      : `<div class="cal-empty">no people yet</div>`)
+      : `<div class="cal-empty page-glass">no people yet</div>`)
     + peopleAdmin;
 }
 
@@ -1167,7 +1167,7 @@ function peopleAdminHtml(people, awayPeriods) {
   const awayNowHtml = roster('Away now', live.filter((r) => r.start_date <= todayStr))
     + roster('Planned', live.filter((r) => r.start_date > todayStr));
 
-  return `<div class="padmin">`
+  return `<div class="padmin page-glass">`
     + `<div class="padmin-head"><span class="padmin-head-label">People</span>`
     + `<button class="padmin-btn" type="button" data-trip-open="1">✈ Plan a trip</button>`
     + `</div>`
@@ -1509,7 +1509,7 @@ function reminderAddHtml(lists) {
       + lists.map((l, i) => `<option value="${escapeHtml(l.id)}"${i === 0 ? ' selected' : ''}>`
         + `${escapeHtml(l.name)}</option>`).join('')
       + `</select>`;
-  return `<form id="todo-add-form" class="todo-add">`
+  return `<form id="todo-add-form" class="todo-add page-glass">`
     + `<input id="todo-add-input" maxlength="120" placeholder="${escapeHtml(placeholder)}"`
     + ` autocomplete="off" aria-label="Add a reminder">`
     + select
@@ -1520,10 +1520,10 @@ function reminderAddHtml(lists) {
 function remindersFullHtml() {
   const r = todoState.reminders;
   if (!r) {
-    return `<div class="cal-empty">couldn’t load reminders — is the hub reachable?</div>`;
+    return `<div class="cal-empty page-glass">couldn’t load reminders. Is the hub reachable?</div>`;
   }
   if (r.configured === false) {
-    return `<div class="cal-empty">iCloud isn’t connected — add it in Settings.</div>`;
+    return `<div class="cal-empty page-glass">iCloud isn’t connected. Add it in Settings.</div>`;
   }
   const writable = !!r.writable;
   const buckets = r.buckets || {};
@@ -1539,7 +1539,7 @@ function remindersFullHtml() {
   return `<div class="shead"><span class="shead-chip">iCloud</span></div>`
     + add
     + `<div class="rem-list">`
-    + (total ? sections : `<div class="cal-empty">nothing on the list</div>`)
+    + (total ? sections : `<div class="cal-empty page-glass">nothing on the list</div>`)
     + `</div>`;
 }
 
@@ -1547,7 +1547,7 @@ function todosFullHtml() {
   if (todoState.source === 'icloud') return remindersFullHtml();
   const d = todoState.data;
   if (!d) {
-    return `<div class="cal-empty">couldn’t load the list — is the hub reachable?</div>`;
+    return `<div class="cal-empty page-glass">couldn’t load the list. Is the hub reachable?</div>`;
   }
   const seg = ['now', 'soon', 'later'].map((bk) => {
     const active = todoState.addBucket === bk;
@@ -1570,18 +1570,18 @@ function todosFullHtml() {
     `<div class="todo-row-full done"><span class="todo-check todo-check-static">✓</span>`
     + `<span class="todo-title">${escapeHtml(t.title)}</span>`
     + `<button class="todo-act" type="button" data-todo-restore="${t.id}">restore</button></div>`).join('');
-  return `<form id="todo-add-form" class="todo-add">`
+  return `<form id="todo-add-form" class="todo-add page-glass">`
     + `<input id="todo-add-input" maxlength="120" placeholder="Add a to-do…" autocomplete="off" aria-label="Add a to-do">`
     + `<div class="segmented">${seg}</div>`
     + `<button class="cal-nav-btn todo-add-btn" type="submit">Add</button>`
     + `</form>`
-    + `<p class="todo-howto">Drag <span class="todo-howto-grip">${GRIP_SVG}</span> to move an item or change its place. Tap an item to rename, move or delete it.</p>`
+    + `<p class="todo-howto page-glass">Drag <span class="todo-howto-grip">${GRIP_SVG}</span> to move an item or change its place. Tap an item to rename, move or delete it.</p>`
     + `<div class="todo-cols">`
     + section('now', 'Now') + section('soon', 'Soon') + section('later', 'Later')
     + `</div>`
-    + `<details class="todo-recent"><summary>recently done</summary>`
+    + `<div class="todo-recent-box page-glass"><details class="todo-recent"><summary>recently done</summary>`
     + (recent || `<div class="cal-empty">nothing in the last 30 days</div>`)
-    + `</details>`;
+    + `</details></div>`;
 }
 
 /* Paint into the overlay host when it exists, else the phone tab section,
@@ -3165,6 +3165,13 @@ function revealHdWhenLive(cam, view, base, hd, tries) {
   }, tries === 0 ? 0 : CAM_HD_POLL_MS);
 }
 
+/* The pages that wear the seasonal look: the main page's photo shows through them
+   (styles.css, "the opened pages"). The rest of the overlay (cameras, embedded
+   panels, Settings) stays solid. The class goes on <body> with or without a look,
+   so one that starts or ends at midnight changes a page that is already open. */
+const isLookPage = (view) => ['chores', 'todos', 'calendar'].includes(view) || personOf(view) !== null;
+const lookPageHtml = (id) => `<div class="overlay-panel look-page"><span class="page-trim" aria-hidden="true"></span><div id="${id}"></div></div>`;
+
 function openOverlay(view) {
   // Feature-off guards run BEFORE any state mutation below: a guarded return
   // must leave openView/#overlay-content untouched, or a later refresh path
@@ -3213,7 +3220,7 @@ function openOverlay(view) {
       ? `<div class="camera-page">${cams.map(tileCamera).join('')}</div>`
       : `<div class="camera-page camera-page-empty">No cameras configured.</div>`;
   } else if (view === 'calendar') {
-    content.innerHTML = `<div class="overlay-panel"><div id="cal-full"></div></div>`;
+    content.innerHTML = lookPageHtml('cal-full');
     calState.mode = calDefaultMode();
     calGoToday();
     // First open has no calWin yet, and painting with NO window fails open:
@@ -3237,16 +3244,16 @@ function openOverlay(view) {
     renderCalFull();                       // instant paint from cache
     fetchCalWindow().then(renderCalFull);  // then refresh from the API
   } else if (view === 'chores') {
-    content.innerHTML = `<div class="overlay-panel"><div id="chores-full"></div></div>`;
+    content.innerHTML = lookPageHtml('chores-full');
     choreState.day = data_date;
     choreState.editing = false;   // always open in check-off mode
     renderChoresFull(hubData ? hubData.people : null);  // instant paint, today
   } else if (personOf(view) !== null) {
-    content.innerHTML = `<div class="overlay-panel"><div id="person-full"></div></div>`;
+    content.innerHTML = lookPageHtml('person-full');
     renderPersonFull();   // what the last poll brought; every poll repaints it
     if (openView === null) return;   // that person is gone
   } else if (view === 'todos') {
-    content.innerHTML = `<div class="overlay-panel"><div id="todos-full"></div></div>`;
+    content.innerHTML = lookPageHtml('todos-full');
     todoState.source = todoSourceOf(hubData);
     const cache = todoState.source === 'icloud' ? todoState.reminders : todoState.data;
     if (cache) renderTodosPaint();           // instant paint from cache
@@ -3268,12 +3275,15 @@ function openOverlay(view) {
   // Settings has its own Home and Done, so the pill stays out of its way
   overlay().classList.toggle('in-settings', view === 'settings');
   dialogOpened('overlay', view === 'settings' ? content.querySelector('.st-done') : document.getElementById('overlay-home'));
+  // after dialogOpened has noted what to give the focus back to: this hides it
+  document.body.classList.toggle('look-page-open', isLookPage(view));
   armIdle();
 }
 
 function closeOverlay() {
   overlay().classList.remove('open');
   document.body.classList.remove('overlay-open');
+  document.body.classList.remove('look-page-open');   // before dialogClosed: a hidden element takes no focus
   document.getElementById('overlay-content').innerHTML = '';
   dropFittedRefit();
   openView = null;
@@ -7996,7 +8006,7 @@ function paintViewportDiag() {
    out by .card:nth-child, and a pane in front moved them all along by one. */
 // the columns and title rows only show theirs in the Sheets and Banners styles
 const GLASS_COLUMNS = '.hub-grid > :is(.people-col, .cal, .todo-slot, .tiles, .panels)';
-const GLASS_SURFACES = '.wrap .card, .wrap .expand, .wrap .shead, .wrap .shead h2, .topbar, ' + GLASS_COLUMNS;
+const GLASS_SURFACES = '.wrap .card, .wrap .expand, .wrap .shead, .wrap .shead h2, .topbar, .look-page .card, .look-page .page-glass, ' + GLASS_COLUMNS;
 
 function ensureGlassPanes(root) {
   if (!root || root.nodeType !== 1) return;

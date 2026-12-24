@@ -1181,8 +1181,9 @@ def test_theme_tokens_base_on_root_no_override_orphans():
     @media/[data-theme]/[data-accent] block. Proves light is the base."""
     root = _root_tokens()
     assert "--accent" in root and "--ink" in root, "expected theme tokens on :root"
-    # two belong to one part of the page, and that part's own plain rule is their base
+    # these belong to one part of the page, and that part's own plain rule is their base
     scoped = {"--dot": r'\n\.st-acc \[data-c="green"\] \{ --dot: ', "--band": r'\n:root\[data-cols="banners"\] \.wrap \.shead \{\s*--band: '}
+    scoped.update({t: r'\n:root\[data-look\]:not\(\[data-look="none"\]\) \.look-page \{[^}]*' + t + ": " for t in ("--page-name", "--page-ink", "--page-red")})
     for token, base in scoped.items():
         assert re.search(base, CSS), f"{token} lost its plain base rule"
     orphans = sorted(_override_tokens() - root - set(scoped))
@@ -1399,6 +1400,13 @@ def test_small_gray_words_stay_readable_over_any_photo():
         for word in words.groups():
             a, b = sorted((lum(hexa(word)), behind))
             assert (b + .05) / (a + .05) >= 4.5, f"{th}: {word} is {(b + .05) / (a + .05):.2f} to 1 at the cap"
+        # the month's weekend columns lay the edge color over the glass (.mg-weekend)
+        base = CSS[CSS.index(":root {" if th == "light" else f':root[data-theme="{th}"] {{\n  --ground'):]
+        edge = hexa(re.search(r"--edge:\s*(#\w{6})", base).group(1))
+        weekend = lum(over(edge + [.28], over(glass, over(wash, cap))))
+        for word in words.groups():
+            a, b = sorted((lum(hexa(word)), weekend))
+            assert (b + .05) / (a + .05) >= 4.5, f"{th}: {word} on a weekend day"
         # live glass (phones, iPads): white or black through the same wash, then the blur's own bound
         tame = get("--sn-tame", r"([^;]+);").group(1)
         fn = {k: float(v) for k, v in re.findall(r"(\w+)\(([\d.]+)\)", tame)}
@@ -3131,7 +3139,7 @@ def test_every_glass_surface_gets_its_pane():
     render replaces it (cards are rebuilt with innerHTML all the time), with
     the same surface list the CSS styles."""
     assert "const GLASS_COLUMNS = '.hub-grid > :is(.people-col, .cal, .todo-slot, .tiles, .panels)';" in HUB
-    assert "const GLASS_SURFACES = '.wrap .card, .wrap .expand, .wrap .shead, .wrap .shead h2, .topbar, ' + GLASS_COLUMNS;" in HUB
+    assert "const GLASS_SURFACES = '.wrap .card, .wrap .expand, .wrap .shead, .wrap .shead h2, .topbar, .look-page .card, .look-page .page-glass, ' + GLASS_COLUMNS;" in HUB
     assert "new MutationObserver(" in HUB and "ensureGlassPanes(document.body)" in HUB
     assert re.search(r"watchGlassPanes\(\);\s*mountSeasonScene\(\);", HUB), "panes are watched from boot"
     # an <i>, never a div/span: the surfaces' :first-of-type rules must not shift
@@ -3165,6 +3173,172 @@ def test_phones_and_ios_keep_the_live_blur():
         assert re.search(r"\) " + re.escape(target) + r"[^{]*\{[^}]*backdrop-filter:\s*blur\(", outside), \
             f"{target} lost its live blur outside the wide-screen block"
     assert "backdrop-filter: none" not in outside
+
+
+_ANY_LOOK = ':root[data-look]:not([data-look="none"])'
+
+
+def test_opened_pages_only_change_while_a_look_paints():
+    """With seasons off the opened pages must be exactly what they were."""
+    found = 0
+    for sels, body, _ in _rules():
+        for s in re.split(r",\s*(?=:root|:where|\.|$)(?![^(]*\))", _joined(sels)):
+            if not re.search(r"\.(look-page|look-page-open|page-glass|page-trim)(?![\w-])", s):
+                continue
+            found += 1
+            gated = re.search(r'\[data-look(\^?="(?!none)|\]:not\(\[data-look="none"\]\))', s)   # a bare [data-look] is "none" too
+            assert gated or (s == ".page-trim" and body.strip() == "display: none;"), s
+    assert found > 40
+
+
+def test_opened_pages_show_the_photo_and_hide_the_main_page():
+    """visibility, never display: none, so a camera's stream and every measured
+    size live on. The phone's tab bar and the falling layer go too."""
+    page = _ANY_LOOK + " body.look-page-open > "
+    assert (page + ":is(.wrap, .tabbar, .season-fx),\n" + page + ".season .sn-corner { visibility: hidden; }") in CSS
+    assert page + ".season-fx .sn-lights { visibility: visible; }" in CSS, "the photo's own lamps glow on"
+    assert page + ".overlay { background: transparent; }" in CSS
+    assert _ANY_LOOK + " .look-page { position: relative; background: transparent; }" in CSS
+    assert not any("display:" in b for sels, b, _ in _rules() if ".look-page-open" in _joined(sels))
+
+
+def test_opened_pages_are_the_same_glass_as_the_main_page():
+    at = ":where(" + _ANY_LOOK + " .look-page) :is(.card, .page-glass)"
+    live = [b for sels, b, _ in _rules() if _joined(sels).startswith(at)]
+    assert len(live) == 2 and "backdrop-filter: blur(26px)" in live[0] and "var(--glass)" in live[0]
+    assert live[1].strip() == "background: linear-gradient(var(--page-tint), var(--page-tint)), var(--glass);"
+    for layout in ("", '[data-layout="desktop"]'):
+        wide = f':where(:root.glass-panes{layout}[data-look]:not([data-look="none"]) .look-page) :is(.card, .page-glass)'
+        rules = [(_joined(sels), b) for sels, b, _ in _rules() if _joined(sels).startswith(wide)]
+        assert len(rules) == 2, layout
+        assert "backdrop-filter: none" in rules[0][1] and "isolation: isolate" in rules[0][1], layout
+        assert rules[1][0].startswith(wide + " > .glass-pane,") and rules[1][1].strip() == "display: block;", layout
+    dim = ":where(" + _ANY_LOOK + " .is-night .look-page) :is(.card, .page-glass)"
+    night = [b for sels, b, _ in _rules() if _joined(sels).startswith(dim)]
+    assert len(night) == 1 and "var(--ground)" in night[0]
+
+
+def _joined(sels):
+    """_rules() splits a selector list on every comma, those inside :is() too."""
+    return ", ".join(sels)
+
+
+def test_colored_words_on_the_opened_pages_read_over_any_photo():
+    """Names, amber and red words are made for a solid card: over the busiest photos
+    they fell to 3 to 1. The worst case is the photo at its cap (see the gray words'
+    test) under the glass and the page's own tint."""
+    num = lambda name, body: int(re.search(name + r": (?:color-mix\(in srgb, var\(--[\w-]+\) )?(\d+)%", body).group(1)) / 100
+    hexa = lambda h: [int(h[i:i + 2], 16) for i in (1, 3, 5)]
+    rgba = lambda t: [float(x) for x in t.split(",")]
+    over = lambda top, under: [top[i] * top[3] + under[i] * (1 - top[3]) for i in range(3)]
+    asx = lambda c: "#" + "".join(f"{round(v):02x}" for v in c)
+    every = re.search(r"\n" + re.escape(_ANY_LOOK) + r" \.look-page \{(\s*--page-tint[^}]*)\}", CSS).group(1)
+    pale = ':root:is([data-theme="light"], [data-theme="soft"])[data-look]:not([data-look="none"]) .look-page'
+    light = re.search(r"\n" + re.escape(pale) + r" \{([^}]*)\}", CSS).group(1)
+    assert _ANY_LOOK + " .look-page > div { --crit: color-mix(in srgb, var(--page-crit) var(--page-red), var(--page-ink)); }" in CSS
+    assert "--page-ink: #000" in light and "--page-ink: var(--ink)" in every
+    assert _ANY_LOOK + ' .look-page .glass-pane::after { content: ""; position: absolute; inset: 0; background: var(--page-tint); }' in CSS
+    assert "{ background: linear-gradient(var(--page-tint), var(--page-tint)), var(--glass); }" in CSS   # the live blur's
+    swatches = re.findall(r"#\w{6}", (STATIC / "common.js").read_text().split("const SWATCHES = [")[1].split("]")[0])
+    assert len(swatches) == 16
+    for th in ("light", "soft", "dark", "grey", "black"):
+        at = CSS.index("  --sans: system-ui") if th == "light" else CSS.index(f':root[data-theme="{th}"] {{\n  --glass:')
+        own = CSS[at:CSS.index("\n}", at)]
+        get = lambda name, pat: re.search(name + r":\s*" + pat, own).group(1)
+        color = lambda name: re.search(name + r":\s*(#\w{6})", _theme_block(th)).group(1)
+        wash = min((rgba(x) for x in re.findall(r"rgba\(([^)]*)\)", get("--sn-wash", r"linear-gradient\((.*)\);"))), key=lambda c: c[3])
+        card = over(rgba(get("--glass", r"rgba\(([^)]*)\)")), over(wash, hexa(get("--sn-cap", r"(#[0-9A-F]{6})"))))
+        card = over(hexa(color("--surface")) + [num("--page-tint", every)], card)
+        body, ink = (light, "#000000") if th in ("light", "soft") else (every, color("--ink"))
+        lean = lambda c, k: asx(over(hexa(c) + [k], hexa(ink)))
+        warn = lean(color("--warn"), num("--warn-text", body))
+        assert _contrast_ratio(warn, asx(card)) >= 4.5, f"amber on {th}"
+        assert _contrast_ratio(warn, asx(over(hexa(color("--warn")) + [.15], card))) >= 4.5, f"the streak chip on {th}"
+        crit = lean(color("--crit"), num("--page-red", body))
+        assert _contrast_ratio(crit, asx(card)) >= 4.5, f"red on {th}"
+        for name in swatches:
+            assert _contrast_ratio(lean(name, num("--page-name", body)), asx(card)) >= 4.5, f"{name} on {th}"
+
+
+def test_todays_number_reads_at_night_on_the_opened_pages():
+    """The night dim (55%) cuts today's number to 2.7 to 1 on some looks. With no
+    look it is 3.56 on the dark themes, and no look may be under that."""
+    dim = float(re.search(r"\.is-night > \* \{ filter: brightness\(([\d.]+)\)", CSS).group(1))
+    night = _ANY_LOOK + " .is-night .look-page { --accent-fill: color-mix(in srgb, var(--accent) "
+    dark = int(re.search(re.escape(night) + r"(\d+)%, #FFF\); \}", CSS).group(1)) / 100
+    pale = ':root:is([data-theme="light"], [data-theme="soft"])' + night.removeprefix(":root")
+    light = int(re.search(re.escape(pale) + r"(\d+)%, #000\); \}", CSS).group(1)) / 100
+    pairs = re.findall(r"--accent:\s*(#\w{6});\s*--accent-ink:\s*(#\w{6})", CSS)
+    assert len(pairs) > 100
+    for accent, ink in pairs:
+        dark_ink = int(ink[1:3], 16) < 128
+        to, keep = (255, dark) if dark_ink else (0, light)
+        fill = "#" + "".join(f"{round((int(accent[i:i + 2], 16) * keep + to * (1 - keep)) * dim):02x}" for i in (1, 3, 5))
+        assert _contrast_ratio(_mix(ink, dim), fill) >= 3.56, (accent, ink)
+
+
+def test_nothing_around_an_opened_pages_glass_unpins_it():
+    """A pane's picture is position: fixed. A transform, filter or contain on
+    anything around it would slide the glass off the photo, and so would an
+    animation that has one. (At night the overlay
+    has the dim filter, and the panes are gone.)"""
+    around = (".overlay", ".overlay-content", ".overlay-panel", ".look-page", ".page-glass", ".cal-nav", ".mgrid",
+              ".todo-add", ".todo-howto", ".todo-recent-box", ".padmin", ".solo", ".solo-head", ".solo-cols",
+              ".solo-side", ".cal-body", ".todo-cols", ".rem-list", "#chores-full", "#todos-full", "#cal-full", "#person-full")
+    # any of them, alone or with more on it (.overlay.open, .padmin.allch), but not its ::before
+    ends = re.compile(r"(?:(?:" + "|".join(re.escape(a) for a in around) + r")(?![\w-])(?:[.#:\[](?!:)[^\s>~+:]*)*|\.look-page > div)\)*$")
+    assert all(ends.search(s) for s in (".overlay.open", ".padmin.allch", ".look-page > div", ".cal-nav:hover"))
+    assert not any(ends.search(s) for s in (".look-page::before", ".cal-nav-btn", ".padmin .txt-input"))
+    seen = 0
+    for sels, body, _ in _rules():
+        if not any(ends.search(s) for s in sels):
+            continue
+        seen += 1
+        props = {d.split(":")[0].strip() for d in re.sub(r"/\*.*?\*/", "", body, flags=re.S).split(";") if ":" in d}
+        assert not props & (_CONTAINING_BLOCK_PROPS - {"backdrop-filter"} | {"animation", "animation-name", "translate", "rotate", "scale"}), sels
+    assert seen > 20
+
+
+def test_every_string_under_the_top_bar_hangs_on_the_opened_pages_too():
+    """One set of rules hangs the lights and garlands in both places. A new season
+    that only names the top bar would leave its opened pages bare. (The far view
+    has a set of its own.)"""
+    hung = 0
+    for m in re.finditer(r"\n([^\n]*data-look[^\n]*)\.topbar::(before|after)([,{ ])", CSS):
+        if ".far" in m.group(1):
+            continue
+        hung += 1
+        twin = f"\n{m.group(1)}.page-trim::{m.group(2)},"
+        assert CSS[:m.start()].endswith(twin), m.group(0).strip()
+    assert hung >= 21
+
+
+def test_the_opened_pages_trim_clears_the_home_pill_and_the_first_row():
+    trim = re.search(re.escape(_ANY_LOOK) + r" \.page-trim \{([^}]*)\}", CSS).group(1)
+    assert "display: block;" in trim, "it is off until a look turns it on"
+    assert "position: absolute; top: 0;" in trim and "height: 0;" in trim and "pointer-events: none" in trim
+    # the pill ends 88px in; each string starts 16px inside its box
+    assert int(re.search(r"left: (\d+)px", trim).group(1)) + 16 >= 96
+    drops = [int(h) - int(up) for sels, b, _ in _rules() if any(".page-trim::" in s for s in sels)
+             for up, h in re.findall(r"top: calc\(100% - (\d+)px\); height: (\d+)px", b)]
+    assert len(drops) >= 7 and max(drops) <= 56, drops   # a phone's first row starts at 64
+    # the glass row takes the 64px it always did, or six weeks run off the wall
+    nav = re.search(re.escape(_ANY_LOOK) + r" \.look-page \.cal-nav \{ padding: (\d+)px 12px; margin-bottom: (\d+)px; \}", CSS)
+    assert 42 + 2 * int(nav.group(1)) + 2 + int(nav.group(2)) == 64
+
+
+def test_a_phones_day_bar_stays_two_rows_under_a_look():
+    """The glass edge took 26px, and at 390px Edit chores fell to a third row."""
+    phone = re.search(r':root:not\(\[data-layout="desktop"\]\)\[data-look\]:not\(\[data-look="none"\]\) \.look-page \.cal-nav \{ padding: 5px (\d+)px; gap: 10px (\d+)px; \}', CSS)
+    pad, gap = map(int, phone.groups())
+    assert 2 * pad + 4 * gap <= 44   # measured at 390px: 44 fits, 48 wraps
+
+
+def test_the_month_grid_counts_weeks_without_its_pane():
+    """The grid's pane is its first child, so :nth-child would call a five week
+    month six."""
+    assert not re.search(r"\.mg-week:(nth-|last-|first-)child", CSS)
+    assert ".mg-week:last-of-type { border-bottom: 0; }" in CSS
 
 
 def test_every_glass_copy_belongs_to_a_look():
@@ -3836,7 +4010,7 @@ def test_light_themes_deepen_colored_words():
 def test_six_week_month_fits_the_wall():
     """132px down to the grid, 38 of day names, and six weeks of number row,
     four lanes, "+N more" row, five gaps and a border, on a 1080px screen."""
-    lane = int(re.search(r"\.mgrid:has\(\.mg-week:nth-child\(7\)\) \{ --mg-lane: (\d+)px", CSS).group(1))
+    lane = int(re.search(r"\.mgrid:has\(\.mg-week:nth-of-type\(7\)\) \{ --mg-lane: (\d+)px", CSS).group(1))
     assert 132 + 38 + 6 * (30 + 4 * lane + 18 + 5 * 2 + 1) <= 1080
 
 
