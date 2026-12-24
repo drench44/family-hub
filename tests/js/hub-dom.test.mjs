@@ -1804,6 +1804,14 @@ test('birthdayFrom: month and day, the year only if given, and never half a birt
   for (const year of ['15', 'abcd', '20155']) assert.match(from('03', '22', year).error, /four digits/);
 });
 
+test('the small words sit straight inside .chore-body, where the All chores styles look for them', () => {
+  const { sandbox } = newHub();
+  const html = sandbox.choreRowHtml({ id: 1, title: 'Trash', done: false, rot: true, covering_for: 9 },
+    'Kai', { editing: true, nameById: new Map([[9, 'Sam']]) });
+  assert.match(html, /class="chore-row is-editing"/);
+  assert.match(html, /<span class="chore-body"><span class="chore-title"><span>Trash<\/span><\/span><span class="chore-rot">[^<]*<\/span><span class="chore-covering">/);
+});
+
 test("a birthday puts a balloon by today's name, and says so aloud", () => {
   const { sandbox } = newHub();
   const p = { person: { id: 1, name: 'Ava', color: '#EC6DA9' }, chores: [], done_count: 0, total: 0, streak: 0, week: [] };
@@ -13611,7 +13619,11 @@ test('evening: the full calendar and the All chores page never fold', async () =
   await paint('cal-full', () => sandbox.renderCalFull(), /Dentist/);
   vm.runInContext("calState.mode = 'agenda'", sandbox);
   await paint('cal-full', () => sandbox.renderCalFull(), /Dentist/);
-  await paint('chores-full', () => sandbox.renderChoresFull(sandbox.testHub.people), /data-chore="1"/);
+  const ava = sandbox.testHub.people[0], set = {};
+  const three = [ava, ...[2, 3].map((id) => ({ ...ava, person: { ...ava.person, id }, chores: [] }))];
+  spot('chores-full').style.setProperty = (k, v) => { set[k] = v; };
+  await paint('chores-full', () => sandbox.renderChoresFull(three), /data-chore="1"/);
+  assert.equal(set['--people'], '3', 'a column each on a wide screen');
   assert.equal(seen.length, 3);
 });
 
