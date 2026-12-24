@@ -3638,85 +3638,205 @@ function moonHtml(wx) {
    for a minute, jump, drift again). Phasing each loop off the wall clock
    instead means a rebuilt element resumes exactly where the old one was, so
    the motion stays continuous across any number of re-renders. Keep periods in
-   step with styles.css; the "SKY_LOOPS periods match" test checks them. */
+   step with styles.css; the "SKY_LOOPS periods match" test checks them.
+   The clouds' periods are the ones for a light breeze: skySceneHtml scales
+   them by the wind (SKY_DRIFT) and stamps the scaled duration inline. The two
+   lightning loops are long and unequal on purpose: a flash is rare, and the
+   two never settle into a beat. */
 const SKY_LOOPS = {
-  c1: { period: 110, offset: 30 },
-  c2: { period: 150, offset: 95 },
-  c3: { period: 130, offset: 60 },
-  sun: { period: 7, offset: 0 },
+  pan: { period: 840, offset: 0 },       // 420s alternate
+  c1: { period: 170, offset: 34 },
+  c2: { period: 323, offset: 226 },
+  c3: { period: 238, offset: 107 },
+  sun: { period: 9, offset: 0 },
   stars: { period: 5.5, offset: 0 },
+  starsB: { period: 7.3, offset: 2 },
   rainA: { period: 0.5, offset: 0 },
   rainB: { period: 0.75, offset: 0 },
+  rainC: { period: 0.42, offset: 0 },
   snowSway: { period: 14, offset: 0 },   // 7s alternate
-  snowA: { period: 2.6, offset: 0 },
-  snowB: { period: 3.9, offset: 0 },
-  fog: { period: 52, offset: 0 },        // 26s alternate
+  snowA: { period: 9, offset: 0 },
+  snowB: { period: 6.5, offset: 0 },
+  snowC: { period: 4.6, offset: 0 },
+  fog: { period: 180, offset: 0 },       // 90s alternate
+  fogB: { period: 260, offset: 60 },     // 130s alternate
+  flash: { period: 47, offset: 0 },
+  // the far flash runs at one and a half times the near one's loop, placed so
+  // the two never fall together: over each 141 seconds they come at about
+  // 15, 45, 86, 92 and 139 seconds, never closer than six seconds apart
+  flashB: { period: 70.5, offset: 53.7 },
 };
 
 /* The negative animation-delay that puts loop `key` at its wall-clock phase:
-   "this loop has already been running for (now + offset) mod period seconds". */
-function skyLoopDelay(key, nowMs) {
-  const { period, offset } = SKY_LOOPS[key];
+   "this loop has already been running for (now + offset) mod period seconds".
+   `scale` stretches the loop (a cloud in a stronger wind crosses faster). */
+function skyLoopDelay(key, nowMs, scale = 1) {
+  const period = SKY_LOOPS[key].period * scale, offset = SKY_LOOPS[key].offset * scale;
   const into = ((nowMs / 1000 + offset) % period + period) % period;
   // wrap again after rounding, so a hair under `period` stamps 0, not `period`
   return `-${((Math.round(into * 1000) / 1000) % period).toFixed(3)}s`;
 }
 
-/* The living sky: a full-bleed drawn scene at the top of the weather card.
-   The phase class picks the gradient; the condition key layers the scene on
-   top — a sun with a breathing glow (clear/partly by day), a moon + stars
-   (by night), drifting clouds, falling rain/snow, fog bands, and a slate
-   veil (CSS) that mutes the sky under heavy cover. The temperature +
-   conditions + today's high/low live IN the sky over a legibility scrim.
+/* The wind in four steps (calm, breeze, windy, strong), so the sky's loops
+   change speed only when the wind really changes: a new speed re-phases a
+   cloud once. `prev` is the step in use now; the wind has to pass a boundary
+   by a clear margin to leave it, or a wind sitting on a boundary would flip
+   the step (and jump the clouds) every minute. No reading is a breeze. */
+const SKY_WIND_STEPS = [3, 10, 20];
+function wxWindBand(wind, prev = null) {
+  const w = _reading(wind);
+  if (w === null) return 1;
+  const band = w < SKY_WIND_STEPS[0] ? 0 : w < SKY_WIND_STEPS[1] ? 1 : w < SKY_WIND_STEPS[2] ? 2 : 3;
+  if (Number.isInteger(prev) && prev >= 0 && prev <= 3 && band !== prev) {
+    const edge = SKY_WIND_STEPS[Math.min(band, prev)];   // the boundary between the two
+    if (Math.abs(band - prev) === 1 && Math.abs(w - edge) < 1.5) return prev;
+  }
+  return band;
+}
+/* seconds for the nearest cloud to cross the sky, and the lean of the rain
+   and snow in degrees, by wind step */
+const SKY_DRIFT = [300, 170, 95, 52];
+const SKY_SLANT = [3, 9, 17, 26];
+
+/* Sunrise and sunset as hours for PLACING the sun and moon; the fixed pair
+   stands in when the feed has none, so a sky without sun times still has
+   its sun (the phase itself falls back in skyPhase). */
+function skySunTimes(wx) {
+  const sr = parseHmm(wx.sunrise), ss = parseHmm(wx.sunset);
+  return (sr !== null && ss !== null && sr < ss) ? [sr, ss] : [6.5, 19.5];
+}
+
+/* The picture behind the sky: one for each kind of weather at each time of
+   day (static/sky/, made by art/finish_sky.py), in a wall size and a larger
+   one for phones and sharp screens. */
+const SKY_PHASES = ['dawn', 'day', 'dusk', 'night'];
+function skyPlateUrl(cond, phase, big) { return `sky/${cond}-${phase}-${big ? 1200 : 720}.webp`; }
+
+/* The living sky: a real sky picture (the plate) for the weather and the time
+   of day, slowly panning, with moving layers over it: a sun placed where the
+   sun is on its arc, a moon in its real phase with stars, real cloud pictures
+   crossing at the wind's speed, rain and snow that lean with the wind, mist,
+   and now and then a soft flash of lightning. Under the plate sit a plain
+   gradient for the phase and a slate veil for the weather (CSS), so a plate
+   that fails to load still leaves a sky the words read over. The temperature,
+   conditions and today's high/low live IN the sky over a legibility scrim.
    Sky colors are deliberately absolute (a sky is a picture of the outdoors,
    identical in every theme); the overlay text is white-on-scrim in all of
    them. `hour` is the local hour at render (injectable for tests), `nowMs` the
-   wall clock that phases the loops (see SKY_LOOPS). */
-function skySceneHtml(wx, hour, nowMs = Date.now()) {
-  const ph = (key) => skyLoopDelay(key, nowMs);
+   wall clock that phases the loops (see SKY_LOOPS), `o.band` the wind step
+   (wxWindBand) and `o.big` picks the larger plate. */
+function skySceneHtml(wx, hour, nowMs = Date.now(), o = {}) {
+  const band = Number.isInteger(o.band) && o.band >= 0 && o.band <= 3 ? o.band : wxWindBand(wx.wind);
+  const drift = SKY_DRIFT[band] / SKY_DRIFT[1];
+  const ph = (key, scale) => skyLoopDelay(key, nowMs, scale);
   const cond = wxCondKey(wx.conditions);
   const phase = skyPhase(hour, parseHmm(wx.sunrise), parseHmm(wx.sunset));
   const night = phase === 'night';
+  const r1 = (x) => Math.round(x * 10) / 10;
+  const img = (name) => `background-image:url(sky/${name}.webp)`;
   const tp = wxTempParts(wx.temp, wx.unit);
   const condText = escapeHtml(wx.conditions != null ? String(wx.conditions) : '');
   const feelsPart = (wx.feels != null && String(wx.feels) !== '')
-    ? `${condText ? ' · ' : ''}feels ${escapeHtml(String(wx.feels))}°` : '';
-  // the stale mark is its own pinned pill in the sky's top-left, NOT part of
-  // the conditions line — that line ellipsizes short of the H/L readout, and
-  // a long conditions string must never silently swallow the staleness signal
+    ? `<span class="feels">Feels ${escapeHtml(String(wx.feels))}°</span>` : '';
+  // the stale mark and a live weather alert are pinned pills in the sky's
+  // top-left, NOT part of the conditions line: that line ellipsizes, and a
+  // long conditions string must never silently swallow either signal
   const staleTag = wx.stale ? '<span class="wx-stale">stale</span>' : '';
-  // today's range, tucked in the sky's bottom-right; hidden only when the
+  const pills = staleTag + wxAlertHtml(wx.alert, nowMs);
+  // today's range, in the sky's bottom-right; hidden only when the
   // feed omits BOTH ends (one missing end shows an en-dash via wxVal). Same
   // emptiness test wxVal uses, so '' can't render a dangling "H – L –" box.
   const miss = (v) => v == null || String(v) === '';
   const hilo = (miss(wx.high) && miss(wx.low)) ? ''
     : `<div class="hilo num"><span class="hl-k">H</span> ${wxVal(wx.high, '°')}`
       + ` <span class="hl-k">L</span> ${wxVal(wx.low, '°')}</div>`;
-  // celestial body only when the sky is clear enough to see it
-  const celestial = (cond === 'clear' || cond === 'partly')
-    ? (night ? moonHtml(wx) : `<span class="sky-sun" style="animation-delay:${ph('sun')}"></span>`) : '';
-  const stars = night ? `<span class="sky-stars" style="animation-delay:${ph('stars')}"></span>` : '';
-  const nClouds = { partly: 2, cloudy: 3, storm: 3, rain: 2, snow: 2 }[cond] || 0;
+  // the next turn of the sun, only from real feed times
+  const sr = parseHmm(wx.sunrise), ss = parseHmm(wx.sunset);
+  const sunEv = (sr !== null && ss !== null && sr < ss)
+    ? `<div class="sunev num">${hour >= sr && hour < ss ? `Sunset ${clockLbl(ss)}` : `Sunrise ${clockLbl(sr)}`}</div>` : '';
+  const plate = `<span class="sky-plate" data-plate="${cond}-${phase}" `
+    + `style="background-image:url(${skyPlateUrl(cond, phase, o.big)});animation-delay:${ph('pan')}"></span>`;
+  // the sun and moon only when the sky is clear enough to see them, each
+  // where it is on its arc: rising on the left, setting on the right. Dawn
+  // and dusk plates carry their own glow at the horizon, so no disc is drawn.
+  const [psr, pss] = skySunTimes(wx);
+  let celestial = '';
+  if (cond === 'clear' || cond === 'partly') {
+    if (phase === 'day') {
+      const t = Math.max(0, Math.min(1, (hour - psr) / (pss - psr)));
+      celestial = `<span class="sky-sunpos" style="left:${r1(40 + 54 * t)}%;top:${r1(54 - 40 * Math.sin(Math.PI * t))}%">`
+        + `<span class="sky-sun" style="animation-delay:${ph('sun')}"></span></span>`;
+    } else if (night) {
+      const since = hour >= pss ? hour - pss : hour + 24 - pss;
+      const t = Math.max(0, Math.min(1, since / (24 - (pss - psr))));
+      celestial = `<span class="sky-moonpos" style="left:${r1(40 + 54 * t)}%;top:${r1(52 - 36 * Math.sin(Math.PI * t))}%">`
+        + `${moonHtml(wx)}</span>`
+        + `<span class="sky-stars" style="animation-delay:${ph('stars')}"></span>`
+        + `<span class="sky-stars s2" style="animation-delay:${ph('starsB')}"></span>`;
+    }
+  }
+  // moving cloud: single clouds on a partly cloudy sky; under full cover the
+  // plate already is the cloud, so what moves is low mist crossing under it
+  const nClouds = { partly: 3, cloudy: 3, storm: 3, rain: 2, snow: 2 }[cond] || 0;
+  const scud = cond !== 'partly';
+  const tone = (cond === 'storm' || cond === 'rain') ? 'dark'
+    : (night || (scud && phase !== 'day')) ? 'night'
+      : (!scud && phase !== 'day') ? 'warm' : 'white';
   let clouds = '';
   for (let i = 1; i <= nClouds; i++) {
-    clouds += `<span class="sky-cloud c${i}" style="animation-delay:${ph(`c${i}`)}"></span>`;
+    const secs = Math.round(SKY_LOOPS[`c${i}`].period * drift);
+    clouds += `<span class="sky-cloud c${i}${scud ? ' scud' : ''}" style="${img(scud ? `mist-a-${tone}` : `cumulus-${'abc'[i - 1]}-${tone}`)};`
+      + `animation-duration:${secs}s;animation-delay:${ph(`c${i}`, secs / SKY_LOOPS[`c${i}`].period)}"></span>`;
   }
-  // rain/snow streaks live on ::before/::after, which inline style can't reach,
+  // rain/snow layers on ::before/::after can't be reached by an inline style,
   // so their phases ride in as custom properties the CSS reads back
-  const precip = (cond === 'rain' || cond === 'storm')
-    ? `<span class="sky-rain" style="--ph-a:${ph('rainA')};--ph-b:${ph('rainB')}"></span>`
-    : cond === 'snow'
-      ? `<span class="sky-snow" style="animation-delay:${ph('snowSway')};`
-        + `--ph-a:${ph('snowA')};--ph-b:${ph('snowB')}"></span>`
-      : cond === 'fog' ? `<span class="sky-fog" style="animation-delay:${ph('fog')}"></span>` : '';
+  const light = /light|drizzle|sprinkl|flurr/i.test(String(wx.conditions || ''));
+  let precip = '';
+  if (cond === 'rain' || cond === 'storm') {
+    const heavy = cond === 'storm' || /heavy/i.test(String(wx.conditions || ''));
+    precip = `<span class="sky-rain${!heavy && light ? ' light' : ''}" style="--slant:${SKY_SLANT[band]}deg;`
+      + `--ph-a:${ph('rainA')};--ph-b:${ph('rainB')}">`
+      + (heavy ? `<i style="animation-delay:${ph('rainC')}"></i>` : '') + `</span>`;
+  } else if (cond === 'snow') {
+    precip = `<span class="sky-snow${light ? ' light' : ''}" style="animation-delay:${ph('snowSway')};--slant:${SKY_SLANT[band]}deg;`
+      + `--ph-a:${ph('snowA')};--ph-b:${ph('snowB')}"><i style="animation-delay:${ph('snowC')}"></i></span>`;
+  } else if (cond === 'fog') {
+    const mist = img(`mist-a-${phase === 'day' ? 'white' : 'night'}`);
+    precip = `<span class="sky-fog" style="${mist};animation-delay:${ph('fog')}"></span>`
+      + `<span class="sky-fog m2" style="${mist};animation-delay:${ph('fogB')}"></span>`;
+  }
+  // lightning: a soft glow in the cloud and, with the nearer one, a bolt
+  const storm = cond === 'storm'
+    ? `<span class="sky-flash" style="animation-delay:${ph('flash')}"></span>`
+      + `<span class="sky-bolt" style="${img('bolt-a')};animation-delay:${ph('flash')}"></span>`
+      + `<span class="sky-flash f2" style="animation-delay:${ph('flashB')}"></span>` : '';
   return `<div class="sky ph-${phase} cn-${cond}">`
-    + stars + celestial + clouds + precip + staleTag
+    + plate + celestial + clouds + precip + storm
+    + `<span class="sky-scrim"></span>`
+    + (pills ? `<div class="sky-pills">${pills}</div>` : '')
     + `<div class="sky-txt">`
-    + `<div class="tline"><span class="temp num">${tp.whole}</span>`
+    + `<div class="sky-now"><div class="tline"><span class="temp num">${tp.whole}</span>`
     + `<span class="deg num">${tp.deg}</span></div>`
-    + `<div class="cond">${condText}${feelsPart}</div>`
-    + hilo
+    + `<div class="cond">${condText}${feelsPart}</div></div>`
+    + (hilo || sunEv ? `<div class="sky-side">${hilo}${sunEv}</div>` : '')
     + `</div></div>`;
+}
+
+/* The weather alert pill, or ''. `alert` is the tile's {event, level, until}
+   (tiles._weather_alert already dropped stale and ended ones); the page
+   checks the end time again because it keeps showing the last good tile
+   between polls and through a short outage, and an alert must go the moment
+   it ends. An unknown level shows nothing rather than guess a color. */
+const WX_ALERT_LEVELS = ['warning', 'watch', 'advisory'];
+function wxAlertHtml(alert, nowMs = Date.now()) {
+  if (!alert || typeof alert !== 'object' || !WX_ALERT_LEVELS.includes(alert.level)) return '';
+  const event = typeof alert.event === 'string' ? alert.event.trim() : '';
+  if (!event) return '';
+  if (alert.until != null) {
+    const until = Number(alert.until);
+    if (typeof alert.until !== 'number' || !isFinite(until) || until * 1000 <= nowMs) return '';
+  }
+  return `<span class="wx-alert al-${alert.level}">${escapeHtml(event)}</span>`;
 }
 
 /* Split a temperature into the big whole-number part and the ".<frac>°<unit>"
@@ -3738,31 +3858,23 @@ function wxVal(v, suffix) {
   return (v == null || String(v) === '') ? '–' : `${escapeHtml(String(v))}${suffix}`;
 }
 
-/* A ring-gauge stat — UV, Air Quality, and Humidity. The ring fills to `frac`
-   (0..1, pre-clamped by the caller via clampFrac) in the band's color, the
-   value sits in the middle, the metric name + the feed's category word go
-   beneath. The meter contract is unchanged from the old bar meters: the color
-   follows the NUMBER when present ('' | 'good' | 'ok' | 'warn' | 'crit';
-   only good/warn/crit tint); a missing number shows a dash over an empty
-   ring, and then the category label ALONE carries the band tint — a feed
-   that omits the number but says "Unhealthy" must never read as calm grey
-   (see uvBand/aqiBand text fallback in common.js). */
-function wxGauge(k, value, suffix, band, label, frac) {
+/* One reading in the card's row of five: the number, its name, and the
+   feed's own word for it. The meter contract is unchanged from the ring
+   gauges this row replaced: the color follows the NUMBER when present
+   ('' | 'good' | 'ok' | 'warn' | 'crit'; only good/warn/crit tint); a
+   missing number shows a dash, and then the category word ALONE carries the
+   band tint: a feed that omits the number but says "Unhealthy" must never
+   read as calm grey (see uvBand/aqiBand text fallback in common.js).
+   `suffix` is trusted markup (a unit); `label` is feed text and is escaped. */
+function wxReading(k, value, suffix, band, label, labelBand) {
   const st = (band === 'good' || band === 'warn' || band === 'crit') ? ` st-${band}` : '';
   const missing = value == null || String(value).trim() === '' || !isFinite(Number(value));
-  const lblCls = missing ? `wx-band${st}` : 'wx-band';
+  const lst = labelBand === undefined ? (missing ? st : '')
+    : (labelBand === 'warn' || labelBand === 'crit' || labelBand === 'good') ? ` st-${labelBand}` : '';
   const lbl = (label != null && String(label).trim() !== '')
-    ? `<span class="${lblCls}">${escapeHtml(String(label))}</span>` : '';
-  const C = 2 * Math.PI * 19;   // ring circumference (r=19 in the 46 viewBox)
-  const f = Math.max(0, Math.min(1, Number(frac) || 0));
-  const dash = Math.round(C * f * 10) / 10;
-  return `<div class="stat wx-meter">`
-    + `<div class="g-wrap"><svg class="gauge" viewBox="0 0 46 46" aria-hidden="true">`
-    + `<circle class="g-track" cx="23" cy="23" r="19"/>`
-    + `<circle class="g-fill${st}" cx="23" cy="23" r="19" stroke-dasharray="${dash} ${Math.ceil(C)}"/>`
-    + `</svg><div class="g-num num${st}${!missing && `${value}${suffix || ''}`.length > 3 ? ' wide' : ''}">${wxVal(value, suffix)}</div></div>`
-    + `<div class="k">${k}</div>${lbl}`
-    + `</div>`;
+    ? `<div class="rd-w${lst}">${escapeHtml(String(label))}</div>` : '';
+  return `<div class="rd"><div class="rd-v num${st}">${missing ? '–' : `${escapeHtml(String(value))}${suffix || ''}`}</div>`
+    + `<div class="rd-k">${k}</div>${lbl}</div>`;
 }
 
 /* Dew-point comfort words (the standard muggy scale — FAHRENHEIT thresholds).
@@ -3779,6 +3891,35 @@ function dewComfort(dp) {
   return { word: 'Oppressive', band: 'crit' };
 }
 
+/* The readings row: UV, air quality, humidity, dew point and wind. UV and AQI
+   color by their NUMBER (uvBand/aqiBand); the feed's category text is only
+   the word under it. Dew point reads as a comfort word (dewComfort), only on
+   a Fahrenheit feed. Wind shows the gust when there is a real one well above
+   the steady wind (the feed's gust is often null), otherwise where the wind
+   is from. */
+function wxReadingsHtml(wx) {
+  const uvB = uvBand(wx.uv) || uvBandText(wx.uv_desc);
+  const aqiB = aqiBand(wx.aqi) || aqiBandText(wx.aqi_cat);
+  // dewComfort's thresholds are °F; only label when the feed's unit says F
+  const isF = /^f$/i.test(String(wx.unit == null ? '' : wx.unit).replace(/^\s*°/, '').trim());
+  const dew = isF ? dewComfort(wx.dew_point) : null;
+  const dewN = _reading(wx.dew_point);   // dash any non-numeric reading, never "NaN°"
+  const wind = _reading(wx.wind), gust = _reading(wx.wind_gust);
+  const unit = wx.wind_unit != null && String(wx.wind_unit).trim() !== ''
+    ? `<small> ${escapeHtml(String(wx.wind_unit))}</small>` : '';
+  const dir = typeof wx.wind_dir === 'string' && /^[NESW]{1,3}$/.test(wx.wind_dir) ? wx.wind_dir : '';
+  const windWord = wind === null ? ''
+    : (gust !== null && gust >= wind + 8) ? `Gusts ${Math.round(gust)}`
+      : (wind < 1 ? 'Calm' : dir ? `From ${dir}` : '');
+  return `<div class="wx-rd">`
+    + wxReading('UV', wx.uv, '', uvB, wx.uv_desc)
+    + wxReading('Air', wx.aqi, '', aqiB, wx.aqi_cat)
+    + wxReading('Humidity', wx.humidity, '%', '', null)
+    + wxReading('Dew point', dewN === null ? null : Math.round(dewN), '°', '', dew ? dew.word : null, dew ? dew.band : '')
+    + wxReading('Wind', wind === null ? null : Math.round(wind), unit, '', windWord, '')
+    + `</div>`;
+}
+
 /* Compact hour label for a chart tick: 0 -> 12a, 12 -> 12p, 14 -> 2p.
    Floors a fractional hour (the sky phase runs on minutes) so a tick can
    never read "2.5p". */
@@ -3789,130 +3930,234 @@ function hourLbl(h) {
   return hh < 12 ? `${hh}a` : `${hh - 12}p`;
 }
 
+/* A clock time from fractional hours: 20.25 -> 8:15p. */
+function clockLbl(h) {
+  let mins = Math.round((((h % 24) + 24) % 24) * 60) % 1440;
+  const hh = Math.floor(mins / 60);
+  mins -= hh * 60;
+  return `${((hh + 11) % 12) + 1}:${String(mins).padStart(2, '0')}${hh < 12 ? 'a' : 'p'}`;
+}
+
 /* Temperature chart for the weather card: a ~24h window of hourly points
-   (observed past + forecast ahead) in a 0 0 300 64 viewBox. `nowIndex` marks
-   the current hour: the line is solid for the observed past and dashed-light
-   for the forecast ahead, with a faint vertical guide and a pulsing dot at
-   "now". Because each point is one hour anchored at nowIndex, the bottom
-   band carries real time ticks every 6 hours (8a / 2p style; "now" at the
-   anchor), and the high/low points get small value labels. Absent/out-of-
-   range nowIndex -> all solid, anchor on the last point (still labeled as
-   the current hour). `hour` is the local hour at render (injectable for
-   tests). Returns '' (hide it) when fewer than 2 numeric points survive the
-   filter. */
-function sparkSvg(spark, nowIndex, hour = new Date().getHours()) {
+   (observed past + forecast ahead). `nowIndex` marks the current hour: the
+   line is solid for the observed past and dashed-light for the forecast
+   ahead, with a faint vertical guide and a pulsing dot at "now". Because each
+   point is one hour anchored at nowIndex, the bottom band carries real time
+   ticks every 6 hours ("Now" at the anchor), the hours between sunset and
+   sunrise are shaded, and the forecast half carries the chance of rain as
+   bars. Absent/out-of-range nowIndex -> all solid, anchor on the last point,
+   and none of the clock-bound parts (ticks, night, rain): without a real
+   anchor they would be confidently wrong. `hour` is the local hour at render
+   (injectable for tests). `o` carries the rest: `sunrise`/`sunset`
+   (fractional hours), `rain` ([[end-of-hour epoch seconds, percent], ...],
+   placed by its TIME, never by its position: a missing hour is just absent),
+   `nowMs`, and the drawing size `w`/`h`. Returns '' (hide it) when fewer than
+   2 numeric points survive the filter.
+
+   Every label is placed where it is clear of the line, the bars and the
+   other labels (the first of a few candidate spots that is), and is left
+   out when none is: a number printed across the curve is worse than none.
+   A label near an edge slides in rather than hanging off the drawing. */
+function sparkSvg(spark, nowIndex, hour = new Date().getHours(), o = {}) {
   const vals = (Array.isArray(spark) ? spark : [])
     .filter((v) => typeof v === 'number' && isFinite(v));
   if (vals.length < 2) return '';
-  const W = 300, H = 64, PT = 13, PB = 16, usable = H - PT - PB;
-  const plotBottom = H - PB + 3;
+  const W = o.w || 390, H = o.h || 62, PT = 15, PB = 17, usable = H - PT - PB;
+  const base = H - PB + 3, tickY = H - 2;
   const min = Math.min(...vals), max = Math.max(...vals);
   const range = (max - min) || 1;
-  const n = vals.length;
+  const n = vals.length, step = W / (n - 1);
   const rnd = (x) => Math.round(x * 10) / 10;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const pts = vals.map((v, i) => ({
-    x: rnd((i / (n - 1)) * W),
+    x: rnd(i * step),
     y: rnd(PT + (1 - (v - min) / range) * usable),
   }));
   const path = (seg) => seg.map((p, i) => `${i ? 'L' : 'M'}${p.x},${p.y}`).join(' ');
   const hasNow = Number.isInteger(nowIndex) && nowIndex >= 0 && nowIndex < n;
   const ni = hasNow ? nowIndex : n - 1;
   const now = pts[ni];
-  const area = `${path(pts)} L${pts[n - 1].x},${plotBottom} L${pts[0].x},${plotBottom} Z`;
+  const hr0 = Math.floor(hour);
+  const area = `${path(pts)} L${pts[n - 1].x},${base} L${pts[0].x},${base} Z`;
   const past = path(pts.slice(0, ni + 1));      // observed
   const future = ni < n - 1 ? path(pts.slice(ni)) : '';   // forecast (overlaps at now)
-  // clamp an edge label's anchor so it never clips out of the viewBox
-  const cx = (x) => Math.max(10, Math.min(W - 10, x));
-  // high/low value labels sit on their points (first occurrence each);
-  // clamped vertically so they stay inside the plot band
+
+  // night: every stretch of the window between a sunset and the next sunrise,
+  // with a small half sun on the base line where the sun sets and rises
+  let bands = '', suns = '';
+  const sr = o.sunrise, ss = o.sunset;
+  if (hasNow && typeof sr === 'number' && typeof ss === 'number' && isFinite(sr) && isFinite(ss) && sr < ss) {
+    const h0 = hr0 - ni, h1 = h0 + n - 1;                 // clock hours of the first and last point
+    const xOf = (h) => rnd((h - h0) * step);
+    for (let d = Math.floor(h0 / 24) - 1; d <= Math.floor(h1 / 24) + 1; d++) {
+      const a = Math.max(h0, ss + d * 24), b = Math.min(h1, sr + (d + 1) * 24);
+      if (b > a) bands += `<rect class="sp-night" x="${xOf(a)}" y="0" width="${rnd(xOf(b) - xOf(a))}" height="${base}"/>`;
+      for (const [t, k] of [[ss + d * 24, 'set'], [sr + d * 24, 'rise']]) {
+        if (t > h0 + 0.4 && t < h1 - 0.4) suns += `<path class="sp-sun sp-${k}" d="M${rnd(xOf(t) - 4)},${base} a4,4 0 0 1 8,0 Z"/>`;
+      }
+    }
+  }
+
+  // chance of rain: one bar for each forecast hour that has one, from 20% up
+  // (lower is noise on a wall). An entry's time is the END of its hour, and
+  // point `ni` is the top of the hour in progress, so the first bar starts at
+  // the "now" guide.
+  const bars = [];
+  const nowMs = typeof o.nowMs === 'number' && isFinite(o.nowMs) ? o.nowMs : null;
+  if (hasNow && nowMs !== null && Array.isArray(o.rain)) {
+    const hourStart = Math.floor(nowMs / 3600000) * 3600;
+    for (const e of o.rain) {
+      if (!Array.isArray(e) || e.length !== 2) continue;
+      const end = e[0], pct = e[1];
+      if (typeof end !== 'number' || !isFinite(end) || typeof pct !== 'number' || !isFinite(pct)) continue;
+      if (pct < 20 || pct > 100) continue;
+      const x0 = Math.max(now.x, now.x + ((end - 3600 - hourStart) / 3600) * step);
+      const x1 = Math.min(W, now.x + ((end - hourStart) / 3600) * step);
+      if (x1 - x0 < 2) continue;                       // an hour already gone, or past the chart
+      const h = rnd((pct / 100) * usable * 0.8);
+      bars.push({ x: rnd(x0 + 1), y: rnd(base - h), w: rnd(Math.max(1, x1 - x0 - 2)), h, pct });
+    }
+  }
+  const rain = bars.map((b) => `<rect class="sp-rain" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="1.5"/>`).join('');
+
+  // ---- labels: each takes the first candidate spot that is clear ----
+  const placed = [];
+  const lineY = (x) => {           // the curve's height at x
+    const i = clamp(Math.floor(x / step), 0, n - 2);
+    const a = pts[i], b = pts[i + 1];
+    return a.y + (b.y - a.y) * clamp((x - a.x) / ((b.x - a.x) || 1), 0, 1);
+  };
+  const boxOf = (text, x, y) => {  // 12px figures are about 7 wide and 9 tall
+    const w = text.length * 7 + 2;
+    const cx = clamp(x, w / 2 + 1, W - w / 2 - 1);
+    return { cx: rnd(cx), y: rnd(y), x0: cx - w / 2, x1: cx + w / 2, y0: y - 9.5, y1: y + 1.5 };
+  };
+  const clear = (b) => {
+    if (b.y0 < -1 || b.y1 > H + 0.5) return false;
+    for (const p of placed) {
+      if (b.x0 < p.x1 + 6 && b.x1 > p.x0 - 6 && b.y0 < p.y1 + 1 && b.y1 > p.y0 - 1) return false;
+    }
+    for (const r of bars) {
+      if (b.x0 < r.x + r.w + 1 && b.x1 > r.x - 1 && b.y0 < r.y + r.h && b.y1 > r.y - 2) return false;
+    }
+    if (b.y1 < base) {             // below the base line there is no curve
+      for (let x = b.x0 - 2; x <= b.x1 + 2.01; x += 2) {
+        const y = lineY(clamp(x, 0, W));
+        if (y > b.y0 - 3 && y < b.y1 + 3) return false;
+      }
+      // a sharp peak can fall between two of those samples
+      for (const q of pts) {
+        if (q.x > b.x0 - 2 && q.x < b.x1 + 2 && q.y > b.y0 - 3 && q.y < b.y1 + 3) return false;
+      }
+    }
+    return true;
+  };
+  const put = (cls, text, spots) => {
+    for (const s of spots) {
+      const b = boxOf(text, s[0], s[1]);
+      if (!clear(b)) continue;
+      placed.push(b);
+      return `<text class="${cls}" x="${b.cx}" y="${b.y}" text-anchor="middle">${text}</text>`;
+    }
+    return '';
+  };
+  // Time ticks only with a valid now anchor (see above). "Now" goes first
+  // and always shows; the other ticks go last and give way to any label that
+  // had to use the bottom band.
+  let labels = hasNow ? put('sp-tick sp-now', 'Now', [[now.x, tickY]]) : '';
   const hiIdx = vals.indexOf(max), loIdx = vals.indexOf(min);
   const hiPt = pts[hiIdx], loPt = pts[loIdx];
-  const marks = `<circle class="sp-dot" cx="${hiPt.x}" cy="${hiPt.y}" r="2"/>`
-    + `<text class="sp-hilo" x="${cx(hiPt.x)}" y="${Math.max(9, hiPt.y - 5)}" text-anchor="middle">${Math.round(max)}°</text>`
-    + (loIdx !== hiIdx
-      ? `<circle class="sp-dot" cx="${loPt.x}" cy="${loPt.y}" r="2"/>`
-        + `<text class="sp-hilo" x="${cx(loPt.x)}" y="${Math.min(plotBottom + 8, loPt.y + 12)}" text-anchor="middle">${Math.round(min)}°</text>`
-      : '');
-  // Time ticks every 6 hours, anchored at "now" (each point is one hour).
-  // ONLY when the feed gave a valid now anchor: without it the fallback
-  // anchor is just the last point (~12h of forecast ahead of the real now),
-  // and stamping clock labels on that would be confidently WRONG — the old
-  // unlabeled chart is the honest render. A tick that lands under the low
-  // point's value label would collide with it (the low label hangs into the
-  // bottom band) — skip that tick; "now" always wins and renders.
-  let ticks = '';
+  let marks = `<circle class="sp-dot" cx="${hiPt.x}" cy="${hiPt.y}" r="2.2"/>`;
+  // the high sits above its point (nothing is higher than the high); the low
+  // sits under the base line, below its point, where no curve or bar reaches
+  labels += put('sp-hilo', `${Math.round(max)}°`,
+    [[hiPt.x, hiPt.y - 6], [hiPt.x - 16, hiPt.y - 6], [hiPt.x + 16, hiPt.y - 6]]);
+  if (loIdx !== hiIdx) {
+    marks += `<circle class="sp-dot" cx="${loPt.x}" cy="${loPt.y}" r="2.2"/>`;
+    labels += put('sp-hilo', `${Math.round(min)}°`,
+      [[loPt.x, tickY], [loPt.x - 30, tickY], [loPt.x + 30, tickY], [loPt.x - 44, tickY], [loPt.x + 44, tickY]]);
+  }
+  // the highest chance of rain gets its number: over its bar when the curve
+  // leaves room, else above the curve there, else under the base line
+  const peak = bars.reduce((a, b) => (!a || b.pct > a.pct ? b : a), null);
+  if (peak && peak.pct >= 30) {
+    const px = peak.x + peak.w / 2;
+    let top = base;
+    for (let x = px - 16; x <= px + 16; x += 2) top = Math.min(top, lineY(clamp(x, 0, W)));
+    labels += put('sp-pop', `${Math.round(peak.pct)}%`,
+      [[px, peak.y - 4], [px, top - 6], [px + 30, top - 6], [px - 30, top - 6],
+        [px, tickY], [px + 34, tickY], [px - 34, tickY]]);
+  }
   if (hasNow) {
     for (let i = 0; i < n; i++) {
-      if ((i - ni) % 6 !== 0) continue;
-      if (i !== ni && Math.abs(pts[i].x - loPt.x) < 18 && loPt.y + 12 > plotBottom - 2) continue;
-      const isNow = i === ni;
-      const lbl = isNow ? 'now' : hourLbl(hour + (i - ni));
-      const tickCls = isNow ? ' sp-now' : '';
-      ticks += `<text class="sp-tick${tickCls}" x="${cx(pts[i].x)}" y="${H - 2}" text-anchor="middle">${lbl}</text>`;
+      if (i === ni || (i - ni) % 6 !== 0) continue;
+      labels += put('sp-tick', hourLbl(hr0 + (i - ni)), [[pts[i].x, tickY]]);
     }
   }
   return `<svg class="spark" viewBox="0 0 ${W} ${H}" aria-hidden="true">`
-    + `<defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1">`
-    + `<stop offset="0" stop-color="var(--accent)" stop-opacity=".26"/>`
-    + `<stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>`
-    + `<path d="${area}" fill="url(#sg)"/>`
+    + bands + rain
+    + `<path class="sp-area" d="${area}"/>`
     + (future ? `<path class="sp-future" d="${future}"/>` : '')
     + `<path class="sp-past" d="${past}"/>`
-    + `<line class="sp-guide" x1="${now.x}" y1="4" x2="${now.x}" y2="${plotBottom}"/>`
-    + marks + ticks
+    + `<line class="sp-base" x1="0" y1="${base}" x2="${W}" y2="${base}"/>`
+    + suns
+    + `<line class="sp-guide" x1="${now.x}" y1="4" x2="${now.x}" y2="${base}"/>`
+    + marks + labels
     + `<circle class="sp-halo" cx="${now.x}" cy="${now.y}" r="7"/>`
-    + `<circle class="sp-dot sp-nowdot" cx="${now.x}" cy="${now.y}" r="3"/>`
+    + `<circle class="sp-dot sp-nowdot" cx="${now.x}" cy="${now.y}" r="3.2"/>`
     + `</svg>`;
 }
 
-/* Tiny drawn condition glyph for the 5-day strip. Same hand-drawn language as
-   the living sky — deliberately NOT emoji: the wall runs Firefox on Debian
-   where emoji fonts are patchy (see the fontconfig fix in the wall notes), and
-   a drawn mark tints with the card's ink and stays crisp at 22px. One mark per
-   condition key (wxCondKey maps the feed's free-text conditions); an
-   unrecognized condition falls back to 'partly', matching the sky. The sun
-   carries a warm class so clear days read at a glance across the room; cloud/
-   precip inherit the strip's dim ink. */
+/* Small drawn condition mark for the 5-day strip: filled shapes, lit from
+   above, in the theme's own ink. Deliberately NOT emoji: the wall runs
+   Firefox on Debian where emoji fonts are patchy (see the fontconfig fix in
+   the wall notes), and a drawn mark tints with the card and stays crisp at
+   28px. One mark per condition key (wxCondKey maps the feed's free-text
+   conditions); an unrecognized condition falls back to 'partly', matching
+   the sky. The sun carries a warm color so clear days read at a glance
+   across the room. */
+const WX_CLOUD = 'M7.2 18.4h9a3.6 3.6 0 0 0 .5-7.16A5.1 5.1 0 0 0 7.1 9.9a3.9 3.9 0 0 0 .1 8.5Z';
 function wxGlyph(cond) {
   const k = wxCondKey(cond);
+  const r1 = (x) => Math.round(x * 10) / 10;
   const wrap = (inner) => `<svg class="wx-glyph g-${k}" viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
-  const sun = (cx, cy, r) => {
-    const rays = [[cx, cy - r - 3.2, cx, cy - r - 1], [cx, cy + r + 1, cx, cy + r + 3.2],
-      [cx - r - 3.2, cy, cx - r - 1, cy], [cx + r + 1, cy, cx + r + 3.2, cy],
-      [cx - r - 2.3, cy - r - 2.3, cx - r - 0.7, cy - r - 0.7],
-      [cx + r + 0.7, cy - r - 0.7, cx + r + 2.3, cy - r - 2.3],
-      [cx - r - 2.3, cy + r + 2.3, cx - r - 0.7, cy + r + 0.7],
-      [cx + r + 0.7, cy + r + 0.7, cx + r + 2.3, cy + r + 2.3]]
-      .map((a) => `<line class="wg-ray" x1="${a[0]}" y1="${a[1]}" x2="${a[2]}" y2="${a[3]}"/>`).join('');
-    return `<circle class="wg-sun" cx="${cx}" cy="${cy}" r="${r}"/>${rays}`;
+  const sun = (cx, cy, r, rays) => {
+    let s = (rays ? `<circle class="wg-halo" cx="${cx}" cy="${cy}" r="${r + 3.4}"/>` : '')
+      + `<circle class="wg-sun" cx="${cx}" cy="${cy}" r="${r}"/>`;
+    for (let a = 0; rays && a < 8; a++) {
+      const c = Math.cos(a * Math.PI / 4), sn = Math.sin(a * Math.PI / 4);
+      s += `<line class="wg-ray" x1="${r1(cx + c * (r + 1.9))}" y1="${r1(cy + sn * (r + 1.9))}" `
+        + `x2="${r1(cx + c * (r + 3.9))}" y2="${r1(cy + sn * (r + 3.9))}"/>`;
+    }
+    return s;
   };
-  const cloud = '<path class="wg-cloud" d="M7.4 18h8.5a3.35 3.35 0 0 0 .4-6.66A4.75 4.75 0 0 0 7.5 10.1 3.55 3.55 0 0 0 7.4 18Z"/>';
-  if (k === 'clear') return wrap(sun(12, 12, 4.4));
-  if (k === 'partly') return wrap(sun(8.5, 8.5, 3.1) + cloud);
-  if (k === 'rain') return wrap(cloud
-    + '<line class="wg-drop" x1="9" y1="19.5" x2="8" y2="22"/>'
-    + '<line class="wg-drop" x1="12.5" y1="19.5" x2="11.5" y2="22"/>'
-    + '<line class="wg-drop" x1="16" y1="19.5" x2="15" y2="22"/>');
-  if (k === 'storm') return wrap(cloud
-    + '<path class="wg-bolt" d="M12.6 18.6 10 22.4h2.1L11 24.6l3.4-4.2h-2.2l1.1-1.8Z"/>');
-  if (k === 'snow') return wrap(cloud
-    + '<circle class="wg-flake" cx="9" cy="21" r="1"/>'
-    + '<circle class="wg-flake" cx="12.5" cy="22" r="1"/>'
-    + '<circle class="wg-flake" cx="16" cy="21" r="1"/>');
-  if (k === 'fog') return wrap(cloud
-    + '<line class="wg-fog" x1="7" y1="20.5" x2="17" y2="20.5"/>'
-    + '<line class="wg-fog" x1="8.5" y1="22.5" x2="15.5" y2="22.5"/>');
-  return wrap(cloud);   // cloudy
+  const cloud = (cls, dy) => `<path class="wg-cloud${cls ? ` ${cls}` : ''}" d="${WX_CLOUD}"${dy ? ` transform="translate(0 ${dy})"` : ''}/>`;
+  const drop = (x, y) => `<path class="wg-drop" d="M${x} ${y}c.9 1.3 1.5 2.1 1.5 2.9a1.5 1.5 0 0 1-3 0c0-.8.6-1.6 1.5-2.9Z"/>`;
+  if (k === 'clear') return wrap(sun(12, 12, 4.6, true));
+  if (k === 'partly') return wrap(sun(8.4, 7.6, 4.3, false) + cloud('', 2.2));
+  if (k === 'rain') return wrap(cloud('dk', -2.6) + drop(8.6, 17.3) + drop(12.4, 18.6) + drop(16.2, 17.3));
+  if (k === 'storm') return wrap(cloud('dk', -2.6)
+    + '<path class="wg-bolt" d="M13.4 15.2 9.6 20h2.5l-1.2 3.6 4.6-5.4h-2.6l1.4-3Z"/>');
+  if (k === 'snow') return wrap(cloud('', -2.6)
+    + [[8.6, 19], [12.4, 21], [16.2, 19]].map((p) => `<circle class="wg-flake" cx="${p[0]}" cy="${p[1]}" r="1.25"/>`).join(''));
+  if (k === 'fog') return wrap(cloud('', -3.4)
+    + '<line class="wg-fog" x1="5.5" y1="18.6" x2="18.5" y2="18.6"/>'
+    + '<line class="wg-fog" x1="7.5" y1="21.6" x2="16.5" y2="21.6"/>');
+  return wrap(cloud('', 0));   // cloudy
 }
 
 /* The 5-day forecast strip at the foot of the weather card: one column per day
-   — DAY / drawn condition glyph / high° over low°. Renders from the feed's
-   daily forecast (weather_tile 'forecast': [{day, hi, lo, cond}, ...], newest
-   first entry = today). Fail-soft like the temp chart: fewer than 2 usable days
-   (an old feed with no daily array, or a malformed one) hides the strip
-   entirely rather than showing a lonely or dashed-out row. Capped at 5 columns.
-   `unit` is the card's temp unit for the degree sign; hi/lo dash independently
-   via wxVal so a feed missing one end still shows the other. */
+  : DAY / drawn condition mark (with the day's chance of rain beside it, from
+   20% up) / high° over low°. On a phone each day is a row instead, with a bar
+   showing where its low and high sit in the week's range (the CSS does the
+   reflow; the markup is the same). Renders from the feed's daily forecast
+   (weather_tile 'forecast': [{day, hi, lo, cond, pp}, ...], first entry =
+   today). Fail-soft like the temp chart: fewer than 2 usable days (an old feed
+   with no daily array, or a malformed one) hides the strip entirely rather
+   than showing a lonely or dashed-out row. Capped at 5 columns. `unit` is the
+   card's temp unit; hi/lo dash independently via wxVal so a feed missing one
+   end still shows the other. A day with no percent has no percent element at
+   all, so its mark stays centered. */
 function wxForecastHtml(forecast, unit) {
   const days = (Array.isArray(forecast) ? forecast : [])
     .filter((d) => d && typeof d === 'object'
@@ -3923,46 +4168,107 @@ function wxForecastHtml(forecast, unit) {
   // "H 81° L 59°" is unit-less too, so a per-column "°F" would only make the
   // five columns ragged. `unit` is accepted for parity with the other card
   // helpers but deliberately not printed.
+  const temps = [];
+  for (const d of days) for (const v of [_reading(d.lo), _reading(d.hi)]) if (v !== null) temps.push(v);
+  const wkLo = temps.length ? Math.min(...temps) : 0, wkHi = temps.length ? Math.max(...temps) : 1;
+  const span = (wkHi - wkLo) || 1;
   const cols = days.map((d, i) => {
     const lbl = i === 0 ? 'Today' : escapeHtml(String(d.day == null ? '' : d.day));
+    const pp = _reading(d.pp);
+    const pct = pp !== null && pp >= 20 && pp <= 100 ? `<span class="wf-pp num">${Math.round(pp)}%</span>` : '';
+    const lo = _reading(d.lo), hi = _reading(d.hi);
+    const a = lo === null ? 0 : (lo - wkLo) / span, b = hi === null ? 1 : (hi - wkLo) / span;
     return `<div class="wf-day${i === 0 ? ' wf-today' : ''}">`
       + `<div class="wf-lbl">${lbl}</div>`
-      + wxGlyph(d.cond)
+      + `<div class="wf-ico">${wxGlyph(d.cond)}${pct}</div>`
       + `<div class="wf-temps num"><span class="wf-hi">${wxVal(d.hi, '°')}</span>`
-      + `<span class="wf-lo">${wxVal(d.lo, '°')}</span></div>`
+      + `<span class="wf-lo">${wxVal(d.lo, '°')}</span>`
+      + `<span class="wf-bar"><i style="left:${Math.round(a * 100)}%;right:${Math.round((1 - b) * 100)}%"></i></span></div>`
       + `</div>`;
   }).join('');
-  return `<div class="wx-forecast">${cols}</div>`;
+  return `<div class="wx-forecast" style="--days:${days.length}">${cols}</div>`;
 }
 
-function weatherCardHtml(wx, hour = fracHour()) {
-  // UV + AQI get a colored ring gauge (wxGauge). Color follows the NUMBER
-  // (uvBand/aqiBand); the feed's category text is only the label. Ring fill:
-  // UV against a full-scale 11 (EPA extreme), AQI against 200 (its "very
-  // unhealthy" line), humidity against 100, all clamped so an off-scale
-  // reading can't overflow. High/low moved into the sky scene + the chart's
-  // labeled extremes; dew point reads as a comfort word (dewComfort).
-  const uvB = uvBand(wx.uv) || uvBandText(wx.uv_desc);
-  const aqiB = aqiBand(wx.aqi) || aqiBandText(wx.aqi_cat);
-  // dewComfort's thresholds are °F; only label when the feed's unit says F
-  const isF = /^f$/i.test(String(wx.unit == null ? '' : wx.unit).replace(/^\s*°/, '').trim());
-  const dew = isF ? dewComfort(wx.dew_point) : null;
-  const dewLbl = dew
-    ? `<span class="wx-band${dew.band ? ` st-${dew.band}` : ''}">${dew.word}</span>` : '';
-  const dewN = _reading(wx.dew_point);   // dash any non-numeric reading, never "NaN°"
-  const stats = wxGauge('UV Index', wx.uv, '', uvB, wx.uv_desc, clampFrac(wx.uv, 11))
-    + wxGauge('Air Quality', wx.aqi, '', aqiB, wx.aqi_cat, clampFrac(wx.aqi, 200))
-    + wxGauge('Humidity', wx.humidity, '%', '', null, clampFrac(wx.humidity, 100))
-    + `<div class="stat wx-dew"><div class="g-wrap"><div class="dew-big num">${wxVal(dewN == null ? null : Math.round(dewN), '°')}</div></div>`
-    + `<div class="k">Dew point</div>${dewLbl}</div>`;
-
+/* The whole card. `o` is passed on to the sky (`band`, `big`) and sizes the
+   chart: a phone's chart is narrower and taller (`o.phone`). */
+function weatherCardHtml(wx, hour = fracHour(), nowMs = Date.now(), o = {}) {
   return `<article class="card wx">`
-    + skySceneHtml(wx, hour)
+    + skySceneHtml(wx, hour, nowMs, o)
     + `<div class="wx-body">`
-    + sparkSvg(wx.spark, wx.spark_now, Math.floor(hour))
-    + `<div class="stats">${stats}</div>`
+    + sparkSvg(wx.spark, wx.spark_now, Math.floor(hour), {
+      sunrise: parseHmm(wx.sunrise), sunset: parseHmm(wx.sunset), rain: wx.rain, nowMs,
+      w: o.phone ? 326 : 390, h: o.phone ? 84 : 62,
+    })
+    + wxReadingsHtml(wx)
     + wxForecastHtml(wx.forecast, wx.unit)
     + `</div></article>`;
+}
+
+/* The sky picture is the one part of the card that must not be rebuilt each
+   minute: a fresh element would have to paint its picture again, and a sky
+   that blinks once a minute is worse than no picture. So after a rebuild the
+   element already on the page is put back in place of the fresh one when it
+   shows the same sky (its slow pan is re-phased from the clock, like every
+   other loop). When the weather or the time of day changed, the old picture
+   is laid over the new one and fades away once the new one has loaded, so
+   the sky dissolves instead of cutting. The next time of day's picture is
+   fetched ahead (one request), so that dissolve never waits on the network.
+   On a page with no real DOM (the tests) none of this runs and the card's
+   own markup is the whole story. */
+let skyPlateEl = null;     // the plate on the page now
+let skyPlateNext = null;   // { name, img }: the picture fetched ahead
+function skyPlateSync(host) {
+  const fresh = host && typeof host.querySelector === 'function' ? host.querySelector('.sky-plate') : null;
+  const box = fresh && fresh.parentNode;
+  // nothing to keep (no sky drawn), or a page that cannot move elements: the
+  // freshly drawn picture simply stays as it is
+  if (!box || typeof fresh.getAttribute !== 'function' || !fresh.style
+    || typeof box.replaceChild !== 'function' || typeof box.insertBefore !== 'function') {
+    skyPlateEl = null;
+    return;
+  }
+  const name = fresh.getAttribute('data-plate');
+  const old = skyPlateEl;
+  if (old && old.getAttribute('data-plate') === name && old.style.backgroundImage === fresh.style.backgroundImage) {
+    old.style.animationDelay = fresh.style.animationDelay;
+    old.style.opacity = '';
+    old.classList.remove('out');
+    fresh.parentNode.replaceChild(old, fresh);
+  } else {
+    skyPlateEl = fresh;
+    const url = /url\((["']?)(.*?)\1\)/.exec(fresh.style.backgroundImage || '');
+    if (url && typeof Image === 'function') {
+      // hold the new picture back until it is loaded: over the fallback sky on
+      // first paint, under the old picture on a change
+      fresh.style.opacity = old ? '' : '0';
+      if (old) fresh.parentNode.insertBefore(old, fresh.nextSibling);
+      const shown = () => {
+        if (skyPlateEl !== fresh) return;            // rebuilt again meanwhile
+        fresh.style.opacity = '';
+        if (old && old.parentNode) {
+          void old.offsetWidth;                      // so the fade starts from fully shown
+          old.classList.add('out');
+          setTimeout(() => { if (old.parentNode && skyPlateEl !== old) old.parentNode.removeChild(old); }, 2600);
+        }
+      };
+      const probe = new Image();
+      probe.onload = shown;
+      // a picture that will not load: drop the old one too and leave the
+      // fallback sky (the gradient and veil under the plate)
+      probe.onerror = () => { shown(); console.warn(`weather sky picture failed to load: ${url[2]}`); };
+      probe.src = url[2];
+    }
+  }
+  // fetch the next time of day's picture for this weather ahead of its turn
+  const m = /^([a-z]+)-([a-z]+)$/.exec(name || '');
+  if (m && typeof Image === 'function') {
+    const next = `${m[1]}-${SKY_PHASES[(SKY_PHASES.indexOf(m[2]) + 1) % SKY_PHASES.length]}`;
+    if (!skyPlateNext || skyPlateNext.name !== next) {
+      const img = new Image();
+      img.src = (skyPlateEl.style.backgroundImage || '').replace(/^url\((["']?)(.*?)\1\)$/, '$2').replace(name, next);
+      skyPlateNext = { name: next, img };
+    }
+  }
 }
 
 /* Paint the native weather card into its slot (built by buildPanels). The header
@@ -3971,6 +4277,7 @@ function weatherCardHtml(wx, hour = fracHour()) {
    the feed is unavailable (offline / proxy off / fetch error) the column is
    never blanked — a slim offline note stands in for the card, header intact so
    the almanac stays one tap away. */
+let skyBand = null;   // the wind step the sky is drawn at (wxWindBand keeps it steady)
 function renderWeather(wx = weatherData) {
   const host = document.getElementById('weather-slot');
   if (!host) {
@@ -3991,13 +4298,30 @@ function renderWeather(wx = weatherData) {
   const head = sectionHead('Weather', { overlay: 'panel:weather', opens: 'full forecast' });
   // null = not fetched yet (boot): show a neutral placeholder, never the offline
   // note, so the card doesn't flash "unavailable" before the first fetch (T7).
+  const live = !!(wx && wx.available);
+  skyBand = live ? wxWindBand(wx.wind, skyBand) : null;
+  const phone = phoneLayoutActive();
+  let sharp = false;
+  try { sharp = window.devicePixelRatio > 1.3; } catch (e) { /* the wall size */ }
   const body = wx == null
     ? `<div class="card wx-loading" aria-hidden="true"></div>`
-    : wx.available
-      ? weatherCardHtml(wx)
+    : live
+      ? weatherCardHtml(wx, fracHour(), Date.now(), { band: skyBand, phone, big: phone || sharp })
       : `<div class="wx-offline">Weather unavailable</div>`;
   host.innerHTML = head + body;
+  skyPlateSync(host);
 }
+
+/* A hidden page (another tab, a phone's screen off) holds the sky still, and
+   a page that comes back redraws the card at once: its loops are phased from
+   the clock when they are stamped, so a sky that sat paused would otherwise
+   run behind until the next poll. */
+document.addEventListener('visibilitychange', () => {
+  const hidden = document.visibilityState === 'hidden';
+  const root = document.documentElement;
+  if (root && root.classList) root.classList.toggle('wx-hidden', hidden);
+  if (!hidden) renderWeather();
+});
 
 /* Poll the fail-soft weather endpoint on the hub cadence; any error is treated
    as unavailable (never throws). */
