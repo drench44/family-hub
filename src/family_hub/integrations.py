@@ -113,6 +113,11 @@ def available_integrations(cfg, env: dict | None = None,
     add("right_now", "now", "Right now line", True, group="feature")
     # After 5pm the home feed folds what is done (hub.js isEvening).
     add("evening", "evening", "Evening view", True, group="feature")
+    # Birthdays typed in for people (Settings, People) show on the calendar
+    # as a day of their own (birthdays.events). Off: the calendar shows only
+    # what the calendars themselves hold.
+    add("calendar_birthdays", "birthdays", "Birthdays on the calendar", True,
+        group="feature")
     # The hub's own hourly backup (backups.py). Listed everywhere so its
     # switch always shows; it only runs once a backup folder is mounted, and
     # Settings > Backups says why when it can't.

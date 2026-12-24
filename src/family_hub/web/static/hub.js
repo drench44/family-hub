@@ -85,6 +85,16 @@ function tickClock() {
   // A wall runs for weeks: re-derive the seasonal look when the date turns, so
   // fall arrives (and leaves) at midnight with no reload. Keyed on the FULL
   // date: a wall asleep from Aug 20 to Sep 20 has the same day-of-month.
+  // "Now" moves on with the clock, poll or no poll: once a minute the calendar
+  // is drawn again (both paint only when something changed).
+  const minute = Math.floor(d.getTime() / 60000);
+  if (minute !== calMinute) {
+    calMinute = minute;
+    if (hubData && hubData.calendar) {
+      renderStep('renderCalendar', () => renderCalendar(hubData));
+      if (openView === 'calendar') renderStep('renderCalendar', () => renderCalFull());
+    }
+  }
   const dayKey = d.toDateString();
   if (dayKey !== lookCheckedDay) {
     lookCheckedDay = dayKey;
@@ -100,6 +110,7 @@ function tickClock() {
   if (typeof dayTick === 'function') renderStep('dayTick', () => dayTick());
 }
 let lookCheckedDay = null;
+let calMinute = null;
 
 /* --------------------------------------------------------------- calendar */
 
@@ -138,39 +149,61 @@ function bucketByDay(evs) {
   return byDay;
 }
 
-/* One event row in the agenda (home card, week view, day drill-in).
-   Timed event on its start day:  [rail] 9:30am  Title
-   All-day event, or a timed span mid-run: a filled bar in the calendar
-   color carrying the title (the same bar the month grid draws), with a
-   quiet "day 2 of 4" tag when it is one day of a longer run — so a stay or
-   a fair reads as ONE thing across the week, not a stack of identical rows.
-   Last day of a timed span: [rail] → 6am  Title (when it ends). */
-function eventRow(ev, day) {
+/* The names on this hub, for telling a birthday from a party (bday.js). */
+function calPeopleNames() {
+  return ((hubData && hubData.people) || []).map((p) => p && p.person && p.person.name).filter(Boolean);
+}
+
+/* The calendar's own color for an event, and the ink that reads on it: black
+   or white, whichever is better (inkOn, 4.58 to 1 at worst). A color that
+   cannot be measured gets the page ink. */
+function calEvStyle(ev) {
   const color = safeColor(eventColor(ev));
-  const ended = eventEnded(ev, Date.now());
-  const continuation = !ev.all_day && day && (ev.start_ts || '').slice(0, 10) < day;
-  const endDay = continuation && day === lastVisibleDay(ev);
-  const barDay = ev.all_day || (continuation && !endDay);
-  if (barDay) {
-    const days = expandDays(ev);
-    const total = days.length;
-    let tag = '';
-    if (total > 1 && day) {
-      const n = days.indexOf(day) + 1;
-      if (n > 0) tag = `<span class="cal-spantag">day ${n} of ${total}</span>`;
-    }
-    return `<div class="cal-ev cal-ev-allday" data-eid="${escapeHtml(ev.id)}" role="button" tabindex="0"`
-      + ` style="--evc:${escapeHtml(color)};--evi:${inkFor(color)}">`
-      + `<span class="cal-title">${escapeHtml(ev.title)}</span>${tag}</div>`;
-  }
-  const timeCell = continuation
-    ? `<span class="cal-time num">→ ${escapeHtml(fmtTime(ev.end_ts))}</span>`
-    : `<span class="cal-time num">${escapeHtml(fmtTime(ev.start_ts))}</span>`;
-  return `<div class="cal-ev${ended ? ' ended' : ''}" data-eid="${escapeHtml(ev.id)}" role="button" tabindex="0">`
+  return `--evc:${escapeHtml(color)};--evi:${inkOn(color) || 'var(--ink)'}`;
+}
+
+/* The three kinds of row a day is made of (common.js calDayModel sorts a
+   day's events into them). They serve the home card, the Week view and the
+   day beside the month.
+   A holiday or a birthday: a small picture and the name.
+   An all-day event, or a day in the middle of a longer one: a calm tinted row
+   with the calendar's color on its edge and "Day 2 of 4", so a stay reads as
+   ONE thing across the week. Shown again on a later day it is one slim line.
+   A timed event: [rail] 9:30am  Title. What is on now is the one filled plate
+   ("Now ... until 3:15pm"); what is over goes small and faint, never struck
+   through. The last day of a timed stay reads "→ 6am". */
+function calSpecialRow(s, px) {
+  return `<div class="cal-ev cal-special" data-eid="${escapeHtml(s.ev.id)}" role="button" tabindex="0">`
+    + `${calPicHtml(s.kind, px)}<span class="cal-title">${escapeHtml(s.ev.title)}</span></div>`;
+}
+
+const calSpanTag = (s) => (s.total > 1 && s.n > 0 ? `<span class="cal-spantag num">Day ${s.n} of ${s.total}</span>` : '');
+
+function calSpanRow(s, slim) {
+  return `<div class="cal-ev cal-ev-allday${slim ? ' is-slim' : ''}" data-eid="${escapeHtml(s.ev.id)}" role="button" tabindex="0"`
+    + ` style="${calEvStyle(s.ev)}">`
+    + `<span class="cal-title">${escapeHtml(s.ev.title)}</span>${calSpanTag(s)}</div>`;
+}
+
+function calTimedRow(t, big) {
+  const color = safeColor(eventColor(t.ev));
+  const now = t.state === 'now';
+  const until = now && t.ev.end_ts && t.ev.end_ts !== t.ev.start_ts ? `until ${fmtTime(t.ev.end_ts)}` : '';
+  return `<div class="cal-ev${t.state === 'past' ? ' ended' : ''}${now ? ' is-now' : ''}${big && t.state !== 'past' ? ' is-big' : ''}"`
+    + ` data-eid="${escapeHtml(t.ev.id)}" role="button" tabindex="0">`
     + `<span class="cal-rail" style="background:${escapeHtml(color)}"></span>`
-    + timeCell
-    + `<span class="cal-title">${escapeHtml(ev.title)}</span>`
+    + `<span class="cal-time num">${now ? '<b>Now</b>' : escapeHtml(t.time)}</span>`
+    + `<span class="cal-title">${escapeHtml(t.ev.title)}${until ? `<span class="cal-until num">${escapeHtml(until)}</span>` : ''}</span>`
     + `</div>`;
+}
+
+/* One event as the row it gets on `day`. `o.today` and `o.now` say what is on
+   now and what is over; without them the clock alone decides what is over. */
+function eventRow(ev, day, o = {}) {
+  const m = calDayModel([ev], day, o.today || '', o.now === undefined ? Date.now() : o.now, o.people);
+  if (m.specials.length) return calSpecialRow(m.specials[0], o.px || 24);
+  if (m.spans.length) return calSpanRow(m.spans[0], !!o.slim);
+  return calTimedRow(m.timed[0], !!o.big);
 }
 
 /* ------------------------------------------------- the wall follows the day
@@ -263,21 +296,20 @@ function eveningOver(ev, now) {
 }
 
 /* Today's card on the home feed in the evening: what is still to come, then one
-   line for what is over. */
-function eveningTodayRows(evs, day, now) {
-  const over = evs.filter((ev) => eveningOver(ev, now));
-  const left = evs.filter((ev) => !eveningOver(ev, now));
-  // an all-day event, or a stay that began before today and runs past tonight,
-  // still shows but does not keep the highlight here: a week of "PTO" would
-  // never let tomorrow have it. Tonight's party ending at 1am does keep it.
-  const holds = left.filter((ev) => !ev.all_day
-    && !(String(ev.start_ts).slice(0, 10) < day && String(ev.end_ts || '').slice(0, 10) > day)).length;
-  const row = (ev) => eventRow(ev, day);
-  if (!over.length) return { html: left.map(row).join(''), left: holds };
+   line for what is over. `m` is today's calDayModel. A holiday, an all-day
+   event, or a stay that began before today and runs past tonight still shows
+   but does not keep the highlight here: a week of "PTO" would never let
+   tomorrow have it. Tonight's party ending at 1am does keep it. */
+function eveningTodayRows(m, now) {
+  const over = m.timed.filter((t) => eveningOver(t.ev, now));
+  const left = m.timed.filter((t) => !eveningOver(t.ev, now));
+  const top = m.specials.map((s) => calSpecialRow(s, 26)).join('') + m.spans.map((s) => calSpanRow(s, false)).join('');
+  const html = top + left.map((t) => calTimedRow(t, true)).join('');
+  if (!over.length) return { html, left: left.length };
   const open = foldIsOpen('events', now);
-  return { left: holds, html: left.map(row).join('')
+  return { left: left.length, html: html
     + foldRowHtml('events', `${over.length} earlier today`, '', open)
-    + (open ? over.map(row).join('') : '') };
+    + (open ? over.map((t) => calTimedRow(t, false)).join('') : '') };
 }
 
 function toggleFold(key) {
@@ -305,30 +337,73 @@ function toggleFold(key) {
    — a fresh install, a failing source, a fetch that failed with nothing cached —
    it is empty and even tomorrow hatches. That is deliberate: a day nobody
    fetched must never read as free, on the home feed least of all. */
-function agendaHtml(events, startStr, todayStr, maxDays, skipEmptyAfter, win, evening) {
-  const byDay = bucketByDay(events);
+function agendaHtml(events, startStr, todayStr, maxDays, skipEmptyAfter, win, evening, now = Date.now()) {
+  const byDay = bucketByDay(events), people = calPeopleNames();
   // `evening` ({ now, sure }) comes from the home feed after 5pm, else unset.
   // Today is only called over when the calendar can vouch for it (`sure`).
-  let html = '', todayOver = false;
+  // Today is a card of its own. The other days share one card, each a row with
+  // its date in a gutter on the left, so a week is one list and not seven boxes.
+  let html = '', run = '', todayOver = false;
+  const seen = new Set();   // stays already drawn in full higher up this list
+  const flush = () => { if (run) html += `<div class="card cal-next">${run}</div>`; run = ''; };
   for (let i = 0; i < maxDays; i++) {
     const d = addDays(startStr, i);
     const evs = byDay[d] || [];
     if (skipEmptyAfter != null && i >= skipEmptyAfter && evs.length === 0) continue;
     const isToday = d === todayStr;
     const unsynced = evs.length === 0 && isDayOutsideWindow(d, win);
-    const tonight = evening && isToday && evs.length ? eveningTodayRows(evs, d, evening.now) : null;
-    if (evening && isToday) todayOver = evening.sure && !isDayOutsideWindow(d, win) && !(tonight && tonight.left);
-    const mark = isToday ? (todayOver ? ' is-over' : ' is-today')
-      : todayOver && d === addDays(todayStr, 1) ? ' is-next' : '';
-    html += `<div class="card cal-day${mark}${unsynced ? ' cal-day-unsynced' : ''}" data-day="${d}">`
-      + dayHeadHtml(d, todayStr)
-      + (tonight ? tonight.html : evs.length ? evs.map((ev) => eventRow(ev, d)).join('')
-        : unsynced
-          ? `<div class="cal-empty">not synced yet — this day is past the synced window</div>`
-          : `<div class="cal-empty">nothing scheduled</div>`)
-      + `</div>`;
+    const m = calDayModel(evs, d, todayStr, now, people);
+    const empty = `<div class="cal-empty">${unsynced ? CAL_UNSYNCED_TEXT : isToday ? 'Nothing planned today' : 'Nothing planned'}</div>`;
+    if (isToday) {
+      const tonight = evening && evs.length ? eveningTodayRows(m, evening.now) : null;
+      if (evening) todayOver = evening.sure && !isDayOutsideWindow(d, win) && !(tonight && tonight.left);
+      flush();
+      m.spans.forEach((s) => seen.add(s.ev.id));
+      html += `<div class="card cal-day cal-today ${todayOver ? 'is-over' : 'is-today'}${unsynced ? ' cal-day-unsynced' : ''}" data-day="${d}">`
+        + calTodayHead(d)
+        + (tonight ? tonight.html : !evs.length ? empty
+          : m.specials.map((s) => calSpecialRow(s, 26)).join('') + m.spans.map((s) => calSpanRow(s, false)).join('')
+            + m.timed.map((t) => calTimedRow(t, true)).join(''))
+        + `</div>`;
+      continue;
+    }
+    const fresh = m.spans.filter((s) => !seen.has(s.ev.id)), going = m.spans.filter((s) => seen.has(s.ev.id));
+    fresh.forEach((s) => seen.add(s.ev.id));
+    const next = todayOver && d === addDays(todayStr, 1);
+    run += `<div class="cal-day cal-row${next ? ' is-next' : ''}${unsynced ? ' cal-day-unsynced' : ''}" data-day="${d}">`
+      + calGutterHtml(d, todayStr)
+      + `<div class="cal-list">`
+      + (!evs.length ? empty
+        : m.specials.map((s) => calSpecialRow(s, 24)).join('') + fresh.map((s) => calSpanRow(s, false)).join('')
+          + m.timed.map((t) => calTimedRow(t, false)).join('') + going.map((s) => calSpanRow(s, true)).join(''))
+      + `</div></div>`;
   }
+  flush();
   return html;
+}
+
+const CAL_UNSYNCED_TEXT = 'Not synced yet. This day is past what the calendars have sent.';
+const CAL_WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+// Dates are built from their own parts (local midnight), so the weekday does
+// not depend on the time zone of the screen.
+const calDate = (d) => { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd); };
+
+/* Today's band: the date plate, "Today", and the date in words on the right. */
+function calTodayHead(d) {
+  const w = calDate(d);
+  return `<div class="cal-dayhead"><span class="cal-daynum num">${w.getDate()}</span>`
+    + `<span class="cal-dayname">Today</span>`
+    + `<span class="cal-daydate">${WDAYS[w.getDay()]}, ${MONTHS[w.getMonth()]} ${w.getDate()}</span></div>`;
+}
+
+/* Another day's gutter: the date large, and under it "Tomorrow", "Yesterday"
+   or the weekday (with the month once the list has left this week). */
+function calGutterHtml(d, todayStr) {
+  const w = calDate(d);
+  const diff = todayStr ? Math.round((w - calDate(todayStr)) / 86400000) : NaN;
+  const name = diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday'
+    : Math.abs(diff) < 7 ? WDAYS[w.getDay()] : `${WDAYS[w.getDay()]} ${MONTHS[w.getMonth()]}`;
+  return `<div class="cal-gut"><b class="cal-daynum num">${w.getDate()}</b><span class="cal-dayname">${name}</span></div>`;
 }
 
 function calStatusNote(cal) {
@@ -366,7 +441,7 @@ function renderCalendar(data, now = Date.now()) {
     + calStatusNote(data.calendar)
     + '<div class="cal-box"><div class="cal-scroll"><div class="cal-days">'
     + agendaHtml(data.calendar.events, data.date, data.date, 5, 2, data.calendar.window,
-      isEvening(data.date, now) ? { now, sure } : undefined)
+      isEvening(data.date, now) ? { now, sure } : undefined, now)
     + '</div></div><button class="cal-more" type="button" hidden></button></div>';
   // Repaint only when something changed: a refresh must not take the list out
   // from under a finger that is scrolling it. A new day starts at the top.
@@ -508,46 +583,54 @@ async function fetchCalWindow() {
    "empty" (the backend never caches events past its own window, so a stray
    cached event on an out-of-window day never happens in practice, but this
    keeps one from rendering under a contradictory "not synced" mark); and
-   `.mg-out` (adjacent-month padding, already opacity-dimmed) is excluded so
-   the mark is never rendered at .mg-out's low opacity, which would make the
-   hatch and caption nearly illegible right where they're least needed (the
-   grid's own filler cells, not the page the family is actually reading). */
-const MONTH_MAX_LANES = 4;   // event rows per week before "+N more" (matches the CSS row template)
-
-function monthCellHtml(cell, col, hasEvents, todayStr, win) {
+   `.mg-out` (adjacent-month padding) is excluded so the mark never lands on
+   the grid's own filler cells. `specials` are the day's holidays and
+   birthdays: their small pictures sit by the day number (two that share a
+   day both show), with the names beside them while there is room. */
+function monthCellHtml(cell, col, hasEvents, todayStr, win, specials = [], sel = '') {
   const unsynced = cell.inMonth && !hasEvents && isDayOutsideWindow(cell.date, win);
   const cls = ['mg-day'];
   if (!cell.inMonth) cls.push('mg-out');
+  if (cell.date < todayStr) cls.push('mg-past');
   if (cell.date === todayStr) cls.push('mg-today');
+  if (cell.date === sel) cls.push('is-sel');
   if (col === 0 || col === 6) cls.push('mg-weekend');
   if (unsynced) cls.push('mg-unsynced');
-  const dayNum = Number(cell.date.slice(8, 10));
-  const label = dayNum === 1 ? `${MONTH_NAMES[Number(cell.date.slice(5, 7)) - 1].slice(0, 3)} 1` : String(dayNum);
-  return `<div class="${cls.join(' ')}" style="grid-column:${col + 1}" data-date="${cell.date}" role="button" tabindex="0">`
-    + `<span class="mg-num num">${label}</span>`
+  const w = calDate(cell.date), dayNum = w.getDate();
+  const label = dayNum === 1 ? `${MONTH_NAMES[w.getMonth()].slice(0, 3)} 1` : String(dayNum);
+  const names = specials.map((s) => s.ev.title).join(', ');
+  const said = `${CAL_WEEKDAYS[w.getDay()]}, ${MONTH_NAMES[w.getMonth()]} ${dayNum}${cell.date === todayStr ? ', today' : ''}${names ? `, ${names}` : ''}`;
+  const pics = specials.slice(0, 3).map((s) => calPicHtml(s.kind, specials.length > 1 ? 20 : 22)).join('');
+  return `<div class="${cls.join(' ')}" style="grid-column:${col + 1}" data-date="${cell.date}" role="button" tabindex="0"`
+    + ` aria-label="${escapeHtml(said)}" aria-pressed="${cell.date === sel}">`
+    + `<span class="mg-dh"><span class="mg-num num">${label}</span>`
+    + (pics ? `<span class="mg-sp">${pics}<span class="mg-sp-name">${escapeHtml(names)}</span></span>` : '')
+    + `</span>`
     + (unsynced ? `<span class="mg-unsynced-mark">not synced</span>` : '')
     + `</div>`;
 }
 
 /* One week row: 7 day cells span every grid row as the backdrop; events sit
-   on top in lanes — all-day / multi-day runs as one bar across the columns
-   they cover (clipped to an arrow where they carry into the next week), timed
-   events as dot + time + title. Past MONTH_MAX_LANES a per-day "+N more" chip
-   opens the day. */
-function monthWeekHtml(cells, events, todayStr, win) {
+   on top in lanes. An all-day or many-day event is ONE bar across the days it
+   covers (an arrow where it carries into the next week or began before this
+   one); a timed event is dot + time + title. The week has `lanes` rows
+   (common.js monthLanes); what does not fit folds into a per-day "+N more"
+   chip that opens the day (monthFit). `o`: { sel, now, people }. */
+function monthWeekHtml(cells, events, todayStr, win, lanes = MONTH_MIN_LANES, o = {}) {
   const days = cells.map((c) => c.date);
-  const items = assignLanes(events, days);
-  const covered = new Set();
-  const overflow = new Array(7).fill(0);
-  items.forEach((it) => {
-    for (let c = it.c0; c <= it.c1; c++) {
-      covered.add(days[c]);
-      if (it.lane >= MONTH_MAX_LANES) overflow[c]++;
-    }
+  const now = o.now === undefined ? Date.now() : o.now;
+  const special = {}, plain = [];
+  (events || []).forEach((ev) => {
+    const kind = calPicKind(ev, o.people), day = (ev.start_ts || '').slice(0, 10);
+    if (kind && days.includes(day)) (special[day] = special[day] || []).push({ ev, kind });
+    else if (!kind) plain.push(ev);
   });
-  const cellHtml = cells.map((c, i) => monthCellHtml(c, i, covered.has(c.date), todayStr, win)).join('');
-  const evHtml = items.filter((it) => it.lane < MONTH_MAX_LANES).map((it) => {
-    const color = safeColor(eventColor(it.ev));
+  const items = assignLanes(plain, days);
+  const covered = new Set(Object.keys(special));
+  items.forEach((it) => { for (let c = it.c0; c <= it.c1; c++) covered.add(days[c]); });
+  const fit = monthFit(items, lanes);
+  const cellHtml = cells.map((c, i) => monthCellHtml(c, i, covered.has(c.date), todayStr, win, special[c.date], o.sel)).join('');
+  const evHtml = fit.show.map((it) => {
     const place = `grid-column:${it.c0 + 1} / ${it.c1 + 2};grid-row:${it.lane + 2}`;
     const eid = escapeHtml(it.ev.id);
     const title = escapeHtml(it.ev.title);
@@ -556,30 +639,90 @@ function monthWeekHtml(cells, events, todayStr, win) {
       if (it.contL) cls.push('mg-bar-contl');
       if (it.contR) cls.push('mg-bar-contr');
       return `<span class="${cls.join(' ')}" data-eid="${eid}" role="button" tabindex="0"`
-        + ` style="${place};--evc:${escapeHtml(color)};--evi:${inkFor(color)}">`
+        + ` style="${place};${calEvStyle(it.ev)}">`
         + `<span class="mg-bar-title">${title}</span></span>`;
     }
-    const ended = eventEnded(it.ev, Date.now());
-    return `<span class="mg-ev${ended ? ' ended' : ''}" data-eid="${eid}" role="button" tabindex="0" style="${place}">`
-      + `<span class="mg-dot" style="background:${escapeHtml(color)}"></span>`
+    const from = Date.parse(it.ev.start_ts || '');
+    const ended = eventEnded(it.ev, now);
+    const on = !ended && Number.isFinite(from) && from <= now;
+    return `<span class="mg-ev${ended ? ' ended' : ''}${on ? ' is-now' : ''}" data-eid="${eid}" role="button" tabindex="0" style="${place}">`
+      + `<span class="mg-dot" style="background:${escapeHtml(safeColor(eventColor(it.ev)))}"></span>`
       + `<span class="mg-ev-time num">${escapeHtml(fmtTime(it.ev.start_ts))}</span>`
       + `<span class="mg-ev-title">${title}</span></span>`;
   }).join('');
-  const moreHtml = overflow.map((n, i) => n > 0
-    ? `<span class="mg-more" data-date="${days[i]}" role="button" tabindex="0" style="grid-column:${i + 1};grid-row:${MONTH_MAX_LANES + 2}">+${n} more</span>`
+  const moreHtml = fit.hidden.map((n, i) => n > 0
+    ? `<span class="mg-more num" data-date="${days[i]}" role="button" tabindex="0" style="grid-column:${i + 1};grid-row:${lanes + 1}">+${n}<span class="mg-more-w"> more</span></span>`
     : '').join('');
-  return `<div class="mg-week">${cellHtml}${evHtml}${moreHtml}</div>`;
+  return `<div class="mg-week" style="--lanes:${lanes};flex-grow:${MONTH_HEAD + lanes * MONTH_LANE}">${cellHtml}${evHtml}${moreHtml}</div>`;
 }
 
-function monthHtml(y, m, events, todayStr, win) {
+/* The weeks of the month that hold a day of it: four, five or six. */
+function monthWeeks(y, m) {
+  const grid = monthGrid(y, m);
+  const used = grid.slice(35).some((c) => c.inMonth) ? 42 : grid.slice(28, 35).some((c) => c.inMonth) ? 35 : 28;
+  return grid.slice(0, used);
+}
+
+/* `o`: { sel (the day open beside the month), now, room (px for the weeks,
+   0 when unknown), phone (three thin rows a week, words in the list below) }. */
+function monthHtml(y, m, events, todayStr, win, o = {}) {
   const heads = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
     .map((d) => `<span class="mg-head">${d}</span>`).join('');
-  const grid = monthGrid(y, m);
+  const grid = monthWeeks(y, m), n = grid.length / 7;
+  const people = o.people || calPeopleNames();
+  const week = (w) => grid.slice(w * 7, w * 7 + 7);
+  const lanes = o.phone ? new Array(n).fill(MONTH_MIN_LANES)
+    : monthLanes(Array.from({ length: n }, (_, w) => monthNeed(events, week(w).map((c) => c.date), people)), o.room);
   let weeks = '';
-  for (let w = 0; w < grid.length / 7; w++) {
-    weeks += monthWeekHtml(grid.slice(w * 7, w * 7 + 7), events, todayStr, win);
-  }
-  return `<div class="mgrid page-glass"><div class="mg-heads">${heads}</div>${weeks}</div>`;
+  for (let w = 0; w < n; w++) weeks += monthWeekHtml(week(w), events, todayStr, win, lanes[w], { ...o, people });
+  return `<div class="mgrid page-glass"><div class="mg-heads">${heads}</div><div class="mg-weeks">${weeks}</div></div>`;
+}
+
+/* The day beside the month (under it on a phone): everything on that day at
+   reading size, with who it belongs to, the place and the notes. It is a
+   region of the page, not a dialog: the month stays in reach, and a tap on
+   another day changes what it shows. A day with nothing names the next thing
+   on the calendar, so it is never a dead end. */
+function calPaneHtml(day, events, todayStr, now, win, o = {}) {
+  const people = calPeopleNames();
+  const x = calDayModel(bucketByDay(events)[day], day, todayStr, now, people), w = calDate(day);
+  const diff = Math.round((w - calDate(todayStr)) / 86400000);
+  const rel = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : '';
+  const said = `${CAL_WEEKDAYS[w.getDay()]}, ${MONTH_NAMES[w.getMonth()]} ${w.getDate()}`;
+  const who = (ev) => (ev.label
+    ? `<span class="cp-who"><i style="background:${escapeHtml(safeColor(eventColor(ev)))}"></i>${escapeHtml(ev.label)}</span>` : '');
+  const note = (ev) => {
+    const text = ev.description ? descToText(ev.description) : '';
+    return (ev.location ? `<span class="cp-loc">${escapeHtml(ev.location)}</span>` : '')
+      + (text ? `<span class="cp-note">${escapeHtml(text.length > 240 ? `${text.slice(0, 240)}…` : text)}</span>` : '');
+  };
+  const row = (t) => `<div class="cp-ev${t.state === 'past' ? ' ended' : ''}${t.state === 'now' ? ' is-now' : ''}" data-eid="${escapeHtml(t.ev.id)}" role="button" tabindex="0"`
+    + ` style="--evc:${escapeHtml(safeColor(eventColor(t.ev)))}">`
+    + `<span class="cp-time num">${t.state === 'now' ? '<b>Now</b>' : ''}${escapeHtml(fmtTimeRange(t.ev))}</span>`
+    + `<span class="cp-body"><span class="cp-title">${escapeHtml(t.ev.title)}</span>${who(t.ev)}${note(t.ev)}</span></div>`;
+  const span = (s) => `<div class="cp-span" data-eid="${escapeHtml(s.ev.id)}" role="button" tabindex="0" style="${calEvStyle(s.ev)}">`
+    + `<span class="cp-body"><span class="cp-title">${escapeHtml(s.ev.title)}</span>${who(s.ev)}${note(s.ev)}</span>${calSpanTag(s)}</div>`;
+  const empty = !x.specials.length && !x.spans.length && !x.timed.length;
+  const unsynced = empty && isDayOutsideWindow(day, win);
+  return `<aside class="card page-glass cal-pane" role="region" aria-label="${escapeHtml(said)}"><div class="cal-pane-in" data-pane-day="${day}">`
+    + `<div class="cp-head"><b class="num">${w.getDate()}</b><span><strong>${CAL_WEEKDAYS[w.getDay()]}</strong>`
+    + `<em>${rel ? `${rel}, ` : ''}${MONTH_NAMES[w.getMonth()]} ${w.getDate()}</em></span>`
+    + (o.close ? `<button class="cp-close" type="button" data-calback="1" aria-label="Close ${escapeHtml(said)}">✕</button>` : '') + `</div>`
+    + x.specials.map((s) => `<div class="cp-special" data-eid="${escapeHtml(s.ev.id)}" role="button" tabindex="0">${calPicHtml(s.kind, 44)}<span>${escapeHtml(s.ev.title)}</span></div>`).join('')
+    + x.spans.map(span).join('') + x.timed.map(row).join('')
+    + (empty ? `<div class="cp-none">${unsynced ? CAL_UNSYNCED_TEXT : 'Nothing planned.'}</div>${unsynced ? '' : calNextAfter(day, events)}` : '')
+    + `</div></aside>`;
+}
+
+/* The first thing on the calendar after `day`. A tap goes to its day. */
+function calNextAfter(day, events) {
+  const later = (events || []).filter((ev) => (ev.start_ts || '').slice(0, 10) > day)
+    .sort((a, b) => a.start_ts.localeCompare(b.start_ts))[0];
+  if (!later) return '';
+  const d = later.start_ts.slice(0, 10), w = calDate(d);
+  return `<div class="cp-next" data-date="${d}" role="button" tabindex="0"><span>Next on the calendar</span>`
+    + `<strong>${escapeHtml(later.title)}</strong><em class="num">${WDAYS[w.getDay()]}, ${MONTHS[w.getMonth()]} ${w.getDate()}`
+    + `${later.all_day ? '' : `, ${escapeHtml(fmtTime(later.start_ts))}`}</em></div>`;
 }
 
 function calNavHtml(title) {
@@ -599,9 +742,24 @@ function calNavHtml(title) {
     + `</div>`;
 }
 
-function renderCalFull() {
-  const host = document.getElementById('cal-full');
-  if (!host) return;
+/* How tall the weeks of the month may be, in the page's own pixels, so the
+   month fills the screen and no more. 0 when it cannot be measured (a phone,
+   where the page scrolls, or no layout at all): monthLanes then uses its own
+   default. The overlay is not zoomed with the wall, but ask the box anyway. */
+const CAL_MONTH_EDGE = 24;     // px left under the month
+const CAL_MONTH_HEADS = 38;    // px: the row of weekday names
+function calMonthRoom(host) {
+  if (phoneLayoutActive()) return 0;
+  const body = host.querySelector && host.querySelector('.cal-body');
+  if (!body || !body.getBoundingClientRect) return 0;
+  const box = body.getBoundingClientRect();
+  const scale = body.offsetWidth ? box.width / body.offsetWidth || 1 : 1;
+  if (!(box.top > 0) || !window.innerHeight) return 0;
+  return Math.max(0, Math.floor((window.innerHeight - box.top) / scale) - CAL_MONTH_EDGE - CAL_MONTH_HEADS);
+}
+
+/* What the opened calendar shows now, as markup. `room` as calMonthRoom. */
+function calFullHtml(room, now) {
   const todayStr = data_date || todayISO();
   const events = (calWin && calWin.events) || [];
   // The backend's actual sync range (issue #37). With NO window known, claim
@@ -609,40 +767,132 @@ function renderCalFull() {
   // is the confident lie this whole surface exists to prevent. An empty window
   // (to before from) hatches every day, which is exactly what we know.
   const win = (calWin && calWin.window) || emptyWindow(todayStr);
-  let title = '';
-  let body = '';
-  if (calState.mode === 'day') {
-    // Title from the drilled-in DAY, not calState.y/m: tapping a leading/trailing
-    // padding cell (an adjacent month's day) opens that day while y/m still hold
-    // the grid's month, which would mislabel the header.
-    title = monthName(Number(calState.day.slice(0, 4)), Number(calState.day.slice(5, 7)));
-    body = `<button class="cal-back" type="button" data-calback="1">‹ back to month</button>`
-      + agendaHtml(events, calState.day, todayStr, 1, null, win);
-  } else if (calState.mode === 'agenda') {
-    title = monthName(calState.y, calState.m);
-    body = agendaHtml(events, calState.weekStart, todayStr, 7, null, win);
-  } else {
-    title = monthName(calState.y, calState.m);
-    body = monthHtml(calState.y, calState.m, events, todayStr, win);
+  const head = calStatusNote(calWin || { status: {} }) + calNavHtml(monthName(calState.y, calState.m));
+  if (calState.mode === 'agenda') {
+    return `${head}<div class="cal-body">${agendaHtml(events, calState.weekStart, todayStr, 7, null, win, undefined, now)}</div>`;
   }
-  host.innerHTML = calStatusNote(calWin || { status: {} })
-    + calNavHtml(title) + `<div class="cal-body">${body}</div>`;
+  // Month, with or without a day open beside it. The title stays the month on
+  // screen: a tap on a neighbor month's padding day opens that day and the
+  // grid does not move. A phone always shows a day under the month, today
+  // when it is on this page.
+  const phone = phoneLayoutActive();
+  const sel = calDaySel(todayStr, phone);
+  return `${head}<div class="cal-body cal-month">`
+    + monthHtml(calState.y, calState.m, events, todayStr, win, { sel, now, room, phone })
+    + (sel ? calPaneHtml(sel, events, todayStr, now, win, { close: !phone })
+      : phone ? `<div class="card page-glass cal-pane cal-pane-hint">Tap a day to see what is on it.</div>` : '')
+    + `</div>`;
 }
 
-/* Which view the calendar overlay opens on. The wall opens on the month grid;
-   a phone opens on the text-rich Week (agenda) list instead, because the grid's
-   7 columns are too narrow for event titles there (the phone CSS hides them —
-   styles.css) and a month of unlabeled color strips is useless on a phone.
-   Mirrors the CSS phone split EXACTLY: data-layout="desktop" forces the wall at
-   any width, otherwise the max-width:1000px query decides — read once at open
-   time. Unlike theme.js's layout stamp (which must survive hub.js not running),
-   the calendar overlay is JS-built and never exists without hub.js, so reading
-   matchMedia here breaks no "works without JS" invariant. Fails safe to the
-   month grid where matchMedia is unavailable (e.g. the test DOM). */
+/* The day open beside the month, or '' for none. */
+function calDaySel(todayStr, phone) {
+  if (calState.mode === 'day' && calState.day) return calState.day;
+  return phone && monthWeeks(calState.y, calState.m).some((c) => c.date === todayStr) ? todayStr : '';
+}
+
+/* Repaints only when something changed, and then keeps what the person had:
+   the place the day's list was scrolled to and the thing that had the focus.
+   A poll that lands while a day is open must not close it, move it or play
+   its opening again. */
+function renderCalFull() {
+  const host = document.getElementById('cal-full');
+  if (!host) return;
+  const now = Date.now();
+  // the first paint has nothing to measure yet: lay the header down, then ask
+  if (!host.calShown && host.querySelector && !host.querySelector('.cal-body')) {
+    host.innerHTML = calStatusNote(calWin || { status: {} }) + calNavHtml(monthName(calState.y, calState.m)) + '<div class="cal-body"></div>';
+  }
+  let room = calMonthRoom(host);
+  let html = calFullHtml(room, now);
+  if (html === host.calShown) return;
+  const paneWas = host.querySelector ? host.querySelector('.cal-pane-in') : null;
+  const keepTop = paneWas && paneWas.dataset && paneWas.dataset.paneDay === calState.day ? paneWas.scrollTop : 0;
+  const focusKey = calFocusKey(host);
+  host.innerHTML = html;
+  // a status line that came or went moved the month: fit it once more
+  const again = calMonthRoom(host);
+  if (Math.abs(again - room) > 4) { room = again; html = calFullHtml(room, now); host.innerHTML = html; }
+  host.calShown = html;
+  if (host.style && host.style.setProperty) host.style.setProperty('--cal-room', room ? `${room + CAL_MONTH_HEADS}px` : 'auto');
+  const pane = host.querySelector ? host.querySelector('.cal-pane-in') : null;
+  if (pane && keepTop) pane.scrollTop = keepTop;
+  if (pane && pane.addEventListener) pane.addEventListener('scroll', () => calPaneCue(pane), { passive: true });
+  calPaneCue(pane);
+  calFocusBack(host, focusKey);
+}
+
+/* A day longer than the screen fades out at the foot of its list, until the
+   list has been read to the end. */
+function calPaneCue(pane) {
+  if (!pane || !pane.classList) return;
+  pane.classList.toggle('is-long', pane.scrollHeight - pane.clientHeight - pane.scrollTop > 8);
+}
+
+/* What has the focus inside the calendar page, as something that can be found
+   again after a repaint: [kind, value, in the day pane?]. */
+function calFocusKey(host) {
+  const a = document.activeElement;
+  if (!a || !a.dataset || !host.contains || !host.contains(a)) return null;
+  const inPane = !!(a.closest && a.closest('.cal-pane'));
+  for (const k of ['eid', 'date', 'calnav', 'calview', 'calback']) if (a.dataset[k] !== undefined) return [k, a.dataset[k], inPane];
+  return null;
+}
+
+function calFocusBack(host, key) {
+  if (!key || !host.querySelectorAll) return;
+  const [k, v, inPane] = key;
+  const attr = { eid: 'data-eid', date: 'data-date', calnav: 'data-calnav', calview: 'data-calview', calback: 'data-calback' }[k];
+  const el = [...host.querySelectorAll(`[${attr}]`)]
+    .find((e) => e.dataset[k] === v && !!(e.closest && e.closest('.cal-pane')) === inPane);
+  if (el) { try { el.focus({ preventScroll: true }); } catch (e) { /* not focusable */ } }
+}
+
+function calFocusDay(date) {
+  const host = document.getElementById('cal-full');
+  if (!host || !host.querySelectorAll) return;
+  const el = [...host.querySelectorAll('.mg-day')].find((e) => e.dataset.date === date);
+  if (el) { try { el.focus({ preventScroll: true }); } catch (e) { /* not focusable */ } }
+}
+
+/* A tap on a day: it opens beside the month. A second tap on the same day
+   shuts it (on the wall; a phone always shows a day). `follow` is the "next
+   on the calendar" line, which may point into another month and takes the
+   month there. The slide-in answers the tap only: the class is added after
+   the repaint and taken off by a timer, so a poll never plays it again. */
+const CAL_PANE_IN_MS = 260;
+function openCalDay(date, follow) {
+  if (!date) return;
+  if (!follow && calState.mode === 'day' && calState.day === date && !phoneLayoutActive()) { closeCalDay(); return; }
+  calState.mode = 'day';
+  calState.day = date;
+  if (follow && !monthWeeks(calState.y, calState.m).some((c) => c.date === date)) {
+    calState.y = Number(date.slice(0, 4));
+    calState.m = Number(date.slice(5, 7));
+  }
+  renderCalFull();
+  calFocusDay(date);
+  const host = document.getElementById('cal-full');
+  const pane = host && host.querySelector ? host.querySelector('.cal-pane-in') : null;
+  if (pane) {
+    pane.scrollTop = 0;
+    pane.classList.add('is-opening');
+    setTimeout(() => pane.classList.remove('is-opening'), CAL_PANE_IN_MS);
+  }
+}
+
+function closeCalDay() {
+  const day = calState.day;
+  calState.mode = 'month';
+  renderCalFull();
+  calFocusDay(day);
+}
+
+/* Which view the calendar overlay opens on: the month, on every screen. A
+   phone used to open on the Week list because its month was strips of color
+   with no words; now the month there has the tapped day's list under it
+   (today's to begin with), so it is the better first screen there too. */
 function calDefaultMode() {
-  if (document.documentElement.getAttribute('data-layout') === 'desktop') return 'month';
-  const mq = window.matchMedia && window.matchMedia('(max-width: 1000px)');
-  return mq && mq.matches ? 'agenda' : 'month';
+  return 'month';
 }
 
 function calGoToday() {
@@ -5624,7 +5874,10 @@ window.addEventListener('resize', () => {
   clearTimeout(fitDebounce);
   // wirePanels too: growing past the mobile breakpoint reveals panels that
   // were hidden (and so unwired) at load — don't leave them dark until poll
-  fitDebounce = setTimeout(() => { wirePanels(); fitPanels(); fitCalendar(); }, 150);
+  fitDebounce = setTimeout(() => {
+    wirePanels(); fitPanels(); fitCalendar();
+    if (openView === 'calendar') renderCalFull();   // the month fills the new height
+  }, 150);
 });
 
 /* Watchdog: the embedded dashboards poll their own data continuously, but if
@@ -6573,12 +6826,11 @@ document.addEventListener('click', (e) => {
   if (nav) { calNav(nav.dataset.calnav); return; }
   const viewBtn = e.target.closest('[data-calview]');
   if (viewBtn) { calState.mode = viewBtn.dataset.calview; renderCalFull(); return; }
-  if (e.target.closest('[data-calback]')) { calState.mode = 'month'; renderCalFull(); return; }
-  const mgDay = e.target.closest('.mg-day') || e.target.closest('.mg-more');   // the "+N more" chip opens its day too
-  if (mgDay) {
-    calState.mode = 'day'; calState.day = mgDay.dataset.date;
-    renderCalFull(); return;
-  }
+  if (e.target.closest('[data-calback]')) { closeCalDay(); return; }
+  // a day cell, its "+N more" chip, or the "next on the calendar" line
+  const nextDay = e.target.closest('.cp-next');
+  const mgDay = nextDay || e.target.closest('.mg-day') || e.target.closest('.mg-more');
+  if (mgDay) { openCalDay(mgDay.dataset.date, !!nextDay); return; }
   // chores edit toggle (today only) — flips edit mode, then repaints today
   const chedit = e.target.closest('[data-chedit]');
   if (chedit) {
@@ -6754,7 +7006,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
    Space keydown moved focus onto the new card's close button before the
    keyup, and Firefox (the wall) clicks a focused button on a Space keyup, so
    the card could close the instant it opened. */
-const KEY_ACTIVATE_SEL = '[data-eid], .mg-day, .mg-more';
+const KEY_ACTIVATE_SEL = '[data-eid], .mg-day, .mg-more, .cp-next';
 const keyActivatable = (t) => !!t && t.tagName !== 'BUTTON'
   && typeof t.matches === 'function' && t.matches(KEY_ACTIVATE_SEL);
 let spaceDownOn = null;   // the element a Space press started on
@@ -7793,6 +8045,8 @@ document.addEventListener('keydown', (e) => {
   if (modalShown('confirm-modal')) { closeDeleteConfirm(); return; }
   if (modalShown('chore-modal')) { closeChoreEditor(); return; }
   if (modalShown('ev-modal')) { closeEventDetail(); return; }
+  // a day open beside the month shuts first; the next Escape leaves the calendar
+  if (openView === 'calendar' && calState.mode === 'day' && !phoneLayoutActive()) { closeCalDay(); return; }
   if (openView) closeAllOverlays();
 });
 

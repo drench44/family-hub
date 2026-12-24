@@ -216,26 +216,6 @@ test('dayLabel names today, tomorrow, else weekday m/d', () => {
   assert.equal(dayLabel('2026-09-01', '2026-08-31'), 'Tomorrow');
 });
 
-test('dayHeadHtml: today/tomorrow carry the date, far days carry distance', () => {
-  const head = (d, t) => sandbox.dayHeadHtml(d, t);
-  const today = head('2026-08-13', '2026-08-13');
-  assert.ok(today.includes('<span class="cal-dayname">Today</span>'));
-  assert.ok(today.includes('<span class="cal-daydate">Thu 8/13</span>'));
-  assert.ok(!today.includes('cal-dayrel'));
-  const tomorrow = head('2026-08-14', '2026-08-13');
-  assert.ok(tomorrow.includes('<span class="cal-dayname">Tomorrow</span>'));
-  assert.ok(tomorrow.includes('<span class="cal-daydate">Fri 8/14</span>'));
-  const far = head('2026-08-17', '2026-08-13');
-  assert.ok(far.includes('<span class="cal-dayname">Mon 8/17</span>'));
-  assert.ok(far.includes('<span class="cal-dayrel">in 4 days</span>'));
-  assert.ok(!far.includes('cal-daydate'));
-  // past days (full-calendar week view can show them)
-  assert.ok(head('2026-08-12', '2026-08-13').includes('yesterday'));
-  assert.ok(head('2026-08-10', '2026-08-13').includes('3 days ago'));
-  // month boundary: distance math is local-midnight, no DST drift
-  assert.ok(head('2026-09-01', '2026-08-31').includes('Tomorrow'));
-});
-
 test('idleReturnMs: camera views longest, calendar gets planning time', () => {
   assert.equal(idleReturnMs('camera'), 300000);
   assert.equal(idleReturnMs('camera:wyze'), 300000);

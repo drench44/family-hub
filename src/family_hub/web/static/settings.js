@@ -710,10 +710,11 @@ const ST_CARDS = {
   right_now: ['clock', 'One line at the top with what matters this minute.'],
   evening: ['eve', 'After 5pm, finished things fold away and tomorrow stands out.'],
   year_review: ['year', 'A button from December 15 to January 2.'],
+  calendar_birthdays: ['cal', 'Family birthdays show on the calendar with a cake.'],
 };
-const ST_EXTRAS = new Set(['right_now', 'evening', 'year_review']);
+const ST_EXTRAS = new Set(['right_now', 'evening', 'year_review', 'calendar_birthdays']);
 const ST_ELSEWHERE = new Set(['rewards', 'backups', 'away_dim']);   // on their own pages
-const ST_MORE = { chores: 'people', todos: 'cal', google_calendar: 'cal', ics_calendar: 'cal', icloud_caldav: 'cal' };
+const ST_MORE = { chores: 'people', calendar_birthdays: 'people', todos: 'cal', google_calendar: 'cal', ics_calendar: 'cal', icloud_caldav: 'cal' };
 /* What a card that is not set up is waiting for. */
 const ST_NEEDS = {
   google_calendar: 'Needs a Google calendar in the hub’s setup file.',
