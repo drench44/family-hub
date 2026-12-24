@@ -6262,6 +6262,9 @@ test('only the big temperature keeps its tenth: feels, high, low and UV are whol
   assert.match(html, /Feels 43°</);
   assert.match(html, /<span class="hl-k">H<\/span> 47° <span class="hl-k">L<\/span> 0°</);
   assert.match(html, /<div class="rd-v num st-good">0<\/div><div class="rd-k">UV<\/div>/);
+  // the color goes by the number shown, and a true/false is not a reading
+  assert.match(renderWeatherHtml({ ...WX_GOOD, uv: 7.6 }).html, /<div class="rd-v num st-crit">8</);
+  assert.match(renderWeatherHtml({ ...WX_GOOD, uv: false, uv_desc: '' }).html, /<div class="rd-v num">–<\/div><div class="rd-k">UV</);
   // not a number: escaped, never NaN
   assert.match(renderWeatherHtml({ ...WX_GOOD, feels: '<b>' }).html, /Feels &lt;b&gt;°/);
 });

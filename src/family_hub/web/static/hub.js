@@ -3875,6 +3875,7 @@ function wxVal(v, suffix) {
    Anything that is not a number comes back as it was, for the caller's own
    escaping and dash. */
 function wxWhole(v) {
+  if (typeof v === 'boolean') return null;   // Number(false) is 0, a made-up reading
   const n = _reading(v);
   return n === null ? v : Math.round(n) || 0;   // || 0: never "-0"
 }
@@ -3919,7 +3920,8 @@ function dewComfort(dp) {
    the steady wind (the feed's gust is often null), otherwise where the wind
    is from. */
 function wxReadingsHtml(wx) {
-  const uvB = uvBand(wx.uv) || uvBandText(wx.uv_desc);
+  const uv = wxWhole(wx.uv);   // the color goes by the number shown
+  const uvB = uvBand(uv) || uvBandText(wx.uv_desc);
   const aqiB = aqiBand(wx.aqi) || aqiBandText(wx.aqi_cat);
   // dewComfort's thresholds are °F; only label when the feed's unit says F
   const isF = /^f$/i.test(String(wx.unit == null ? '' : wx.unit).replace(/^\s*°/, '').trim());
@@ -3935,7 +3937,7 @@ function wxReadingsHtml(wx) {
     : (gustMph !== null && gustMph >= mph + 8) ? `Gusts ${Math.round(gust)}`
       : (mph < 1 ? 'Calm' : dir ? `From ${dir}` : '');
   return `<div class="wx-rd">`
-    + wxReading('UV', wxWhole(wx.uv), '', uvB, wx.uv_desc)
+    + wxReading('UV', uv, '', uvB, wx.uv_desc)
     + wxReading('Air', wx.aqi, '', aqiB, wx.aqi_cat)
     + wxReading('Humidity', wx.humidity, '%', '', null)
     + wxReading('Dew point', dewN === null ? null : Math.round(dewN), '°', '', dew ? dew.word : null, dew ? dew.band : '')
