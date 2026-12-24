@@ -130,6 +130,17 @@ gate below. A feature absent from demo is invisible everywhere that matters.*
       feature's paused state. The static guard enumerates the classes —
       extend the roster when you add one. (Laundry's rewrite added six
       animated classes; the guard only knew about one.)
+- [ ] **Two loops that flash or pulse must never fall together.** Loops with
+      unrelated lengths line up sooner or later, whatever their offsets. Make
+      one length a simple multiple of the other, place them apart, and test
+      the closest two pulses ever come over a whole day. (The weather card's
+      two lightning loops, 47 and 71 seconds, met within a tenth of a second
+      several times a day until a test walked the day.)
+- [ ] **Anything rebuilt on a timer must keep what is already painted.** A
+      card that sets `innerHTML` every minute makes a new element for the
+      same picture, and a picture set from script can flash while it decodes.
+      Put the painted element back (see `skyPlateSync`) and test it by element
+      identity.
 - [ ] Any constant shared between the renderer and an in-place updater
       (radii, circumferences, counts) lives in ONE module-scope const.
       (The countdown dial under-read by 7.4% because render and tick each
@@ -144,6 +155,12 @@ gate below. A feature absent from demo is invisible everywhere that matters.*
       config-sourced string through `escapeHtml`.
 - [ ] Static guards in `test_static.py` for load-bearing wiring: the
       `integ-off` hook, tab mapping, reduced-motion roster.
+- [ ] **A chart that places its own labels is tested by geometry, over many
+      shapes.** Read the boxes back out of the drawn SVG and assert no label
+      touches the line, a bar, an edge or another label, for flat, steep,
+      peak-at-the-edge and peak-at-now series on every chart size. (A label
+      check that sampled the curve every two pixels missed a sharp peak
+      between two samples.)
 - [ ] **String-built SVG/HTML needs structural assertions**: balanced
       `<g>`/`</g>` counts, expected element counts, unique per-instance SVG
       ids. Browsers never validate this for you; a doubled group shipped and

@@ -46,6 +46,8 @@
   /* the same colors where they are words or sit behind white words. Bright is
      fine on a dark theme; the two light themes deepen them (below). */
   --good-text: var(--good); --warn-text: var(--warn); --accent-text: var(--accent);
+  /* rain: the one color the weather card adds (bars, drops, percents) */
+  --wx-rain: #3E9BE8; --wx-rain-text: #1F6CB0;
   --accent-fill: var(--accent); --name-mix: 100%;
   --accent: #0E9BCF; --accent-ink: #FFFFFF; --accent-soft: rgba(14,155,207,.12);
   /* seasonal scene tokens (only painted while a look is active; each look's
@@ -102,6 +104,7 @@
    stops it from bleeding dark tokens into soft under a dark OS. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
+    --wx-rain-text: #6DB6F2;
     --ground:    #0B1730;
     --surface:   #142340;
     --surface-2: #1C2E52;
@@ -171,6 +174,7 @@
 }
 /* Dark-family accent overrides: dark, grey and black share one value per accent.
    Soft is absent on purpose (it has its own, above). */
+:root:is([data-theme="dark"], [data-theme="grey"], [data-theme="black"]) { --wx-rain-text: #6DB6F2; }
 :root[data-theme="dark"][data-accent="violet"], :root[data-theme="grey"][data-accent="violet"], :root[data-theme="black"][data-accent="violet"]{--accent:#A78BFA;--accent-ink:#150E2E;--accent-soft:rgba(167,139,250,.16);}
 :root[data-theme="dark"][data-accent="amber"], :root[data-theme="grey"][data-accent="amber"], :root[data-theme="black"][data-accent="amber"] {--accent:#F0B45C;--accent-ink:#231703;--accent-soft:rgba(240,180,92,.16);}
 :root[data-theme="dark"][data-accent="green"], :root[data-theme="grey"][data-accent="green"], :root[data-theme="black"][data-accent="green"] {--accent:#5FD3A0;--accent-ink:#04170F;--accent-soft:rgba(95,211,160,.16);}
@@ -377,54 +381,74 @@ button, input, select, textarea { font-family: inherit; }
    larger, meant to separate whole sections). */
 .weather-slot { display: flex; flex-direction: column; gap: 8px; }
 /* The card opens with the full-bleed sky scene (clipped to the card radius),
-   then the temp chart + instrument row on the normal card surface. */
+   then the temp chart, the readings and the week on the normal card surface.
+   --wx-rain is the one color the card adds to the theme: rain, for the
+   chart's bars and the week's percents (a text shade of it per theme). */
 .wx { padding: 0; overflow: hidden; }
-.wx-body { padding: 8px 14px 14px; }
+.wx-body { padding: 8px 14px 12px; }
 
 /* ---------------- the living sky ----------------
    Absolute colors ON PURPOSE: the sky is a picture of the outdoors, identical
    in every theme (the wall's one expressive surface beyond the neutral
    tokens, like person color); the overlay text is white-on-scrim everywhere.
-   The phase class (skyPhase: real local time) picks the gradient; the
-   condition class layers the scene. Stacking, bottom-up: gradient, celestial
-   bodies (z1), the overcast slate veil (::before, z2), clouds (z3), falling
-   precipitation (z4), the text scrim (::after, z5), text (z6). */
-/* 116px (was 148): the 5-day strip added a band to the card foot, so height is
-   bought back from the sky (plus small trims to the climate + laundry cards) to
-   keep the panels column net-neutral — weather + climate + laundry still fit
-   the 1080-tall wall (operator, 2026-08-24). Still holds the 52px temp +
-   conditions + today's H/L; the scene art just crops a little tighter. */
-.sky { position: relative; height: 116px; overflow: hidden; }
+   The picture itself is the plate (.sky-plate): a real sky for the weather
+   and the time of day. Under it sit the phase gradient and the weather's
+   slate veil, which is all there was before the plates and is still what
+   shows if a plate fails to load: a plain sky the words read over.
+   Stacking, bottom-up: gradient, veil (::before), plate (z0), sun, moon and
+   stars (z1), clouds (z3), rain, snow, mist and lightning (z4), the text
+   scrim (z5), pills and text (z6).
+   Motion rules: only transform and opacity are ever animated, nothing is
+   blurred or filtered, every loop's delay is stamped from the wall clock by
+   skySceneHtml (SKY_LOOPS in hub.js), nothing plays once on entry, and it
+   all stops for prefers-reduced-motion and holds while the page is hidden. */
+/* 170px on the wall: the readings row under it is a line of numbers now (it
+   was a row of ring gauges), and that height went to the sky. The whole card
+   is no taller than before, so weather + laundry + climate still fit the
+   1080-tall wall. */
+.sky { position: relative; height: 170px; overflow: hidden; isolation: isolate; color: #FFF; }
 .sky.ph-day   { background: linear-gradient(180deg, #2E6BC4, #5D97DC 55%, #A8CBEA); }
 .sky.ph-dawn  { background: linear-gradient(180deg, #37477E, #A96A8D 60%, #E8A76C); }
 .sky.ph-dusk  { background: linear-gradient(180deg, #2E3D6E, #8E5A85 55%, #D97E5A); }
 .sky.ph-night { background: linear-gradient(180deg, #0A1026, #16234A 70%, #263659); }
-/* slate veil: mutes the sky under cover, heavier the heavier the weather */
-.sky::before { content: ""; position: absolute; inset: 0; z-index: 2;
+/* slate veil: mutes the fallback sky under cover, heavier the heavier the weather */
+.sky::before { content: ""; position: absolute; inset: 0;
   background: linear-gradient(180deg, #46505F, #79828F); opacity: 0; }
 .sky.cn-cloudy::before { opacity: .48; }
 .sky.cn-rain::before   { opacity: .58; }
 .sky.cn-storm::before  { opacity: .7; }
 .sky.cn-snow::before   { opacity: .4; }
 .sky.cn-fog::before    { opacity: .52; }
-/* legibility scrim under the overlay text */
-.sky::after { content: ""; position: absolute; inset: 0; z-index: 5;
-  background: linear-gradient(180deg, rgba(10,15,30,0) 35%, rgba(10,15,30,.55)); }
+/* the plate: wider than the sky so it can pan slowly side to side. The
+   opacity transition is the dissolve between two skies (skyPlateSync). */
+.sky-plate { position: absolute; z-index: 0; top: 0; bottom: 0; left: -12%; width: 124%;
+  background-size: cover; background-position: 50% 90%; background-repeat: no-repeat;
+  transition: opacity 2.4s ease;
+  animation: sky-pan 420s ease-in-out infinite alternate; }
+.sky-plate.out { opacity: 0; }
+@keyframes sky-pan { from { transform: translateX(-9%); } to { transform: translateX(9%); } }
+/* legibility scrim under the overlay text: darkest in the two bottom corners
+   where the words sit, clear in the middle and at the top where the sky is */
+.sky-scrim { position: absolute; inset: 0; z-index: 5; pointer-events: none;
+  background:
+    radial-gradient(82% 130% at 0% 100%, rgba(6,10,22,.76), rgba(6,10,22,.57) 50%, rgba(6,10,22,0) 86%),
+    radial-gradient(62% 100% at 100% 100%, rgba(6,10,22,.76), rgba(6,10,22,.5) 48%, rgba(6,10,22,0) 84%),
+    linear-gradient(180deg, rgba(6,10,22,0) 55%, rgba(6,10,22,.28)); }
 
-/* the sun: layered warm glow, gentle breathing. Rides low & amber at dawn/
-   dusk; smaller and tucked behind the clouds when partly cloudy. */
-.sky-sun { position: absolute; z-index: 1; top: 18px; right: 24px;
-  width: 46px; height: 46px; border-radius: 50%;
-  background: radial-gradient(circle at 38% 35%, #FFF3CE, #FFDF8E 55%, #F8C04E);
-  box-shadow: 0 0 34px 10px rgba(255,206,110,.55), 0 0 90px 30px rgba(255,196,90,.28);
-  animation: sun-breathe 7s ease-in-out infinite; }
-.ph-dawn .sky-sun, .ph-dusk .sky-sun { top: auto; bottom: 46px; right: 30px;
-  background: radial-gradient(circle at 38% 35%, #FFE9C2, #FFC77E 55%, #F09A4E);
-  box-shadow: 0 0 34px 12px rgba(255,170,90,.5), 0 0 90px 34px rgba(240,140,80,.25); }
-.cn-partly .sky-sun { width: 38px; height: 38px; right: 46px; }
-@keyframes sun-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+/* the sun: a wide soft bloom with a small bright core that breathes, placed
+   by skySceneHtml where the sun is on its arc. No disc at dawn or dusk: those
+   plates carry their own glow at the horizon. */
+.sky-sunpos { position: absolute; z-index: 1; width: 0; height: 0; }
+.sky-sunpos::before { content: ""; position: absolute; left: -150px; top: -150px; width: 300px; height: 300px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,250,232,.95) 0 5%, rgba(255,240,200,.55) 9%, rgba(255,232,180,.22) 22%, rgba(255,232,180,.07) 42%, transparent 62%); }
+.sky-sun { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; border-radius: 50%;
+  background: radial-gradient(circle, #FFFFFF 0 45%, rgba(255,250,225,.9) 62%, rgba(255,244,205,0) 100%);
+  animation: sun-breathe 9s ease-in-out infinite; }
+.cn-partly .sky-sunpos::before { opacity: .8; }
+.cn-partly .sky-sun { opacity: .9; left: -14px; top: -14px; width: 28px; height: 28px; }
+@keyframes sun-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
 
-/* the moon + a field of twinkling stars (night, clear/partly). The real
+/* the moon + two fields of twinkling stars (night, clear/partly). The real
    phase (moonHtml) is the standard two-part construction: ::after is the
    shadow half-disc on the dark side (m-waxing shades the left so the right
    limb is lit; m-waning mirrors), and ::before is the centered terminator
@@ -432,10 +456,14 @@ button, input, select, textarea { font-family: inherit; }
    (m-gibbous) past half, zero at the quarters so their terminator is
    straight. A bare .sky-moon (no phase classes — feed data missing or not
    understood) draws neither and stays the full disc. */
-.sky-moon { position: absolute; z-index: 1; top: 20px; right: 28px;
+.sky-moonpos { position: absolute; z-index: 1; width: 0; height: 0; }
+.sky-moon { position: absolute; left: -17px; top: -17px;
   width: 34px; height: 34px; border-radius: 50%; overflow: hidden;
-  background: radial-gradient(circle at 36% 34%, #F7F9FD, #C7D2E8 70%, #AAB8D4);
-  box-shadow: 0 0 22px 6px rgba(214,226,255,.35); }
+  background:
+    radial-gradient(circle at 62% 60%, rgba(150,164,196,.5) 0 9%, transparent 10%),
+    radial-gradient(circle at 40% 68%, rgba(150,164,196,.4) 0 6%, transparent 7%),
+    radial-gradient(circle at 36% 34%, #F7F9FD, #C7D2E8 70%, #AAB8D4);
+  box-shadow: 0 0 26px 7px rgba(214,226,255,.32); }
 .sky-moon.m-waxing::after, .sky-moon.m-waning::after { content: "";
   position: absolute; top: 0; bottom: 0; width: 50%;
   background: rgba(12,18,38,.95); }
@@ -448,131 +476,219 @@ button, input, select, textarea { font-family: inherit; }
 .sky-moon.m-gibbous::before { background: #DDE4F1; }
 .sky-stars { position: absolute; inset: 0; z-index: 1;
   background-image:
-    radial-gradient(1.7px 1.7px at 12% 26%, rgba(255,255,255,.95), transparent 60%),
-    radial-gradient(1.3px 1.3px at 30% 14%, rgba(255,255,255,.8), transparent 60%),
-    radial-gradient(1.8px 1.8px at 47% 34%, rgba(255,255,255,.9), transparent 60%),
-    radial-gradient(1.3px 1.3px at 61% 12%, rgba(255,255,255,.75), transparent 60%),
-    radial-gradient(1.6px 1.6px at 74% 42%, rgba(255,255,255,.85), transparent 60%),
-    radial-gradient(1.3px 1.3px at 88% 22%, rgba(255,255,255,.8), transparent 60%),
-    radial-gradient(1.5px 1.5px at 22% 52%, rgba(255,255,255,.7), transparent 60%);
+    radial-gradient(1.8px 1.8px at 9% 22%, #FFF, transparent 62%),
+    radial-gradient(1.3px 1.3px at 27% 11%, rgba(255,255,255,.85), transparent 62%),
+    radial-gradient(1.9px 1.9px at 46% 31%, #FFF, transparent 62%),
+    radial-gradient(1.3px 1.3px at 63% 9%, rgba(255,255,255,.8), transparent 62%),
+    radial-gradient(1.6px 1.6px at 77% 38%, rgba(255,255,255,.9), transparent 62%),
+    radial-gradient(1.3px 1.3px at 91% 18%, rgba(255,255,255,.85), transparent 62%);
   animation: twinkle 5.5s ease-in-out infinite; }
-@keyframes twinkle { 0%, 100% { opacity: .95; } 50% { opacity: .45; } }
+.sky-stars.s2 {
+  background-image:
+    radial-gradient(1.4px 1.4px at 17% 44%, rgba(255,255,255,.8), transparent 62%),
+    radial-gradient(1.7px 1.7px at 35% 24%, rgba(255,244,220,.95), transparent 62%),
+    radial-gradient(1.2px 1.2px at 54% 15%, rgba(255,255,255,.75), transparent 62%),
+    radial-gradient(1.5px 1.5px at 70% 22%, rgba(220,232,255,.95), transparent 62%),
+    radial-gradient(1.2px 1.2px at 84% 48%, rgba(255,255,255,.7), transparent 62%),
+    radial-gradient(1.4px 1.4px at 96% 33%, rgba(255,255,255,.8), transparent 62%);
+  animation: twinkle-b 7.3s ease-in-out infinite; }
+@keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes twinkle-b { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
 
-/* clouds: soft cumulus masses — overlapping feathered radial gradients with a
-   blur, so the edges are vapor, not outlines; the widest puff rides low so
-   each cloud keeps the flatter base real cumulus have. All puffs draw in
-   currentColor so heavy weather can grey a whole cloud with one color.
+/* clouds: real cloud pictures (static/sky/), cut out so only their light is
+   kept, in the tone the sky needs; no blur and no filter anywhere. A partly
+   cloudy sky gets three single clouds at three depths. Under full cover the
+   plate already is the cloud, so what crosses is low mist (.scud).
    Every sky loop's animation-delay is stamped inline by skySceneHtml from the
    wall clock (SKY_LOOPS in hub.js), NOT set here: the card re-renders every
    60s, and a fixed CSS delay restarted each cloud at the same spot on every
    rebuild, so they visibly jumped back once a minute. Durations below must stay
-   in step with SKY_LOOPS (a test checks). */
+   in step with SKY_LOOPS (a test checks); the cloud durations are the ones
+   for a light breeze, and skySceneHtml stamps a faster or slower one inline
+   when the wind is not that. */
 /* container-type makes .sky a query container so the drift keyframe below can
-   size its exit to the ACTUAL sky width (100cqw) — the wall column is 338px but
-   the mobile/full-screen weather sky is far wider, and a fixed-px exit that
-   cleared the narrow column left the cloud mid-sky on the wide one, snapping it
+   size its exit to the ACTUAL sky width (100cqw): the wall column is 420px but
+   the phone's weather sky is another width, and a fixed-px exit that
+   cleared one left the cloud mid-sky on the other, snapping it
    back visibly (the "crazy reset"). */
 .sky { container-type: inline-size; }
-.sky-cloud { position: absolute; z-index: 3; height: 38px; color: rgba(255,255,255,.92);
-  filter: blur(3px);
-  background-image:
-    radial-gradient(42% 85% at 25% 58%, currentColor 30%, transparent 68%),
-    radial-gradient(34% 100% at 50% 38%, currentColor 28%, transparent 66%),
-    radial-gradient(38% 80% at 74% 56%, currentColor 28%, transparent 68%),
-    radial-gradient(72% 52% at 50% 78%, currentColor 38%, transparent 74%); }
-.sky-cloud.c1 { width: 120px; top: 30px; left: 0;
-  animation: drift 110s linear infinite; }
-.sky-cloud.c2 { width: 96px; top: 66px; left: 0; opacity: .7;
-  animation: drift 150s linear infinite; }
-.sky-cloud.c3 { width: 100px; top: 8px; left: 0; opacity: .85;
-  animation: drift 130s linear infinite; }
-/* Drift from fully off the left (-160px clears the widest 120px cloud) to fully
-   off the right (100cqw = the sky's own width, +20px margin) so the wrap-around
-   reset always happens off-screen at ANY sky width — desktop column or wide
-   mobile/full-screen. Do not remove the 100cqw exit: a fixed px re-breaks the
-   wide sky. The first `to` transform is a fallback for engines without
+.sky-cloud { position: absolute; z-index: 3; left: 0;
+  background-size: contain; background-repeat: no-repeat; background-position: center; }
+.sky-cloud.c1 { width: 200px; height: 96px; top: 2px;
+  animation: drift 170s linear infinite; }
+.sky-cloud.c2 { width: 110px; height: 54px; top: 58px; opacity: .78;
+  animation: drift 323s linear infinite; }
+.sky-cloud.c3 { width: 150px; height: 72px; top: 26px; opacity: .9;
+  animation: drift 238s linear infinite; }
+.sky-cloud.scud { width: 430px; height: 74px; background-size: 100% 100%; opacity: .62; }
+.sky-cloud.scud.c1 { top: -14px; }
+.sky-cloud.scud.c2 { top: 44px; opacity: .45; }
+.sky-cloud.scud.c3 { top: 16px; opacity: .5; }
+/* Drift from fully off the left (-100% of the cloud's own width) to fully
+   off the right (100cqw = the sky's own width) so the wrap-around
+   reset always happens off-screen at ANY sky width: the wall column or a
+   phone. Do not remove the 100cqw exit: a fixed px re-breaks the
+   other width. The first `to` transform is a fallback for engines without
    container-query units (pre-2022 Chrome/Safari) — they'd otherwise drop the
-   invalid calc() and drift only to translateX(0), leaving the clouds barely
+   invalid value and drift only to translateX(0), leaving the clouds barely
    on-screen; modern engines use the cqw line that overrides it. Guarded by
    test_cloud_drift_exit_is_container_relative. */
 @keyframes drift {
-  from { transform: translateX(-160px); }
-  to { transform: translateX(520px); transform: translateX(calc(100cqw + 20px)); }
+  from { transform: translateX(-100%); }
+  to { transform: translateX(560px); transform: translateX(100cqw); }
 }
-/* heavier weather greys the clouds down; night dims them to moonlit blue-grey
-   (after the condition colors, so a night rain-cloud is dim too) */
-.cn-rain  .sky-cloud { color: rgba(199,208,222,.9); }
-.cn-snow  .sky-cloud { color: rgba(232,238,246,.94); }
-.cn-storm .sky-cloud { color: rgba(88,98,116,.94); }
-.ph-night .sky-cloud { color: rgba(200,210,230,.55); }
 
-/* falling rain: two parallax streak layers on pseudo-elements, animated with
+/* falling rain: streak layers on pseudo-elements, animated with
    a TRANSFORM — compositable, so the always-on wall never pays a repaint
    loop for weather (background-position animation repaints every frame).
-   Each layer slides by exactly one tile height along its own axis
-   (rotate then translateY composes in the layer's local space), so the loop
-   is seamless; the slant leans with the cloud drift, like wind-blown rain. */
-.sky-rain { position: absolute; inset: 0; z-index: 4; }
-.sky-rain::before, .sky-rain::after { content: ""; position: absolute;
-  inset: -90px -50px -50px; }
+   Each layer is one tile of a few streaks set at uneven spots, repeated, and
+   slides by exactly one tile height along its own axis (rotate then
+   translateY composes in the layer's local space), so the loop is seamless;
+   the lean (--slant) is the real wind's. A storm or "heavy" rain adds a
+   third, nearer layer (the <i>); "light" rain and drizzle thin it out. */
+.sky-rain { position: absolute; inset: 0; z-index: 4; --slant: 9deg; }
+/* each layer reaches far enough past the sky that, leaning and one tile
+   into its fall, it still covers every corner */
+.sky-rain::before, .sky-rain::after, .sky-rain i { content: ""; position: absolute;
+  inset: -260px -110px -190px; }
 .sky-rain::before {
-  background-image: radial-gradient(1.1px 10px at 50% 50%, rgba(255,255,255,.55), transparent 65%);
-  background-size: 19px 30px;
+  background-image:
+    radial-gradient(1.2px 11px at 9px 14px, rgba(255,255,255,.62), transparent 65%),
+    radial-gradient(1.1px 9px at 31px 47px, rgba(255,255,255,.5), transparent 65%),
+    radial-gradient(1.2px 12px at 44px 21px, rgba(255,255,255,.58), transparent 65%);
+  background-size: 53px 60px;
   animation: rain-fall-a .5s linear infinite; animation-delay: var(--ph-a, 0s); }
 .sky-rain::after {
-  background-image: radial-gradient(.9px 8px at 50% 50%, rgba(255,255,255,.34), transparent 65%);
-  background-size: 27px 42px;
+  background-image:
+    radial-gradient(1px 8px at 12px 60px, rgba(255,255,255,.36), transparent 65%),
+    radial-gradient(.9px 7px at 37px 18px, rgba(255,255,255,.3), transparent 65%),
+    radial-gradient(1px 9px at 58px 41px, rgba(255,255,255,.34), transparent 65%),
+    radial-gradient(.9px 7px at 23px 77px, rgba(255,255,255,.28), transparent 65%);
+  background-size: 71px 84px;
   animation: rain-fall-b .75s linear infinite; animation-delay: var(--ph-b, 0s); }
-@keyframes rain-fall-a { from { transform: rotate(11deg) translateY(0); }
-                         to { transform: rotate(11deg) translateY(30px); } }
-@keyframes rain-fall-b { from { transform: rotate(11deg) translateY(0); }
-                         to { transform: rotate(11deg) translateY(42px); } }
-/* falling snow: same seamless transform-tile trick, two flake layers, while
-   the container sways gently side to side (the old background-position drift
-   shifted by a non-tile-multiple, which jumped at every loop). NO overflow
-   on the swaying container — that would drag its own clip box along and
-   leave a bare strip at the sky edge; .sky's overflow already clips. */
-.sky-snow { position: absolute; inset: 0; z-index: 4;
+.sky-rain i {
+  background-image:
+    radial-gradient(1.5px 15px at 21px 30px, rgba(255,255,255,.7), transparent 65%),
+    radial-gradient(1.4px 13px at 70px 84px, rgba(255,255,255,.6), transparent 65%);
+  background-size: 97px 108px;
+  animation: rain-fall-c .42s linear infinite; }
+.sky-rain.light::before { opacity: .55; }
+.sky-rain.light::after { opacity: .8; }
+@keyframes rain-fall-a { from { transform: rotate(var(--slant)) translateY(0); }
+                         to { transform: rotate(var(--slant)) translateY(60px); } }
+@keyframes rain-fall-b { from { transform: rotate(var(--slant)) translateY(0); }
+                         to { transform: rotate(var(--slant)) translateY(84px); } }
+@keyframes rain-fall-c { from { transform: rotate(var(--slant)) translateY(0); }
+                         to { transform: rotate(var(--slant)) translateY(108px); } }
+/* falling snow: the same seamless transform-tile trick, in three depths. A
+   layer is one large tile holding flakes of several sizes at uneven spots
+   (never one flake on a grid, which reads as wallpaper), and each layer has
+   its own tile size, speed and lean, so no pattern lines up between them:
+   far flakes are small, many and slow, near ones large, soft, few and fast.
+   The lean follows the wind (--slant) and the whole field sways a little.
+   NO overflow on the swaying container: that would drag its own clip box
+   along and leave a bare strip at the sky edge; .sky's overflow already clips. */
+.sky-snow { position: absolute; inset: 0; z-index: 4; --slant: 9deg;
   animation: snow-sway 7s ease-in-out infinite alternate; }
-.sky-snow::before, .sky-snow::after { content: ""; position: absolute;
-  inset: -100px -40px -40px; }
+.sky-snow::before, .sky-snow::after, .sky-snow i { content: ""; position: absolute;
+  inset: -290px -120px -190px; }
 .sky-snow::before {
-  background-image: radial-gradient(2.4px 2.4px at 50% 50%, rgba(255,255,255,.95), transparent 60%);
-  background-size: 26px 30px;
-  animation: snow-fall-a 2.6s linear infinite; animation-delay: var(--ph-a, 0s); }
-.sky-snow::after {
-  background-image: radial-gradient(1.7px 1.7px at 50% 50%, rgba(255,255,255,.7), transparent 60%);
-  background-size: 38px 44px;
-  animation: snow-fall-b 3.9s linear infinite; animation-delay: var(--ph-b, 0s); }
-@keyframes snow-fall-a { to { transform: translateY(30px); } }
-@keyframes snow-fall-b { to { transform: translateY(44px); } }
-@keyframes snow-sway { from { transform: translateX(-6px); } to { transform: translateX(6px); } }
-/* fog: soft horizontal bands sliding sideways */
-.sky-fog { position: absolute; inset: 0; z-index: 4;
-  background-image: repeating-linear-gradient(180deg,
-    rgba(255,255,255,.14) 0 12px, rgba(255,255,255,0) 12px 30px);
-  animation: fog-drift 26s ease-in-out infinite alternate; }
-@keyframes fog-drift { from { transform: translateX(-14px); } to { transform: translateX(14px); } }
+  background-image:
+    radial-gradient(circle 1.3px at 11px 19px, rgba(255,255,255,.78) 50%, transparent),
+    radial-gradient(circle 1px at 47px 7px, rgba(255,255,255,.6) 50%, transparent),
+    radial-gradient(circle 1.6px at 83px 41px, rgba(255,255,255,.82) 50%, transparent),
+    radial-gradient(circle 1.1px at 129px 23px, rgba(255,255,255,.65) 50%, transparent),
+    radial-gradient(circle 1.4px at 29px 71px, rgba(255,255,255,.7) 50%, transparent),
+    radial-gradient(circle 1px at 66px 97px, rgba(255,255,255,.55) 50%, transparent),
+    radial-gradient(circle 1.7px at 107px 83px, rgba(255,255,255,.8) 50%, transparent),
+    radial-gradient(circle 1.2px at 147px 117px, rgba(255,255,255,.68) 50%, transparent),
+    radial-gradient(circle 1.3px at 15px 121px, rgba(255,255,255,.72) 50%, transparent),
+    radial-gradient(circle 1px at 91px 3px, rgba(255,255,255,.5) 50%, transparent),
+    radial-gradient(circle 1.5px at 53px 55px, rgba(255,255,255,.76) 50%, transparent);
+  background-size: 157px 131px;
+  animation: snow-fall-a 9s linear infinite; animation-delay: var(--ph-a, 0s); }
+.sky-snow::after { top: -330px;
+  background-image:
+    radial-gradient(circle 2.3px at 23px 31px, rgba(255,255,255,.95) 45%, transparent),
+    radial-gradient(circle 1.9px at 97px 13px, rgba(255,255,255,.85) 45%, transparent),
+    radial-gradient(circle 2.8px at 163px 67px, rgba(255,255,255,.92) 45%, transparent),
+    radial-gradient(circle 2.1px at 61px 103px, rgba(255,255,255,.88) 45%, transparent),
+    radial-gradient(circle 3.1px at 131px 139px, rgba(255,255,255,.9) 45%, transparent),
+    radial-gradient(circle 1.8px at 191px 157px, rgba(255,255,255,.8) 45%, transparent),
+    radial-gradient(circle 2.5px at 9px 149px, rgba(255,255,255,.9) 45%, transparent),
+    radial-gradient(circle 2px at 119px 71px, rgba(255,255,255,.84) 45%, transparent);
+  background-size: 211px 173px;
+  animation: snow-fall-b 6.5s linear infinite; animation-delay: var(--ph-b, 0s); }
+.sky-snow i { top: -400px;
+  background-image:
+    radial-gradient(circle 5.2px at 41px 37px, rgba(255,255,255,.6) 30%, transparent),
+    radial-gradient(circle 4px at 179px 91px, rgba(255,255,255,.5) 30%, transparent),
+    radial-gradient(circle 6.4px at 247px 203px, rgba(255,255,255,.5) 25%, transparent),
+    radial-gradient(circle 4.4px at 97px 181px, rgba(255,255,255,.55) 30%, transparent),
+    radial-gradient(circle 3.6px at 221px 19px, rgba(255,255,255,.5) 30%, transparent);
+  background-size: 293px 247px;
+  animation: snow-fall-c 4.6s linear infinite; }
+.sky-snow.light::after { opacity: .6; }
+.sky-snow.light i { opacity: .45; }
+@keyframes snow-fall-a { from { transform: rotate(calc(var(--slant) * .8 + 4deg)) translateY(0); }
+                         to { transform: rotate(calc(var(--slant) * .8 + 4deg)) translateY(131px); } }
+@keyframes snow-fall-b { from { transform: rotate(calc(var(--slant) * .8 - 6deg)) translateY(0); }
+                         to { transform: rotate(calc(var(--slant) * .8 - 6deg)) translateY(173px); } }
+@keyframes snow-fall-c { from { transform: rotate(calc(var(--slant) * .8 + 6deg)) translateY(0); }
+                         to { transform: rotate(calc(var(--slant) * .8 + 6deg)) translateY(247px); } }
+@keyframes snow-sway { from { transform: translateX(-7px); } to { transform: translateX(7px); } }
+/* fog: two banks of real mist sliding slowly past each other */
+.sky-fog { position: absolute; z-index: 4; left: -40%; width: 180%; top: 34px; height: 96px; opacity: .8;
+  background-size: 100% 100%; background-repeat: no-repeat;
+  animation: fog-drift 90s ease-in-out infinite alternate; }
+.sky-fog.m2 { top: 84px; opacity: .6;
+  animation: fog-drift-b 130s ease-in-out infinite alternate; }
+@keyframes fog-drift { from { transform: translateX(-12%); } to { transform: translateX(12%); } }
+@keyframes fog-drift-b { from { transform: translateX(12%); } to { transform: translateX(-12%); } }
+/* lightning: nothing nearly all the time, then ONE soft glow inside the
+   cloud that swells in a third of a second and dies away over a second, with
+   a faint bolt on the nearer one. Never a flicker or a double strike: one
+   slow pulse, at most about one a minute from each of two loops whose
+   lengths never fall into step, far under any flashing threshold
+   (photosensitivity). At rest both are invisible, so with reduced motion
+   (animation off) there is no lightning at all. */
+.sky-flash { position: absolute; inset: 0; z-index: 4; opacity: 0;
+  background: radial-gradient(70% 95% at 64% 12%, rgba(236,240,255,.9), rgba(196,206,255,.28) 55%, transparent 82%);
+  animation: sky-flash 47s linear infinite; }
+.sky-flash.f2 {
+  background: radial-gradient(60% 80% at 24% 24%, rgba(226,232,255,.7), rgba(196,206,255,.18) 55%, transparent 80%);
+  animation: sky-flash-b 70.5s linear infinite; }
+.sky-bolt { position: absolute; z-index: 4; left: 58%; top: -6px; width: 62px; height: 132px; opacity: 0;
+  background-size: contain; background-repeat: no-repeat; background-position: top center;
+  animation: sky-bolt 47s linear infinite; }
+@keyframes sky-flash { 0%, 96.2% { opacity: 0; } 96.9% { opacity: .5; } 97.6% { opacity: .3; } 100% { opacity: 0; } }
+@keyframes sky-flash-b { 0%, 97.4% { opacity: 0; } 97.9% { opacity: .42; } 98.4% { opacity: .24; } 100% { opacity: 0; } }
+@keyframes sky-bolt { 0%, 96.2% { opacity: 0; } 96.9% { opacity: .7; } 97.6% { opacity: .3; } 98.6%, 100% { opacity: 0; } }
 
-/* the sky's overlay text: hero temp + conditions bottom-left, H/L bottom-
-   right; white on the scrim in every theme */
-.sky-txt { position: absolute; z-index: 6; left: 16px; right: 16px; bottom: 10px; color: #FFF; }
-.sky-txt .tline { display: flex; align-items: flex-start; gap: 4px; }
-.sky-txt .temp { font-size: 52px; font-weight: 200; line-height: .92;
-  letter-spacing: -.03em; text-shadow: 0 1px 10px rgba(10,15,30,.5); }
-.sky-txt .deg { font-size: 17px; font-weight: 500; margin-top: 5px; opacity: .85;
-  text-shadow: 0 1px 8px rgba(10,15,30,.5); }
-/* reserve the H/L readout's corner: a long conditions string ("Thunderstorms
-   and heavy rain · feels 102° · stale") must ellipsize short of it, never
-   run underneath it (both sit on the sky's bottom line) */
-.sky-txt .cond { font-size: 14px; margin-top: 3px; opacity: .95;
-  padding-right: 88px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  text-shadow: 0 1px 6px rgba(10,15,30,.6); }
-.sky-txt .hilo { position: absolute; right: 0; bottom: 2px; font-size: 14px;
-  font-weight: 600; text-shadow: 0 1px 6px rgba(10,15,30,.6); }
-.sky-txt .hl-k { font-size: 13px; font-weight: 700; opacity: .7; }
+/* the sky's overlay text: hero temp + conditions bottom-left, today's range
+   and the next sunrise or sunset bottom-right; white on the scrim in every
+   theme. The temperature is the one thing on the wall read from across the
+   room, so it is the biggest and heaviest type on the page. */
+.sky-txt { position: absolute; z-index: 6; left: 16px; right: 16px; bottom: 11px;
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; color: #FFF; }
+.sky-now { min-width: 0; }
+.sky-txt .tline { display: flex; align-items: flex-start; gap: 3px; }
+.sky-txt .temp { font-size: 72px; font-weight: 600; line-height: .86;
+  letter-spacing: -.035em; text-shadow: 0 2px 16px rgba(6,10,22,.6), 0 0 3px rgba(6,10,22,.45); }
+.sky-txt .deg { font-size: 20px; font-weight: 600; margin-top: 5px;
+  text-shadow: 0 1px 8px rgba(6,10,22,.7); }
+/* a long conditions string ("Thunderstorms and heavy rain") ellipsizes; the
+   range beside it never shrinks */
+.sky-txt .cond { font-size: 15px; font-weight: 650; margin-top: 7px; line-height: 1.2;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-shadow: 0 1px 6px rgba(6,10,22,.8); }
+.sky-txt .feels { font-weight: 500; margin-left: 9px; opacity: .92; }
+.sky-side { flex: none; text-align: right; text-shadow: 0 1px 6px rgba(6,10,22,.8); }
+.sky-txt .hilo { font-size: 15px; font-weight: 650; line-height: 1.2; }
+.sky-txt .hl-k { font-size: 13px; font-weight: 700; opacity: .78; }
+.sky-txt .sunev { font-size: 13px; font-weight: 500; margin-top: 2px; opacity: .95; line-height: 1.2; }
 
-/* Status text tints, shared by the weather instruments and the climate room
+/* Status text tints, shared by the weather readings and the climate room
    cells. 'ok' is intentionally undefined — an in-range reading keeps the
    neutral ink. */
 .st-good { color: var(--good-text); }
@@ -580,13 +696,23 @@ button, input, select, textarea { font-family: inherit; }
 .st-crit { color: var(--crit); }
 
 /* ---------------- temp chart ---------------- */
-/* uniform scale (no preserveAspectRatio=none — the chart carries real text
-   now: time ticks + labeled high/low points) */
-.spark { width: 100%; height: auto; aspect-ratio: 300 / 64; display: block; margin: 4px 0 0; }
-.spark .sp-past { fill: none; stroke: var(--accent); stroke-width: 2.2; }
+/* uniform scale (no preserveAspectRatio=none: the chart carries real text:
+   time ticks, the labeled high/low points and the rain chance). The drawing
+   is as wide as the card's inside, so its 12px text is 12px on the wall. */
+.spark { width: 100%; height: auto; display: block; }
+/* night is a dusk blue wash in every theme (the theme's ink would make it a
+   LIGHTER band on the dark themes, and night is not lighter) */
+.spark .sp-night { fill: #5468B4; opacity: .15; }
+.spark .sp-rain { fill: var(--wx-rain); opacity: .42; }
+.spark .sp-pop { fill: var(--wx-rain-text); font-size: 12px; font-weight: 700; }
+.spark .sp-area { fill: var(--accent); opacity: .13; }
+.spark .sp-past { fill: none; stroke: var(--accent); stroke-width: 2.4;
+  stroke-linejoin: round; stroke-linecap: round; }
 .spark .sp-future { fill: none; stroke: var(--accent); stroke-width: 2;
-  stroke-opacity: .4; stroke-dasharray: 4 4; }
-.spark .sp-guide { stroke: var(--accent); stroke-opacity: .22; stroke-width: 1; }
+  stroke-opacity: .5; stroke-dasharray: 4 4; }
+.spark .sp-base { stroke: var(--edge); stroke-width: 1; }
+.spark .sp-sun { fill: #F2B23E; }
+.spark .sp-guide { stroke: var(--accent); stroke-opacity: .28; stroke-width: 1; }
 .spark .sp-dot { fill: var(--accent); }
 /* the "now" dot rides the guide line — a surface ring lifts it off the curve */
 .spark .sp-nowdot { stroke: var(--surface); stroke-width: 1.5; }
@@ -596,86 +722,122 @@ button, input, select, textarea { font-family: inherit; }
 @keyframes halo-pulse { 0%, 100% { transform: scale(.5); opacity: .3; }
                         50% { transform: scale(1.1); opacity: .06; } }
 .spark .sp-hilo { fill: var(--dim); font-size: 12px; font-weight: 650; }
-.spark .sp-tick { fill: var(--faint); font-size: 12px; letter-spacing: .05em; }
-.spark .sp-tick.sp-now { fill: var(--accent); font-weight: 700; text-transform: uppercase; }
+.spark .sp-tick { fill: var(--faint); font-size: 12px; }
+.spark .sp-tick.sp-now { fill: var(--accent-text); font-weight: 700; }
 
-/* ---------------- instrument row: UV / AQI / Humidity rings + dew ---------- */
-.wx .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
-  margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--edge-soft); }
-.wx .stat { display: flex; flex-direction: column; align-items: center; gap: 3px;
-  text-align: center; min-width: 0; }
-/* ring stats + the dew cell top-align so the four instruments share a row */
-.wx .wx-meter, .wx .wx-dew { justify-content: flex-start; }
-.g-wrap { position: relative; width: 46px; height: 46px; }
-.gauge { width: 46px; height: 46px; display: block; }
-.g-track { fill: none; stroke: var(--edge-soft); stroke-width: 4; }
-.g-fill { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round;
-  transform: rotate(-90deg); transform-origin: center;
-  transition: stroke-dasharray .5s ease; }
-.g-fill.st-good { stroke: var(--good); }
-.g-fill.st-warn { stroke: var(--warn); }
-.g-fill.st-crit { stroke: var(--crit); }
-.g-num { position: absolute; inset: 0; display: flex; align-items: center;
-  justify-content: center; font-size: 14px; font-weight: 650; color: var(--ink); }
-.g-num.wide { font-size: 12px; letter-spacing: -.03em; }   /* 100% inside the ring */
-.g-num.st-good { color: var(--good-text); }
-.g-num.st-warn { color: var(--warn-text); }
-.g-num.st-crit { color: var(--crit); }
-/* dew point: a plain reading where a ring would lie (it isn't a fraction of
-   anything) + its comfort word */
-.wx-dew .dew-big { display: flex; align-items: center; justify-content: center;
-  height: 46px; font-size: 19px; font-weight: 350; color: var(--ink); }
-.wx .stat .k { font-size: 12.5px; white-space: nowrap;
-  color: var(--faint); }
-.wx .wx-band { font-size: 12.5px; font-weight: 700; color: var(--dim); }
-/* a tinted label (when the number is missing, or the dew comfort word) must
-   out-rank the base grey above, so it's written at label specificity */
-.wx .wx-band.st-good { color: var(--good-text); }
-.wx .wx-band.st-warn { color: var(--warn-text); }
-.wx .wx-band.st-crit { color: var(--crit); }
+/* ---------------- readings: UV / air / humidity / dew point / wind --------- */
+/* five across: the number, its name, and the feed's own word for it. A band
+   out of range tints the number (and the word alone when the number is
+   missing). */
+/* a hairline above each row that has something over it (the chart, when
+   there is one, is always first) */
+.wx-rd, .wx-forecast, .wx-body > .spark { padding-top: 2px; }
+.wx-body > * + .wx-rd, .wx-body > * + .wx-forecast { margin-top: 8px; padding-top: 9px; border-top: 1px solid var(--edge-soft); }
+.wx-rd { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.wx-rd .rd { min-width: 0; text-align: center; }
+.wx-rd .rd-v { font-size: 20px; font-weight: 650; line-height: 1.1; color: var(--ink); white-space: nowrap; }
+.wx-rd .rd-v small { font-size: 12px; font-weight: 500; color: var(--faint); }
+.wx-rd .rd-k { font-size: 12.5px; line-height: 1.35; color: var(--faint); white-space: nowrap; }
+.wx-rd .rd-w { font-size: 12.5px; line-height: 1.3; font-weight: 700; color: var(--dim); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }
+/* a tinted number or word must out-rank the base ink above, so it's written
+   at the same specificity, after it */
+.wx-rd .rd-v.st-good, .wx-rd .rd-w.st-good { color: var(--good-text); }
+.wx-rd .rd-v.st-warn, .wx-rd .rd-w.st-warn { color: var(--warn-text); }
+/* the theme's red is under 4.5 to 1 as small words on the pale themes, so it
+   is pulled a fifth of the way to the ink (darker on a pale card, lighter on
+   a dark one) */
+.wx-rd .rd-v.st-crit, .wx-rd .rd-w.st-crit { color: color-mix(in srgb, var(--crit) 78%, var(--ink)); }
 
 /* ---------------- 5-day forecast strip (foot of the weather card) ---------- */
-/* One column per day: DAY / drawn glyph / high° low°. Its top divider mirrors
-   the instrument row above so the card reads as three stacked bands (sky /
-   instruments / week). Quiet on purpose — the sky is the card's one loud
+/* One column per day: DAY / drawn mark (and the day's rain chance when there
+   is one) / high° low°. Quiet on purpose: the sky is the card's one loud
    surface; the week is reference data, so it stays in the utility type + dim
-   ink. Height was bought back from the sky (shorter) so the panels column
-   (weather + climate + laundry) still fits the 1080p wall without pushing
-   laundry off (operator, 2026-08-24). */
-.wx-forecast { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;
-  margin-top: 8px; padding-top: 9px; border-top: 1px solid var(--edge-soft); }
-.wf-day { display: flex; flex-direction: column; align-items: center; gap: 4px;
+   ink. The mark and its percent are one centered row, so a day with no
+   percent keeps its mark in the middle of its column. */
+.wx-forecast { display: grid; grid-template-columns: repeat(var(--days, 5), 1fr); gap: 4px; }
+.wf-day { display: flex; flex-direction: column; align-items: center; gap: 2px;
   text-align: center; min-width: 0; }
-.wf-lbl { font-size: 12px; letter-spacing: .1em; text-transform: uppercase;
-  color: var(--faint); }
+.wf-lbl { font-size: 12.5px; font-weight: 600; line-height: 1.3; color: var(--faint); }
 .wf-today .wf-lbl { color: var(--accent-text); font-weight: 700; }
-.wx-glyph { width: 22px; height: 22px; display: block; color: var(--dim); }
-.wg-cloud { fill: none; stroke: currentColor; stroke-width: 1.6;
-  stroke-linejoin: round; stroke-linecap: round; }
-.wg-sun { fill: #F2B23E; }
-.wg-ray { stroke: #F2B23E; stroke-width: 1.5; stroke-linecap: round; }
-.wg-drop { stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; }
-.wg-bolt { fill: var(--warn); }
-.wg-flake { fill: currentColor; }
-.wg-fog { stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; opacity: .7; }
+.wf-ico { display: flex; align-items: center; justify-content: center; gap: 3px; }
+.wf-pp { font-size: 12px; font-weight: 700; color: var(--wx-rain-text); }
+.wx-glyph { width: 28px; height: 28px; display: block; }
+.wg-sun { fill: #F5B73B; }
+.wg-halo { fill: #F5B73B; opacity: .2; }
+.wg-ray { stroke: #F5B73B; stroke-width: 1.6; stroke-linecap: round; }
+.wg-cloud { fill: color-mix(in srgb, var(--ink) 42%, var(--surface));
+  stroke: color-mix(in srgb, var(--ink) 52%, var(--surface)); stroke-width: .7; stroke-linejoin: round; }
+.wg-cloud.dk { fill: color-mix(in srgb, var(--ink) 58%, var(--surface));
+  stroke: color-mix(in srgb, var(--ink) 72%, var(--surface)); }
+.wg-drop { fill: var(--wx-rain); }
+.wg-bolt { fill: #F5B73B; stroke: var(--surface); stroke-width: .5; }
+.wg-flake { fill: color-mix(in srgb, var(--ink) 62%, var(--surface)); }
+.wg-fog { stroke: color-mix(in srgb, var(--ink) 50%, var(--surface)); stroke-width: 1.7; stroke-linecap: round; }
 .wf-temps { display: flex; align-items: baseline; justify-content: center; gap: 5px;
-  font-size: 14px; line-height: 1; }
+  font-size: 14.5px; line-height: 1.1; }
 .wf-hi { color: var(--ink); font-weight: 650; }
 .wf-lo { color: var(--faint); font-weight: 500; }
+.wf-bar { display: none; }   /* the week's range bar is the phone's (below) */
 
-/* the "stale reading" mark: a quiet pill pinned to the sky's top-left, so a
-   long (ellipsized) conditions line can never swallow it */
-.sky .wx-stale { position: absolute; z-index: 6; top: 10px; left: 12px;
-  font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
-  color: rgba(255,255,255,.85); background: rgba(10,15,30,.4);
-  border: 1px solid rgba(255,255,255,.28); border-radius: 5px; padding: 1px 5px; }
+/* pinned to the sky's top-left, so a long (ellipsized) conditions line can
+   never swallow them: the quiet "stale reading" mark, and a live weather
+   alert in its level's color (white words on each, checked for contrast) */
+.sky-pills { position: absolute; z-index: 6; top: 10px; left: 12px; right: 12px;
+  display: flex; gap: 6px; }
+.sky .wx-stale, .sky .wx-alert { flex: none; font-size: 12px; font-weight: 700; line-height: 1.3;
+  color: #FFF; background: rgba(6,10,22,.72);
+  border: 1px solid rgba(255,255,255,.28); border-radius: 6px; padding: 2px 7px; }
+.sky .wx-stale { letter-spacing: .08em; text-transform: uppercase; }
+.sky .wx-alert { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border-color: rgba(255,255,255,.4); }
+.sky .wx-alert.al-warning { background: rgba(170,34,26,.94); }
+.sky .wx-alert.al-watch { background: rgba(150,78,8,.94); }
+.sky .wx-alert.al-advisory { background: rgba(72,84,104,.94); }
+
+/* A phone's Weather tab has the room: a taller sky, a bigger temperature,
+   and the week as rows, each with a bar showing where that day's low and
+   high sit in the week's range. */
+@media (max-width: 1000px) {
+  :root:not([data-layout="desktop"]) .sky { height: 250px; }
+  :root:not([data-layout="desktop"]) .sky-txt .temp { font-size: 92px; }
+  :root:not([data-layout="desktop"]) .sky-txt .deg { font-size: 24px; margin-top: 8px; }
+  :root:not([data-layout="desktop"]) .sky-txt .cond,
+  :root:not([data-layout="desktop"]) .sky-txt .hilo { font-size: 17px; }
+  :root:not([data-layout="desktop"]) .sky-txt .sunev { font-size: 14px; }
+  :root:not([data-layout="desktop"]) .wx-body { padding: 12px 16px 14px; }
+  :root:not([data-layout="desktop"]) .wx-body > * + .wx-rd,
+  :root:not([data-layout="desktop"]) .wx-body > * + .wx-forecast { margin-top: 12px; padding-top: 13px; }
+  :root:not([data-layout="desktop"]) .wx-rd { gap: 2px; }
+  :root:not([data-layout="desktop"]) .wx-forecast { display: block; padding-top: 6px; }
+  :root:not([data-layout="desktop"]) .wf-day { display: grid; grid-template-columns: 62px 78px 1fr;
+    align-items: center; column-gap: 6px; min-height: 44px; text-align: left;
+    border-bottom: 1px solid var(--edge-soft); }
+  :root:not([data-layout="desktop"]) .wf-day:last-child { border-bottom: 0; }
+  :root:not([data-layout="desktop"]) .wf-lbl { font-size: 16px; color: var(--ink); }
+  :root:not([data-layout="desktop"]) .wf-today .wf-lbl { color: var(--accent-text); }
+  :root:not([data-layout="desktop"]) .wf-ico { justify-content: flex-start; gap: 6px; }
+  :root:not([data-layout="desktop"]) .wx-glyph { width: 30px; height: 30px; }
+  :root:not([data-layout="desktop"]) .wf-pp { font-size: 13px; }
+  :root:not([data-layout="desktop"]) .wf-temps { display: grid; grid-template-columns: 36px 1fr 36px;
+    align-items: center; gap: 8px; font-size: 16px; }
+  :root:not([data-layout="desktop"]) .wf-lo { order: 1; text-align: right; }
+  :root:not([data-layout="desktop"]) .wf-bar { order: 2; display: block; position: relative;
+    height: 5px; border-radius: 3px; background: var(--edge-soft); }
+  :root:not([data-layout="desktop"]) .wf-bar i { position: absolute; top: 0; bottom: 0;
+    border-radius: 3px; min-width: 6px; background: linear-gradient(90deg, var(--wx-rain), #F2B23E); }
+  :root:not([data-layout="desktop"]) .wf-hi { order: 3; }
+}
+
+/* a hidden page holds the whole sky still (hub.js toggles .wx-hidden) */
+.wx-hidden .wx *, .wx-hidden .wx *::before, .wx-hidden .wx *::after { animation-play-state: paused; }
 /* fail-soft stand-in when the weather OR climate feed is unavailable — never a
    blank column (shared by both native cards) */
 .wx-offline { padding: 14px 16px; color: var(--faint); font-size: 14px; font-style: italic; }
 /* neutral placeholder shown ONLY before the first fetch resolves, so the card
    never flashes the "unavailable" note on boot (T7). A quiet empty card that
    reserves roughly the card's height, no alarming copy. */
-.wx-loading { min-height: 300px; }
+.wx-loading { min-height: 400px; }
 /* the climate card is shorter than the weather card — its boot placeholder
    reserves its own rough height, not the weather card's */
 .rooms-slot .wx-loading { min-height: 220px; }
@@ -3561,15 +3723,26 @@ body.integ-off-todos .todo-slot { display: none; }
   .chore-row.done .chore-check,
   .chore-row.done .chore-title > span,
   .todo-row.done .todo-check, .todo-row-full.done .todo-check,
-  .sky-sun, .sky-stars, .sky-cloud, .sky-fog,
-  .sky-rain::before, .sky-rain::after,
-  .sky-snow, .sky-snow::before, .sky-snow::after,
+  .sky-plate, .sky-sun, .sky-stars, .sky-cloud, .sky-fog,
+  .sky-rain::before, .sky-rain::after, .sky-rain i,
+  .sky-snow, .sky-snow::before, .sky-snow::after, .sky-snow i,
+  .sky-flash, .sky-bolt,
   .spark .sp-halo,
   .card-celebrate,
   .wall-refresh.is-syncing .wall-refresh-glyph { animation: none; }
   /* the seasonal scene's motion is stopped by its own block at the END of the
      file ("seasonal looks, reduced motion"): its animated rules come later
      than this block, so rules here would lose the cascade to them */
+  /* a still sky keeps its clouds in view (their resting spot is off the left
+     edge, where the drift starts) */
+  /* the list above loses to any sky rule with two classes (.sky-cloud.c1,
+     .sky-fog.m2), which kept drifting: everything in the sky is stopped here,
+     whatever its selector */
+  .card.wx .sky *, .card.wx .sky *::before, .card.wx .sky *::after { animation: none; }
+  .sky-cloud.c1 { left: 8%; }
+  .sky-cloud.c2 { left: 52%; }
+  .sky-cloud.c3 { left: 30%; }
+  .sky-cloud.scud { left: 0; }
   .card-celebrate { border-color: var(--pc, var(--good)); }
   .confetti-particle { display: none; }
   .money-float { display: none; }

@@ -1179,18 +1179,6 @@ test('humidityBand: exact edge boundaries (25 warn, 60 warn)', () => {
   assert.equal(b(60), 'warn');   // the >60 mold-risk crit line: 60 is warn, not crit
 });
 
-test('clampFrac: bounded 0..1 fill fraction for the meters', () => {
-  const f = sandbox.clampFrac;
-  assert.equal(f(0, 11), 0);
-  assert.equal(f(11, 11), 1);
-  assert.equal(f(22, 11), 1);           // over max clamps to full
-  assert.equal(f(-3, 11), 0);           // negative clamps to empty
-  assert.equal(f(5.5, 11), 0.5);
-  assert.equal(f(null, 11), 0);         // no reading -> empty bar
-  assert.equal(f('', 200), 0);
-  assert.equal(f(50, 0), 0);            // guard divide-by-zero
-});
-
 // ----------------------------------------------------------- backupBadge
 
 test('backupBadge: hidden when payload missing, unknown, or fresh', () => {
