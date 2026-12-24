@@ -146,14 +146,39 @@ status enum + a remaining-time timestamp works. Fails soft like weather/climate.
 
 *The forecast, plus every room's temperature.*
 
-A glanceable weather card (temperature, a 24h temperature curve, UV index, air
-quality, humidity, dew point, and a 5-day high/low strip) and a per-room indoor
-climate card (temp + humidity, with a warn state when a room runs hot or a
-sensor goes stale). Tap the title of either to open your full weather or
-climate dashboard. Both fail soft: a dead feed quietly hides its card, never the
-wall. The weather feed's shape is documented in
-[`docs/weather-feed.md`](weather-feed.md) (the 5-day strip needs a
-`dailyForecast` array on the feed and stays hidden without one).
+A weather card you read from across the room, and a per-room indoor climate
+card (temp + humidity, with a warn state when a room runs hot or a sensor goes
+stale). Tap the title of either to open your full weather or climate dashboard.
+Both fail soft: a dead feed quietly hides its card, never the wall.
+
+The top of the weather card is the sky outside: a real picture of the weather
+(clear, partly cloudy, overcast, rain, storm, snow or fog) at this time of day
+(dawn, day, dusk or night), with the temperature large over it. Clouds drift
+with the real wind, faster and rain more slanted when it blows; the sun and
+the moon (in its real phase) sit where the day puts them; a storm glows with
+far lightning now and then, softly and never as a strobe. A weather alert that
+is in force right now shows as a pill in the sky, red for a warning, amber for
+a watch, gray for an advisory, and goes the minute it ends.
+
+Under the sky:
+
+- **The day's curve.** 24 hours of temperature around now, with night shaded,
+  the sunrise and sunset marked, the high and low labeled, and a blue bar for
+  each coming hour's chance of rain with the highest one labeled.
+- **Five readings.** UV, air quality, humidity, dew point and wind (with a
+  gust when it is really gusting, else where it blows from). A number out of
+  its healthy range turns amber or red.
+- **Five days.** Each with a drawn mark, the chance of rain when it is 20% or
+  more, and the high and low.
+
+On a phone the sky is taller, the temperature bigger, and the five days are
+rows with a bar showing where each day sits in the week's range.
+
+All motion stops under reduced motion and while the page is hidden. Only the
+sky picture in use and the next one are loaded. Anything the feed does not
+have is simply left off: no rain bars without hourly rain chances, no percent
+without a daily one, no alert pill without a live alert. The weather feed's
+shape is documented in [`docs/weather-feed.md`](weather-feed.md).
 
 ## Right now line
 

@@ -288,6 +288,23 @@ def test_seasonal_art_revalidates(tmp_path, monkeypatch):
         assert "cache-control" not in c.get("/apple-touch-icon.png").headers
 
 
+def test_weather_sky_art_revalidates(tmp_path, monkeypatch):
+    """The weather card's sky pictures get their paths in hub.js, where no ?v=
+    reaches them, and a picture can be redone under the same name. They must
+    revalidate, and a revalidation must be cheap (the wall asks again whenever
+    the weather or the time of day changes)."""
+    appmod = _reload_with(tmp_path, monkeypatch, {})
+    with TestClient(appmod.app) as c:
+        for name in ("rain-day-720.webp", "clear-night-1200.webp", "cumulus-a-white.webp"):
+            r = c.get(f"/sky/{name}")
+            assert r.status_code == 200, name
+            assert r.headers.get("content-type") == "image/webp", name
+            assert r.headers.get("cache-control") == "no-cache", name
+            etag = r.headers.get("etag")
+            assert etag, name
+            assert c.get(f"/sky/{name}", headers={"If-None-Match": etag}).status_code == 304, name
+
+
 def test_hub_build_token_tracks_the_served_config(tmp_path, monkeypatch):
     """Cameras and panels are built ONCE per page load on the wall, so a config
     change (a new camera, a moved panel) never reached an open wall: the build

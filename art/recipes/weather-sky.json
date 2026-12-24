@@ -1,0 +1,177 @@
+{
+ "what": "weather-sky",
+ "generator": {
+  "model": "FLUX.2 klein 4B (gen.py klein)",
+  "width": 1536,
+  "height": 768,
+  "upscale": null
+ },
+ "finish": [
+  "python art/finish_sky.py <folder of these PNGs>"
+ ],
+ "pictures": [
+  {
+   "output": "clear-day",
+   "seed": 7100,
+   "prompt": "A clear deep blue midday sky, almost cloudless, a faint trace of pale haze near the horizon. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "clear-dawn",
+   "seed": 7601,
+   "prompt": "A crisp clear sky at sunrise, a clean bright band of orange and gold light along the horizon rising through soft pink into clear pale blue above, sharp clean air, no haze, no clouds, the sun still just below the horizon. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "clear-dusk",
+   "seed": 7120,
+   "prompt": "A clear sky just after sunset, an orange and rose glow along the horizon rising into deep violet blue, the sun already below the horizon. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "clear-night",
+   "seed": 7131,
+   "prompt": "A clear night sky, deep navy blue, many small natural stars, a faint blue twilight glow at the horizon. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "partly-day",
+   "seed": 7140,
+   "prompt": "A blue daytime sky with scattered fair-weather cumulus clouds with bright white tops and soft gray bases. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "partly-dusk",
+   "seed": 7151,
+   "prompt": "Scattered clouds lit pink and gold from below just after sunset, deep blue sky between them, warm glow at the horizon. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "partly-night",
+   "seed": 7160,
+   "prompt": "A night sky with scattered soft clouds faintly lit by moonlight, stars showing between them, deep navy blue. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "cloudy-day",
+   "seed": 7170,
+   "prompt": "A fully overcast daytime sky, layered gray stratus clouds with soft texture, flat diffuse light. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "cloudy-dawn",
+   "seed": 7610,
+   "prompt": "A fully overcast sky at dawn, a gray stratus cloud layer with soft texture, dim blue gray early light, a thin band of pale peach light low on the horizon under the cloud deck. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "cloudy-dusk",
+   "seed": 7622,
+   "prompt": "A fully overcast sky at dusk, a gray stratus cloud layer with soft texture, fading blue gray evening light, a thin band of dull orange light low on the horizon under the cloud deck. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "cloudy-night",
+   "seed": 7180,
+   "prompt": "A fully overcast night sky, a dark blue gray cloud layer with faint texture, very dark and quiet. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "rain-day",
+   "seed": 7190,
+   "prompt": "A rainy daytime sky, heavy low gray rain clouds, soft sheets of rain falling in the distance, wet muted light. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "rain-dawn",
+   "seed": 7630,
+   "prompt": "A rainy sky at dawn, heavy low gray rain clouds, dim cold blue gray early light, soft sheets of rain falling in the distance, a faint pale glow low on the horizon. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "rain-dusk",
+   "seed": 7641,
+   "prompt": "A rainy sky at dusk, heavy low gray rain clouds, darkening blue gray evening light, soft sheets of rain falling in the distance, a faint dull orange glow low on the horizon. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "rain-night",
+   "seed": 7201,
+   "prompt": "A rainy night sky, dark low rain clouds, deep blue gray, faint distant rain, very dark. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "storm-day",
+   "seed": 7211,
+   "prompt": "A severe thunderstorm sky in the afternoon, towering dark blue gray storm clouds with a heavy shelf cloud, ominous and dramatic, no lightning. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "storm-dawn",
+   "seed": 7651,
+   "prompt": "A thunderstorm sky at dawn, towering dark blue gray storm clouds, dim early light, a thin strip of pale yellow light at the horizon under the clouds, no lightning. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "storm-dusk",
+   "seed": 7660,
+   "prompt": "A thunderstorm sky at dusk, towering dark storm clouds, a strip of deep orange light at the horizon under the clouds, ominous, no lightning. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "storm-night",
+   "seed": 7221,
+   "prompt": "A thunderstorm sky at night, huge dark storm clouds faintly lit from inside with a dim violet glow, no lightning bolt. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "snow-day",
+   "seed": 7230,
+   "prompt": "A heavy snowfall sky in the daytime, pale white gray overcast, soft snow falling, the evergreen hills covered in snow. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "snow-dawn",
+   "seed": 7671,
+   "prompt": "A snowy sky at dawn, slate blue gray overcast in dim early light, snow falling, a faint pale pink glow low on the horizon, the evergreen hills covered in snow. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "snow-dusk",
+   "seed": 7681,
+   "prompt": "A snowy sky at dusk, slate blue overcast in fading evening light, snow falling, a faint warm glow low on the horizon, the evergreen hills covered in snow. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "snow-night",
+   "seed": 7241,
+   "prompt": "A snowy night sky, dark slate blue overcast with a soft pale glow, snow falling, the evergreen hills covered in snow. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "fog-day",
+   "seed": 7250,
+   "prompt": "Dense morning fog, pale gray white, the tops of evergreen trees fading into soft mist. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "fog-dawn",
+   "seed": 7691,
+   "prompt": "Dense fog at dawn, soft gray with a faint warm pink tint low down, the tops of evergreen trees fading into mist, dim early light. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "fog-dusk",
+   "seed": 7700,
+   "prompt": "Dense fog at dusk, blue gray with a faint warm orange tint low down, the tops of evergreen trees fading into mist, fading evening light. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "fog-night",
+   "seed": 7260,
+   "prompt": "Thick fog at night, dark blue gray, the faint tops of evergreen trees fading into mist. Wide panoramic photograph of the sky looking toward the horizon, the sky fills almost the whole frame, a thin dark line of distant evergreen forested hills along the very bottom edge, natural true colors, real photograph, soft natural light, no sun disc visible, no moon, no people, no buildings, no birds, no aircraft, no text, no letters, no logos, no lens flare."
+  },
+  {
+   "output": "cumulus-0",
+   "seed": 7500,
+   "prompt": "A single fluffy white cumulus cloud floating alone, isolated on a pure solid black background, lit softly from above, feathery edges fading to black, real photograph, nothing else in the frame, no ground, no text.",
+   "width": 1024,
+   "height": 576
+  },
+  {
+   "output": "cumulus-1",
+   "seed": 7501,
+   "prompt": "A single fluffy white cumulus cloud floating alone, isolated on a pure solid black background, lit softly from above, feathery edges fading to black, real photograph, nothing else in the frame, no ground, no text.",
+   "width": 1024,
+   "height": 576
+  },
+  {
+   "output": "mist-0",
+   "seed": 7520,
+   "prompt": "A soft low horizontal bank of white mist, isolated on a pure solid black background, edges fading smoothly to black, real photograph, nothing else in the frame, no ground, no text.",
+   "width": 1024,
+   "height": 576
+  },
+  {
+   "output": "bolt-1",
+   "seed": 7531,
+   "prompt": "A single bright branching lightning bolt running from the top of the frame downward, isolated on a pure solid black background, real photograph, nothing else in the frame, no clouds, no ground, no text.",
+   "width": 1024,
+   "height": 576
+  }
+ ]
+}
