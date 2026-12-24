@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import time
 
@@ -205,12 +206,14 @@ def test_weather_maps_wx_json_to_trimmed_shape():
         "aqi": 42, "aqi_cat": "Good", "humidity": 55, "dew_point": 54.0,
         "spark": [70.0, 71.5, 73.0, 74.0, 72.0], "spark_now": 2, "stale": False,
         "forecast": [
-            {"day": "Mon", "hi": 81, "lo": 58, "cond": "Partly Cloudy"},
-            {"day": "Tue", "hi": 84, "lo": 60, "cond": "Rain"},
+            {"day": "Mon", "hi": 81, "lo": 58, "cond": "Partly Cloudy", "pp": None},
+            {"day": "Tue", "hi": 84, "lo": 60, "cond": "Rain", "pp": None},
         ],
         "sunrise": "06:15", "sunset": "20:15",
         "moon_phase": "Waxing Crescent", "moon_illum": 29.1,
         "wind": 6.5, "wind_unit": "mph",
+        # the card's newer inputs: all empty on a feed that carries none of them
+        "wind_gust": None, "wind_dir": None, "rain": [], "alert": None,
     }
 
 
@@ -230,6 +233,8 @@ def test_weather_missing_keys_become_none_not_crash():
     assert t["sunrise"] is None and t["sunset"] is None
     assert t["moon_phase"] is None and t["moon_illum"] is None
     assert t["wind"] is None and t["wind_unit"] is None
+    assert t["wind_gust"] is None and t["wind_dir"] is None
+    assert t["rain"] == [] and t["alert"] is None
 
 
 @pytest.mark.parametrize("age, flag, want", [
@@ -367,8 +372,8 @@ def test_weather_forecast_normalizes_daily_array():
         {"day": "Mon", "hi": 81, "lo": 59, "cond": "Clear & Sunny"},
         {"day": "Tue", "hi": 84.0, "lo": 62, "cond": "Partly Cloudy"},
     ]}) == [
-        {"day": "Mon", "hi": 81, "lo": 59, "cond": "Clear & Sunny"},
-        {"day": "Tue", "hi": 84.0, "lo": 62, "cond": "Partly Cloudy"},
+        {"day": "Mon", "hi": 81, "lo": 59, "cond": "Clear & Sunny", "pp": None},
+        {"day": "Tue", "hi": 84.0, "lo": 62, "cond": "Partly Cloudy", "pp": None},
     ]
     # capped at 7 (the card shows 5, the payload keeps a little slack)
     big = [{"day": str(i), "hi": 70, "lo": 50} for i in range(10)]
@@ -376,21 +381,21 @@ def test_weather_forecast_normalizes_daily_array():
     # obvious producer aliases are accepted (high/low, conditions)
     assert tiles._weather_forecast({"dailyForecast": [
         {"day": "Mon", "high": 80, "low": 60, "conditions": "Rain"}]}) == [
-        {"day": "Mon", "hi": 80, "lo": 60, "cond": "Rain"}]
+        {"day": "Mon", "hi": 80, "lo": 60, "cond": "Rain", "pp": None}]
     # one end missing keeps the other (the card dashes the absent end)
     assert tiles._weather_forecast({"dailyForecast": [{"day": "Mon", "hi": 80}]}) == [
-        {"day": "Mon", "hi": 80, "lo": None, "cond": None}]
+        {"day": "Mon", "hi": 80, "lo": None, "cond": None, "pp": None}]
     # a day with NEITHER end is dropped (no dashed-out empty column)
     assert tiles._weather_forecast({"dailyForecast": [
         {"day": "Mon", "cond": "Rain"}, {"day": "Tue", "hi": 70, "lo": 50}]}) == [
-        {"day": "Tue", "hi": 70, "lo": 50, "cond": None}]
+        {"day": "Tue", "hi": 70, "lo": 50, "cond": None, "pp": None}]
     # bool must not read as a temperature (bool is an int subclass)
     assert tiles._weather_forecast({"dailyForecast": [{"day": "Mon", "hi": True, "lo": 50}]}) == [
-        {"day": "Mon", "hi": None, "lo": 50, "cond": None}]
+        {"day": "Mon", "hi": None, "lo": 50, "cond": None, "pp": None}]
     # non-string day/cond are coerced to str (an int day must not leak to the
     # frontend, which would render it raw)
     assert tiles._weather_forecast({"dailyForecast": [{"day": 1, "cond": 5, "hi": 70}]}) == [
-        {"day": "1", "hi": 70, "lo": None, "cond": "5"}]
+        {"day": "1", "hi": 70, "lo": None, "cond": "5", "pp": None}]
 
 
 def test_weather_forecast_absent_or_malformed_is_empty():
@@ -439,8 +444,8 @@ def test_weather_tile_carries_forecast_through(monkeypatch):
     t = run_tile(tiles.weather_tile, served)
     assert t["available"] is True
     assert t["forecast"] == [
-        {"day": "Mon", "hi": 81, "lo": 59, "cond": "Clear"},
-        {"day": "Tue", "hi": 84, "lo": 62, "cond": "Rain"},
+        {"day": "Mon", "hi": 81, "lo": 59, "cond": "Clear", "pp": None},
+        {"day": "Tue", "hi": 84, "lo": 62, "cond": "Rain", "pp": None},
     ]
     # a feed with no dailyForecast still serves a card, forecast just empty
     tiles.reset_caches()
@@ -448,6 +453,159 @@ def test_weather_tile_carries_forecast_through(monkeypatch):
         "temp": 70.0, "tempUnit": "F",
         "tempSeries": {"temps": [70.0, 71.0], "nowIndex": 0}}))
     assert t2["available"] is True and t2["forecast"] == []
+
+
+# ---- the card's newer inputs: rain by the hour and by the day, gust, alert ----
+
+def _days(*names):
+    return [{"day": n, "hi": 50, "lo": 40, "cond": "Rain"} for n in names]
+
+
+def test_weather_day_rain_chance_joins_fcdaily_by_place_and_weekday():
+    # the live shape (2026-12-24): fcDaily rows carry "THU" and pp, dailyForecast "Thu"
+    wx = {"dailyForecast": _days("Thu", "Fri", "Sat"),
+          "fcDaily": [{"day": "THU", "pp": 95, "gust": 40}, {"day": "FRI", "pp": 20.4},
+                      {"day": "SAT", "pp": 0}, {"day": "SUN", "pp": 60}]}
+    assert [d["pp"] for d in tiles._weather_forecast(wx)] == [95, 20, 0]
+    # fcDaily's gust is km/h and is never passed on as anything
+    assert all(set(d) == {"day", "hi", "lo", "cond", "pp"} for d in tiles._weather_forecast(wx))
+
+
+@pytest.mark.parametrize("fc_daily", [
+    None, "soon", [], [{"day": "THU", "pp": 95}],                       # missing, wrong type, too short
+    [{"day": "FRI", "pp": 95}, {"day": "SAT", "pp": 20}],               # a day ahead of dailyForecast
+    [{"day": "THU", "pp": 95}, "FRI"],                                  # a row that is not a dict
+    [{"day": "THU", "pp": 95}, {"pp": 20}],                             # a row with no day
+    [{"day": 4, "pp": 95}, {"day": "FRI", "pp": 20}],                   # a day that is not text
+])
+def test_weather_day_rain_chance_is_dropped_whole_when_the_lists_do_not_line_up(fc_daily):
+    wx = {"dailyForecast": _days("Thu", "Fri"), "fcDaily": fc_daily}
+    got = tiles._weather_forecast(wx)
+    assert [d["day"] for d in got] == ["Thu", "Fri"], "the days themselves still show"
+    assert [d["pp"] for d in got] == [None, None]
+
+
+@pytest.mark.parametrize("pp", [None, "95", True, -1, 101, float("nan"), float("inf"), [95]])
+def test_weather_day_rain_chance_drops_only_a_bad_percent(pp):
+    wx = {"dailyForecast": _days("Thu", "Fri"),
+          "fcDaily": [{"day": "THU", "pp": pp}, {"day": "FRI", "pp": 30}]}
+    assert [d["pp"] for d in tiles._weather_forecast(wx)] == [None, 30]
+
+
+def test_weather_day_rain_chance_stays_on_its_own_day_when_a_day_is_dropped():
+    # Fri has no temperatures and is dropped from the strip; Sat keeps Sat's percent
+    wx = {"dailyForecast": [{"day": "Thu", "hi": 50, "lo": 40}, {"day": "Fri"},
+                            {"day": "Sat", "hi": 51, "lo": 41}],
+          "fcDaily": [{"day": "THU", "pp": 10}, {"day": "FRI", "pp": 20}, {"day": "SAT", "pp": 30}]}
+    assert [(d["day"], d["pp"]) for d in tiles._weather_forecast(wx)] == [("Thu", 10), ("Sat", 30)]
+
+
+def test_weather_hourly_rain_is_cleaned_sorted_and_capped():
+    t0 = 1_798_000_000
+    assert tiles._weather_rain({"fcHourlyPct": [[t0, 10], [t0 + 3600, 55.6], [t0 + 7200, 0]]}) == \
+        [[t0, 10], [t0 + 3600, 56], [t0 + 7200, 0]]
+    # a missing hour is simply absent; the gap is kept, nothing is filled in
+    assert tiles._weather_rain({"fcHourlyPct": [[t0, 10], [t0 + 7200, 30]]}) == [[t0, 10], [t0 + 7200, 30]]
+    # out of order and repeated times: sorted, the later entry wins
+    assert tiles._weather_rain({"fcHourlyPct": [[t0 + 3600, 20], [t0, 10], [t0 + 3600, 40]]}) == \
+        [[t0, 10], [t0 + 3600, 40]]
+    # at most 48
+    many = [[t0 + i * 3600, 5] for i in range(60)]
+    got = tiles._weather_rain({"fcHourlyPct": many})
+    assert len(got) == 48 and got[0][0] == t0
+
+
+@pytest.mark.parametrize("raw", [None, "soon", 5, {}, {"a": 1}, True])
+def test_weather_hourly_rain_missing_or_not_a_list_is_empty(raw):
+    assert tiles._weather_rain({"fcHourlyPct": raw}) == []
+    assert tiles._weather_rain({}) == []
+
+
+def test_weather_hourly_rain_drops_each_bad_entry_alone():
+    t0 = 1_798_000_000
+    bad = [None, "x", [t0], [t0, 10, 3], {"t": t0}, [None, 10], ["now", 10], [True, 10],
+           [t0, None], [t0, "10"], [t0, True], [t0, -5], [t0, 140], [t0, float("nan")],
+           [float("inf"), 10], [-5, 10], [0, 10]]
+    assert tiles._weather_rain({"fcHourlyPct": bad}) == []
+    assert tiles._weather_rain({"fcHourlyPct": bad + [[t0 + 3600, 70]]}) == [[t0 + 3600, 70]]
+
+
+def _alert(**over):
+    return {"event": "Winter Storm Warning", "level": "warning", "tone": "red", "priority": 4,
+            "until": time.time() + 3600, "untilText": "until 6 PM", "headline": "x", **over}
+
+
+def test_weather_alert_is_the_first_live_warning_watch_or_advisory():
+    until = time.time() + 3600
+    got = tiles._weather_alert({"alertsStale": False, "alerts": [
+        _alert(event="Special Weather Statement", level="statement"),
+        _alert(event="Wind Advisory", level="advisory", until=until),
+        _alert()]})
+    assert got == {"event": "Wind Advisory", "level": "advisory", "until": until}
+    # no end time at all is a live alert with no end
+    assert tiles._weather_alert({"alertsStale": False, "alerts": [_alert(until=None)]})["until"] is None
+    # the name is cut short, never passed on whole
+    long = tiles._weather_alert({"alertsStale": False, "alerts": [_alert(event="W" * 200)]})
+    assert len(long["event"]) == 40
+
+
+@pytest.mark.parametrize("stale", [True, None, "false", 0, 1])
+def test_weather_alert_is_never_shown_from_a_stale_or_unflagged_list(stale):
+    wx = {"alerts": [_alert()]}
+    if stale is not None:
+        wx["alertsStale"] = stale
+    assert tiles._weather_alert(wx) is None
+
+
+def test_weather_alert_drops_ended_unreadable_and_malformed_entries():
+    past = time.time() - 5
+    for entry in (_alert(until=past), _alert(until="6 PM"), _alert(until=True), _alert(until=float("nan")),
+                  _alert(level="outlook"), _alert(level="statement"), _alert(level="WARNING"),
+                  _alert(level=None), _alert(event=None), _alert(event=""), _alert(event=7),
+                  "Winter Storm Warning", None, 5, []):
+        assert tiles._weather_alert({"alertsStale": False, "alerts": [entry]}) is None, entry
+    for alerts in (None, "none", {}, 5):
+        assert tiles._weather_alert({"alertsStale": False, "alerts": alerts}) is None
+    assert tiles._weather_alert({"alertsStale": False, "alerts": []}) is None
+    # an ended one does not hide the live one behind it
+    assert tiles._weather_alert({"alertsStale": False, "alerts": [_alert(until=past), _alert(event="Flood Watch", level="watch")]})["event"] == "Flood Watch"
+
+
+def test_weather_tile_carries_rain_gust_direction_and_alert(monkeypatch):
+    tiles.reset_caches()
+    t0 = (int(time.time()) // 3600 + 1) * 3600
+    feed = {**WX_OK, "ts": time.time(), "windGust": 21.5, "windCardinal": "se", "windDir": 130.0,
+            "fcHourlyPct": [[t0, 80], [t0 + 3600, 60]],
+            "fcDaily": [{"day": "MON", "pp": 90, "gust": 40}, {"day": "TUE", "pp": 40, "gust": 12}],
+            "alertsStale": False, "alerts": [_alert(until=t0 + 7200)]}
+    t = run_tile(tiles.weather_tile, lambda req: httpx.Response(200, json=feed))
+    assert t["wind_gust"] == 21.5 and t["wind_dir"] == "SE"
+    assert t["rain"] == [[t0, 80], [t0 + 3600, 60]]
+    assert [d["pp"] for d in t["forecast"]] == [90, 40]
+    assert t["alert"] == {"event": "Winter Storm Warning", "level": "warning", "until": float(t0 + 7200)}
+
+
+@pytest.mark.parametrize("gust", [None, "21", True, -3, float("nan")])
+def test_weather_gust_that_is_null_or_not_a_speed_is_none(gust):
+    tiles.reset_caches()
+    feed = {**WX_OK, "windGust": gust}
+    body = json.dumps(feed).encode()   # NaN goes over the wire the way a sloppy feed sends it
+    t = run_tile(tiles.weather_tile, lambda req: httpx.Response(200, content=body))
+    assert t["available"] is True and t["wind_gust"] is None
+
+
+@pytest.mark.parametrize("raw", [None, "", "southeast", "SE!", 130, "NSEW", ["SE"]])
+def test_weather_wind_direction_is_a_compass_point_or_nothing(raw):
+    assert tiles._weather_cardinal(raw) is None
+    assert tiles._weather_cardinal(" nnw ") == "NNW"
+
+
+def test_weather_alert_from_a_frozen_feed_is_dropped():
+    # the feed stopped being written an hour ago: its alert list is that old too
+    tiles.reset_caches()
+    feed = {**WX_OK, "ts": time.time() - 3600, "alertsStale": False, "alerts": [_alert()]}
+    t = run_tile(tiles.weather_tile, lambda req: httpx.Response(200, json=feed))
+    assert t["stale"] is True and t["alert"] is None
 
 
 def test_weather_base_unset_no_fetch():

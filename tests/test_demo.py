@@ -171,7 +171,15 @@ def test_demo_weather_and_climate_tiles_are_canned(demo_client):
     # silently render a strip-less card in docs/hub.png — same trap as the sky
     # fields below)
     assert len(wj["forecast"]) == 5
-    assert wj["forecast"][0] == {"day": "Mon", "hi": 81, "lo": 59, "cond": "Clear & sunny"}
+    assert wj["forecast"][0] == {"day": "Mon", "hi": 81, "lo": 59, "cond": "Clear & sunny", "pp": 5}
+    # the chart's rain bars are placed by time, so the demo's hours must start
+    # with the hour in progress or the demo card would draw none
+    import time
+    ends = [e[0] for e in wj["rain"]]
+    assert 0 < ends[0] - time.time() <= 3600 and ends == sorted(ends)
+    assert all(b - a == 3600 for a, b in zip(ends, ends[1:]))
+    assert max(e[1] for e in wj["rain"]) >= 30, "the demo chart should show some rain bars"
+    assert wj["wind_dir"] == "NW" and wj["wind_gust"] is None and wj["alert"] is None
     # sky-scene fields ride along (a demo-side rename would silently render
     # the fallback full moon / fixed phase boundaries in demo screenshots)
     assert wj["sunrise"] == "06:15" and wj["sunset"] == "20:15"
