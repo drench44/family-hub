@@ -5655,6 +5655,8 @@ if _sync_enabled():
 # The seasonal art under /seasons/ is referenced from INSIDE styles.css, where
 # no ?v= reaches it, and a photo can be swapped under the same name, so it
 # revalidates too. A 304 costs a phone or the wall almost nothing.
+# The weather card's sky pictures under /sky/ are the same case: their paths
+# are built in hub.js and a picture can be redone under the same name.
 _REVALIDATE_SUFFIXES = (".js", ".css", ".webmanifest")
 
 
@@ -5663,7 +5665,7 @@ async def html_no_cache(request, call_next):
     resp = await call_next(request)
     path = request.url.path
     if resp.headers.get("content-type", "").startswith("text/html") \
-            or path.startswith("/seasons/") \
+            or path.startswith(("/seasons/", "/sky/")) \
             or (not path.startswith("/api/") and path.endswith(_REVALIDATE_SUFFIXES)):
         resp.headers["Cache-Control"] = "no-cache"
     return resp
