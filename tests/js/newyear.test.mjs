@@ -281,6 +281,8 @@ test('the Fourth of July gets the fireworks in red, white and blue, and nothing 
   assert.deepEqual([...at('july-lake-fireworks').nySkyColors()], ['#FF6B66', '#FFF4E2', '#7FB2FF']);
   assert.equal(s.box.nySkyClear(s.canvas), true);
   assert.equal(vm.runInContext('nyLook()', s.box), false, 'no midnight, no greeting');
+  at('birthday-candle-glow');
+  assert.equal(vm.runInContext('nyLook()', s.box), true, 'a birthday on December 31 keeps the countdown');
   assert.equal(at('newyear-paris').nySkyColors().length, 5);
   for (const look of ['summer-lake-dock', 'none', null]) {
     assert.equal(at(look).nySkyColors(), null);

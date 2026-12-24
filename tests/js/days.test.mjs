@@ -138,6 +138,7 @@ test('each season has its piece, and a day or a birthday brings its own', () => 
   assert.equal(box.cornerPiece('thanksgiving-pie-window', 'thanksgiving', false), 'pie');
   assert.equal(box.cornerPiece('thanksgiving-pie-window', 'thanksgiving', true), 'cake');
   assert.equal(box.cornerPiece('newyear-x', '', true), 'cake');
+  assert.equal(box.cornerPiece('birthday-candle-glow', '', false), 'cake', 'kept all year');
   assert.equal(box.cornerPiece('none', '', true), '', 'looks off means nothing extra');
 });
 

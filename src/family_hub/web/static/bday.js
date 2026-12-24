@@ -1,5 +1,6 @@
-/* Birthdays, read off the family calendar: an all-day event today whose title
-   says so ("Ava's birthday", "Birthday: Ava"). While a seasonal look paints,
+/* Birthdays: the ones typed in for people on this hub (Settings, People), and
+   those on the family calendar, an all-day event today whose title says so
+   ("Ava's birthday", "Birthday: Ava"). While a seasonal look paints,
    the greeting stands beside the clock and on the far view, and days.js brings
    a cake and balloons to the empty space.
 
@@ -30,6 +31,8 @@ const BDAY_MISSED = /[\u{1F494}\u{1F90D}\u{1FABD}\u{1F5A4}\u{1F54A}\u{1F47C}\u{1
 // words no name has: errands, memorials, plans
 const BDAY_NOT = /\b(?:call|text|phone|ring|mail|email|send|ship|wrap|make|bake|buy|get|grab|pick|drop|order|book|check|find|schedule|confirm|pay|host|attend|organize|organise|return|venmo|ask|tell|set|sign|bring|take|give|go|need|do|use|claim|redeem|submit|print|decorate|start|finish|plan|plans|planning|prep|invite|invites|rsvp|remember|remembering|remind|reminder|forget|miss|missing|celebrate|celebrating|visit|see|watch|wish|card|cards|gift|gifts|present|presents|cake|cupcake|cupcakes|balloon|balloons|flowers|ideas|idea|money|package|party|parties|bash|bbq|drinks|surprise|sleepover|dinner|lunch|brunch|breakfast|trip|shopping|list|week|weekend|month|eve|day|today|tomorrow|tonight|girl|boy|tbd|tba|freebies|half|observed|no|not|for|to|from|with|at|in|on|the|her|his|their|your|my|our|late|heaven|heavenly|memory|memorial|rip|would|death|passed|company|business|work|office|church|school|city|store|shop|club|team|google|facebook)\b/i;
 const BDAY_PUBLIC = /\b(?:washington|lincoln|jefferson|luther king|mlk|rosa parks|ch[aá]vez day|c[eé]sar ch[aá]vez|robert e\.? lee|susan b|gandhi|mahavir|jesus|christ|virgin mary|nativity|buddha|prophet|muhammad|mohammed|krishna|rama|guru|marine corps|marines|navy|army|air force|usmc|usaf|usn|uscg|coast guard|space force|national guard|america|canada|usa|official)\b|^(?:h\.?m\.? )?(?:king|queen|prince|princess|emperor|empress|sovereign|president|presidents|lord|lady|saint|st\.?)(?: |$)/i;
+// family who are plainly not the person on this hub. A parent may well be.
+const BDAY_RELATIVE = /\b(?:grand?\p{L}+|gran|gramps|nana|nanny|nonna|nonno|oma|opa|abuela|abuelo|aunt|auntie|uncle|cousin)\b/iu;
 const BDAY_LONGEST = 24;   // a longer name would push the clock
 
 /* Whose birthday `title` says it is: a name, '' when it names nobody ("My
@@ -76,12 +79,27 @@ function bdayNames(events, today, people) {
   return any ? names : null;
 }
 
-function bdayWords(names) {
+function bdayWords(names, turns) {
   if (!names) return '';
   if (!names.length) return 'Happy birthday';
   // more than fit beside the clock: the calendar right below names them all
   if (names.length > 2) return 'Happy birthday to you all';
-  return `Happy birthday, ${names.join(' and ')}`;
+  return `Happy birthday, ${names.join(' and ')}${names.length === 1 && turns ? `! ${Number(turns)} today` : ''}`;
+}
+
+const bdayIso = (now) => {
+  const d = new Date(now), two = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+};
+
+/* The people on this hub whose own birthday is `today`. They have the day: the
+   calendar often holds the same birthday under a longer name ("Benjamin" for
+   Ben), and greeting both would wish one person twice. A grandma or an uncle
+   is somebody else and is greeted too (bdayGreeting). An answer from before
+   midnight counts for nobody. Pure. */
+function bdayPeople(data, today) {
+  if (!data || data.date !== today) return [];
+  return (data.people || []).filter((p) => p && p.birthday && p.person);
 }
 
 /* What to say now, or ''. Quiet with looks off. A calendar switched off in
@@ -89,14 +107,22 @@ function bdayWords(names) {
 function bdayGreeting(now) {
   const look = document.documentElement.getAttribute('data-look');
   if (!look || look === 'none') return '';
-  const d = new Date(now), two = (n) => String(n).padStart(2, '0');
-  const people = ((hubData && hubData.people) || []).map((p) => p && p.name);
-  return bdayWords(bdayNames(hubData && hubData.calendar && hubData.calendar.events,
-    `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`, people));
+  const today = bdayIso(now);
+  const own = bdayPeople(hubData, today);
+  const people = ((hubData && hubData.people) || []).map((p) => p && p.person && p.person.name);
+  const listed = bdayNames(hubData && hubData.calendar && hubData.calendar.events, today, people);
+  if (!own.length) return bdayWords(listed);
+  const names = own.map((p) => p.person.name);
+  const has = new Set(names.map((n) => n.toLowerCase()));
+  const others = (listed || []).filter((n) => BDAY_RELATIVE.test(n) && !has.has(n.toLowerCase()));
+  return bdayWords([...names, ...others], own[0].birthday.turns);
 }
 
 /* Once a second, from the clock. */
 function bdayTick(now = Date.now()) {
+  // their whole day, on every screen that follows the calendar (theme.js)
+  const today = bdayIso(now);
+  if (typeof setBirthday === 'function') setBirthday(bdayPeople(hubData, today).length ? today : '');
   const el = document.getElementById('clock-bday');
   if (!el) return;
   const words = bdayGreeting(now);

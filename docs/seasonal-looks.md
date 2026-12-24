@@ -36,7 +36,11 @@ through `cornerSpot`, which measures the columns: on a real wall the free space
 moves with the day's chores, and a fixed spot ended up under a camera. Every
 season has one (`CORNER_PIECES`), and it stays away when no column has room. A
 day's own piece peeks over the bottom edge instead (`CORNER_TOPS`).
-**Birthdays** (`bday.js`) come from the calendar: an all-day event today whose
+**A birthday on this hub** has its own season (`birthday: true` in `SEASONS`, no
+dates). `bdayTick` hands the day to `setBirthday` (theme.js) while `/api/hub` says
+someone has it, and it wins over the season in force until midnight. Off and Keep
+one look still win over it. New Year's Eve keeps its countdown.
+**Birthdays on the calendar** (`bday.js`) only get a greeting: an all-day event today whose
 title says so. The greeting takes the spot by the clock, and a cake with balloons
 takes the season's piece. Errands and parties don't count, nor do public holidays
 like Washington's Birthday.
@@ -600,7 +604,7 @@ This repo is public and MIT licensed, so every file must be redistributable.
   (CC-BY 3.0) is fine too. OpenGameArt has CC0 sprite sheets, but most are
   pixel art and read as cheap on a 1920px wall.
 
-**AI-made pictures from a permissively licensed model (Christmas, New Year's, winter, Valentine's Day, spring, Easter, summer, July, fall, Halloween and Thanksgiving so far)**
+**AI-made pictures from a permissively licensed model (Christmas, New Year's, winter, Valentine's Day, birthdays, spring, Easter, summer, July, fall, Halloween and Thanksgiving so far)**
 - Allowed since 2026-11-26, made on the owner's request, because the
   public-domain Christmas photos were not festive enough. The first looks,
   `christmas-santa-moon` and its neighbors, were made with FLUX.2 klein 4B (Black

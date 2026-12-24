@@ -49,6 +49,7 @@ const CORNER_PEEK = 0.8, CORNER_PEEK_LEAST = 48;   // its size, and the least ro
 const CORNER_PIECES = {
   'fall-': 'pumpkins', 'halloween-': 'lantern', 'thanksgiving-': 'wheat', 'christmas-': 'gifts', 'newyear-': 'hats', 'winter-': 'pine',
   'valentine-': 'roses', 'spring-': 'tulips', 'easter-': 'eggs', 'summer-': 'lemonade', 'july-': 'lemonade',
+  'birthday-': 'cake',
 };
 /* How far up its box each day's piece reaches, so a peek shows the piece and not the air over it. */
 const CORNER_TOPS = { pie: 150, cake: 228 };

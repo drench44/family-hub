@@ -36,6 +36,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StrictBool
 
 from . import access_log
+from . import birthdays
 from . import backups as fbackups
 from . import chores as chlogic
 from . import db as fdb
@@ -1446,6 +1447,11 @@ def _people_day(c, d: dt.date, report: dict | None = None) -> tuple[list[dict], 
     completed_ids = {r["chore_id"]
                      for r in fdb.completions_between(c, d_str, d_str)}
     plan = chlogic.day_plan(rows, people, completed_ids)
+    born = {p["id"]: p["birthday"] for p in people}
+    for entry in plan:   # only on the day itself, not when browsing to it
+        bday = birthdays.on(born.get(entry["person"]["id"]), d) if d == today else None
+        if bday:
+            entry["birthday"] = bday
 
     logs = fdb.logs_between(c, window_from, d_str)
     history = fdb.completions_between(c, window_from, d_str)
@@ -3579,6 +3585,7 @@ def reminders_delete(body: ReminderDelete):
 class PersonIn(BaseModel):
     name: str
     color: str
+    birthday: str | None = None   # 'MM-DD' or 'YYYY-MM-DD'
 
 
 class PersonPatch(BaseModel):
@@ -3591,6 +3598,7 @@ class PersonPatch(BaseModel):
     # The iCloud reminder list (caldav:<slug>) this person's chores mirror into;
     # null clears the mapping. Nullable, so absent from _PERSON_NONNULL_PATCH.
     reminder_list_id: str | None = None
+    birthday: str | None = None   # null or '' clears it
 
 
 class AwayIn(BaseModel):
@@ -3699,6 +3707,13 @@ def _validate_person(name: str, color: str) -> str:
     if not _HEX.match(color or ""):
         raise HTTPException(422, "color must be a #rrggbb hex value")
     return name
+
+
+def _validate_birthday(value: str | None) -> str | None:
+    try:
+        return birthdays.clean(value, _today())
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
 
 
 _HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -3822,7 +3837,7 @@ def admin_state():
 def admin_add_person(p: PersonIn):
     c = _db()
     name = _validate_person(p.name, p.color)
-    pid = fdb.add_person(c, name, p.color)
+    pid = fdb.add_person(c, name, p.color, _validate_birthday(p.birthday))
     return _person_row(c, pid)
 
 
@@ -3836,6 +3851,8 @@ def admin_patch_person(pid: int, p: PersonPatch):
         name = fields.get("name", row["name"])
         color = fields.get("color", row["color"])
         fields["name"] = _validate_person(name, color)
+    if "birthday" in fields:
+        fields["birthday"] = _validate_birthday(fields["birthday"])
     if fields.get("reminder_list_id"):   # non-empty must be a real VTODO list
         vtodo = {col["id"] for col in fdb.list_caldav_collections(c)
                  if col["comp_type"] == "VTODO"}

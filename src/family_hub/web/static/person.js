@@ -67,9 +67,9 @@ function personViewHtml(p, opts = {}) {
   const first = (p.person.name || '').split(' ')[0];
   const r = p.reward && !p.reward.error ? p.reward : null;
   const left = p.chores.filter((ch) => !ch.done).length;
-  const said = p.away ? 'Away ✈️'
+  const said = (p.birthday ? `Happy birthday!${p.birthday.turns ? ` ${Number(p.birthday.turns)} today.` : ''} ` : '') + (p.away ? 'Away ✈️'
     : !p.chores.length ? 'No chores today'
-      : !left ? 'All done today' : `${left} of ${p.chores.length} left today`;
+      : !left ? 'All done today' : `${left} of ${p.chores.length} left today`);
   const max = r ? Math.max(0, Number(r.shield_max) || 0) : 0;
   const held = r ? Math.min(max, Math.max(0, Number(r.shields) || 0)) : 0;
   const wallet = walletLineHtml(p.reward, p.person.id);

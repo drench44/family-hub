@@ -88,8 +88,10 @@ test('only an all-day event that is today and only today counts', () => {
 
 test('the words fit beside the clock', () => {
   const { bdayWords } = hub();
-  assert.deepEqual([null, [], ['Ava'], ['Ava', 'Milo'], ['Ava', 'Milo', 'Ruby']].map(bdayWords),
+  assert.deepEqual([null, [], ['Ava'], ['Ava', 'Milo'], ['Ava', 'Milo', 'Ruby']].map((n) => bdayWords(n)),
     ['', 'Happy birthday', 'Happy birthday, Ava', 'Happy birthday, Ava and Milo', 'Happy birthday to you all']);
+  assert.equal(bdayWords(['Ava'], 10), 'Happy birthday, Ava! 10 today');
+  assert.equal(bdayWords(['Ava', 'Milo'], 10), 'Happy birthday, Ava and Milo', 'whose age would it be');
 });
 
 test('the greeting comes with the day, and goes with it, or with the look', () => {
@@ -116,6 +118,35 @@ test('the greeting comes with the day, and goes with it, or with the look', () =
 test('the greeting knows the people on this hub', () => {
   const h = hub({ events: [day('Zed bday')] });
   assert.equal(h.bdayGreeting(NOW), '');
-  h.hubData.people = [null, { name: 'Zed' }];
+  h.hubData.people = [null, { person: { id: 1, name: 'Zed' } }];   // the shape /api/hub sends
   assert.equal(h.bdayGreeting(NOW), 'Happy birthday, Zed');
+});
+
+test('someone on this hub has the day, once, even when the calendar calls them something else', () => {
+  const h = hub({ events: [day("Benjamin's birthday")] });
+  h.hubData.date = '2026-10-05';
+  h.hubData.people = [{ person: { id: 1, name: 'Ben' }, birthday: { turns: null } }, { person: { id: 2, name: 'Ava' } }];
+  assert.equal(h.bdayGreeting(NOW), 'Happy birthday, Ben');
+  // the look is told which day it is (theme.js), and that it is over
+  const told = [];
+  h.setBirthday = (v) => told.push(v);
+  h.bdayTick(NOW);
+  h.bdayTick(NOW + 86400000);
+  h.hubData.people[0].birthday = undefined;
+  h.bdayTick(NOW);
+  assert.deepEqual(told, ['2026-10-05', '', ''], "a calendar birthday is a greeting, not a takeover");
+  h.hubData.people[0].birthday = { turns: 10 };
+  assert.equal(h.bdayGreeting(NOW), 'Happy birthday, Ben! 10 today');
+  h.look = 'none';
+  h.bdayTick(NOW);
+  assert.equal(told.at(-1), '2026-10-05', 'told even when no look is painting: this one is about to');
+  h.look = 'fall-x';
+  // a relative is somebody else, so both are greeted and no age is said
+  h.hubData.calendar.events.push(day("Grandma's birthday"));
+  assert.equal(h.bdayGreeting(NOW), 'Happy birthday, Ben and Grandma');
+  h.hubData.calendar.events.pop();
+  h.hubData.people[1].birthday = { turns: 9 };
+  assert.equal(h.bdayGreeting(NOW), 'Happy birthday, Ben and Ava');
+  h.hubData.date = '2026-10-04';
+  assert.equal(h.bdayGreeting(NOW), 'Happy birthday, Benjamin', "yesterday's answer is not today's birthday");
 });
