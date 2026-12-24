@@ -597,7 +597,8 @@ function monthCellHtml(cell, col, hasEvents, todayStr, win, specials = [], sel =
   if (col === 0 || col === 6) cls.push('mg-weekend');
   if (unsynced) cls.push('mg-unsynced');
   const w = calDate(cell.date), dayNum = w.getDate();
-  const label = dayNum === 1 ? `${MONTH_NAMES[w.getMonth()].slice(0, 3)} 1` : String(dayNum);
+  // the first of a month says which month; a phone's narrow cell drops the word (the stylesheet)
+  const label = dayNum === 1 ? `<span class="mg-mon">${MONTH_NAMES[w.getMonth()].slice(0, 3)} </span>1` : String(dayNum);
   const names = specials.map((s) => s.ev.title).join(', ');
   const said = `${CAL_WEEKDAYS[w.getDay()]}, ${MONTH_NAMES[w.getMonth()]} ${dayNum}${cell.date === todayStr ? ', today' : ''}${names ? `, ${names}` : ''}`;
   const pics = specials.slice(0, 3).map((s) => calPicHtml(s.kind, specials.length > 1 ? 20 : 22)).join('');

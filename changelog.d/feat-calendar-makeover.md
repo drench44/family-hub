@@ -1,8 +1,8 @@
 ### Added
 
-- Family birthdays on the calendar. A birthday set for a person in Settings shows on the home page, the month and the day list every year, with a cake and no age. A birthday one of your calendars already carries is shown once. Switch it off under Settings, What's on the hub.
+- Family birthdays on the calendar. A birthday set for a person in Settings shows on the home page, the month and the day list every year, with a cake and no age. A birthday one of your calendars already carries is shown once. Switch it off under Settings, What's on the wall.
 - Small pictures for holidays and birthdays: a tree, a pumpkin, a cake and seven more. A holiday picture needs the title to be the holiday itself, so "Christmas dinner" stays an ordinary event. A birthday and a holiday on the same day show both.
-- Tap a day in the month and it opens beside the month, with every event, whose it is, the place and the note. An empty day names the next thing on the calendar. On a phone the tapped day is listed under the month.
+- Tap a day in the month and it opens beside the month, with every event, whose it is, the place and the note. An empty day names the next thing on the calendar. On a phone the tapped day is listed under the month. There each event's time sits above its title, so a long time never runs into it.
 
 ### Changed
 
