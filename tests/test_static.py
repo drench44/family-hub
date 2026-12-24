@@ -3395,6 +3395,8 @@ def test_wall_decorations_only_paint_while_their_season_does():
             continue
         if "content:" not in m.group(2):
             continue
+        if ".person-head::before" in sel:
+            continue   # the all-done band: the head's own, in the person's color, every season
         found += 1
         assert 'data-look^="' in sel, f"a decoration paints outside any season: {sel.strip()[:120]}"
     assert found >= 6, "expected the season decorations on cards and the top bar"
@@ -3882,7 +3884,11 @@ def test_no_text_is_smaller_than_twelve_pixels():
         for px in re.findall(r"font(?:-size)?\s*:[^;]*?([\d.]+)px", body):
             if float(px) < 12:
                 small.append((sel.strip().splitlines()[-1].strip(), float(px)))
+    # the seal again, on the card's two-line head (a 20px seal on the streak
+    # line) and for a four-figure streak on the opened page
+    two = ".person-card:not(.slim, .on-page) .ph-l2 .badge"
     assert sorted(small) == [(".badge", 9.5), (".badge i", 8.5), (".badge.long", 7.5),
+                             (".on-page .ph-l2 .badge.long", 9.5), (two, 8.0), (two + ".long", 7.0),
                              (':root:not([data-layout="desktop"]) .tab-btn', 11.0)]
 
 
@@ -3951,8 +3957,8 @@ def test_a_done_chore_on_two_lines_is_struck_on_both():
     rule = re.search(r"\.chore-row\.done \.chore-title > span \{([^}]*)\}", CSS).group(1)
     assert "no-repeat 0 58% / 100% 2px" in rule and "display" not in rule
     assert '<span class="chore-title"><span>${escapeHtml(ch.title)}</span></span>' in HUB
-    still = CSS[CSS.index("= reduced motion ="):]
-    assert ".chore-row.done .chore-title > span," in still[:900]
+    # it used to sweep in, and swept again on every repaint of the card
+    assert "strike-sweep" not in CSS and "animation" not in rule
 
 
 def test_the_printer_line_wraps_instead_of_losing_its_end():
@@ -4488,3 +4494,117 @@ def test_glass_is_one_baked_picture_once_made():
     for prop in ("background-image", "background-position", "background-size", "background-repeat",
                  "background-blend-mode", "background-color"):
         assert f"'{prop}'" in HUB[HUB.index("const GLASS_STACK"):HUB.index("let glassBakeKey")], prop
+
+
+# --- chores makeover: the ring, the all-done band, the opened page ---------
+
+def _block(start):
+    """One whole @media or @keyframes block, from its opening text."""
+    i = CSS.index(start)
+    depth, j = 0, CSS.index("{", i)
+    for k in range(j, len(CSS)):
+        depth += {"{": 1, "}": -1}.get(CSS[k], 0)
+        if depth == 0:
+            return CSS[i:k + 1]
+    raise AssertionError(start)
+
+
+CHORE_MOTION = ("tick-pop", "check-ripple", "tick-settle", "band-sweep", "ring-land", "done-rise")
+
+
+def test_chore_motion_moves_only_transform_and_opacity():
+    for name in CHORE_MOTION:
+        frames = _block(f"@keyframes {name} ")
+        props = set(re.findall(r"([a-z-]+)\s*:", re.sub(r"@keyframes [a-z-]+", "", frames)))
+        assert props <= {"transform", "opacity"}, (name, props)
+
+
+def test_chore_motion_answers_a_tap_and_never_a_repaint():
+    """A done row is drawn again on every poll. An animation on .done itself
+    popped every check on the wall each minute; only the class a tap adds
+    (tickJust) and the card's one celebration may move."""
+    for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)):
+        m = re.search(r"animation:\s*([a-z-]+)", body)
+        if not m or m.group(1) not in CHORE_MOTION:
+            continue
+        for one in sel.split(","):
+            assert ".just-ticked" in one or ".card-celebrate" in one, one.strip()
+    assert "just-ticked" not in re.sub(r"function tickJust[\s\S]*?\n}\n", "", HUB), "only tickJust adds it"
+    assert "setTimeout(() => rows.forEach((r) => r.classList.remove('just-ticked')), 700)" in HUB
+
+
+def test_chore_motion_stops_under_reduced_motion():
+    still = _block("@media (prefers-reduced-motion: reduce) {\n  /* kill every transition")
+    roster = still[:still.index("{ animation: none; }")]
+    for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)):
+        m = re.search(r"animation:\s*([a-z-]+)", body)
+        if m and m.group(1) in CHORE_MOTION:
+            for one in sel.split(","):
+                assert one.strip() + "," in roster or one.strip() + "\n" in roster, f"still moves: {one.strip()}"
+
+
+def test_the_ring_carries_no_number_and_is_hidden_from_screen_readers():
+    ring = COMMON[COMMON.index("function choreRingHtml"):COMMON.index("function choreCountText")]
+    assert 'aria-hidden="true"' in ring and "<text" not in ring
+    assert ".sr-only { position: absolute; width: 1px; height: 1px;" in CSS
+    assert "clip-path: inset(50%)" in _css_rule(".sr-only")
+    assert '`<span class="sr-only">${choreCountText(doneCount, p.chores.length, p.away)}</span>`' in HUB
+
+
+def test_nothing_to_do_is_drawn_apart_from_all_done():
+    idle = _css_rule(".pring.is-idle .pring-track")
+    assert "stroke-dasharray" in idle, "a dotted circle, never the finished disc"
+    assert ".pring .pring-disc { fill: var(--pc, var(--good)); stroke: none; }" in CSS
+
+
+def test_the_all_done_band_keeps_one_ink_and_tells_done_from_missed():
+    band = _css_rule(".person-card.card-done.has-ink .person-head::before")
+    assert "background: var(--pc)" in band and "z-index: -1" in band
+    assert "isolation: isolate" in _css_rule(".person-head"), "or the band paints under the card"
+    on = ".card-done.has-ink .person-head "
+    done, missed = _css_rule(on + ".ws-done"), _css_rule(on + ".ws-none")
+    part = _css_rule(on + ":is(.ws-partial, .ws-saved)")
+    assert "background: var(--pci)" in done, "done: solid"
+    assert "background: none" in missed and "inset 0 0 0 1.5px var(--pci)" in missed, "missed: an empty box"
+    assert "50%" in part and part != done and part != missed
+    for sel in (".person-name", ".chip-streak", ".shield-on path", ".ws-cell"):
+        assert "var(--pci)" in _css_rule(on + sel), sel
+    assert "var(--good)" not in done + missed + part and "var(--warn)" not in done + missed + part
+
+
+def test_the_ring_head_costs_the_card_no_height():
+    """Wall: head 38 + 4 where it was 29 + 4, and the wallet line gives back 9
+    (1 + 4 where it was 6 + 8). Phone rows stay 48."""
+    assert ".pring { flex: none; display: block; width: var(--ring, 38px); height: var(--ring, 38px); }" in CSS
+    assert ".ph-l1 { height: 21px; }" in CSS and ".ph-l2 { height: 16px; margin-top: 1px; }" in CSS
+    assert "margin-top: 1px; padding-top: 4px;" in _css_rule(".wallet-line")
+    assert "(page ? ' on-page' : walletLine ? '' : ' slim')" in HUB, "no wallet line, no room: one line"
+    assert ".person-card.slim :is(.ph-lines, .ph-l1, .ph-l2) { display: contents; }" in CSS
+    assert "min-height: 48px" in _css_rule(".chore-row")
+    at = CSS.index("  .person-card { padding: 7px 16px; }")
+    assert CSS.rindex("@media", 0, at) == CSS.rindex("@media (min-width: 1001px)", 0, at), "the wall's own block"
+    wall = CSS[at:at + 400]
+    assert ".person-head { margin-bottom: 4px; }" in wall
+    assert ".person-card.card-done.has-ink:not(.slim) .person-head { margin: -2px 0 6px; }" in wall, "same 4 in all"
+
+
+def test_the_streak_pill_stands_clear_of_the_banner_under_it():
+    assert "height: 16px" in _css_rule(".ph-l2 .chip-streak"), "the pill ends with the ring"
+    assert "margin-bottom: 6px" in _css_rule(".person-head")
+
+
+def test_opened_page_rows_change_size_only_when_they_move():
+    assert ".on-page .chore-row.sunk { min-height: 48px; }" in CSS, "still a full tap"
+    assert ".on-page:not(.is-editing) .chore-row:not(.sunk, .chore-add) { min-height: 58px; }" in CSS
+    assert not re.search(r"\.on-page[^{]*\.chore-row\.done[^{]*\{[^}]*(min-height|font-size)", CSS), \
+        "size follows .sunk, or the row would shrink under the finger that ticked it"
+    assert "container-type: inline-size" in _css_rule(".person-card.on-page")
+
+
+def test_the_all_done_word_gives_way_to_a_long_name():
+    """Six people, one named Bartholomew-Alexander: the word shrank the name to
+    "B..." on a one-line head. It now shows whole or not at all."""
+    word = _css_rule(".ph-done")
+    assert "flex: 1 1 0" in word and "flex-wrap: wrap" in word and "overflow: hidden" in word
+    assert ".ph-done i { flex: none;" in CSS
+    assert "flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis" in _css_rule(".person-head .person-name")

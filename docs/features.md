@@ -35,7 +35,17 @@ on its own.
 
 *A card per person, turns that rotate, streaks.*
 
-Per-person cards in each person's color, streaks (🔥), a 7-day week strip,
+Per-person cards in each person's color. Each card starts with a ring for
+today, one piece for each chore, lit as each is ticked; it carries no number,
+and screen readers hear the count in words ("2 of 5 done"). A day with nothing
+to do, or a day away, shows a dotted ring and never looks finished. When the
+last chore is ticked the top of the card turns the person's color with a check
+and "All done": it sweeps in once on the screen that saw the tick, never on a
+reload or a refresh, and stops under reduced motion. On that color everything
+is drawn in black or white, whichever reads on it (any custom color reaches
+4.5 to 1), and the week squares are told by shape: solid for done, an empty
+box for missed, half for part done or saved. Rows on the card never change
+places. Also: streaks (🔥), a 7-day week strip,
 deterministic rotations (a new person each time, or one person for the whole
 week and the next person next week), every-other-week and every-few-days
 schedules, one-time chores due on a single date, a browsable day history, an
@@ -44,6 +54,12 @@ celebration when someone clears their day.
 
 Tap a name to open that person big: today's chores, their streak and week,
 shields, wallet and every badge. Chores tick with one tap there too.
+
+On the opened chores page, what is left leads in bigger rows and done chores
+sink to the bottom. A row just ticked holds its place for two seconds (and for
+as long as someone keeps tapping) before it moves, so a second tap unticks the
+same chore; keyboard focus stays on it. Another day is sorted at once and
+cannot be ticked.
 
 Tap **Chores** for everyone's full list. On a wall or laptop each person gets a column,
 side by side; a phone keeps one long list.
