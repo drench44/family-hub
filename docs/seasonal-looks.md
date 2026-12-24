@@ -752,9 +752,10 @@ cameras and embedded panels stay solid. How it is done:
   through. The main page is hidden with `visibility`, never `display: none`, so the
   cameras play on and everything keeps its size. The class comes off before the focus
   goes back, because a hidden button cannot take it.
-- **Calmer.** No frost, webs or leaves on the cards, no creatures and no piece in the
-  corner. What falls is the far set only, behind the cards. The photo's own lamps
-  still glow.
+- **Calmer.** Nothing settles on the cards (frost, webs, leaves), nothing passes in
+  front of them, and the piece in the corner is off. Everything in the photo layer
+  stays, behind the cards: the far snow or leaves, the bats and geese (the owner likes
+  them flying by), the webs and the fog. The photo's own lamps still glow.
 - **The lights or garland** hang from the top of the screen, right of the home pill
   (`.page-trim`). Each rule that hangs one names `.topbar` and `.page-trim` together,
   so a new season gets both; a test fails if one is left out. The trim is part of the

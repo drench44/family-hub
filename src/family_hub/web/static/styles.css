@@ -6508,9 +6508,9 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
    is .look-page, and <body> has .look-page-open while one is up (hub.js openOverlay).
    Nothing is painted twice: the page goes clear and the main page's own photo layer
    shows through it. The main page is hidden, never display: none, so its cameras
-   play on and everything keeps its size. Calmer than the main page: no frost, webs
-   or leaves on the cards and no creatures, and what falls stays in the photo layer,
-   behind them. With no look none of this applies and the page is solid as ever. */
+   play on and everything keeps its size. Calmer than the main page: nothing settles
+   on the cards and nothing passes in front of them. What is in the photo layer stays,
+   behind them: the far snow or leaves, the bats, geese, webs and fog. With no look none of this applies and the page is solid as ever. */
 .page-trim { display: none; }
 :root[data-look]:not([data-look="none"]) body.look-page-open > :is(.wrap, .tabbar, .season-fx),
 :root[data-look]:not([data-look="none"]) body.look-page-open > .season .sn-corner { visibility: hidden; }
@@ -6537,6 +6537,9 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
   --warn-text: color-mix(in srgb, var(--warn) 56%, #000);
 }
 :root[data-look]:not([data-look="none"]) .look-page > div { --crit: color-mix(in srgb, var(--page-crit) var(--page-red), var(--page-ink)); }
+/* the night dim takes more from today's number than from any other word */
+:root[data-look]:not([data-look="none"]) .is-night .look-page { --accent-fill: color-mix(in srgb, var(--accent) 60%, #FFF); }
+:root:is([data-theme="light"], [data-theme="soft"])[data-look]:not([data-look="none"]) .is-night .look-page { --accent-fill: color-mix(in srgb, var(--accent) 60%, #000); }
 :root[data-look]:not([data-look="none"]) .look-page .pname { color: color-mix(in srgb, var(--pn, var(--ink)) var(--page-name), var(--page-ink)); }
 :root[data-look]:not([data-look="none"]) .look-page input::placeholder { color: var(--faint); opacity: 1; }
 :root[data-look]:not([data-look="none"]) .look-page .cal-ev.ended .cal-time { opacity: 1; color: var(--faint); }
