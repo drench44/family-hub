@@ -833,7 +833,7 @@ function unassignedChores(chores, people) {
 
 function unassignedChoresHtml(list) {
   if (!list || !list.length) return '';
-  return `<div class="padmin padmin-unassigned">`
+  return `<div class="padmin padmin-unassigned page-glass">`
     + `<div class="padmin-head"><span class="padmin-head-label">No one to do these</span></div>`
     + list.map((ch) => `<div class="padmin-row">`
       + `<span class="padmin-name">${escapeHtml(ch.icon ? `${ch.icon} ${ch.title}` : ch.title)}</span>`
@@ -863,7 +863,7 @@ function allChoresHtml(chores, people) {
       + `<button class="padmin-btn padmin-del" type="button" data-del-chore="${ch.id}" aria-label="Delete ${escapeHtml(ch.title)}">Delete</button>`
       + `</div>`;
   }).join('');
-  return `<div class="padmin allch">`
+  return `<div class="padmin allch page-glass">`
     + `<div class="padmin-head"><span class="padmin-head-label">Every chore</span>`
     + `<button class="padmin-btn padmin-add" type="button" data-add-chore="">+ New chore</button></div>`
     + (rows || `<div class="cal-empty">No chores yet. Tap New chore to add the first one.</div>`)
