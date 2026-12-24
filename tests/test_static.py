@@ -2253,6 +2253,10 @@ def test_a_retired_christmas_look_leaves_no_photo_behind():
     looks = set(_look_ids())
     photos = {f.stem for f in (STATIC / "seasons").glob("christmas-*.webp")}
     assert photos and photos == {l for l in looks if l.startswith("christmas-")}
+    assert "christmas-fairy-lights" in looks, "retired once as dull, then missed and asked for by the family"
+    theme = (STATIC / "theme.js").read_text()
+    lights = theme[theme.index('id: "christmas-fairy-lights"'):].split("{ id:", 2)[0]
+    assert 'credit: "Photo by Joanna Kosinska"' in lights and re.search(r"twinkle: \[(\[[\d., ]+\](, )?){16}\]", lights)
     credited = set(re.findall(r"^\| `(christmas-[a-z0-9-]+)\.webp`", (STATIC / "seasons" / "CREDITS.md").read_text(), re.M))
     assert credited == photos
 
