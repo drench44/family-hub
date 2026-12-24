@@ -181,8 +181,14 @@ def test_weather_forecast_strip_classes_are_styled():
     # (wxForecastHtml / wxGlyph) can't ship an unstyled, misaligned strip — same
     # guard pattern as the chore-form controls below.
     for cls in (".wx-forecast", ".wf-day", ".wf-lbl", ".wf-today", ".wf-temps",
-                ".wf-hi", ".wf-lo", ".wx-glyph", ".wg-cloud", ".wg-sun"):
+                ".wf-hi", ".wf-lo", ".wf-ico", ".wf-pp", ".wf-bar",
+                ".wx-glyph", ".wg-cloud", ".wg-sun", ".wg-halo", ".wg-ray",
+                ".wg-drop", ".wg-bolt", ".wg-flake", ".wg-fog"):
         assert _css_rule(cls).strip(), f"{cls} (forecast strip) is unstyled"
+    # the marks are built in hub.js with these class names; one that the page
+    # draws but the stylesheet forgot would paint in the browser's default black
+    for cls in set(re.findall(r'class="(wg-[a-z]+)', ALL_JS)):
+        assert _css_rule(f".{cls}").strip(), f".{cls} (a forecast mark part) is unstyled"
 
 
 def test_chore_form_schedule_and_reminder_controls_are_styled():
@@ -756,7 +762,7 @@ def test_month_grid_and_event_card_styled():
 
 def test_climate_weather_out_of_range_visuals_are_styled():
     """The out-of-range coloring layer (House Climate + Weather cards): status
-    tints, the UV/AQI ring gauges, the room thermometer + tile wash. These are
+    tints, the weather readings, the room thermometer + tile wash. These are
     built with dynamic `st-${band}` classes the generic referenced-class scan
     can't see, so guard them explicitly here so the visual can't silently
     regress."""
@@ -764,13 +770,18 @@ def test_climate_weather_out_of_range_visuals_are_styled():
     # e.g. .st-warn accidentally using --crit)
     for band, token in (("good", "--good"), ("warn", "--warn"), ("crit", "--crit")):
         assert token in _css_rule(f".st-{band}"), f".st-{band} must tint with var({token})"
-    # the UV/AQI/humidity ring gauge: a track plus a fill stroked per band
-    assert _css_rule(".g-track").strip(), "the gauge track is unstyled"
-    assert "var(--good)" in _css_rule(".g-fill.st-good")
-    assert "var(--warn)" in _css_rule(".g-fill.st-warn")
-    assert "var(--crit)" in _css_rule(".g-fill.st-crit")
-    # the ring's centered value tints with its band too
-    assert "var(--crit)" in _css_rule(".g-num.st-crit")
+    # the weather readings row (UV, air, humidity, dew point, wind): the number
+    # and the word under it each tint with the band. `.wx-rd .rd-v` sets its own
+    # ink, so a bare `.st-crit` would lose to it: the tint needs its own rule.
+    for part in (".rd-v", ".rd-w"):
+        assert "var(--good-text)" in _css_rule(f".wx-rd {part}.st-good")
+        assert "var(--warn-text)" in _css_rule(f".wx-rd {part}.st-warn")
+        assert "var(--crit)" in _css_rule(f".wx-rd {part}.st-crit")
+    for cls in (".wx-rd", ".wx-rd .rd", ".wx-rd .rd-v", ".wx-rd .rd-k", ".wx-rd .rd-w"):
+        assert _css_rule(cls).strip(), f"{cls} (weather reading) is unstyled"
+    # the ring gauges the readings replaced are gone for good, not left behind
+    for old in (".g-track", ".g-fill", ".g-num", ".g-wrap", ".wx-dew", ".wx-band"):
+        assert not _css_rule(old).strip(), f"{old} is a leftover of the old weather card"
     # the room thermometer mercury carries each band color
     assert "var(--good)" in _css_rule(".t-merc.st-good")
     assert "var(--crit)" in _css_rule(".t-merc.st-crit")
@@ -792,9 +803,18 @@ def test_sky_scene_phase_and_condition_classes_are_styled():
         assert _css_rule(f".sky.ph-{ph}").strip(), f".sky.ph-{ph} gradient is unstyled"
     for cn in ("cloudy", "rain", "storm", "snow", "fog"):
         assert _css_rule(f".sky.cn-{cn}").strip(), f".sky.cn-{cn} veil is unstyled"
-    for cls in (".sky-sun", ".sky-moon", ".sky-stars", ".sky-cloud",
-                ".sky-rain", ".sky-snow", ".sky-fog", ".sky-txt"):
+    for cls in (".sky-plate", ".sky-scrim", ".sky-sun", ".sky-sunpos", ".sky-moon", ".sky-moonpos",
+                ".sky-stars", ".sky-cloud", ".sky-rain", ".sky-snow", ".sky-fog",
+                ".sky-flash", ".sky-bolt", ".sky-pills", ".sky-txt"):
         assert _css_rule(cls).strip(), f"{cls} scene layer is unstyled"
+    # the alert pill's level class is built in hub.js (`al-${level}`): each
+    # level the page can show has its own color, on a pill the sky cannot wash out
+    js_levels = re.search(r"const WX_ALERT_LEVELS = \[([^\]]*)\]", ALL_JS)
+    assert js_levels, "hub.js lists the alert levels it shows"
+    levels = re.findall(r"'([a-z]+)'", js_levels.group(1))
+    assert levels == ["warning", "watch", "advisory"]
+    for lv in levels:
+        assert "background" in _css_rule(f".sky .wx-alert.al-{lv}"), f"the {lv} alert pill has no color"
     # the moon-phase construction: moonHtml emits the direction classes + the
     # inline --m-term, so only these rules make the phase visible. A bare
     # .sky-moon (no classes) must draw neither part — that IS the full-disc
@@ -809,12 +829,84 @@ def test_sky_scene_phase_and_condition_classes_are_styled():
         "the gibbous (moon-colored) terminator is unstyled"
     # every ambient sky/chart layer is pinned off under prefers-reduced-motion
     # (the animation now lives on pseudo-elements for rain/snow — compositing)
-    for cls in (".sky-sun", ".sky-stars", ".sky-cloud", ".sky-fog",
-                ".sky-rain::before", ".sky-rain::after",
-                ".sky-snow", ".sky-snow::before", ".sky-snow::after",
+    for cls in (".sky-plate", ".sky-sun", ".sky-stars", ".sky-cloud", ".sky-fog",
+                ".sky-rain::before", ".sky-rain::after", ".sky-rain i",
+                ".sky-snow", ".sky-snow::before", ".sky-snow::after", ".sky-snow i",
+                ".sky-flash", ".sky-bolt",
                 ".spark .sp-halo"):
         assert "animation: none" in _css_rule(cls), \
             f"{cls} is not pinned off under prefers-reduced-motion"
+    # the roster above is matched as text and cannot see specificity: a sky
+    # rule with two classes (.sky-cloud.c1) out-ranks `.sky-cloud` and kept
+    # drifting under reduced motion until a real browser counted it. One rule
+    # that out-ranks every sky rule stops them all.
+    rm = CSS[CSS.index("@media (prefers-reduced-motion: reduce) {"):]
+    assert ".card.wx .sky *, .card.wx .sky *::before, .card.wx .sky *::after { animation: none; }" in rm
+
+
+def _weather_block():
+    """The weather card's own stretch of the stylesheet."""
+    a = CSS.index("/* The card opens with the full-bleed sky scene")
+    b = CSS.index("/* fail-soft stand-in", a)
+    return CSS[a:b]
+
+
+def test_weather_card_motion_is_only_transform_and_opacity():
+    """The wall is a modest mini PC that is always on. Every weather keyframe
+    moves or fades and nothing else: no animated blur, filter, background
+    position, size or color, which would repaint the card on every frame."""
+    block = _weather_block()
+    names = set(re.findall(r"animation:\s*([a-z][a-z0-9-]*)\s", block))
+    assert {"sky-pan", "drift", "sun-breathe", "twinkle", "twinkle-b", "rain-fall-a", "rain-fall-b",
+            "rain-fall-c", "snow-sway", "snow-fall-a", "snow-fall-b", "snow-fall-c", "fog-drift",
+            "fog-drift-b", "sky-flash", "sky-flash-b", "sky-bolt"} <= names, sorted(names)
+    for name in names:
+        kf = re.search(r"@keyframes\s+" + re.escape(name) + r"\s*\{((?:[^{}]|\{[^{}]*\})*)\}", CSS)
+        assert kf, f"@keyframes {name} is missing"
+        props = set(re.findall(r"[{;]\s*([a-z-]+)\s*:", kf.group(1)))
+        assert props and props <= {"transform", "opacity"}, f"@keyframes {name} animates {sorted(props)}"
+    # nothing in the card blurs or filters what moves behind it, and nothing
+    # transitions a property that repaints
+    for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", block):
+        sel, body = m.group(1).strip(), m.group(2)
+        assert "backdrop-filter" not in body, f"{sel[:80]} uses backdrop-filter over a moving sky"
+        assert not re.search(r"(?<![a-z-])filter\s*:", body), f"{sel[:80]} uses a filter in the weather card"
+        assert "background-attachment" not in body
+        for t in re.findall(r"transition\s*:\s*([^;}]+)", body):
+            assert re.fullmatch(r"\s*(opacity|transform)\s+[\d.]+m?s[^,]*", t), f"{sel[:80]} transitions {t.strip()}"
+
+
+def test_weather_sky_pictures_ship_and_are_credited():
+    """Every sky file the page can ask for ships, in both sizes, small enough
+    for the wall, and every file in static/sky/ has a row in its CREDITS.md."""
+    sky = STATIC / "sky"
+    credits = (sky / "CREDITS.md").read_text()
+    files = sorted(f.name for f in sky.iterdir() if f.name != "CREDITS.md")
+    for cond in ("clear", "partly", "cloudy", "rain", "storm", "snow", "fog"):
+        assert f"`{cond}-*.webp`" in credits, f"sky/{cond}-*.webp has no CREDITS.md row"
+        for phase in ("dawn", "day", "dusk", "night"):
+            for size in (720, 1200):
+                assert f"{cond}-{phase}-{size}.webp" in files, f"sky/{cond}-{phase}-{size}.webp is missing"
+    for name in files:
+        assert name.endswith(".webp"), f"sky/{name} is not a webp"
+        group = re.match(r"[a-z]+(?:-[a-c])?", name).group(0)
+        assert any(f"`{group}" in row for row in credits.splitlines() if row.startswith("|")), \
+            f"sky/{name} has no CREDITS.md row"
+        size = (sky / name).stat().st_size
+        assert size <= 60_000, f"sky/{name} is {size} bytes: too heavy for a picture the wall loads"
+    assert sum((sky / n).stat().st_size for n in files) <= 1_400_000, "the sky folder has grown past its budget"
+    # the credits say how the files were made and under what licence, and the
+    # recipe they point at is in the repo
+    assert "Apache 2.0" in credits and "MIT" in credits
+    recipe = ROOT / "art" / "recipes" / "weather-sky.json"
+    assert "art/recipes/weather-sky.json" in credits and recipe.is_file()
+    made = {p["output"] for p in json.loads(recipe.read_text())["pictures"]}
+    for cond in ("clear", "cloudy", "rain", "storm", "snow", "fog"):
+        for phase in ("dawn", "day", "dusk", "night"):
+            assert any(o.startswith(f"{cond}-{phase}") for o in made), f"no recipe picture makes {cond}-{phase}"
+    # every sky url in the stylesheet is a file that ships
+    for ref in set(re.findall(r'url\("?sky/([^")]+)"?\)', CSS)):
+        assert (sky / ref).is_file(), f"styles.css references missing sky/{ref}"
 
 
 def test_favicon_is_local_svg():
@@ -1533,7 +1625,7 @@ def test_laundry_card_static_guards():
     # reduced-motion rules) must cover every animated class. ln-sud-drift
     # needs no entry — drift bubbles carry ln-sud in the markup, and the
     # two-class paused selector out-specifies the drift animation rule.
-    paused = re.search(r"([^{}]+)\{\s*animation-play-state:\s*paused", CSS)
+    paused = re.search(r"([^{}]*\.ln-ph-paused[^{}]*)\{\s*animation-play-state:\s*paused", CSS)
     assert paused, "paused-phase freeze rule missing"
     for cls in ("ln-tumble", "ln-flyp", "ln-lift", "ln-water",
                 "ln-waterline", "ln-sud", "ln-heatglow", "ln-heap"):
@@ -3692,7 +3784,6 @@ def test_a_done_chore_on_two_lines_is_struck_on_both():
 def test_the_printer_line_wraps_instead_of_losing_its_end():
     line = _css_rule(".pr-line")
     assert "nowrap" not in line and "ellipsis" not in line, "the time left was cut off"
-    assert "font-size: 12px" in _css_rule(".g-num.wide"), "100% touches its ring at 14px"
 
 
 def test_right_now_line_static_guards():

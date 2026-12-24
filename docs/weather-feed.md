@@ -34,7 +34,7 @@ below.** If it doesn't, the feed does not provide it — do not guess a key name
   (only the keys `weather_tile` copies), not the raw feed — so it is NOT the place
   to look for fields the card doesn't yet use.
 
-## What the feed provides (verified 2026-09-23)
+## What the feed provides (verified 2026-12-24)
 
 It is a real-time feed for one location, plus a multi-day forecast:
 
@@ -43,11 +43,11 @@ It is a real-time feed for one location, plus a multi-day forecast:
 | Now | current conditions | `temp` `tempUnit` `feelsLike` `feelsDesc` `conditions` `humidity` `dewPoint` `uvIndex` `uvDesc` `aqi` `aqiCategory` `windSpd`/`windGust`/`windCardinal` `slp` `rainToday`/`rainRate` |
 | Today | observed + forecast high/low | `obsLow`/`obsHigh` (observed so far), `fcLow`/`fcHigh` (today's forecast) |
 | ±12h | hourly **temperature** curve | `tempSeries` = `{"temps": [24 hourly °, oldest→newest], "nowIndex": i}` |
-| +48h | hourly **forecast** | `fcHourly` (48 entries). Not read by the card yet |
-| +7d | **daily forecast** | `dailyForecast` = `[{day, hi, lo, cond}, …]` (7 entries, today first; feeds the 5-day strip). `fcDaily` carries the same days with more fields (`date, today, hi, lo, code, pp, qpf, gust`), not read by the card yet |
+| +48h | hourly **forecast** | `fcHourly` = 48 of `[epoch, temp]` (temperature only, not read by the card). `fcHourlyPct` = up to 48 of `[epoch, percent]`, the chance of rain for each hour (the chart's rain bars; see below) |
+| +7d | **daily forecast** | `dailyForecast` = `[{day, hi, lo, cond}, …]` (7 entries, today first; feeds the 5-day strip). `fcDaily` carries the same days with more fields (`day, date, today, hi, lo, code, pp, qpf, gust`); the card reads only `pp`, the day's chance of rain (see below) |
 | +12h | hourly **AQI** curve | `aqiForecast` = `[[epoch, aqi], …]` (12 points), plus `aqiPeak`/`aqiPeakTime`/`aqiTrend` |
 | Astronomy | sun/moon | `sunrise` `sunset` `daylight` `moonPhase` `moonIllum` `moonrise` `moonset` `nextFull` `nextNew` |
-| Meta | staleness/alerts | `weatherStale` `weatherAgeSec` `aqiStale` `alerts` `alertCount` |
+| Meta | staleness/alerts | `weatherStale` `weatherAgeSec` `aqiStale` `alerts` `alertsStale` `alertCount` |
 
 **Clock strings follow the feed's own clock setting.** `sunrise`, `sunset`,
 `moonrise`, `moonset`, `time` and every other clock string come out as
@@ -68,7 +68,7 @@ lastRainDate, lastRainAmt, uvIndex, uvDesc, radiation, radUnit, sunrise, sunset,
 sunFrac, daylight, peakSun, aqi, aqiCategory, aqiPm25, aqiForecast, aqiPeak,
 aqiPeakTime, aqiForecastCat, aqiTrend, aqiTrendText, aqiStale, weatherStale,
 weatherAgeSec, alerts, alertCount, alertsStale, alertsAsOf, moonPhase, moonIllum,
-moonrise, moonset, nextFull, nextNew, lightning*, sager*, fcHourly, fcDaily,
+moonrise, moonset, nextFull, nextNew, lightning*, sager*, fcHourly, fcHourlyPct, fcDaily,
 dailyForecast, fcStale, fcModel, fcAgeSec, aqiAgeSec, alertsAgeSec, obsSource,
 obsFields, obsTs, obsAgeSec, dayStartTs, conditionsSource, stationDerived,
 slpSeries, slpOutlook, rain* (Source, TotalsFrom, SeamAdjusted, Fields,
@@ -78,15 +78,77 @@ RateAgeSec, MissingDays, RateMm), radar`.
 
 Until then the feed had no daily forecast, and this page said so. It now emits
 `dailyForecast` (the contract below) and the richer `fcDaily`/`fcHourly`
-arrays. Only `dailyForecast` is read today, by the 5-day strip. Before reading
-`fcDaily` or `fcHourly`, check their shape against the live feed as described
-above.
+arrays. The 5-day strip reads `dailyForecast`, plus `pp` from `fcDaily`.
+`fcHourly` is still unread. Before reading anything else off `fcDaily` or
+`fcHourly`, check its shape against the live feed as described above.
+
+## What the card reads besides the basics (added 2026-12-24)
+
+Each of these is optional. A feed without it gives a card without that part,
+never an error and never a made-up value.
+
+- **`fcHourlyPct`**: the chance of rain by the hour, a list of
+  `[epoch_seconds, whole percent 0 to 100]`, oldest first, up to 48 entries.
+  The epoch is the END of the hour the percent describes, so the first entry
+  is the hour in progress and its bar runs from `epoch - 3600` to `epoch`. An
+  hour with no figure is left out of the list (never `null`), so bars are
+  placed by their epoch and not by their place in the list. It is `[]` when
+  there is no data, and an older feed has no such key. The tile cleans it into
+  `rain` (`tiles._weather_rain`: whole seconds, whole percents, sorted, one
+  entry an hour, at most 48) and the chart draws a bar for each coming hour
+  at 20% or more. `fcHourly` itself has no rain chance in it. A list with
+  entries of which none is usable is logged once.
+- **`fcStale`** (bool, with `fcAgeSec` beside it): true when the feed could
+  not refresh its forecast. The tile then gives no hourly rain bars and no
+  daily chances, so an old forecast is never drawn as if current; the days'
+  highs and lows still show. A missing flag (an older feed) counts as fresh.
+- **`fcDaily[].pp`**, with **`date`** and **`today`**: the day's chance of
+  rain, 0 to 100, on a row like `{"day": "THU", "date": "2026-12-24",
+  "today": true, "pp": 95}`. `date` is the day in the feed's own local date,
+  and `today` is the feed saying which row that is. The tile
+  (`tiles._weather_day_pops`) joins the rows to `dailyForecast` strictly,
+  because a percent on the wrong day is worse than none:
+  - when `dailyForecast[].day` is an ISO date, each day takes the row with
+    the same `date`;
+  - otherwise by position, checking each pair's weekday (`THU` against
+    `Thu`); one pair that disagrees drops every percent;
+  - a row whose `date` is not on the weekday its `day` names drops them all;
+  - the first column, which the card labels "Today", only ever takes the row
+    marked `today: true`. The hub cannot work out the feed's local date for
+    itself (it may run in another timezone), so it takes the feed's word and
+    shows no percent there without it.
+
+  `fcDaily[].gust` is in km/h, not the feed's `windUnit`; the card does not
+  read it. Rows that are there but give nothing are logged once.
+- **`windGust`**, **`windCardinal`**: the gust in `windUnit` (often `null`,
+  which is normal) and the compass point the wind blows from (`"SE"`). The
+  wind reading says "Gusts 25" only when the gust is well above the steady
+  wind, else "From SE", else nothing. The steady wind (`windAvg`, or `windSpd`
+  without it) also sets how fast the sky's clouds drift and how far its rain
+  leans, in four steps. The page turns the speed into mph first, from
+  `windUnit` (`mph`, `km/h`, `m/s` or `kn`), for those steps and the gust
+  rule; the number shown stays in the feed's unit.
+- **`alerts`**, **`alertsStale`**: the weather alerts in force, worst first,
+  each like `{event, level, until, …}`. `level` is one of `warning`, `watch`,
+  `advisory`, `statement`, `outlook`; `until` is the end as epoch seconds, or
+  `null`. The card shows the first one whose level is a warning, a watch or an
+  advisory, and only when `alertsStale` is exactly `false`, the alert has not
+  ended, and the feed itself is not frozen (`tiles._weather_alert`). The page
+  checks the end time again at every redraw, so an alert goes the minute it
+  ends even between polls. Never show an alert the feed cannot vouch for.
+  The level is read in any letter case. A stale list, an ended alert and a
+  statement or outlook are skipped quietly; an alert skipped because of its
+  SHAPE (an unknown level word, an end time as text, no `event`, `alerts`
+  not a list, no `alertsStale` beside real alerts) is logged once for each
+  shape, so a renamed field cannot hide a real warning without a trace.
+- **`moonPhase`**, **`moonIllum`**: the night sky's moon.
 
 ## The 5-day forecast strip — the contract it waits for
 
 The weather card renders a 5-day strip (`wxForecastHtml`) from a
 `weather_tile` payload key **`forecast`**, and `weather_tile` builds that from a
-feed key **`dailyForecast`**. If the key is ever missing, the strip is absent
+feed key **`dailyForecast`** (each day also gets `pp`, the chance of rain
+joined from `fcDaily` as described above, or `null`). If the key is ever missing, the strip is absent
 by design (fail-soft: fewer than 2 usable days → nothing renders, exactly like the
 temp chart's <2-point rule).
 

@@ -227,6 +227,18 @@ def test_each_days_events_and_weather_have_the_shape_the_page_reads(name):
         assert w["high"] < (70 if name == "spring" else 60) and w["dew_point"] < 50
 
 
+def test_the_demos_rain_chances_reach_the_pictures_on_the_pictures_own_date():
+    # the forecast is rebuilt here, and once lost its chance of rain on the README
+    tile = importlib.import_module("family_hub.demo").demo_weather()
+    date = datetime.date(2026, 6, 16)
+    w = mg.day_weather({}, date, tile, days=-3)
+    assert [f["pp"] for f in w["forecast"]] == [f["pp"] for f in tile["forecast"]]
+    assert max(f["pp"] for f in w["forecast"]) >= 60
+    assert w["rain"] == [[t - 3 * 86400, pct] for t, pct in tile["rain"]] and w["rain"]
+    dry = mg.day_weather(CFG["days"]["christmas"], date, tile, days=-3)
+    assert dry["rain"] == [] and all(f["pp"] < 20 for f in dry["forecast"])
+
+
 def test_the_lead_picture_holds_each_kitchen_and_loops_back_to_the_first():
     pics = [Image.new("RGB", (4, 4), c) for c in ((0, 0, 0), (120, 0, 0))]
     frames, ms = mg.lead_frames(pics, 3000, 90, 2)

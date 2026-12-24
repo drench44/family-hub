@@ -29,6 +29,7 @@ ones; each was learned the hard way.
 | Spring trim (the branch, three petals, the blossom by the name, the robin) | `static/seasons/blossom-garland.webp`, `petal-*.webp`, `blossom.webp`, `robin.webp` | `recipes/spring-trim.json` | `art/finish_trim.py` |
 | Valentine's trim (the garland, three paper hearts) | `static/seasons/heart-garland.webp`, `paper-heart-*.webp` | `recipes/valentine-trim.json` | `art/finish_trim.py` |
 | New Year's trim (glitter, confetti) | `static/seasons/glitter-corner*.webp`, `confetti-edge.webp` | `recipes/newyear-trim.json` | `art/finish_trim.py` |
+| Weather skies (28) and the clouds, mist and lightning over them | `static/sky/*.webp` | `recipes/weather-sky.json` | `art/finish_sky.py` |
 | Streak badge (1) | `static/badges/seal.webp` | `recipes/streak-badge.json` | `art/finish_trim.py --solid` |
 | Demo camera stills (4) | `static/demo-cams/*.webp` | `recipes/demo-cameras.json` | `art/finish_cameras.py` |
 | Kitchen scenes (10) | `art/kitchen/*.jpg` | `recipes/kitchen-scenes.json` | `art/find_screen.py` |
