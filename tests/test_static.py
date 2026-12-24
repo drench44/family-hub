@@ -4567,8 +4567,13 @@ def test_the_all_done_band_keeps_one_ink_and_tells_done_from_missed():
     assert "background: var(--pci)" in done, "done: solid"
     assert "background: none" in missed and "inset 0 0 0 1.5px var(--pci)" in missed, "missed: an empty box"
     assert "50%" in part and part != done and part != missed
-    for sel in (".person-name", ".chip-streak", ".shield-on path", ".ws-cell"):
+    for sel in (".chip-streak", ".shield-on path", ".ws-cell"):
         assert "var(--pci)" in _css_rule(on + sel), sel
+    # the name: its own color rules are strong ones, on the opened pages most of all
+    name = ":root .person-card.card-done.has-ink .person-head .person-name.pname.pname { color: var(--pci); }"
+    assert name in CSS
+    page = ':root[data-look]:not([data-look="none"]) .look-page .pname {'
+    assert page in CSS and name.count(".") + 1 > page.count(".") + page.count("[") + 1, "would lose to the page rule"
     assert "var(--good)" not in done + missed + part and "var(--warn)" not in done + missed + part
 
 
