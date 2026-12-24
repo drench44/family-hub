@@ -5215,6 +5215,17 @@ body.integ-off-todos .todo-slot { display: none; }
     radial-gradient(40% 40% at 0% 0%, rgba(255,214,150,.08), transparent 70%);
 }
 
+/* ---- Fairy Lights: a tree strung with warm lights (Joanna Kosinska, CC0) ---- */
+:root[data-look="christmas-fairy-lights"][data-theme][data-accent],
+.look-swatch[data-look="christmas-fairy-lights"] {
+  --accent:#EBC77B; --accent-ink:#241A00; --accent-soft:rgba(235,199,123,.18);
+  --sn-scene:url("seasons/christmas-fairy-lights.webp"); --sn-glass:url("seasons/glass/christmas-fairy-lights.webp"); --sn-pos:center 50%;
+}
+:root[data-look="christmas-fairy-lights"][data-accent]:is([data-theme="light"],[data-theme="soft"]),
+:root:is([data-theme="light"],[data-theme="soft"]) .look-swatch[data-look="christmas-fairy-lights"] {
+  --accent:#866013; --accent-ink:#FFFFFF; --accent-soft:rgba(134,96,19,.13);
+}
+
 /* ---- Christmas Tree: a decorated tree aglow (Evelyn, CC0) ---- */
 :root[data-look="christmas-tree"][data-theme][data-accent],
 .look-swatch[data-look="christmas-tree"] {
