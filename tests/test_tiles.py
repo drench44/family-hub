@@ -455,6 +455,38 @@ def test_weather_tile_carries_forecast_through(monkeypatch):
     assert t2["available"] is True and t2["forecast"] == []
 
 
+def _today_tile(temp, *, stale=False, today=True, lo=42.0, hi=46.8):
+    tiles.reset_caches()
+    return run_tile(tiles.weather_tile, lambda req: httpx.Response(200, json={
+        "temp": temp, "tempUnit": "F", "fcLow": lo, "fcHigh": hi, "weatherStale": stale,
+        "tempSeries": {"temps": [46.0, 48.0, 46.0], "nowIndex": 1},
+        "fcDaily": [{"day": "THU", "today": today, "pp": 99}, {"day": "FRI", "today": False, "pp": 73}],
+        "dailyForecast": [{"day": "Thu", "hi": 47, "lo": 42, "cond": "Rain"},
+                          {"day": "Fri", "hi": 45, "lo": 41, "cond": "Clear"}]}))
+
+
+def test_weather_todays_range_reaches_the_temperature_right_now():
+    # the live wall said 48.2 beside "H 46.8" on its first day
+    t = _today_tile(48.5)
+    assert (t["high"], t["low"]) == (48.5, 42.0)
+    assert [(d["hi"], d["lo"]) for d in t["forecast"]] == [(49, 42), (45, 41)]
+    t = _today_tile(39.5)
+    assert (t["high"], t["low"]) == (46.8, 39.5)
+    assert [(d["hi"], d["lo"]) for d in t["forecast"]] == [(47, 40), (45, 41)]
+    t = _today_tile(44.0)
+    assert (t["high"], t["low"], t["forecast"][0]["hi"], t["forecast"][0]["lo"]) == (46.8, 42.0, 47, 42)
+
+
+def test_weather_todays_range_is_left_alone_when_the_reading_or_the_day_is_in_doubt():
+    t = _today_tile(48.2, stale=True)
+    assert t["high"] == 46.8 and t["forecast"][0]["hi"] == 47
+    # the first day is not marked as today: only the hero range moves
+    t = _today_tile(48.2, today=False)
+    assert t["high"] == 48.2 and t["forecast"][0]["hi"] == 47
+    t = _today_tile(48.2, lo=None, hi=None)
+    assert t["high"] is None and t["low"] is None
+
+
 # ---- the card's newer inputs: rain by the hour and by the day, gust, alert ----
 
 def _days(*names):
