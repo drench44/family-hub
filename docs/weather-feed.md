@@ -96,19 +96,38 @@ never an error and never a made-up value.
   there is no data, and an older feed has no such key. The tile cleans it into
   `rain` (`tiles._weather_rain`: whole seconds, whole percents, sorted, one
   entry an hour, at most 48) and the chart draws a bar for each coming hour
-  at 20% or more. `fcHourly` itself has no rain chance in it.
-- **`fcDaily[].pp`**: the day's chance of rain, 0 to 100. The tile joins it to
-  `dailyForecast` by position and checks each pair's weekday (`THU` against
-  `Thu`); if any pair disagrees, or the lists differ in a way that cannot be
-  lined up, NO day gets a percent (`tiles._weather_day_pops`). A percent on
-  the wrong day is worse than none. `fcDaily[].gust` is in km/h, not the
-  feed's `windUnit`; the card does not read it.
+  at 20% or more. `fcHourly` itself has no rain chance in it. A list with
+  entries of which none is usable is logged once.
+- **`fcStale`** (bool, with `fcAgeSec` beside it): true when the feed could
+  not refresh its forecast. The tile then gives no hourly rain bars and no
+  daily chances, so an old forecast is never drawn as if current; the days'
+  highs and lows still show. A missing flag (an older feed) counts as fresh.
+- **`fcDaily[].pp`**, with **`date`** and **`today`**: the day's chance of
+  rain, 0 to 100, on a row like `{"day": "THU", "date": "2026-12-24",
+  "today": true, "pp": 95}`. `date` is the day in the feed's own local date,
+  and `today` is the feed saying which row that is. The tile
+  (`tiles._weather_day_pops`) joins the rows to `dailyForecast` strictly,
+  because a percent on the wrong day is worse than none:
+  - when `dailyForecast[].day` is an ISO date, each day takes the row with
+    the same `date`;
+  - otherwise by position, checking each pair's weekday (`THU` against
+    `Thu`); one pair that disagrees drops every percent;
+  - a row whose `date` is not on the weekday its `day` names drops them all;
+  - the first column, which the card labels "Today", only ever takes the row
+    marked `today: true`. The hub cannot work out the feed's local date for
+    itself (it may run in another timezone), so it takes the feed's word and
+    shows no percent there without it.
+
+  `fcDaily[].gust` is in km/h, not the feed's `windUnit`; the card does not
+  read it. Rows that are there but give nothing are logged once.
 - **`windGust`**, **`windCardinal`**: the gust in `windUnit` (often `null`,
   which is normal) and the compass point the wind blows from (`"SE"`). The
   wind reading says "Gusts 25" only when the gust is well above the steady
   wind, else "From SE", else nothing. The steady wind (`windAvg`, or `windSpd`
   without it) also sets how fast the sky's clouds drift and how far its rain
-  leans, in four steps.
+  leans, in four steps. The page turns the speed into mph first, from
+  `windUnit` (`mph`, `km/h`, `m/s` or `kn`), for those steps and the gust
+  rule; the number shown stays in the feed's unit.
 - **`alerts`**, **`alertsStale`**: the weather alerts in force, worst first,
   each like `{event, level, until, …}`. `level` is one of `warning`, `watch`,
   `advisory`, `statement`, `outlook`; `until` is the end as epoch seconds, or
@@ -117,6 +136,11 @@ never an error and never a made-up value.
   ended, and the feed itself is not frozen (`tiles._weather_alert`). The page
   checks the end time again at every redraw, so an alert goes the minute it
   ends even between polls. Never show an alert the feed cannot vouch for.
+  The level is read in any letter case. A stale list, an ended alert and a
+  statement or outlook are skipped quietly; an alert skipped because of its
+  SHAPE (an unknown level word, an end time as text, no `event`, `alerts`
+  not a list, no `alertsStale` beside real alerts) is logged once for each
+  shape, so a renamed field cannot hide a real warning without a trace.
 - **`moonPhase`**, **`moonIllum`**: the night sky's moon.
 
 ## The 5-day forecast strip — the contract it waits for

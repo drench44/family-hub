@@ -461,24 +461,38 @@ def _days(*names):
     return [{"day": n, "hi": 50, "lo": 40, "cond": "Rain"} for n in names]
 
 
+def _rows(*rows):
+    """fcDaily rows the way the live feed sends them: the first is marked today."""
+    return [{"day": d, "pp": pp, "today": i == 0, "gust": 40} for i, (d, pp) in enumerate(rows)]
+
+
+def _warnings(caplog):
+    return [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING and "weather feed" in r.getMessage()]
+
+
 def test_weather_day_rain_chance_joins_fcdaily_by_place_and_weekday():
-    # the live shape (2026-12-24): fcDaily rows carry "THU" and pp, dailyForecast "Thu"
+    # the live shape (2026-12-24): fcDaily rows carry "THU", a date, today and pp; dailyForecast "Thu"
     wx = {"dailyForecast": _days("Thu", "Fri", "Sat"),
-          "fcDaily": [{"day": "THU", "pp": 95, "gust": 40}, {"day": "FRI", "pp": 20.4},
-                      {"day": "SAT", "pp": 0}, {"day": "SUN", "pp": 60}]}
+          "fcDaily": [{"day": "THU", "date": "2026-12-24", "today": True, "pp": 95, "gust": 40},
+                      {"day": "FRI", "date": "2026-12-25", "today": False, "pp": 20.4},
+                      {"day": "SAT", "date": "2026-12-26", "today": False, "pp": 0},
+                      {"day": "SUN", "date": "2026-12-27", "today": False, "pp": 60}]}
     assert [d["pp"] for d in tiles._weather_forecast(wx)] == [95, 20, 0]
     # fcDaily's gust is km/h and is never passed on as anything
     assert all(set(d) == {"day", "hi", "lo", "cond", "pp"} for d in tiles._weather_forecast(wx))
 
 
 @pytest.mark.parametrize("fc_daily", [
-    None, "soon", [], [{"day": "THU", "pp": 95}],                       # missing, wrong type, too short
-    [{"day": "FRI", "pp": 95}, {"day": "SAT", "pp": 20}],               # a day ahead of dailyForecast
-    [{"day": "THU", "pp": 95}, "FRI"],                                  # a row that is not a dict
-    [{"day": "THU", "pp": 95}, {"pp": 20}],                             # a row with no day
-    [{"day": 4, "pp": 95}, {"day": "FRI", "pp": 20}],                   # a day that is not text
+    None, "soon", [], _rows(("THU", 95)),                               # missing, wrong type, too short
+    _rows(("FRI", 95), ("SAT", 20)),                                    # a day ahead of dailyForecast
+    [{"day": "THU", "pp": 95, "today": True}, "FRI"],                   # a row that is not a dict
+    [{"day": "THU", "pp": 95, "today": True}, {"pp": 20}],              # a row with no day
+    [{"day": 4, "pp": 95, "today": True}, {"day": "FRI", "pp": 20}],    # a day that is not text
+    # a date that is not on the weekday its row names: the rows cannot be trusted
+    [{"day": "THU", "date": "2026-12-25", "pp": 95, "today": True}, {"day": "FRI", "date": "2026-12-26", "pp": 20}],
 ])
 def test_weather_day_rain_chance_is_dropped_whole_when_the_lists_do_not_line_up(fc_daily):
+    tiles.reset_caches()
     wx = {"dailyForecast": _days("Thu", "Fri"), "fcDaily": fc_daily}
     got = tiles._weather_forecast(wx)
     assert [d["day"] for d in got] == ["Thu", "Fri"], "the days themselves still show"
@@ -487,8 +501,7 @@ def test_weather_day_rain_chance_is_dropped_whole_when_the_lists_do_not_line_up(
 
 @pytest.mark.parametrize("pp", [None, "95", True, -1, 101, float("nan"), float("inf"), [95]])
 def test_weather_day_rain_chance_drops_only_a_bad_percent(pp):
-    wx = {"dailyForecast": _days("Thu", "Fri"),
-          "fcDaily": [{"day": "THU", "pp": pp}, {"day": "FRI", "pp": 30}]}
+    wx = {"dailyForecast": _days("Thu", "Fri"), "fcDaily": _rows(("THU", pp), ("FRI", 30))}
     assert [d["pp"] for d in tiles._weather_forecast(wx)] == [None, 30]
 
 
@@ -496,8 +509,98 @@ def test_weather_day_rain_chance_stays_on_its_own_day_when_a_day_is_dropped():
     # Fri has no temperatures and is dropped from the strip; Sat keeps Sat's percent
     wx = {"dailyForecast": [{"day": "Thu", "hi": 50, "lo": 40}, {"day": "Fri"},
                             {"day": "Sat", "hi": 51, "lo": 41}],
-          "fcDaily": [{"day": "THU", "pp": 10}, {"day": "FRI", "pp": 20}, {"day": "SAT", "pp": 30}]}
+          "fcDaily": _rows(("THU", 10), ("FRI", 20), ("SAT", 30))}
     assert [(d["day"], d["pp"]) for d in tiles._weather_forecast(wx)] == [("Thu", 10), ("Sat", 30)]
+
+
+@pytest.mark.parametrize("today", [False, None, "true", 1, "missing"])
+def test_today_only_carries_a_chance_from_the_row_the_feed_marks_today(today):
+    # The card labels the first column "Today". Without the feed's own word
+    # that its first row IS today (in the feed's local date), that column
+    # shows no percent; the later days keep theirs.
+    rows = [{"day": "THU", "date": "2026-12-24", "pp": 95}, {"day": "FRI", "date": "2026-12-25", "pp": 20}]
+    if today != "missing":
+        rows[0]["today"] = today
+    wx = {"dailyForecast": _days("Thu", "Fri"), "fcDaily": rows}
+    assert [d["pp"] for d in tiles._weather_forecast(wx)] == [None, 20]
+    rows[0]["today"] = True
+    assert [d["pp"] for d in tiles._weather_forecast(wx)] == [95, 20]
+
+
+def test_weather_day_rain_chance_matches_by_date_when_the_days_are_dates():
+    # the contract lets dailyForecast.day be an ISO date: then each day takes
+    # the fcDaily row of that date, whatever the order or length of fcDaily
+    rows = [{"day": "FRI", "date": "2026-12-25", "today": False, "pp": 20},
+            {"day": "THU", "date": "2026-12-24", "today": True, "pp": 95},
+            {"day": "SUN", "date": "2026-12-27T00:00:00-08:00", "today": False, "pp": 60}]
+    wx = {"dailyForecast": _days("2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27"), "fcDaily": rows}
+    assert [d["pp"] for d in tiles._weather_forecast(wx)] == [95, 20, None, 60]
+    # a first day that is not the feed's today shows no percent as "Today"
+    late = {"dailyForecast": _days("2026-12-25", "2026-12-27"), "fcDaily": rows}
+    assert [d["pp"] for d in tiles._weather_forecast(late)] == [None, 60]
+    # dated days but rows with no dates: nothing to match on
+    tiles.reset_caches()
+    bare = {"dailyForecast": _days("2026-12-24", "2026-12-25"), "fcDaily": _rows(("THU", 95), ("FRI", 20))}
+    assert [d["pp"] for d in tiles._weather_forecast(bare)] == [None, None]
+
+
+@pytest.mark.parametrize("flag", [True, "true", 1, "yes"])
+def test_a_stale_forecast_shows_no_rain_chances(flag, caplog):
+    # fcStale: the feed could not refresh its forecast. Old chances must not
+    # be drawn as if current, by the hour or by the day; the days still show.
+    tiles.reset_caches()
+    t0 = 1_798_000_000
+    wx = {"fcStale": flag, "fcAgeSec": 90000, "fcHourlyPct": [[t0, 80]],
+          "dailyForecast": _days("Thu", "Fri"), "fcDaily": _rows(("THU", 95), ("FRI", 20))}
+    with caplog.at_level(logging.WARNING, logger="family_hub.tiles"):
+        assert tiles._weather_rain(wx) == []
+        got = tiles._weather_forecast(wx)
+    assert [(d["day"], d["pp"]) for d in got] == [("Thu", None), ("Fri", None)]
+    assert _warnings(caplog) == [], "a stale forecast is an ordinary state, not a broken feed"
+    # fresh, or an older feed with no flag: shown
+    for fresh in ({"fcStale": False}, {}):
+        ok = {**{k: v for k, v in wx.items() if k != "fcStale"}, **fresh}
+        assert tiles._weather_rain(ok) == [[t0, 80]]
+        assert [d["pp"] for d in tiles._weather_forecast(ok)] == [95, 20]
+
+
+def test_the_tile_hides_rain_chances_from_a_stale_forecast():
+    tiles.reset_caches()
+    t0 = (int(time.time()) // 3600 + 1) * 3600
+    feed = {**WX_OK, "ts": time.time(), "fcStale": True, "fcHourlyPct": [[t0, 80]],
+            "dailyForecast": _days("Mon", "Tue"), "fcDaily": _rows(("MON", 90), ("TUE", 40))}
+    t = run_tile(tiles.weather_tile, lambda req: httpx.Response(200, json=feed))
+    assert t["rain"] == [] and [d["pp"] for d in t["forecast"]] == [None, None]
+    assert [d["day"] for d in t["forecast"]] == ["Mon", "Tue"]
+
+
+def test_rain_data_that_is_there_but_unusable_is_logged_once(caplog):
+    tiles.reset_caches()
+    with caplog.at_level(logging.WARNING, logger="family_hub.tiles"):
+        for _ in range(5):   # the tile is rebuilt every poll: one line, not five
+            assert tiles._weather_rain({"fcHourlyPct": [{"t": 1, "p": 2}, "x"]}) == []
+            assert tiles._weather_rain({"fcHourlyPct": "soon"}) == []
+            tiles._weather_forecast({"dailyForecast": _days("Thu", "Fri"), "fcDaily": _rows(("FRI", 95), ("SAT", 20))})
+            tiles._weather_forecast({"dailyForecast": _days("Thu", "Fri"), "fcDaily": [{"day": "THU"}, {"day": "FRI"}]})
+    got = _warnings(caplog)
+    assert len(got) == 4, got
+    assert sum("fcHourlyPct" in m for m in got) == 2 and sum("fcDaily" in m for m in got) == 2
+    # nothing to say about a feed that simply has none, or an empty list
+    caplog.clear()
+    tiles.reset_caches()
+    with caplog.at_level(logging.WARNING, logger="family_hub.tiles"):
+        assert tiles._weather_rain({}) == [] and tiles._weather_rain({"fcHourlyPct": []}) == []
+        tiles._weather_forecast({"dailyForecast": _days("Thu", "Fri")})
+        tiles._weather_forecast({"dailyForecast": _days("Thu", "Fri"), "fcDaily": []})
+        # and nothing when it all works
+        tiles._weather_forecast({"dailyForecast": _days("Thu", "Fri"), "fcDaily": _rows(("THU", 95), ("FRI", 20))})
+    assert _warnings(caplog) == []
+    # after a reset (a restart) the same fault is reported again
+    with caplog.at_level(logging.WARNING, logger="family_hub.tiles"):
+        tiles._weather_rain({"fcHourlyPct": "soon"})
+        tiles.reset_caches()
+        tiles._weather_rain({"fcHourlyPct": "soon"})
+    assert len(_warnings(caplog)) == 2
 
 
 def test_weather_hourly_rain_is_cleaned_sorted_and_capped():
@@ -560,8 +663,8 @@ def test_weather_alert_is_never_shown_from_a_stale_or_unflagged_list(stale):
 def test_weather_alert_drops_ended_unreadable_and_malformed_entries():
     past = time.time() - 5
     for entry in (_alert(until=past), _alert(until="6 PM"), _alert(until=True), _alert(until=float("nan")),
-                  _alert(level="outlook"), _alert(level="statement"), _alert(level="WARNING"),
-                  _alert(level=None), _alert(event=None), _alert(event=""), _alert(event=7),
+                  _alert(level="outlook"), _alert(level="statement"), _alert(level="Outlook"), _alert(level="severe"),
+                  _alert(level=None), _alert(level=3), _alert(event=None), _alert(event=""), _alert(event=7),
                   "Winter Storm Warning", None, 5, []):
         assert tiles._weather_alert({"alertsStale": False, "alerts": [entry]}) is None, entry
     for alerts in (None, "none", {}, 5):
@@ -571,12 +674,54 @@ def test_weather_alert_drops_ended_unreadable_and_malformed_entries():
     assert tiles._weather_alert({"alertsStale": False, "alerts": [_alert(until=past), _alert(event="Flood Watch", level="watch")]})["event"] == "Flood Watch"
 
 
+@pytest.mark.parametrize("level", ["WARNING", "Warning", " watch ", "Advisory"])
+def test_weather_alert_level_is_read_in_any_letter_case(level):
+    got = tiles._weather_alert({"alertsStale": False, "alerts": [_alert(level=level)]})
+    assert got is not None and got["level"] == level.strip().lower()
+
+
+def test_an_alert_skipped_for_its_shape_is_logged_once_and_ordinary_skips_never(caplog):
+    past = time.time() - 5
+    odd = [
+        {"alertsStale": False, "alerts": [_alert(level="severe")]},            # a level word we do not know
+        {"alertsStale": False, "alerts": [_alert(until="6 PM")]},              # the end time as text
+        {"alertsStale": False, "alerts": [_alert(event=None, name="Winter Storm Warning")]},   # a renamed event
+        {"alertsStale": False, "alerts": {"0": _alert()}},                     # alerts not a list
+        {"alerts": [_alert()]},                                                # no stale flag beside real alerts
+        {"alertsStale": False, "alerts": ["Winter Storm Warning"]},            # an entry that is not an object
+    ]
+    tiles.reset_caches()
+    with caplog.at_level(logging.WARNING, logger="family_hub.tiles"):
+        for _ in range(4):
+            for wx in odd:
+                assert tiles._weather_alert(wx) is None
+    got = _warnings(caplog)
+    assert len(got) == len(odd), got
+    # the ordinary reasons to show nothing say nothing
+    caplog.clear()
+    tiles.reset_caches()
+    quiet = [
+        {"alertsStale": True, "alerts": [_alert()]},                           # truly stale
+        {"alertsStale": False, "alerts": [_alert(until=past)]},                # ended
+        {"alertsStale": False, "alerts": [_alert(level="statement"), _alert(level="outlook")]},
+        {"alertsStale": False, "alerts": []}, {"alertsStale": False}, {}, {"alerts": []},
+        {"alertsStale": False, "alerts": [_alert()]},                          # and one that shows
+    ]
+    with caplog.at_level(logging.WARNING, logger="family_hub.tiles"):
+        for wx in quiet:
+            tiles._weather_alert(wx)
+    assert _warnings(caplog) == []
+    # an odd entry does not hide the good one after it
+    assert tiles._weather_alert({"alertsStale": False, "alerts": [_alert(level="severe"), _alert(event="Flood Watch", level="watch")]})["event"] == "Flood Watch"
+
+
 def test_weather_tile_carries_rain_gust_direction_and_alert(monkeypatch):
     tiles.reset_caches()
     t0 = (int(time.time()) // 3600 + 1) * 3600
     feed = {**WX_OK, "ts": time.time(), "windGust": 21.5, "windCardinal": "se", "windDir": 130.0,
             "fcHourlyPct": [[t0, 80], [t0 + 3600, 60]],
-            "fcDaily": [{"day": "MON", "pp": 90, "gust": 40}, {"day": "TUE", "pp": 40, "gust": 12}],
+            "fcStale": False,
+            "fcDaily": [{"day": "MON", "pp": 90, "gust": 40, "today": True}, {"day": "TUE", "pp": 40, "gust": 12, "today": False}],
             "alertsStale": False, "alerts": [_alert(until=t0 + 7200)]}
     t = run_tile(tiles.weather_tile, lambda req: httpx.Response(200, json=feed))
     assert t["wind_gust"] == 21.5 and t["wind_dir"] == "SE"

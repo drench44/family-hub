@@ -252,6 +252,14 @@ class QueryNode {
     // nodes' inline style (e.g. applyWallLayout's grid.style.gridTemplate*
     // and setDisp's el.style.display) has somewhere real to write/read.
     this.style = { setProperty() {} };
+    // ...and it starts with what the markup's own style="" says (camelCased;
+    // custom properties are left out), so code that compares or copies an
+    // inline style between two renders (skyPlateSync) sees real values
+    String(attrs.style || '').split(';').forEach((decl) => {
+      const i = decl.indexOf(':');
+      const k = decl.slice(0, i).trim();
+      if (i > 0 && !k.startsWith('--')) this.style[k.replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = decl.slice(i + 1).trim();
+    });
     // Parsed nodes are VISIBLE by default — the OPPOSITE of FakeEl's
     // hidden-by-default. Tests that need a hidden tile/panel set
     // `offsetParent = null` explicitly (that's how display:none reads).
@@ -264,6 +272,33 @@ class QueryNode {
   closest(sel) { return closestFrom(this, sel); }
 
   remove() { detach(this); }
+
+  // moving parsed elements about, as a real page can (skyPlateSync puts the
+  // already-painted sky picture back into a rebuilt card)
+  replaceChild(node, was) {
+    const i = this.children.indexOf(was);
+    if (i < 0) throw new Error('replaceChild: not a child');
+    if (node.parentNode) detach(node);
+    this.children[this.children.indexOf(was)] = node;
+    node.parentNode = this;
+    was.parentNode = null;
+    return was;
+  }
+
+  insertBefore(node, before) {
+    if (node.parentNode) detach(node);
+    const i = before ? this.children.indexOf(before) : -1;
+    this.children.splice(i < 0 ? this.children.length : i, 0, node);
+    node.parentNode = this;
+    return node;
+  }
+
+  removeChild(node) { detach(node); node.parentNode = null; return node; }
+
+  get nextSibling() {
+    const sibs = this.parentNode ? (this.parentNode.attrs ? this.parentNode.children : this.parentNode._queryChildren) : [];
+    return sibs[sibs.indexOf(this) + 1] || null;
+  }
 
   // a created element (FakeEl) becomes findable by its class once appended
   appendChild(child) {
@@ -13320,10 +13355,13 @@ test('temp chart: missing or broken hourly rain means no bars and no error', () 
   assert.ok(!sandbox.sparkSvg(spark, 11, 21, { rain: [[hourEnd(1), 70]] }).includes('sp-rain'));
   assert.ok(!sandbox.sparkSvg(spark, 11, 21, { rain: [[hourEnd(1), 70]], nowMs: NaN }).includes('sp-rain'));
   // and the whole card takes the tile's `rain` through to the chart
-  const real = Date.now, T = CHART_NOW;
-  const card = sandbox.weatherCardHtml({ ...WX_GOOD, spark, spark_now: 11, rain: [[hourEnd(0), 80]] }, 21.3, T);
+  const card = sandbox.weatherCardHtml({ ...WX_GOOD, spark, spark_now: 11, rain: [[hourEnd(0), 80]] }, 21.3, CHART_NOW);
   assert.equal((card.match(/class="sp-rain"/g) || []).length, 1, 'the card passes hourly rain to its chart');
-  assert.equal(Date.now, real);
+  // e: ...and the feed's sun times, so the card's chart shades the night
+  const sunny = sandbox.weatherCardHtml({ ...WX_GOOD, spark, spark_now: 11, sunrise: '06:00', sunset: '20:00' }, 14, CHART_NOW);
+  assert.equal((sunny.match(/class="sp-night"/g) || []).length, 2, 'the card passes sunrise and sunset to its chart');
+  assert.equal((sunny.match(/class="sp-sun sp-(rise|set)"/g) || []).length, 2);
+  assert.ok(!card.includes('sp-night'), 'no sun times, no night shading');
 });
 
 test('temp chart: night is shaded between sunset and sunrise, with the sun marks on the base line', () => {
@@ -13636,12 +13674,13 @@ test('sky picture: only the picture in use and the next time of day are fetched'
   assert.ok(rig.images.map((i) => i.src).includes('sky/fog-dawn-1200.webp'));
 });
 
-test('sky picture: one that will not load leaves a readable sky and says so', () => {
+test('sky picture: one that will not load leaves a readable sky, is tried again, and is reported once', () => {
   const rig = plateRig();
   const warned = [];
   rig.sandbox.console = { ...rig.sandbox.console, warn: (m) => warned.push(String(m)) };
+  const probes = (url) => rig.images.filter((i) => i.src === url && i.onerror);
   const a = rig.draw('snow-day', 'sky/snow-day-720.webp');
-  rig.images[0].onerror();
+  probes('sky/snow-day-720.webp')[0].onerror();
   assert.equal(warned.length, 1);
   assert.match(warned[0], /snow-day-720\.webp/);
   assert.deepEqual(a.sky.kids, [a.plate], 'the card is left standing');
@@ -13652,13 +13691,45 @@ test('sky picture: one that will not load leaves a readable sky and says so', ()
     assert.match(rig.sandbox.skySceneHtml({ ...WX_GOOD, sunrise: '06:00', sunset: '20:00' }, { day: 13, dawn: 6.2, dusk: 19.8, night: 23 }[k], 0),
       new RegExp(`class="sky[^"]* ph-${k}[ "]`), `the ${k} sky carries it`);
   }
-  // a failed CHANGE drops the old picture too, so a rain sky never sits under "Sunny"
-  rig.images.length = 0;
+  // the next redraw (a minute later) asks for the picture again: the failed
+  // element is NOT kept as if it were painted
+  const a2 = rig.draw('snow-day', 'sky/snow-day-720.webp');
+  assert.deepEqual(a2.sky.kids, [a2.plate], 'the fresh element stays; the failed one is not put back');
+  assert.equal(probes('sky/snow-day-720.webp').length, 2, 'the picture is asked for again');
+  assert.equal(a2.plate.style.opacity, '0', 'and waits unseen, as on a first paint');
+  // still failing: no second warning for the same address
+  probes('sky/snow-day-720.webp')[1].onerror();
+  rig.draw('snow-day', 'sky/snow-day-720.webp');
+  probes('sky/snow-day-720.webp')[2].onerror();
+  assert.equal(warned.length, 1, 'one warning for each address, not one a minute');
+  // a change of sky never dissolves from a failed element (it shows nothing)
   const b = rig.draw('clear-day', 'sky/clear-day-720.webp');
-  assert.deepEqual(b.sky.kids, [b.plate, a.plate]);
-  rig.images.find((i) => i.onerror).onerror();
+  assert.deepEqual(b.sky.kids, [b.plate], 'the failed picture is not laid over the new one');
+  probes('sky/clear-day-720.webp')[0].onerror();
+  assert.equal(warned.length, 2, 'a different address is its own warning');
+  // once it loads, it is kept like any other, and a later failure is reported again
+  const c = rig.draw('clear-day', 'sky/clear-day-720.webp');
+  probes('sky/clear-day-720.webp')[1].onload();
+  assert.equal(c.plate.style.opacity, '');
+  assert.deepEqual(rig.draw('clear-day', 'sky/clear-day-720.webp').sky.kids, [c.plate], 'a loaded picture is kept through redraws');
+  // a failed CHANGE from a good picture drops the good one too, so a clear sky never sits under "Snow"
+  const d = rig.draw('snow-day', 'sky/snow-day-720.webp');
+  assert.deepEqual(d.sky.kids, [d.plate, c.plate]);
+  rig.images.filter((i) => i.src === 'sky/snow-day-720.webp' && i.onerror).pop().onerror();
   rig.timers.forEach((fn) => fn());
-  assert.deepEqual(b.sky.kids, [b.plate]);
+  assert.deepEqual(d.sky.kids, [d.plate]);
+  assert.equal(warned.length, 2, 'snow-day was already reported and has not loaded since');
+});
+
+test('sky picture: the outgoing picture keeps its slow pan through the change', () => {
+  // It is put back into a rebuilt card, which restarts its pan from its
+  // stamp; with last minute's stamp it would jump back by up to a minute.
+  const rig = plateRig();
+  const a = rig.draw('rain-day', 'sky/rain-day-720.webp', '-100.000s');
+  rig.images[0].onload();
+  const b = rig.draw('rain-dusk', 'sky/rain-dusk-720.webp', '-160.000s');
+  assert.deepEqual(b.sky.kids, [b.plate, a.plate]);
+  assert.equal(a.plate.style.animationDelay, '-160.000s', 'the old picture takes this redraw\'s stamp');
 });
 
 test('sky picture: a page that cannot move elements, or has no sky, is left alone', () => {
@@ -13671,13 +13742,172 @@ test('sky picture: a page that cannot move elements, or has no sky, is left alon
   }
 });
 
-test('the card stops its motion while the page is hidden', () => {
+// The real poll path: renderWeather into a weather slot, as the page does.
+function weatherRig(setup = () => {}) {
+  const h = newHub();
+  setup(h);
+  const slot = h.document.createElement('div');
+  slot._id = 'weather-slot';
+  h.document.body.appendChild(slot);
+  const renderAt = (wx, ms) => {
+    vm.runInContext(`globalThis.__realNow = Date.now; Date.now = () => ${ms};`, h.sandbox);
+    try { h.sandbox.renderWeather(wx); } finally { vm.runInContext('Date.now = globalThis.__realNow;', h.sandbox); }
+    return slot.innerHTML;
+  };
+  return Object.assign(h, { slot, renderAt });
+}
+
+test('renderWeather: a second draw keeps the painted sky picture element', () => {
+  const rig = weatherRig();
+  const wx = { ...WX_GOOD, conditions: 'Overcast' };
+  const t0 = 1757950000123;
+  rig.renderAt(wx, t0);
+  const first = rig.slot.querySelector('.sky-plate');
+  assert.ok(first, 'the card draws a sky picture');
+  const html = rig.renderAt(wx, t0 + 60000);
+  const second = rig.slot.querySelector('.sky-plate');
+  assert.equal(second, first, 'the redraw puts the painted element back (no flash each minute)');
+  assert.equal(rig.slot.querySelectorAll('.sky-plate').length, 1);
+  // and it carries the new minute's stamp, so its slow pan carries on
+  const stamp = /class="sky-plate"[^>]*animation-delay:(-[\d.]+s)/.exec(html)[1];
+  assert.equal(first.style.animationDelay, stamp);
+  // a different sky is a different element
+  rig.renderAt({ ...wx, conditions: 'Snow' }, t0 + 120000);
+  assert.notEqual(rig.slot.querySelector('.sky-plate'), first);
+});
+
+test('renderWeather: a wind on a step boundary keeps the clouds at one speed', () => {
+  const rig = weatherRig();
+  const dur = (html) => /class="sky-cloud c1[^"]*" style="[^"]*animation-duration:([\d.]+)s/.exec(html)[1];
+  const wx = (wind) => ({ ...WX_GOOD, conditions: 'Overcast', wind, wind_unit: 'mph' });
+  const t0 = 1757950000123;
+  const a = dur(rig.renderAt(wx(9.8), t0));
+  const b = dur(rig.renderAt(wx(10.4), t0 + 60000));
+  assert.equal(b, a, '9.8 then 10.4 mph straddles the 10 mph line: the step in use is kept');
+  // (drawn cold, 10.4 is the next step up: this is the remembered step at work)
+  assert.notEqual(dur(weatherRig().renderAt(wx(10.4), t0)), a);
+  const c = dur(rig.renderAt(wx(14), t0 + 120000));
+  assert.ok(Number(c) < Number(a), 'a real rise in the wind does speed them up');
+  // the step is forgotten when the feed goes away, not carried into the next weather
+  rig.renderAt({ available: false }, t0 + 180000);
+  assert.equal(dur(rig.renderAt(wx(10.4), t0 + 240000)), dur(weatherRig().renderAt(wx(10.4), t0)));
+});
+
+test('renderWeather: the wall and the phone each get their own chart size and picture size', () => {
+  const wx = { ...WX_GOOD, conditions: 'Overcast' };
+  const t0 = 1757950000123;
+  const parts = (html) => [/viewBox="([^"]+)"/.exec(html)[1], /url\(sky\/[a-z-]+-(\d+)\.webp\)/.exec(html)[1]];
+  // the wall: an ordinary screen (one device pixel to a CSS pixel)
+  const wall = weatherRig((h) => { h.sandbox.window.devicePixelRatio = 1; });
+  assert.deepEqual(parts(wall.renderAt(wx, t0)), ['0 0 390 62', '720']);
+  // a phone: the narrow layout, its taller chart and the larger picture
+  const phone = weatherRig((h) => { h.sandbox.window.matchMedia = (q) => ({ matches: q === '(max-width: 1000px)' }); });
+  assert.deepEqual(parts(phone.renderAt(wx, t0)), ['0 0 326 84', '1200']);
+  // a sharp wide screen: the wall's chart, the larger picture
+  const sharp = weatherRig((h) => { h.sandbox.window.devicePixelRatio = 2; });
+  assert.deepEqual(parts(sharp.renderAt(wx, t0)), ['0 0 390 62', '1200']);
+  // no reading of the screen at all: the wall's
+  assert.deepEqual(parts(weatherRig().renderAt(wx, t0)), ['0 0 390 62', '720']);
+});
+
+test('sky: the sun and the moon ride their arc, and the next turn of the sun is named', () => {
+  const { sandbox } = newHub();
+  const NOW = 1757950000123;
+  const sky = (hour, over = {}) => sandbox.skySceneHtml({ ...WX_GOOD, sunrise: '06:00', sunset: '20:00', ...over }, hour, NOW);
+  const at = (html, cls) => { const m = new RegExp(`class="${cls}" style="left:([\\d.]+)%;top:([\\d.]+)%"`).exec(html); return m && [Number(m[1]), Number(m[2])]; };
+  const sun = [7, 13, 18].map((h) => at(sky(h), 'sky-sunpos'));
+  assert.ok(sun.every(Boolean), 'the sun is drawn through the day');
+  assert.ok(sun[0][0] < sun[1][0] && sun[1][0] < sun[2][0], `the sun moves left to right (${sun.map((p) => p[0])})`);
+  assert.ok(sun[1][1] < sun[0][1] && sun[1][1] < sun[2][1], 'and is highest at midday');
+  const moon = [21, 1, 5].map((h) => at(sky(h), 'sky-moonpos'));
+  assert.ok(moon.every(Boolean), 'the moon is drawn through the night');
+  assert.ok(moon[0][0] < moon[1][0] && moon[1][0] < moon[2][0], `the moon moves left to right, across midnight (${moon.map((p) => p[0])})`);
+  assert.ok(moon[1][1] < moon[0][1] && moon[1][1] < moon[2][1], 'and is highest in the middle of the night');
+  for (const p of [...sun, ...moon]) assert.ok(p[0] >= 0 && p[0] <= 100 && p[1] >= 0 && p[1] <= 100, 'inside the sky');
+  assert.ok(!sky(13).includes('sky-moonpos') && !sky(1).includes('sky-sunpos'));
+  // no disc behind full cloud
+  assert.ok(!sky(13, { conditions: 'Overcast' }).includes('sky-sunpos'));
+  // the corner names what comes next, from the feed's own times
+  assert.match(sky(12), /<div class="sunev num">Sunset 8:00p<\/div>/);
+  assert.match(sky(23), /<div class="sunev num">Sunrise 6:00a<\/div>/);
+  assert.match(sky(3), /Sunrise 6:00a/);
+  // no sun times from the feed: no label (the sun is still placed, from the fixed pair)
+  for (const over of [{ sunrise: null, sunset: null }, { sunrise: undefined, sunset: undefined }, { sunrise: '20:00', sunset: '06:00' }, { sunset: null }]) {
+    const html = sky(12, over);
+    assert.ok(!html.includes('sunev'), `no label for ${JSON.stringify(over)}`);
+    assert.ok(at(html, 'sky-sunpos'), 'the sun still has a place');
+  }
+});
+
+test('sky: light rain thins the rain out, heavy rain and storms do not', () => {
+  const { sandbox } = newHub();
+  const rain = (conditions) => /<span class="(sky-rain[^"]*)"[^>]*>(<i )?/.exec(
+    sandbox.skySceneHtml({ ...WX_GOOD, conditions }, 12, 1757950000123));
+  for (const c of ['Light Rain', 'Light Drizzle', 'light rain showers']) {
+    const m = rain(c);
+    assert.equal(m[1], 'sky-rain light', c);
+    assert.equal(m[2], undefined, `${c} has no third, nearer layer`);
+  }
+  assert.equal(rain('Rain')[1], 'sky-rain');
+  assert.equal(rain('Rain')[2], undefined);
+  for (const c of ['Heavy rain', 'Thunderstorms', 'Light thunderstorms', 'Heavy Rain Showers']) {
+    const m = rain(c);
+    assert.equal(m[1], 'sky-rain', `${c} is not thinned`);
+    assert.equal(m[2], '<i ', `${c} has the third layer`);
+  }
+  const snow = (conditions) => /<span class="(sky-snow[^"]*)"/.exec(sandbox.skySceneHtml({ ...WX_GOOD, conditions }, 12, 1757950000123))[1];
+  assert.equal(snow('Light snow'), 'sky-snow light');
+  assert.equal(snow('Snow'), 'sky-snow');
+});
+
+test('wind in another unit is turned into mph for the sky and the gust rule, and shown as the feed gives it', () => {
+  const { sandbox } = newHub();
+  const band = sandbox.wxWindBand;
+  // 30 km/h is 18.6 mph (windy), not a 30 mph gale; 6 m/s is 13.4 mph; 20 kn is 23 mph
+  assert.equal(band(30, null, 'km/h'), 2);
+  assert.equal(band(30, null, 'mph'), 3);
+  assert.equal(band(30), 3, 'no unit given is mph');
+  assert.equal(band(6, null, 'm/s'), 2);
+  assert.equal(band(20, null, 'kn'), 3);
+  assert.equal(band(4, null, 'KM/H'), 0, 'the unit is read in any letter case (2.5 mph is calm)');
+  for (const u of ['kph', 'kmh', ' km/h ']) assert.equal(band(30, null, u), 2, u);
+  for (const u of [null, undefined, '', 'furlongs', 7, {}]) assert.equal(band(30, null, u), 3, `unit ${String(u)} is taken as mph`);
+  assert.equal(sandbox.wxWindMph(null, 'km/h'), null);
+  // the sky works it out from the tile's own unit
+  const dur = (wx) => /class="sky-cloud c1[^"]*" style="[^"]*animation-duration:([\d.]+)s/.exec(
+    sandbox.skySceneHtml({ ...WX_GOOD, conditions: 'Overcast', ...wx }, 12, 1757950000123))[1];
+  assert.equal(dur({ wind: 30, wind_unit: 'km/h' }), dur({ wind: 18.6, wind_unit: 'mph' }));
+  assert.notEqual(dur({ wind: 30, wind_unit: 'km/h' }), dur({ wind: 30, wind_unit: 'mph' }));
+  // the gust rule: 8 mph over the steady wind, whatever the unit
+  const word = (over) => /<div class="rd-k">Wind<\/div>(?:<div class="rd-w">([^<]*)<\/div>)?/.exec(
+    sandbox.wxReadingsHtml({ ...WX_GOOD, wind_dir: 'SE', ...over }))[1];
+  assert.equal(word({ wind: 20, wind_gust: 30, wind_unit: 'km/h' }), 'From SE', '10 km/h over is only 6 mph over');
+  assert.equal(word({ wind: 20, wind_gust: 34, wind_unit: 'km/h' }), 'Gusts 34', '14 km/h over is 8.7 mph over; shown in km/h');
+  assert.equal(word({ wind: 5, wind_gust: 9, wind_unit: 'm/s' }), 'Gusts 9', '4 m/s over is 8.9 mph over');
+  assert.equal(word({ wind: 1.2, wind_unit: 'km/h' }), 'Calm', '1.2 km/h is under 1 mph');
+  assert.equal(word({ wind: 1.2, wind_unit: 'mph' }), 'From SE');
+  // the number on the card is the feed's own, in its own unit
+  assert.match(sandbox.wxReadingsHtml({ ...WX_GOOD, wind: 30, wind_unit: 'km/h' }), /<div class="rd-v num">30<small> km\/h<\/small><\/div>/);
+});
+
+test('the card stops its motion while the page is hidden, and redraws when it comes back', () => {
   const css = readFileSync(join(staticDir, 'styles.css'), 'utf8');
   const rule = /\.wx-hidden \.wx \*[^{]*\{([^}]*)\}/.exec(css);
   assert.ok(rule, 'a hidden page has a rule for the card');
   assert.match(rule[1], /animation-play-state:\s*paused/);
-  const js = readFileSync(join(staticDir, 'hub.js'), 'utf8');
-  assert.match(js, /visibilitychange[\s\S]{0,300}wx-hidden/, 'the page sets it when it is hidden');
+  // the page sets it: fire the real listener
+  const rig = weatherRig();
+  const root = rig.document.documentElement;
+  root.classList = makeClassList();
+  vm.runInContext(`weatherData = ${JSON.stringify({ ...WX_GOOD, conditions: 'Overcast' })};`, rig.sandbox);
+  rig.document.visibilityState = 'hidden';
+  rig.fire('visibilitychange');
+  assert.ok(root.classList.contains('wx-hidden'), 'hidden: the class goes on');
+  assert.equal(rig.slot.innerHTML, '', 'a hidden page is not redrawn');
+  rig.document.visibilityState = 'visible';
+  rig.fire('visibilitychange');
+  assert.ok(!root.classList.contains('wx-hidden'), 'visible again: the class comes off');
+  assert.match(rig.slot.innerHTML, /class="card wx"/, 'and the card is drawn fresh, on the clock');
 });
 
 // ------------------------------------------------------------ the right now line

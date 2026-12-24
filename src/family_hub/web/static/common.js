@@ -263,15 +263,6 @@ function aqiBandText(cat) {
   return '';
 }
 
-/* Fill fraction (0..1) for a severity meter, clamped so an over-max or negative
-   reading (or a zero/absent max) can't overflow or divide-by-zero the bar. A
-   missing reading fills nothing. */
-function clampFrac(v, max) {
-  const n = _reading(v);
-  if (n === null || !(max > 0)) return 0;
-  return Math.max(0, Math.min(1, n / max));
-}
-
 /* When the screen dims (body.is-night, the CSS night state). Two reasons:
    the household dim hours (/api/hub `dim.hours`, one setting for every
    screen, 10pm to 6am until someone changes it) and, on the wall, nobody
