@@ -74,7 +74,7 @@ function personViewHtml(p, opts = {}) {
   const held = r ? Math.min(max, Math.max(0, Number(r.shields) || 0)) : 0;
   const wallet = walletLineHtml(p.reward, p.person.id);
   return `<div class="solo" data-person="${Number(p.person.id)}" style="--pc:${safeColor(p.person.color)}">`
-    + `<header class="solo-head"><h2 class="pname" style="--pn:${safeColor(p.person.color)}">${escapeHtml(p.person.name)}</h2>`
+    + `<header class="solo-head page-glass"><h2 class="pname" style="--pn:${safeColor(p.person.color)}">${escapeHtml(p.person.name)}</h2>`
     + `<p class="solo-said${p.chores.length && !left && !p.away && !old ? ' is-done' : ''}">${said}</p></header>`
     + (old ? `<div class="cal-note" role="status">Can’t reach the hub. This may be out of date.</div>` : '')
     + (awayOk === false ? `<div class="cal-note">away status unavailable</div>` : '')

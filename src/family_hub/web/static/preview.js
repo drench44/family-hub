@@ -14,7 +14,7 @@ const PV_AFTER_MS = 500;       // the page places a photo's lights a moment afte
 const PV_STILL = '.season, .season-fx, .wrap *, .wrap *::before, .wrap *::after, .tabbar * { animation: none !important; }'
   + ' *, *::before, *::after { animation-play-state: paused !important; transition: none !important; }'
   + ' html { overflow: hidden !important; }';
-const PV_NOT_NOW = ['is-night', 'overlay-open', 'far', 'pic'];   // body states that are not the look
+const PV_NOT_NOW = ['is-night', 'overlay-open', 'look-page-open', 'far', 'pic'];   // body states that are not the look
 let pvFrame = null, pvWatch = null, pvLights = null, pvSize = null, pvTimer = 0, pvWide = 0;
 
 /* A copy of one part of the page, with nothing in it that plays. A camera on

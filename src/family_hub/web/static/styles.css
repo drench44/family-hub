@@ -2636,7 +2636,7 @@ body.overlay-open { overflow: hidden; }
    above them (row 2..5), the "+N more" chip in the last row. Row heights are
    fixed so every week is the same height and an all-day bar lands on the same
    baseline from week to week. */
-.mgrid:has(.mg-week:nth-child(7)) { --mg-lane: 20px; }   /* six weeks on one screen */
+.mgrid:has(.mg-week:nth-of-type(7)) { --mg-lane: 20px; }   /* six weeks on one screen */
 .mgrid {
   --mg-lane: 24px;
   border: 1px solid var(--edge); border-radius: 12px;
@@ -2657,7 +2657,7 @@ body.overlay-open { overflow: hidden; }
   row-gap: 2px; column-gap: 0;
   border-bottom: 1px solid var(--edge);
 }
-.mg-week:last-child { border-bottom: 0; }
+.mg-week:last-of-type { border-bottom: 0; }
 .mg-day {
   grid-row: 1 / -1;
   min-height: 132px;
@@ -5462,13 +5462,19 @@ body > .season-fx .sn-lights { opacity: calc(.78 + .22 * var(--sn-pm, 1)); }
    frosted glass while a look paints. None of these is position:fixed or
    sticky (backdrop-filter on those breaks taps on iOS; see CLAUDE.md). At
    night the glass goes nearly solid instead (the .is-night rule below). */
-/* .wrap only: the full-screen views sit on a solid ground, where glass would
-   cost the wall's GPU a blur for nothing */
+/* .wrap and .look-page (chores, to-dos, calendar, one person; "the opened pages"
+   below): the other full-screen views sit on a solid ground, where glass would
+   cost the wall's GPU a blur for nothing. .page-glass marks what is glass on an
+   opened page besides its cards. */
+:where(:root[data-look]:not([data-look="none"]) .look-page) :is(.card, .page-glass),
 :where(:root[data-look]:not([data-look="none"]) .wrap) .card,
 :where(:root[data-look]:not([data-look="none"]) .wrap) .expand {
   background: var(--card-bg, var(--glass)); border-color: var(--card-edge, var(--glass-edge));
   -webkit-backdrop-filter: blur(26px) saturate(1.4) var(--sn-tame); backdrop-filter: blur(26px) saturate(1.4) var(--sn-tame);
 }
+/* an opened page is for reading, so its glass is about half as clear again
+   (--page-tint below). On the still panes the same tint is painted on the pane. */
+:where(:root[data-look]:not([data-look="none"]) .look-page) :is(.card, .page-glass) { background: linear-gradient(var(--page-tint), var(--page-tint)), var(--glass); }
 /* At night the dim filter on the page's children makes .wrap a backdrop root,
    so the glass stops blurring and the photo showed through sharp and busy.
    With no blur to lean on, the glass goes nearly solid (the theme's own
@@ -5476,6 +5482,8 @@ body > .season-fx .sn-lights { opacity: calc(.78 + .22 * var(--sn-pm, 1)); }
 .is-night { --glass: color-mix(in srgb, var(--surface) 94%, transparent); }
 /* empty check rings are drawn in --edge, which nearly vanishes on glass over
    a bright photo; a ticked ring keeps its colour (its rule is more specific) */
+:where(:root[data-look]:not([data-look="none"]) .look-page) .todo-check,
+:where(:root[data-look]:not([data-look="none"]) .look-page) .chore-check:where(:not(.chore-add-plus)),
 :where(:root[data-look]:not([data-look="none"]) .wrap) .chore-check,
 :where(:root[data-look]:not([data-look="none"]) .wrap) .todo-check { border-color: var(--faint); }
 :where(:root[data-look]:not([data-look="none"]) .wrap) .shead .tick { display: none; }
@@ -5538,6 +5546,7 @@ body > .season-fx .sn-lights { opacity: calc(.78 + .22 * var(--sn-pm, 1)); }
     :root:not([data-layout="desktop"])[data-look]:not([data-look="none"]) { --sn-day: linear-gradient(transparent, transparent), linear-gradient(transparent, transparent); }
   }
   @media (min-width: 1001px) {
+    :where(:root.glass-panes[data-look]:not([data-look="none"]) .look-page) :is(.card, .page-glass),
     :where(:root.glass-panes[data-look]:not([data-look="none"]) .wrap) .card,
     :where(:root.glass-panes[data-look]:not([data-look="none"]) .wrap) .expand,
     :where(:root.glass-panes[data-look]:not([data-look="none"]) .wrap) .shead h2,
@@ -5546,9 +5555,11 @@ body > .season-fx .sn-lights { opacity: calc(.78 + .22 * var(--sn-pm, 1)); }
       background: transparent;
       position: relative; isolation: isolate;
     }
+    :where(:root.glass-panes[data-look]:not([data-look="none"]) .look-page) :is(.card, .page-glass) > .glass-pane,
     :where(:root.glass-panes[data-look]:not([data-look="none"]) .wrap) :is(.card, .expand, .shead h2) > .glass-pane,
     :where(:root.glass-panes[data-look]:not([data-look="none"])) .topbar > .glass-pane { display: block; }
   }
+  :where(:root.glass-panes[data-layout="desktop"][data-look]:not([data-look="none"]) .look-page) :is(.card, .page-glass),
   :where(:root.glass-panes[data-layout="desktop"][data-look]:not([data-look="none"]) .wrap) .card,
   :where(:root.glass-panes[data-layout="desktop"][data-look]:not([data-look="none"]) .wrap) .expand,
   :where(:root.glass-panes[data-layout="desktop"][data-look]:not([data-look="none"]) .wrap) .shead h2,
@@ -5557,6 +5568,7 @@ body > .season-fx .sn-lights { opacity: calc(.78 + .22 * var(--sn-pm, 1)); }
     background: transparent;
     position: relative; isolation: isolate;
   }
+  :where(:root.glass-panes[data-layout="desktop"][data-look]:not([data-look="none"]) .look-page) :is(.card, .page-glass) > .glass-pane,
   :where(:root.glass-panes[data-layout="desktop"][data-look]:not([data-look="none"]) .wrap) :is(.card, .expand, .shead h2) > .glass-pane,
   :where(:root.glass-panes[data-layout="desktop"][data-look]:not([data-look="none"])) .topbar > .glass-pane { display: block; }
 }
@@ -5598,6 +5610,7 @@ body > .season-fx .sn-lights { opacity: calc(.78 + .22 * var(--sn-pm, 1)); }
 .shead h2 > .glass-pane { --pane-r: 999px; }
 .topbar > .glass-pane { --pane-r: 15px; }
 .is-night .glass-pane { display: none !important; }
+:where(:root[data-look]:not([data-look="none"]) .is-night .look-page) :is(.card, .page-glass),
 :where(:root[data-look]:not([data-look="none"]) .is-night .wrap) :is(.card, .expand, .shead h2),
 :where(:root[data-look]:not([data-look="none"]) .is-night) .topbar {
   background: var(--card-bg, linear-gradient(var(--glass), var(--glass)), var(--ground));
@@ -6040,17 +6053,21 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 :root[data-look^="summer-"] { --sn-strand: url("seasons/lights-summer-strand.svg"); --sn-strand-glow: url("seasons/lights-summer-glow.svg"); }
 :root[data-look^="july-"] { --sn-strand: url("seasons/lights-july-strand.svg"); --sn-strand-glow: url("seasons/lights-july-glow.svg"); }
 :root[data-look^="halloween-"] { --sn-strand: url("seasons/lights-halloween-strand.svg"); --sn-strand-glow: url("seasons/lights-halloween-glow.svg"); }
+:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"])) .page-trim::before,
 :where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"])) .topbar::before,
+:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"])) .page-trim::after,
 :where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"])) .topbar::after {
   content: ""; position: absolute; left: 16px; right: 16px; top: calc(100% - 5px); height: 42px; pointer-events: none;
   background: var(--sn-strand) 0 0 / auto 42px round no-repeat;
 }
+:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"])) .page-trim::before,
 :where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"])) .topbar::before {
   background-image: var(--sn-strand-glow);
   animation: sn-strand 3.8s ease-in-out infinite alternate;
 }
 @keyframes sn-strand { from { opacity: .45; } to { opacity: 1; } }
 /* Halloween night (days.js): the whole string breathes, slow and deep */
+:where(:root[data-day="halloween-night"][data-look^="halloween-"]) .page-trim::before,
 :where(:root[data-day="halloween-night"][data-look^="halloween-"]) .topbar::before { animation: sn-strand-night 6s ease-in-out infinite alternate; }
 @keyframes sn-strand-night { from { opacity: .12; } to { opacity: 1; } }
 /* room for the bulbs to hang clear of the section titles and buttons below. Every
@@ -6058,17 +6075,20 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
    6px into the buttons (owner, 2026-12-22), blossoms just touched them. */
 :where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"])) .topbar { margin-bottom: 30px; }
 /* a dark kitchen at night: the bulbs hold still */
+:where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"])) .is-night .page-trim::before,
 :where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"])) .is-night .topbar::before { animation: none; opacity: .5; }
 
 /* ---- Winter on the interface: icicles, a drop, a cardinal (winter.js) ----
    A row of small icicles hangs where the holidays had their lights. They are
    still; one drop at a time falls from a tip when it is thawing outside. */
 :where(:root[data-look^="winter-"]) .topbar { margin-bottom: 30px; }
+:where(:root[data-look^="winter-"]) .page-trim::after,
 :where(:root[data-look^="winter-"]) .topbar::after {
   content: ""; position: absolute; left: 16px; right: 16px; top: calc(100% - 5px); height: 34px; pointer-events: none;
   background: url("seasons/icicles.webp") 0 0 / 400px 34px round no-repeat;
 }
 /* clear ice is lost on pale glass without an edge */
+:where(:root[data-look^="winter-"]:is([data-theme="light"], [data-theme="soft"])) .page-trim::after,
 :where(:root[data-look^="winter-"]:is([data-theme="light"], [data-theme="soft"])) .topbar::after { filter: drop-shadow(0 0 1px rgba(30,70,120,.75)); }
 /* a chores card writes its bonus line into that corner: the frost there stays small */
 :root[data-look^="winter-"] .wrap .card.person-card { --sn-frost-br: 150px; }
@@ -6091,6 +6111,7 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 
 /* ---- Spring on the interface: a blossom branch, still, and the robin ---- */
 :where(:root[data-look^="spring-"]) .topbar { margin-bottom: 26px; }
+:where(:root[data-look^="spring-"]) .page-trim::after,
 :where(:root[data-look^="spring-"]) .topbar::after {
   content: ""; position: absolute; left: 16px; right: 16px; top: calc(100% - 8px); height: 34px; pointer-events: none;
   background: url("seasons/blossom-garland.webp") 0 0 / 403px 34px round no-repeat;
@@ -6099,11 +6120,13 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 /* the picture is a square with the bird's feet a little above its lower edge */
 :root[data-look^="spring-"] .wn-bird b { background: url("seasons/robin.webp") center bottom -5px / 46px 46px no-repeat; }
 @media (max-width: 1000px) {
+  :root:not([data-layout="desktop"])[data-look^="spring-"] .page-trim::after,
   :root:not([data-layout="desktop"])[data-look^="spring-"] .topbar::after { height: 27px; background-size: 320px 27px; }
 }
 
 /* ---- Easter on the interface: a string of painted eggs, still, and the rabbit ---- */
 :where(:root[data-look^="easter-"]) .topbar { margin-bottom: 30px; }
+:where(:root[data-look^="easter-"]) .page-trim::after,
 :where(:root[data-look^="easter-"]) .topbar::after {
   content: ""; position: absolute; left: 16px; right: 16px; top: calc(100% - 5px); height: 34px; pointer-events: none;
   background: url("seasons/egg-garland.webp") 0 0 / 179px 34px round no-repeat;
@@ -6111,6 +6134,7 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 }
 :root[data-look^="easter-"] .wn-bird b { background: url("seasons/bunny.webp") center / contain no-repeat; }
 @media (max-width: 1000px) {
+  :root:not([data-layout="desktop"])[data-look^="easter-"] .page-trim::after,
   :root:not([data-layout="desktop"])[data-look^="easter-"] .topbar::after { height: 27px; background-size: 142px 27px; }
 }
 
@@ -6119,6 +6143,7 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 
 /* ---- Valentine's on the interface: a garland of felt hearts, still ---- */
 :where(:root[data-look^="valentine-"]) .topbar { margin-bottom: 30px; }
+:where(:root[data-look^="valentine-"]) .page-trim::after,
 :where(:root[data-look^="valentine-"]) .topbar::after {
   content: ""; position: absolute; left: 16px; right: 16px; top: calc(100% - 5px); height: 36px; pointer-events: none;
   background: url("seasons/heart-garland.webp") 0 0 / 221px 36px round no-repeat;
@@ -6127,17 +6152,20 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 
 /* ---- A birthday on the interface: a string of party flags, still ---- */
 :where(:root[data-look^="birthday-"]) .topbar { margin-bottom: 30px; }
+:where(:root[data-look^="birthday-"]) .page-trim::after,
 :where(:root[data-look^="birthday-"]) .topbar::after {
   content: ""; position: absolute; left: 16px; right: 16px; top: calc(100% - 5px); height: 34px; pointer-events: none;
   background: url("seasons/flag-garland.webp") 0 0 / 329px 34px round no-repeat;
   filter: drop-shadow(0 1px 1px rgba(40,30,20,.45));
 }
 @media (max-width: 1000px) {
+  :root:not([data-layout="desktop"])[data-look^="birthday-"] .page-trim::after,
   :root:not([data-layout="desktop"])[data-look^="birthday-"] .topbar::after { height: 19px; background-size: 184px 19px; }
 }
 
 /* a phone's bar is narrow: two short swags, or one would stretch across it */
 @media (max-width: 1000px) {
+  :root:not([data-layout="desktop"])[data-look^="valentine-"] .page-trim::after,
   :root:not([data-layout="desktop"])[data-look^="valentine-"] .topbar::after { height: 27px; background-size: 166px 27px; }
 }
 
@@ -6225,14 +6253,18 @@ body > .season-fx .sn-leaf:nth-child(1), body > .season-fx .sn-leaf:nth-child(5)
 /* what hangs under the top bar: maple leaves and acorns in fall, wheat, small
    pumpkins and cranberries for Thanksgiving. Still, and 30px tall at most. */
 :where(:root:is([data-look^="fall-"], [data-look^="thanksgiving-"])) .topbar { margin-bottom: 26px; }
+:where(:root:is([data-look^="fall-"], [data-look^="thanksgiving-"])) .page-trim::after,
 :where(:root:is([data-look^="fall-"], [data-look^="thanksgiving-"])) .topbar::after {
   content: ""; position: absolute; left: 16px; right: 16px; top: calc(100% - 5px); height: 30px; pointer-events: none;
   background: url("seasons/leaf-garland.webp") 0 0 / 173px 30px round no-repeat;
   filter: drop-shadow(0 1px 1px rgba(50,25,5,.45));
 }
+:where(:root[data-look^="thanksgiving-"]) .page-trim::after,
 :where(:root[data-look^="thanksgiving-"]) .topbar::after { background-image: url("seasons/harvest-garland.webp"); background-size: 325px 30px; }
 @media (max-width: 1000px) {
+  :root:not([data-layout="desktop"])[data-look^="fall-"] .page-trim::after,
   :root:not([data-layout="desktop"])[data-look^="fall-"] .topbar::after { height: 25px; background-size: 144px 25px; }
+  :root:not([data-layout="desktop"])[data-look^="thanksgiving-"] .page-trim::after,
   :root:not([data-layout="desktop"])[data-look^="thanksgiving-"] .topbar::after { height: 25px; background-size: 271px 25px; }
 }
 
@@ -6644,6 +6676,73 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
 .help-body p:last-child { margin-bottom: 0; }
 /* "Nothing is in season today. Fall starts Sep 1." (Season on, out of season) */
 .season-idle-note { font-size: 14px; color: var(--faint); max-width: 240px; }
+/* ======================= the opened pages =======================
+   Chores, to-dos, the calendar and one person's page wear the look too. The panel
+   is .look-page, and <body> has .look-page-open while one is up (hub.js openOverlay).
+   Nothing is painted twice: the page goes clear and the main page's own photo layer
+   shows through it. The main page is hidden, never display: none, so its cameras
+   play on and everything keeps its size. Calmer than the main page: nothing settles
+   on the cards and nothing passes in front of them. What is in the photo layer stays,
+   behind them: the far snow or leaves, the bats, geese, webs and fog. With no look none of this applies and the page is solid as ever. */
+.page-trim { display: none; }
+:root[data-look]:not([data-look="none"]) body.look-page-open > :is(.wrap, .tabbar, .season-fx),
+:root[data-look]:not([data-look="none"]) body.look-page-open > .season .sn-corner { visibility: hidden; }
+:root[data-look]:not([data-look="none"]) body.look-page-open > .season-fx .sn-lights { visibility: visible; }   /* the photo's own lamps: under the page here */
+:root[data-look]:not([data-look="none"]) body.look-page-open > .overlay { background: transparent; }
+:root[data-look]:not([data-look="none"]) .look-page { position: relative; background: transparent; }
+/* what hangs from the top bar on the main page hangs from the top of the screen
+   here, in the strip above the page's first row and right of the home pill. It is
+   part of the page, so it scrolls away with it and never passes over a word. */
+:root[data-look]:not([data-look="none"]) .page-trim { display: block; position: absolute; top: 0; left: 84px; right: 0; height: 0; pointer-events: none; }
+
+/* Words in color were made for a solid card, so on this glass each leans a little
+   toward the ink, just enough to reach 4.5 to 1 over the busiest photo. */
+:root[data-look]:not([data-look="none"]) .look-page {
+  --page-tint: color-mix(in srgb, var(--surface) 50%, transparent);
+  --page-name: 62%; --page-ink: var(--ink); --page-red: 87%; --page-crit: var(--crit);
+  --accent-text: color-mix(in srgb, var(--accent) 66%, var(--ink));
+  --warn-text: color-mix(in srgb, var(--warn) 92%, var(--ink));
+}
+:root:is([data-theme="light"], [data-theme="soft"])[data-look]:not([data-look="none"]) .look-page {
+  --page-name: 50%; --page-ink: #000; --page-red: 68%;
+  --accent-text: color-mix(in srgb, var(--accent) 56%, #000);
+  --accent-fill: color-mix(in srgb, var(--accent) 86%, #000);   /* white words sit on it: today's number */
+  --warn-text: color-mix(in srgb, var(--warn) 56%, #000);
+}
+:root[data-look]:not([data-look="none"]) .look-page > div { --crit: color-mix(in srgb, var(--page-crit) var(--page-red), var(--page-ink)); }
+/* the night dim takes more from today's number than from any other word */
+:root[data-look]:not([data-look="none"]) .is-night .look-page { --accent-fill: color-mix(in srgb, var(--accent) 60%, #FFF); }
+:root:is([data-theme="light"], [data-theme="soft"])[data-look]:not([data-look="none"]) .is-night .look-page { --accent-fill: color-mix(in srgb, var(--accent) 60%, #000); }
+:root[data-look]:not([data-look="none"]) .look-page .pname { color: color-mix(in srgb, var(--pn, var(--ink)) var(--page-name), var(--page-ink)); }
+:root[data-look]:not([data-look="none"]) .look-page input::placeholder { color: var(--faint); opacity: 1; }
+:root[data-look]:not([data-look="none"]) .look-page .cal-ev.ended .cal-time { opacity: 1; color: var(--faint); }
+:root[data-look]:not([data-look="none"]) .look-page .glass-pane::after { content: ""; position: absolute; inset: 0; background: var(--page-tint); }
+
+/* every word on a page needs glass under it: these had none of their own */
+:root[data-look]:not([data-look="none"]) .look-page .page-glass { border: 1px solid var(--glass-edge); border-radius: 14px; padding: 12px 16px; }
+:root[data-look]:not([data-look="none"]) .look-page .cal-nav { padding: 5px 12px; margin-bottom: 10px; }   /* 64px in all, as without a look: six weeks still fit */
+@media (max-width: 1000px) {   /* the glass edge took the room that kept a phone's day bar to two rows */
+  :root:not([data-layout="desktop"])[data-look]:not([data-look="none"]) .look-page .cal-nav { padding: 5px 6px; gap: 10px 7px; }
+}
+:root[data-look]:not([data-look="none"]) .look-page .mgrid { padding: 0; }
+:root[data-look]:not([data-look="none"]) .look-page .todo-howto { width: fit-content; padding: 6px 14px; }
+:root[data-look]:not([data-look="none"]) .look-page .padmin { margin-top: 0; }
+:root[data-look]:not([data-look="none"]) .look-page .solo-head { width: fit-content; max-width: 100%; padding: 8px 24px 12px; }
+:root[data-look]:not([data-look="none"]) .look-page .todo-recent-box { margin-top: 24px; }
+:root[data-look]:not([data-look="none"]) .look-page .todo-recent { margin-top: 0; }
+/* controls on the glass let a little of it through; the ones that sat bare on the
+   page get a face of their own */
+:root[data-look]:not([data-look="none"]) .look-page :is(.cal-nav-btn:not(.active), .segmented, .todo-add input, .todo-list-select) { background: color-mix(in srgb, var(--surface) 62%, transparent); }
+:root[data-look]:not([data-look="none"]) .look-page .todo-act:not(.todo-act-here) { background: var(--surface); }
+:root[data-look]:not([data-look="none"]) .look-page .cal-back { align-self: flex-start; min-height: 44px; padding: 0 16px; background: var(--surface); border: 1px solid var(--edge); border-radius: 999px; }
+/* faded words are fine on a solid page and gone over a photo: say it another way */
+:root[data-look]:not([data-look="none"]) .look-page :is(.mg-out, .cal-day-unsynced) { opacity: 1; }
+:root[data-look]:not([data-look="none"]) .look-page .cal-day-unsynced { border-style: dashed; }
+:root[data-look]:not([data-look="none"]) .look-page .mg-day:not(.mg-out, .mg-today) .mg-num { color: var(--ink); font-weight: 600; }
+:root[data-look]:not([data-look="none"]) .look-page .mg-out:not(.mg-today) .mg-num { color: var(--faint); }
+:root[data-look]:not([data-look="none"]) .look-page .padmin-row.inactive { opacity: 1; }
+:root[data-look]:not([data-look="none"]) .look-page .padmin-row.inactive .padmin-name { color: var(--faint); font-weight: 400; }
+
 /* ======================= the picture moment (picture.js) =======================
    Everything under the top bar all but goes, slowly, and comes back fast. The
    chores stay a little clearer, since a tap there still checks one off. The
@@ -6757,7 +6856,9 @@ body > .season .sn-web:nth-child(2) { --s: 520px; right: -220px; bottom: -210px;
   :root[data-look]:not([data-look="none"]) body > .season .sn-bat { display: none; }
   .sn-flock, .sn-goose b::before, .sn-fog, .sn-corner[data-piece="pie"] b, .sn-corner[data-piece="cake"] b { animation: none; }
   :root[data-look]:not([data-look="none"]) body > .season .sn-flock { display: none; }
+  :where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"])) .page-trim::before,
   :where(:root:is([data-look^="christmas-"], [data-look^="newyear-"], [data-look^="halloween-"], [data-look^="summer-"], [data-look^="july-"])) .topbar::before { animation: none; }
+  :where(:root[data-day="halloween-night"][data-look^="halloween-"]) .page-trim::before,
   :where(:root[data-day="halloween-night"][data-look^="halloween-"]) .topbar::before { animation: none; }
   :where(:root:is([data-look^="fall-"], [data-look^="thanksgiving-"]) .wrap) .card.todo::before { animation: none; }
   .sn-bit, .sn-bit b, .sn-foil.back .sn-bit b, .sn-foil.still .sn-bit b, .sn-flake, .sn-flake b, .sn-heart, .sn-heart b, .sn-balloon, .sn-balloon b, .sn-petal, .sn-petal b, .sn-seed, .sn-seed b, .sn-fly, .sn-fly b, :root[data-look="spring-rain-window"] .sn-snow.pane .sn-flake, .sn-glow.lamp, .sn-glow.fire, .sn-glow.fire.spill, .sn-glow.twinkle { animation: none; }
