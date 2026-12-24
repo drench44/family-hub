@@ -1307,6 +1307,13 @@ def test_small_gray_words_stay_readable_over_any_photo():
         for word in words.groups():
             a, b = sorted((lum(hexa(word)), behind))
             assert (b + .05) / (a + .05) >= 4.5, f"{th}: {word} is {(b + .05) / (a + .05):.2f} to 1 at the cap"
+        # the month's weekend columns lay the edge color over the glass (.mg-weekend)
+        base = CSS[CSS.index(":root {" if th == "light" else f':root[data-theme="{th}"] {{\n  --ground'):]
+        edge = hexa(re.search(r"--edge:\s*(#\w{6})", base).group(1))
+        weekend = lum(over(edge + [.28], over(glass, over(wash, cap))))
+        for word in words.groups():
+            a, b = sorted((lum(hexa(word)), weekend))
+            assert (b + .05) / (a + .05) >= 4.5, f"{th}: {word} on a weekend day"
         # live glass (phones, iPads): white or black through the same wash, then the blur's own bound
         tame = get("--sn-tame", r"([^;]+);").group(1)
         fn = {k: float(v) for k, v in re.findall(r"(\w+)\(([\d.]+)\)", tame)}
@@ -3039,7 +3046,7 @@ def test_every_glass_surface_gets_its_pane():
     render replaces it (cards are rebuilt with innerHTML all the time), with
     the same surface list the CSS styles."""
     assert "const GLASS_COLUMNS = '.hub-grid > :is(.people-col, .cal, .todo-slot, .tiles, .panels)';" in HUB
-    assert "const GLASS_SURFACES = '.wrap .card, .wrap .expand, .wrap .shead, .wrap .shead h2, .topbar, ' + GLASS_COLUMNS;" in HUB
+    assert "const GLASS_SURFACES = '.wrap .card, .wrap .expand, .wrap .shead, .wrap .shead h2, .topbar, .look-page .card, .look-page .page-glass, ' + GLASS_COLUMNS;" in HUB
     assert "new MutationObserver(" in HUB and "ensureGlassPanes(document.body)" in HUB
     assert re.search(r"watchGlassPanes\(\);\s*mountSeasonScene\(\);", HUB), "panes are watched from boot"
     # an <i>, never a div/span: the surfaces' :first-of-type rules must not shift
@@ -3073,6 +3080,103 @@ def test_phones_and_ios_keep_the_live_blur():
         assert re.search(r"\) " + re.escape(target) + r"[^{]*\{[^}]*backdrop-filter:\s*blur\(", outside), \
             f"{target} lost its live blur outside the wide-screen block"
     assert "backdrop-filter: none" not in outside
+
+
+_ANY_LOOK = ':root[data-look]:not([data-look="none"])'
+
+
+def test_opened_pages_only_change_while_a_look_paints():
+    """With seasons off the opened pages must be exactly what they were."""
+    found = 0
+    for sels, body, _ in _rules():
+        for s in re.split(r",\s*(?=:root|:where|\.|$)(?![^(]*\))", _joined(sels)):
+            if not re.search(r"\.(look-page|look-page-open|page-glass|page-trim)(?![\w-])", s):
+                continue
+            found += 1
+            assert "[data-look" in s or (s == ".page-trim" and body.strip() == "display: none;"), s
+    assert found > 40
+
+
+def test_opened_pages_show_the_photo_and_hide_the_main_page():
+    """visibility, never display: none, so a camera's stream and every measured
+    size live on. The phone's tab bar and the falling layer go too."""
+    page = _ANY_LOOK + " body.look-page-open > "
+    assert (page + ":is(.wrap, .tabbar, .season-fx),\n" + page + ".season .sn-corner { visibility: hidden; }") in CSS
+    assert page + ".overlay { background: transparent; }" in CSS
+    assert _ANY_LOOK + " .look-page { position: relative; background: transparent; }" in CSS
+    assert not any("display:" in b for sels, b, _ in _rules() if ".look-page-open" in _joined(sels))
+
+
+def test_opened_pages_are_the_same_glass_as_the_main_page():
+    at = ":where(" + _ANY_LOOK + " .look-page) :is(.card, .page-glass)"
+    live = [b for sels, b, _ in _rules() if _joined(sels).startswith(at)]
+    assert len(live) == 1 and "backdrop-filter: blur(26px)" in live[0] and "var(--glass)" in live[0]
+    for layout in ("", '[data-layout="desktop"]'):
+        wide = f':where(:root.glass-panes{layout}[data-look]:not([data-look="none"]) .look-page) :is(.card, .page-glass)'
+        rules = [(_joined(sels), b) for sels, b, _ in _rules() if _joined(sels).startswith(wide)]
+        assert len(rules) == 2, layout
+        assert "backdrop-filter: none" in rules[0][1] and "isolation: isolate" in rules[0][1], layout
+        assert rules[1][0].startswith(wide + " > .glass-pane,") and rules[1][1].strip() == "display: block;", layout
+    dim = ":where(" + _ANY_LOOK + " .is-night .look-page) :is(.card, .page-glass)"
+    night = [b for sels, b, _ in _rules() if _joined(sels).startswith(dim)]
+    assert len(night) == 1 and "var(--ground)" in night[0]
+
+
+def _joined(sels):
+    """_rules() splits a selector list on every comma, those inside :is() too."""
+    return ", ".join(sels)
+
+
+def test_nothing_around_an_opened_pages_glass_unpins_it():
+    """A pane's picture is position: fixed. A transform, filter or contain on
+    anything around it would slide the glass off the photo. (At night the overlay
+    has the dim filter, and the panes are gone.)"""
+    around = (".overlay", ".overlay-content", ".overlay-panel", ".look-page", ".page-glass", ".cal-nav", ".mgrid",
+              ".todo-add", ".todo-howto", ".todo-recent-box", ".padmin", ".solo", ".solo-head", ".solo-cols",
+              ".solo-side", ".cal-body", ".todo-cols", ".rem-list", "#chores-full", "#todos-full", "#cal-full", "#person-full")
+    ends = re.compile("(?:" + "|".join(re.escape(a) for a in around) + r")\)?$")
+    seen = 0
+    for sels, body, _ in _rules():
+        if not any(ends.search(s) for s in sels):
+            continue
+        seen += 1
+        props = {d.split(":")[0].strip() for d in re.sub(r"/\*.*?\*/", "", body, flags=re.S).split(";") if ":" in d}
+        assert not props & (_CONTAINING_BLOCK_PROPS - {"backdrop-filter"}), sels
+    assert seen > 20
+
+
+def test_every_string_under_the_top_bar_hangs_on_the_opened_pages_too():
+    """One set of rules hangs the lights and garlands in both places. A new season
+    that only names the top bar would leave its opened pages bare. (The far view
+    has a set of its own.)"""
+    hung = 0
+    for m in re.finditer(r"\n([^\n]*data-look[^\n]*)\.topbar::(before|after)([,{ ])", CSS):
+        if ".far" in m.group(1):
+            continue
+        hung += 1
+        twin = f"\n{m.group(1)}.page-trim::{m.group(2)},"
+        assert CSS[:m.start()].endswith(twin), m.group(0).strip()
+    assert hung >= 21
+
+
+def test_the_opened_pages_trim_clears_the_home_pill_and_the_first_row():
+    trim = re.search(re.escape(_ANY_LOOK) + r" \.page-trim \{([^}]*)\}", CSS).group(1)
+    assert "position: absolute; top: 0;" in trim and "height: 0;" in trim and "pointer-events: none" in trim
+    # the pill ends 88px in; each string starts 16px inside its box
+    assert int(re.search(r"left: (\d+)px", trim).group(1)) + 16 >= 96
+    drops = [int(h) - int(up) for sels, b, _ in _rules() if any(".page-trim::" in s for s in sels)
+             for up, h in re.findall(r"top: calc\(100% - (\d+)px\); height: (\d+)px", b)]
+    assert len(drops) >= 7 and max(drops) <= 56, drops   # a phone's first row starts at 64
+    # the glass row takes the 64px it always did, or six weeks run off the wall
+    nav = re.search(re.escape(_ANY_LOOK) + r" \.look-page \.cal-nav \{ padding: (\d+)px 12px; margin-bottom: (\d+)px; \}", CSS)
+    assert 42 + 2 * int(nav.group(1)) + 2 + int(nav.group(2)) == 64
+
+
+def test_the_month_grid_counts_weeks_without_its_pane():
+    """The grid's pane is its first child, so :nth-child would call a five week
+    month six."""
+    assert not re.search(r"\.mg-week:(nth-|last-|first-)child", CSS)
+    assert ".mg-week:last-of-type { border-bottom: 0; }" in CSS
 
 
 def test_every_glass_copy_belongs_to_a_look():
@@ -3745,7 +3849,7 @@ def test_light_themes_deepen_colored_words():
 def test_six_week_month_fits_the_wall():
     """132px down to the grid, 38 of day names, and six weeks of number row,
     four lanes, "+N more" row, five gaps and a border, on a 1080px screen."""
-    lane = int(re.search(r"\.mgrid:has\(\.mg-week:nth-child\(7\)\) \{ --mg-lane: (\d+)px", CSS).group(1))
+    lane = int(re.search(r"\.mgrid:has\(\.mg-week:nth-of-type\(7\)\) \{ --mg-lane: (\d+)px", CSS).group(1))
     assert 132 + 38 + 6 * (30 + 4 * lane + 18 + 5 * 2 + 1) <= 1080
 
 

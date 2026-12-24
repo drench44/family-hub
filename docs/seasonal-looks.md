@@ -699,6 +699,8 @@ they turned to mud behind the cards: Inness *Sunny Autumn Day*, Fredrickson
    - a phone width (390px and 360px), with a two-digit hour on the clock
      ("12:59:59pm" is the widest; a narrower time hid an overflow);
    - Settings open, on Look and one other group;
+   - chores (also while editing), to-dos, the calendar (month, week and one day)
+     and one person's page, opened;
    - the empty checkbox rings, the streak pills, the section titles and the
      top-bar text.
 
@@ -738,6 +740,34 @@ A malformed entry is skipped with a console warning, and every value that
 reaches CSS (file name, focal point, colors) must match a strict pattern;
 `light` must be fractions of the photo or it is dropped. The light-theme
 accent carries white text, so pick one dark enough (a pale one warns).
+
+## 6c. The opened pages
+
+Chores, to-dos, the calendar and one person's page wear the look too (the owner:
+"if a holiday's applied, you see it in those when you open it too"). Settings, the
+cameras and embedded panels stay solid. How it is done:
+
+- **The same picture, not a second one.** `openOverlay` puts `look-page-open` on
+  `<body>`, the page goes clear, and the main page's own `.season` layer shows
+  through. The main page is hidden with `visibility`, never `display: none`, so the
+  cameras play on and everything keeps its size. The class comes off before the focus
+  goes back, because a hidden button cannot take it.
+- **Calmer.** No frost, webs or leaves on the cards, no creatures and no piece in the
+  corner. What falls is the far set only, behind the cards. The photo's own lamps
+  still glow.
+- **The lights or garland** hang from the top of the screen, right of the home pill
+  (`.page-trim`). Each rule that hangs one names `.topbar` and `.page-trim` together,
+  so a new season gets both; a test fails if one is left out. The trim is part of the
+  page and scrolls away with it, so it never passes over a word.
+- **Every word needs glass under it.** Cards have it. Anything else that writes on an
+  opened page wears `page-glass` in its markup: the day bar, the add row, the month
+  grid, the edit lists, a "couldn't load" line. It gets the same still pane or live
+  blur as a card. One pane for the whole month, never one for each day.
+- **Do not fade words to say "less important".** Opacity is fine on a solid page and
+  unreadable over a photo.
+- **No transform, filter or contain** on anything around the glass, as on the main
+  page. A test walks the pages' own boxes. Never put the class on a `<details>`: a
+  closed one hides its pane.
 
 ## 7. How it works (reference)
 
