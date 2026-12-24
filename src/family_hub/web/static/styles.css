@@ -2232,6 +2232,7 @@ body.integ-off-right_now .now-line + .spacer { display: block; }
 .chip.now { background: var(--accent-soft); color: var(--accent-text); }
 /* over a holiday photo the card is glass and a see-through chip lets the picture
    dim its words: the chips get a solid face there, as on a plain page */
+:root[data-look]:not([data-look="none"]) .wrap .shead-chip { background: color-mix(in srgb, var(--surface) 70%, var(--surface-2)); color: color-mix(in srgb, var(--ink) 70%, var(--dim)); }
 :root[data-look]:not([data-look="none"]) .todo .foot .chip { background: color-mix(in srgb, var(--surface) 70%, var(--surface-2)); color: color-mix(in srgb, var(--ink) 70%, var(--dim)); }
 :root[data-look]:not([data-look="none"]) .todo .foot .chip.now { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface); color: var(--accent-text); }
 .todo-row, .todo-row-full {
@@ -2798,7 +2799,7 @@ body.overlay-open { overflow: hidden; }
   border-radius: 10px; cursor: pointer;
 }
 /* 20px is for the arrows; a button with a word on it reads like the rest */
-.todo-add .todo-add-btn, .ch-trip, .ch-new, .ch-edit-toggle { font-size: 14px; font-weight: 600; }
+.ch-trip, .ch-new, .ch-edit-toggle { font-size: 14px; font-weight: 600; }
 .cal-nav-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cal-nav-today { font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; padding: 0 14px; }
 .cal-nav-title { font-size: 22px; font-weight: 600; margin-left: 10px; }
