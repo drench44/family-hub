@@ -487,6 +487,41 @@ def test_weather_todays_range_is_left_alone_when_the_reading_or_the_day_is_in_do
     assert t["high"] is None and t["low"] is None
 
 
+@pytest.mark.parametrize("change", [
+    {"dailyForecast": [{"day": "Thu", "hi": None, "lo": None}, {"day": "Fri", "hi": 45, "lo": 41}]},   # today dropped
+    {"dailyForecast": [{"day": "Fri", "hi": 45, "lo": 41}, {"day": "Sat", "hi": 45, "lo": 41}]},       # rolled over early
+    {"dailyForecast": [{"day": "2026-12-25", "hi": 45, "lo": 41}, {"day": "2026-12-26", "hi": 45, "lo": 41}]},
+    {"dailyForecast": [{"day": None, "hi": 45, "lo": 41}, {"day": "Fri", "hi": 45, "lo": 41}]},
+    {"fcStale": True}, {"fcDaily": None}, {"fcDaily": []}, {"fcDaily": ["THU"]}, {"fcDaily": {"x": 1}},
+])
+def test_weather_never_puts_the_temperature_right_now_on_another_day(change):
+    wx = {"fcDaily": [{"day": "THU", "date": "2026-12-24", "today": True}],
+          "dailyForecast": [{"day": "Thu", "hi": 45, "lo": 41}, {"day": "Fri", "hi": 45, "lo": 41}], **change}
+    tile = {"temp": 60.0, "stale": False, "high": 45, "low": 41, "forecast": tiles._weather_forecast(wx)}
+    tiles._weather_widen_today(tile, wx)
+    assert tile["high"] == 60.0 and tile["forecast"][0]["hi"] == 45
+
+
+def test_weather_todays_range_with_no_strip_or_one_missing_end():
+    row = {"day": "THU", "date": "2026-12-24", "today": True}
+    tile = {"temp": 60.0, "high": 45, "low": 41, "forecast": []}
+    tiles._weather_widen_today(tile, {"fcDaily": [row]})
+    assert tile["high"] == 60.0 and tile["forecast"] == []
+    for end, other, now in (("hi", "lo", 30.0), ("lo", "hi", 60.0)):
+        wx = {"fcDaily": [row], "dailyForecast": [{"day": "Thu", other: 45}]}
+        tile = {"temp": now, "high": None, "low": None, "forecast": tiles._weather_forecast(wx)}
+        tiles._weather_widen_today(tile, wx)
+        assert tile["forecast"][0][end] is None and tile["forecast"][0][other] == now
+
+
+def test_weather_todays_range_is_joined_by_date_when_the_days_are_dates():
+    wx = {"fcDaily": [{"day": "THU", "date": "2026-12-24", "today": True}],
+          "dailyForecast": [{"day": "2026-12-24", "hi": 45, "lo": 41}, {"day": "2026-12-25", "hi": 45, "lo": 41}]}
+    tile = {"temp": 60.0, "stale": False, "high": 45, "low": 41, "forecast": tiles._weather_forecast(wx)}
+    tiles._weather_widen_today(tile, wx)
+    assert [d["hi"] for d in tile["forecast"]] == [60, 45]
+
+
 # ---- the card's newer inputs: rain by the hour and by the day, gust, alert ----
 
 def _days(*names):

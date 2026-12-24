@@ -44,7 +44,7 @@ It is a real-time feed for one location, plus a multi-day forecast:
 | Today | observed + forecast high/low | `obsLow`/`obsHigh` (observed so far), `fcLow`/`fcHigh` (today's forecast) |
 | ±12h | hourly **temperature** curve | `tempSeries` = `{"temps": [24 hourly °, oldest→newest], "nowIndex": i}` |
 | +48h | hourly **forecast** | `fcHourly` = 48 of `[epoch, temp]` (temperature only, not read by the card). `fcHourlyPct` = up to 48 of `[epoch, percent]`, the chance of rain for each hour (the chart's rain bars; see below) |
-| +7d | **daily forecast** | `dailyForecast` = `[{day, hi, lo, cond}, …]` (7 entries, today first; feeds the 5-day strip). `fcDaily` carries the same days with more fields (`day, date, today, hi, lo, code, pp, qpf, gust`); the card reads only `pp`, the day's chance of rain (see below) |
+| +7d | **daily forecast** | `dailyForecast` = `[{day, hi, lo, cond}, …]` (7 entries, today first; feeds the 5-day strip). `fcDaily` carries the same days with more fields (`day, date, today, hi, lo, code, pp, qpf, gust`); the card reads `pp`, the day's chance of rain, and uses `day`, `date` and `today` to put it (and the temperature right now) on the right day (see below) |
 | +12h | hourly **AQI** curve | `aqiForecast` = `[[epoch, aqi], …]` (12 points), plus `aqiPeak`/`aqiPeakTime`/`aqiTrend` |
 | Astronomy | sun/moon | `sunrise` `sunset` `daylight` `moonPhase` `moonIllum` `moonrise` `moonset` `nextFull` `nextNew` |
 | Meta | staleness/alerts | `weatherStale` `weatherAgeSec` `aqiStale` `alerts` `alertsStale` `alertCount` |
