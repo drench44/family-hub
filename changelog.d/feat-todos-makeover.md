@@ -16,3 +16,4 @@
 - The reminders card counted a ticked reminder as still open. It now counts only what is left, and says "Nothing due today" when later ones remain.
 - An item's name box that you have not typed in now takes a newer name from another screen, so Save cannot put the old name back.
 - A to-do dragged while another one was still settling after a tick now shows in its new place at once.
+- A reminder that was already deleted on another screen no longer stays on this one, struck through, after you tap it.

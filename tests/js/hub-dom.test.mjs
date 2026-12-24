@@ -17642,7 +17642,7 @@ test('opened reminders page: a ticked row stays through a refresh, until a later
   assert.match(r.host.innerHTML, new RegExp(`<div class="todo-row-full done"><button class="todo-row-main" type="button" data-reminder="${firstId}"`), 'kept, ticked');
   // a later fetch of the page lists it open again
   r.sandbox.__back = { buckets: REMINDERS, configured: true, writable: true };
-  r.read('todoState.reminders = __back; todosFullApplied = todosFullSeq + 1; renderTodosPaint();');
+  r.read('todoState.reminders = __back; remFullApplied = remFullSeq + 1; renderTodosPaint();');
   assert.equal(r.read('remLinger.size'), 0);
   assert.doesNotMatch(r.host.innerHTML, /todo-row-full done/);
 });
@@ -17714,6 +17714,89 @@ test('chores and to-dos settle by one shared rule', () => {
   assert.equal(state(t0 + 2200, true, true).sunk, false, 'a held finger holds it longer');
   assert.equal(state(t0 + 2200, true, false).sunk, true, 'then it follows the tick');
   assert.equal(read('settleWaiting(__m)'), false);
+});
+
+// ---- to-dos, second review round ----
+
+test('opened to-do page: an unticked row dragged before it settles is drawn where it was dropped, and the next drag starts from there', async () => {
+  const b = mountTodoBoard({ now: [T(1, 'now'), T(2, 'now'), T(3, 'now', { done_at: DONE_AT })], soon: [], later: [] });
+  const open = () => [...b.host.innerHTML.matchAll(/<div class="todo-row-full(?: open)?" data-row="(\d+)"/g)].map((m) => Number(m[1]));
+  b.read('lastInteraction = 0');
+  // unticked: open again, still drawn last until the untick has settled
+  b.sandbox.__buckets = { now: [T(1, 'now'), T(2, 'now'), T(3, 'now')], soon: [], later: [] };
+  b.read('todoState.data = { buckets: __buckets, recent_done: [] }; renderTodosPaint();');
+  assert.deepEqual(open(), [1, 2, 3]);
+  await b.read('placeTodo(3, "now", [3, 1, 2])');
+  await flush();
+  assert.deepEqual(b.calls.find((c) => c.url === '/api/todo-order').body, { bucket: 'now', ids: [3, 1, 2] });
+  assert.deepEqual(open(), [3, 1, 2], 'the screen shows what was saved');
+  // a second drag reads the rows on screen (onTodoGripUp): item 1 dropped at the top
+  b.calls.length = 0;
+  b.sandbox.__next = open().filter((x) => x !== 1);
+  await b.read('placeTodo(1, "now", todoDropOrder(__next, 1, 0))');
+  assert.deepEqual(JSON.parse(JSON.stringify(b.calls.find((c) => c.url === '/api/todo-order').body)), { bucket: 'now', ids: [1, 3, 2] }, 'so it saves the order the family sees');
+});
+
+const goneResp = () => failResp(404, 'unknown reminder (deleted)');
+const tickedReminder = async (fetchRest) => {
+  let ticked = false;
+  const r = mountReminders({ surface: 'home', fetch: async (url) => {
+    if (url === '/api/reminders/toggle' && !ticked) { ticked = true; return okResp({ ok: true }); }
+    return fetchRest(url);
+  } });
+  const firstId = JSON.parse(r.read('JSON.stringify(hubData)')).reminders.overdue[0].id;
+  r.tap('[data-reminder]');
+  await flush(); await flush();
+  assert.equal(r.read('remLinger.size'), 1, 'ticked and kept up');
+  return { r, firstId };
+};
+const offline = () => { throw new Error('offline in test'); };
+
+test('reminder delete: one already deleted on another screen stops being shown, and the message still says so', async () => {
+  const { r, firstId } = await tickedReminder((url) => (url === '/api/reminders/delete' ? goneResp() : offline()));
+  const said = [];
+  r.sandbox.showToast = (m) => said.push(m);
+  await r.sandbox.deleteReminder(firstId);
+  assert.equal(r.read('remLinger.size'), 0, 'not kept struck through for five minutes');
+  assert.ok(said.some((m) => /another device/.test(m)), 'the message is still shown');
+});
+
+test('reminder untick: one already deleted on another screen stops being shown; any other failure keeps it', async () => {
+  const gone = await tickedReminder((url) => (url === '/api/reminders/toggle' ? goneResp() : offline()));
+  await gone.r.sandbox.toggleReminder(gone.firstId, false);
+  assert.equal(gone.r.read('remLinger.size'), 0);
+  assert.match(gone.r.document.getElementById('toast').textContent, /another device/);
+  const down = await tickedReminder((url) => (url === '/api/reminders/toggle' ? failResp(500, 'boom') : offline()));
+  await down.r.sandbox.toggleReminder(down.firstId, false);
+  assert.equal(down.r.read('remLinger.size'), 1, 'the hub being down is no reason to drop it');
+  assert.match(down.r.document.getElementById('toast').textContent, /\S/);
+  // a list that is gone is a different 404 and says nothing about this reminder
+  assert.equal(down.r.read('reminderGone("unknown reminder list")'), false);
+  assert.equal(down.r.read('reminderGone("unknown reminder (deleted)")'), true);
+});
+
+test('opened reminders page: fetches of the local list never pass as newer reminder answers', async () => {
+  const r = mountReminders({ surface: 'full', fetch: async (url) => {
+    if (url === '/api/todos') return okResp({ buckets: { now: [], soon: [], later: [] }, recent_done: [] });
+    if (url === '/api/reminders') return okResp({ buckets: REMINDERS, configured: true, writable: true });
+    throw new Error('offline in test');
+  } });
+  const firstId = REMINDERS.overdue[0].id;
+  // the hub's own list was looked at before, so its fetches are already ahead
+  r.read('hubData.todo_source = "local"');
+  await r.sandbox.renderTodosFull();
+  r.read('hubData.todo_source = "icloud"; todoState.source = "icloud";');
+  r.read(`remLingerAdd(${JSON.stringify(firstId)})`);
+  // the source is switched to the hub's own list, which is fetched twice, then switched back
+  r.read('hubData.todo_source = "local"');
+  await r.sandbox.renderTodosFull();
+  await r.sandbox.renderTodosFull();
+  r.read('hubData.todo_source = "icloud"; todoState.source = "icloud"; renderTodosPaint();');
+  assert.equal(r.read('remLinger.size'), 1, 'the old cached reminders are not a later answer');
+  assert.match(r.host.innerHTML, /todo-row-full done/, 'still shown ticked');
+  // a real fetch of the reminders after the tick does count
+  await r.sandbox.renderTodosFull();
+  assert.equal(r.read('remLinger.size'), 0, 'it lists the reminder open, so it is open here too');
 });
 
 // ---- the calendar makeover: the day list on the home card, the month that
