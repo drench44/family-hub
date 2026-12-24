@@ -2803,7 +2803,19 @@ test('people admin: a FAILED /api/admin/state keeps the cards and shows a visibl
   await enterEditWithPeople(ctx);
   assert.match(ctx.choresFull.innerHTML, /Feed cat/, 'chore cards still present');
   assert.ok(!ctx.choresFull.innerHTML.includes('class="padmin'), 'no people editor on fetch failure');
-  assert.match(ctx.choresFull.innerHTML, /couldn.t load people/i, 'a visible note explains the failure');
+  assert.match(ctx.choresFull.innerHTML, /class="cal-empty page-glass">couldn.t load people/i, 'a visible note explains the failure');
+});
+
+test('the chores page puts its lone lines on glass: nobody yet, and a day that did not load', async () => {
+  const ctx = mountChoresFull(SAMPLE_PEOPLE);
+  const run = (code) => vm.runInContext(code, ctx.sandbox);
+  run("data_date = '2026-08-14'; choreState.day = data_date; choreState.editing = false;");
+  await ctx.sandbox.renderChoresFull([]);
+  assert.match(ctx.choresFull.innerHTML, /<div class="cal-empty page-glass">no people yet</);
+  ctx.sandbox.fetch = async () => { throw new Error('offline in test'); };
+  run("choreState.day = '2026-08-13';");
+  await ctx.sandbox.renderChoresFull(null);
+  assert.match(ctx.choresFull.innerHTML, /<div class="cal-empty page-glass">couldn.t load that day/);
 });
 
 test('people admin: a FAILED add save shows the error inline and keeps the editor open', async () => {
@@ -3389,6 +3401,10 @@ test('one person\'s screen: opens on them, never with chores off, and lets the c
   ctx.read('openOverlay("person:1")');
   assert.equal(ctx.read('openView'), 'person:1');
   assert.match(full.innerHTML, /class="solo" data-person="1"/);
+  assert.match(full.innerHTML, /<header class="solo-head page-glass">/, 'the name sits on glass');
+  assert.equal(ctx.read('hasClassOn("overlay", "open") && document.body.classList.contains("look-page-open")'), true, 'it wears the look');
+  assert.match(ctx.document.getElementById('overlay-content').innerHTML,
+    /^<div class="overlay-panel look-page"><span class="page-trim" aria-hidden="true"><\/span><div id="person-full">/);
   ctx.read('modalShown = () => false');   // the fake page has no closed modals
   assert.equal(ctx.read('momentBlocked()'), false);
   assert.equal(ctx.read('openView = "calendar"; momentBlocked()'), true, 'any other view still holds it back');
@@ -10449,6 +10465,7 @@ test('chores edit mode lists chores nobody can do, and Reassign opens that chore
   assert.match(html, /Walk dog/);
   // the "No one to do these" block alone (the "Every chore" list after it
   // names every chore, assigned or not)
+  assert.match(html, /class="padmin padmin-unassigned page-glass"/);
   const start = html.indexOf('padmin-unassigned');
   const unassigned = html.slice(start, html.indexOf('class="padmin', start + 1));
   assert.ok(!/Feed cat/.test(unassigned), 'an assigned chore is not listed');

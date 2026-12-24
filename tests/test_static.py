@@ -3094,7 +3094,8 @@ def test_opened_pages_only_change_while_a_look_paints():
             if not re.search(r"\.(look-page|look-page-open|page-glass|page-trim)(?![\w-])", s):
                 continue
             found += 1
-            assert "[data-look" in s or (s == ".page-trim" and body.strip() == "display: none;"), s
+            gated = re.search(r'\[data-look(\^?="(?!none)|\]:not\(\[data-look="none"\]\))', s)   # a bare [data-look] is "none" too
+            assert gated or (s == ".page-trim" and body.strip() == "display: none;"), s
     assert found > 40
 
 
@@ -3103,6 +3104,7 @@ def test_opened_pages_show_the_photo_and_hide_the_main_page():
     size live on. The phone's tab bar and the falling layer go too."""
     page = _ANY_LOOK + " body.look-page-open > "
     assert (page + ":is(.wrap, .tabbar, .season-fx),\n" + page + ".season .sn-corner { visibility: hidden; }") in CSS
+    assert page + ".season-fx .sn-lights { visibility: visible; }" in CSS, "the photo's own lamps glow on"
     assert page + ".overlay { background: transparent; }" in CSS
     assert _ANY_LOOK + " .look-page { position: relative; background: transparent; }" in CSS
     assert not any("display:" in b for sels, b, _ in _rules() if ".look-page-open" in _joined(sels))
@@ -3166,21 +3168,42 @@ def test_colored_words_on_the_opened_pages_read_over_any_photo():
             assert _contrast_ratio(lean(name, num("--page-name", body)), asx(card)) >= 4.5, f"{name} on {th}"
 
 
+def test_todays_number_reads_at_night_on_the_opened_pages():
+    """The night dim (55%) cuts today's number to 2.7 to 1 on some looks. With no
+    look it is 3.56 on the dark themes, and no look may be under that."""
+    dim = float(re.search(r"\.is-night > \* \{ filter: brightness\(([\d.]+)\)", CSS).group(1))
+    night = _ANY_LOOK + " .is-night .look-page { --accent-fill: color-mix(in srgb, var(--accent) "
+    dark = int(re.search(re.escape(night) + r"(\d+)%, #FFF\); \}", CSS).group(1)) / 100
+    pale = ':root:is([data-theme="light"], [data-theme="soft"])' + night.removeprefix(":root")
+    light = int(re.search(re.escape(pale) + r"(\d+)%, #000\); \}", CSS).group(1)) / 100
+    pairs = re.findall(r"--accent:\s*(#\w{6});\s*--accent-ink:\s*(#\w{6})", CSS)
+    assert len(pairs) > 100
+    for accent, ink in pairs:
+        dark_ink = int(ink[1:3], 16) < 128
+        to, keep = (255, dark) if dark_ink else (0, light)
+        fill = "#" + "".join(f"{round((int(accent[i:i + 2], 16) * keep + to * (1 - keep)) * dim):02x}" for i in (1, 3, 5))
+        assert _contrast_ratio(_mix(ink, dim), fill) >= 3.56, (accent, ink)
+
+
 def test_nothing_around_an_opened_pages_glass_unpins_it():
     """A pane's picture is position: fixed. A transform, filter or contain on
-    anything around it would slide the glass off the photo. (At night the overlay
+    anything around it would slide the glass off the photo, and so would an
+    animation that has one. (At night the overlay
     has the dim filter, and the panes are gone.)"""
     around = (".overlay", ".overlay-content", ".overlay-panel", ".look-page", ".page-glass", ".cal-nav", ".mgrid",
               ".todo-add", ".todo-howto", ".todo-recent-box", ".padmin", ".solo", ".solo-head", ".solo-cols",
               ".solo-side", ".cal-body", ".todo-cols", ".rem-list", "#chores-full", "#todos-full", "#cal-full", "#person-full")
-    ends = re.compile("(?:" + "|".join(re.escape(a) for a in around) + r")\)?$")
+    # any of them, alone or with more on it (.overlay.open, .padmin.allch), but not its ::before
+    ends = re.compile(r"(?:(?:" + "|".join(re.escape(a) for a in around) + r")(?![\w-])(?:[.#:\[](?!:)[^\s>~+:]*)*|\.look-page > div)\)*$")
+    assert all(ends.search(s) for s in (".overlay.open", ".padmin.allch", ".look-page > div", ".cal-nav:hover"))
+    assert not any(ends.search(s) for s in (".look-page::before", ".cal-nav-btn", ".padmin .txt-input"))
     seen = 0
     for sels, body, _ in _rules():
         if not any(ends.search(s) for s in sels):
             continue
         seen += 1
         props = {d.split(":")[0].strip() for d in re.sub(r"/\*.*?\*/", "", body, flags=re.S).split(";") if ":" in d}
-        assert not props & (_CONTAINING_BLOCK_PROPS - {"backdrop-filter"}), sels
+        assert not props & (_CONTAINING_BLOCK_PROPS - {"backdrop-filter"} | {"animation", "animation-name", "translate", "rotate", "scale"}), sels
     assert seen > 20
 
 
@@ -3200,6 +3223,7 @@ def test_every_string_under_the_top_bar_hangs_on_the_opened_pages_too():
 
 def test_the_opened_pages_trim_clears_the_home_pill_and_the_first_row():
     trim = re.search(re.escape(_ANY_LOOK) + r" \.page-trim \{([^}]*)\}", CSS).group(1)
+    assert "display: block;" in trim, "it is off until a look turns it on"
     assert "position: absolute; top: 0;" in trim and "height: 0;" in trim and "pointer-events: none" in trim
     # the pill ends 88px in; each string starts 16px inside its box
     assert int(re.search(r"left: (\d+)px", trim).group(1)) + 16 >= 96
