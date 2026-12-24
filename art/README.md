@@ -17,6 +17,8 @@ ones; each was learned the hard way.
 | Easter looks (4) | `static/seasons/easter-*.webp` | `recipes/easter-looks.json` | `scripts/prep-season-photo.py` |
 | Spring looks (9) | `static/seasons/spring-*.webp` | `recipes/spring-looks.json` | `scripts/prep-season-photo.py` |
 | Valentine's looks (3) | `static/seasons/valentine-*.webp` | `recipes/valentine-looks.json` | `scripts/prep-season-photo.py` |
+| Birthday looks (6) | `static/seasons/birthday-*.webp` | `recipes/birthday-looks.json` | `scripts/prep-season-photo.py` |
+| Birthday trim (the flags, three balloons) | `static/seasons/flag-garland.webp`, `balloon-*.webp` | `recipes/birthday-trim.json` | `art/finish_trim.py` |
 | Santa's sleigh (an outline CSS colors) | `static/seasons/sleigh.webp` | `recipes/christmas-trim.json` | `art/finish_trim.py` |
 | Winter trim (icicles, the cardinal) | `static/seasons/icicles.webp`, `cardinal.webp` | `recipes/winter-trim.json` | `art/finish_trim.py` |
 | Fall trim (the leaf and harvest garlands, ground fog, the eyes) | `static/seasons/leaf-garland.webp`, `harvest-garland.webp`, `ground-fog.webp`, `eyes.webp` | `recipes/fall-trim.json` | `art/finish_trim.py` |

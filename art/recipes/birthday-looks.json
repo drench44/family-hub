@@ -1,0 +1,42 @@
+{
+ "what": "birthday-looks",
+ "generator": {
+  "model": "FLUX.2 klein 4B (gen.py klein)",
+  "width": 1536,
+  "height": 864,
+  "upscale": "SeedVR2 7B (gen.py upscale), seed 1"
+ },
+ "finish": "Birthday look backgrounds. Finish: scripts/prep-season-photo.py (webp plus glass copy).",
+ "pictures": [
+  {
+   "output": "birthday-confetti-table",
+   "seed": 41701,
+   "prompt": "A table seen from low down with cupcakes with bright frosting, party hats and curled ribbon at the lower left, paper confetti falling through sunny air, a soft blurred wall of colorful balloons behind. A happy birthday at an ordinary, lived-in family home, joyful and warm, bright cheerful colors, natural photographic light, cinematic photograph, rich real detail, wide 16:9 landscape, the main subject low on the left side of the frame, soft calm background in the middle, no people, no faces, no numbers, no text, no letters, no banners with writing, no logos."
+  },
+  {
+   "output": "birthday-balloon-morning",
+   "seed": 41402,
+   "prompt": "A living room on a birthday morning, the floor covered in colorful balloons, wrapped presents with ribbon piled by a soft couch at the lower left, plain triangle bunting on the wall, sun pouring through the window. A happy birthday at an ordinary, lived-in family home, joyful and warm, bright cheerful colors, natural photographic light, cinematic photograph, rich real detail, wide 16:9 landscape, the main subject low on the left side of the frame, soft calm background in the middle, no people, no faces, no numbers, no text, no letters, no banners with writing, no logos."
+  },
+  {
+   "output": "birthday-balloon-sky",
+   "seed": 41302,
+   "prompt": "Dozens of colorful helium balloons drifting up into a bright blue sky with soft white clouds, the nearest balloons large at the lower left, green treetops along the bottom edge. A happy birthday at an ordinary, lived-in family home, joyful and warm, bright cheerful colors, natural photographic light, cinematic photograph, rich real detail, wide 16:9 landscape, the main subject low on the left side of the frame, soft calm background in the middle, no people, no faces, no numbers, no text, no letters, no banners with writing, no logos."
+  },
+  {
+   "output": "birthday-kitchen-cake",
+   "seed": 41202,
+   "prompt": "A homemade chocolate birthday cake with a few thin lit candles on a worn wooden kitchen table at the lower left, colorful balloons floating against the ceiling, paper streamers across the window, sprinkles spilled on the table, cozy evening light. A happy birthday at an ordinary, lived-in family home, joyful and warm, bright cheerful colors, natural photographic light, cinematic photograph, rich real detail, wide 16:9 landscape, the main subject low on the left side of the frame, soft calm background in the middle, no people, no faces, no numbers, no text, no letters, no banners with writing, no logos."
+  },
+  {
+   "output": "birthday-candle-glow",
+   "seed": 41602,
+   "prompt": "A birthday cake with many thin lit candles glowing in a dim dining room at the lower left, warm golden candlelight, dark blue evening window behind, soft round lights and balloons out of focus. A happy birthday at an ordinary, lived-in family home, joyful and warm, bright cheerful colors, natural photographic light, cinematic photograph, rich real detail, wide 16:9 landscape, the main subject low on the left side of the frame, soft calm background in the middle, no people, no faces, no numbers, no text, no letters, no banners with writing, no logos."
+  },
+  {
+   "output": "birthday-treehouse-party",
+   "seed": 41902,
+   "prompt": "A backyard treehouse strung with warm lights and colorful balloons at dusk, a small picnic blanket with a cake and presents below it at the lower left, deep blue sky with the first stars. A happy birthday at an ordinary, lived-in family home, joyful and warm, bright cheerful colors, natural photographic light, cinematic photograph, rich real detail, wide 16:9 landscape, the main subject low on the left side of the frame, soft calm background in the middle, no people, no faces, no numbers, no text, no letters, no banners with writing, no logos."
+  }
+ ]
+}

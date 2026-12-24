@@ -1794,6 +1794,93 @@ test('buildPersonForm: add mode (no opts) shows name + color but NO iCloud picke
   assert.equal(host.querySelector('[data-plist-empty]'), null, 'no mapping field at all in add mode');
 });
 
+test('birthdayFrom: month and day, the year only if given, and never half a birthday', () => {
+  const { sandbox } = newHub();
+  const from = (...a) => ({ ...sandbox.birthdayFrom(...a) });
+  assert.deepEqual(from('03', '22', ''), { value: '03-22' });
+  assert.deepEqual(from('03', '22', ' 2015 '), { value: '2015-03-22' });
+  assert.deepEqual(from('', '', ''), { value: '' });
+  for (const half of [['03', '', ''], ['', '22', ''], ['', '', '2015']]) assert.match(from(...half).error, /month and a day/);
+  for (const year of ['15', 'abcd', '20155']) assert.match(from('03', '22', year).error, /four digits/);
+});
+
+test("a birthday puts a balloon by today's name, and says so aloud", () => {
+  const { sandbox } = newHub();
+  const p = { person: { id: 1, name: 'Ava', color: '#EC6DA9' }, chores: [], done_count: 0, total: 0, streak: 0, week: [] };
+  const card = (more) => sandbox.personCardHtml({ ...p, ...more }, { live: true });
+  assert.doesNotMatch(card({}), /bday-balloon|birthday/);
+  assert.match(card({ birthday: { turns: null } }), /aria-label="Ava, birthday today, open their day"><span><i class="bday-balloon" aria-hidden="true"><\/i>Ava<\/span>/);
+});
+
+test('the person form sends a birthday only when it changed, and holds back half of one', () => {
+  const run = (stored, [m, d, y]) => {
+    const { document, sandbox } = newHub();
+    const host = document.createElement('div'), sent = [];
+    sandbox.buildPersonForm(host, { name: 'Ada', color: '#5BC9F0', birthday: stored }, 'Save', (b) => { sent.push(b); });
+    const set = (k, v) => { host.querySelector(k).value = v; };
+    set('[data-bmonth]', m); set('[data-bday]', d); set('[data-byear]', y);
+    host.querySelector('[data-psubmit]').onclick();
+    return { sent, says: host.querySelector('[data-perror]').textContent };
+  };
+  const half = run(null, ['03', '', '']);
+  assert.equal(half.sent.length, 0);
+  assert.match(half.says, /month and a day/);
+  assert.equal(run(null, ['03', '22', '']).sent[0].birthday, '03-22');
+  assert.equal(run('03-22', ['03', '22', '2015']).sent[0].birthday, '2015-03-22');
+  assert.equal(run('2015-03-22', ['', '', '']).sent[0].birthday, null, 'emptied means cleared');
+  for (const same of [run('2015-03-22', ['03', '22', '2015']), run(null, ['', '', ''])]) assert.ok(!('birthday' in same.sent[0]));
+});
+
+test('opening the person editor hands the form the stored birthday', async () => {
+  const ctx = mountChoresFull(SAMPLE_PEOPLE, { ...SAMPLE_ADMIN, people: [{ ...SAMPLE_ADMIN.people[0], birthday: '2015-03-22' }] });
+  await enterEditWithPeople(ctx);
+  ctx.tap('[data-pedit="1"]');
+  const html = ctx.registry['chore-editor'].innerHTML;
+  assert.match(html, /<option value="03" selected>/);
+  assert.match(html, /2015/);
+});
+
+test('Settings shows each birthday, asks again every visit, and never gives birthdays dates', async () => {
+  const st = WALLET();
+  const people = [{ id: 1, name: 'Ava', color: '#4a8', active: 1, birthday: '2015-03-22' }];
+  const s = await openPerson(st, { 'GET /api/admin/state': { people, chores: [], away_periods: [] } });
+  assert.match(s.html(), /Birthday Mar 22/);
+  assert.doesNotMatch(s.html(), /2015/);
+  assert.equal(s.sandbox.stBirthday('12-01'), 'Birthday Dec 1');
+  assert.equal(s.sandbox.stBirthday(null), 'No birthday yet');
+  const asked = () => s.sent('GET', '/api/admin/state').length;
+  const before = asked();
+  s.sandbox.stGo('people');
+  await flush();
+  assert.equal(asked(), before + 1);
+  assert.match(s.sandbox.seasonRuns({ id: 'birthday', name: 'Birthday', birthday: true, looks: [] }), /Add birthdays under People and chores/);
+  assert.equal(s.sandbox.seasonRuns({ name: 'Fall', from: [9, 1], to: [11, 30] }), 'Fall runs Sep 1 to Nov 30');
+});
+
+test('a birthday\'s balloons: seeded, far only, and only its own tiles carry them', () => {
+  const { sandbox } = newHub();
+  const back = sandbox.seasonBalloonsHtml('back');
+  assert.equal(back, sandbox.seasonBalloonsHtml('back'), 'the same scatter every load');
+  assert.doesNotMatch(back, /NaN|undefined/);
+  assert.ok(sandbox.seasonFxHtml('back').includes('sn-balloons back'));
+  assert.doesNotMatch(sandbox.seasonFxHtml('front'), /sn-balloon/, 'never over the cards');
+  assert.match(sandbox.seasonSceneHtml('birthday-balloon-sky'), /sn-balloons still/);
+  assert.doesNotMatch(sandbox.seasonSceneHtml('winter-birch-lane'), /sn-balloon/);
+});
+
+test('birthdayFieldHtml: shows what is stored, with or without a year', () => {
+  const { sandbox } = newHub();
+  const on = (stored) => [...sandbox.birthdayFieldHtml(stored).matchAll(/value="(\d+)" selected/g)].map((m) => m[1]);
+  assert.deepEqual(on('2015-03-22'), ['03', '22']);
+  assert.match(sandbox.birthdayFieldHtml('2015-03-22'), /data-byear[^>]*value="2015"/);
+  assert.deepEqual(on('03-22'), ['03', '22']);
+  assert.match(sandbox.birthdayFieldHtml('03-22'), /data-byear[^>]*value=""/);
+  for (const none of [null, undefined, '', '"><b>']) {
+    assert.deepEqual(on(none), []);
+    assert.doesNotMatch(sandbox.birthdayFieldHtml(none), /<b>/);
+  }
+});
+
 test('buildPersonForm: edit mode renders the picker with lists + the current selection', () => {
   const { document, sandbox } = newHub();
   const host = document.createElement('div');
@@ -2539,6 +2626,7 @@ test('people admin: tapping Edit seeds the form and saves via PATCH', async () =
   editor.querySelector('[data-psubmit]').onclick();
   await flush();
   const patch = ctx.adminPeopleCalls.find((c) => c.method === 'PATCH');
+  assert.ok(!('birthday' in patch.body), 'untouched, so not sent: another screen may have added one');
   assert.ok(patch, 'a PATCH fired');
   assert.equal(patch.url, '/api/admin/people/1');
   assert.equal(patch.body.name, 'Samuel');
