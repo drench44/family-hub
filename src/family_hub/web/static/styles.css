@@ -2318,6 +2318,8 @@ body.integ-off-right_now .now-line + .spacer { display: block; }
   background: var(--accent-fill); color: var(--accent-ink); border-color: var(--accent);
 }
 :root:is([data-theme="light"], [data-theme="soft"]) .todo-add .todo-add-btn { background: color-mix(in srgb, var(--accent) 78%, #000); color: #FFF; }
+/* the narrowest phones: Now, Soon, Later and Add still share one line */
+@media (max-width: 380px) { .todo-add .seg-btn { padding: 0 12px; } }
 .todo-add input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* ---- the to-do board (full view; 2026-10-19 UX pass) ----
    Each list is a drop target; each open item has a grip (⋮⋮) that drags
