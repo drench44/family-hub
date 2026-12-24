@@ -19,7 +19,7 @@
 // No behaviour-changing refactor of hub.js was needed to make this work.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import vm from 'node:vm';
@@ -6197,27 +6197,59 @@ test('fetchWeather: keeps the last good card through transient failures, gives u
   assert.match(slot.innerHTML, /unavailable/i, 'gives up after the failure limit');
 });
 
-test('weather card renders temp, condition/feels, UV, AQI, humidity and dew', () => {
-  const { html } = renderWeatherHtml(WX_GOOD);
+test('weather card renders temp, condition/feels and the five readings', () => {
+  const { html } = renderWeatherHtml({ ...WX_GOOD, wind: 6.4, wind_unit: 'mph', wind_dir: 'NW' });
   // the title opens the almanac
   assert.match(html, /class="shead-open"[^>]*data-overlay="panel:weather"[^>]*>Weather</);
   // big temp split into whole + ".<frac>°<unit>" (74 | .8°F), in the sky scene
   assert.match(html, /class="temp num">74</);
   assert.match(html, /class="deg num">\.8°F</);
-  // condition + feels line; the "&" in the conditions string is escaped
-  assert.match(html, /Clear &amp; sunny · feels 78°/);
+  // conditions, then the feels-like reading; the "&" in the conditions string is escaped
+  assert.match(html, /<div class="cond">Clear &amp; sunny<span class="feels">Feels 78°<\/span><\/div>/);
   // today's high/low live in the sky scene's corner readout
   assert.match(html, /<span class="hl-k">H<\/span> 81° <span class="hl-k">L<\/span> 59°/);
-  // UV + AQI are the two "air" metrics: the value is tinted to its band, the
-  // feed's category shows as a label, and a proportional ring gauge fills.
-  assert.match(html, /<div class="g-num num st-good">2<\/div><\/div><div class="k">UV Index<\/div><span class="wx-band">Low<\/span>/);
-  assert.match(html, /class="g-fill st-good"[^>]*stroke-dasharray="21.7 120"/);   // uv 2 of 11
-  assert.match(html, /<div class="g-num num st-good">42<\/div><\/div><div class="k">Air Quality<\/div><span class="wx-band">Good<\/span>/);
-  assert.match(html, /class="g-fill st-good"[^>]*stroke-dasharray="25.1 120"/);   // aqi 42 of 200
-  // humidity ring (neutral accent — outdoor RH carries no comfort band)
-  assert.match(html, /<div class="g-num num">57%<\/div><\/div><div class="k">Humidity<\/div>/);
+  // UV + AQI: the number is tinted to its band and the feed's category is the word under it
+  assert.match(html, /<div class="rd"><div class="rd-v num st-good">2<\/div><div class="rd-k">UV<\/div><div class="rd-w">Low<\/div><\/div>/);
+  assert.match(html, /<div class="rd-v num st-good">42<\/div><div class="rd-k">Air<\/div><div class="rd-w">Good<\/div>/);
+  // humidity (no band, no word: outdoor RH carries no comfort scale)
+  assert.match(html, /<div class="rd-v num">57%<\/div><div class="rd-k">Humidity<\/div><\/div>/);
   // dew point: rounded reading + its comfort word (58.5 -> Pleasant, no tint)
-  assert.match(html, /<div class="dew-big num">59°<\/div><\/div><div class="k">Dew point<\/div><span class="wx-band">Pleasant<\/span>/);
+  assert.match(html, /<div class="rd-v num">59°<\/div><div class="rd-k">Dew point<\/div><div class="rd-w">Pleasant<\/div>/);
+  // wind: rounded, with its unit, and where it is from
+  assert.match(html, /<div class="rd-v num">6<small> mph<\/small><\/div><div class="rd-k">Wind<\/div><div class="rd-w">From NW<\/div>/);
+  // five readings, always: a missing one is a dash, never a gap
+  assert.equal((html.match(/<div class="rd">/g) || []).length, 5);
+});
+
+test('the wind reading shows a real gust, else the direction, and never invents either', () => {
+  const { sandbox } = newHub();
+  const wind = (over) => {
+    const m = /<div class="rd-k">Wind<\/div>(?:<div class="rd-w">([^<]*)<\/div>)?<\/div>/.exec(
+      sandbox.wxReadingsHtml({ ...WX_GOOD, wind: 10.4, wind_unit: 'mph', wind_dir: 'SE', wind_gust: null, ...over }));
+    assert.ok(m, 'the wind reading renders');
+    return m[1] === undefined ? null : m[1];
+  };
+  // the live feed's usual state: the gust is null
+  assert.equal(wind({}), 'From SE');
+  // a gust well above the steady wind is the news
+  assert.equal(wind({ wind_gust: 24.6 }), 'Gusts 25');
+  // a gust barely above it is not
+  assert.equal(wind({ wind_gust: 13 }), 'From SE');
+  // nothing to say: no word at all
+  assert.equal(wind({ wind_dir: null }), null);
+  assert.equal(wind({ wind_dir: '<b>' }), null, 'a direction that is not a compass point is not shown');
+  assert.equal(wind({ wind_dir: 'southeast' }), null);
+  assert.equal(wind({ wind: 0.4 }), 'Calm');
+  // no wind reading: a dash and no word, whatever else the feed says
+  const none = sandbox.wxReadingsHtml({ ...WX_GOOD, wind: null, wind_gust: 30, wind_dir: 'SE' });
+  assert.match(none, /<div class="rd-v num">–<\/div><div class="rd-k">Wind<\/div><\/div>/);
+  for (const bad of ['fast', NaN, undefined, {}]) {
+    const html = sandbox.wxReadingsHtml({ ...WX_GOOD, wind: bad, wind_gust: bad });
+    assert.ok(!/NaN|undefined|\[object/.test(html), `wind ${String(bad)} never leaks into the card`);
+  }
+  // the unit is feed text
+  assert.match(sandbox.wxReadingsHtml({ ...WX_GOOD, wind: 5, wind_unit: '<i>kn' }), /<small> &lt;i&gt;kn<\/small>/);
+  assert.match(sandbox.wxReadingsHtml({ ...WX_GOOD, wind: 5, wind_unit: null }), /<div class="rd-v num">5<\/div><div class="rd-k">Wind</);
 });
 
 test('weather card sky scene follows the local hour and the conditions text', () => {
@@ -6449,17 +6481,17 @@ test('weather card dew point comfort word tints when muggy or worse', () => {
   const { sandbox } = newHub();
   // WX_WARN dew 74 -> Oppressive, crit tint
   assert.match(sandbox.weatherCardHtml(WX_WARN, 12),
-    /<div class="k">Dew point<\/div><span class="wx-band st-crit">Oppressive<\/span>/);
+    /<div class="rd-k">Dew point<\/div><div class="rd-w st-crit">Oppressive<\/div>/);
   assert.match(sandbox.weatherCardHtml({ ...WX_GOOD, dew_point: 67 }, 12),
-    /<span class="wx-band st-warn">Muggy<\/span>/);
+    /<div class="rd-w st-warn">Muggy<\/div>/);
   // a missing dew point: dashed value, no comfort word at all
   const none = sandbox.weatherCardHtml({ ...WX_GOOD, dew_point: null }, 12);
-  assert.match(none, /<div class="dew-big num">–<\/div>/);
+  assert.match(none, /<div class="rd-v num">–<\/div><div class="rd-k">Dew point<\/div><\/div>/);
   assert.ok(!none.includes('Pleasant') && !none.includes('Dry'));
   // the comfort scale is °F: a metric feed shows the number but NO word (21°C
   // dew is muggy — a calm "Dry" would be confidently wrong)
   const metric = sandbox.weatherCardHtml({ ...WX_GOOD, unit: '°C', dew_point: 21 }, 12);
-  assert.match(metric, /<div class="dew-big num">21°<\/div>/);
+  assert.match(metric, /<div class="rd-v num">21°<\/div><div class="rd-k">Dew point<\/div><\/div>/);
   assert.ok(!metric.includes('Dry') && !metric.includes('Pleasant'),
     'no °F comfort word on a non-Fahrenheit feed');
 });
@@ -6495,18 +6527,16 @@ test('weather card escapes string fields (conditions markup is inert)', () => {
 
 test('weather card tints UV + AQI green (st-good) when air is good / UV is low', () => {
   const { html } = renderWeatherHtml(WX_GOOD);
-  // AQI 42 (good) + UV 2 (low) -> st-good value AND st-good ring fill
-  assert.match(html, /<div class="g-num num st-good">2<\/div><\/div><div class="k">UV Index<\/div><span class="wx-band">Low<\/span>/);
-  assert.match(html, /<div class="g-num num st-good">42<\/div><\/div><div class="k">Air Quality<\/div><span class="wx-band">Good<\/span>/);
-  assert.match(html, /class="g-fill st-good"/);
+  // AQI 42 (good) + UV 2 (low) -> st-good number, plain word
+  assert.match(html, /<div class="rd-v num st-good">2<\/div><div class="rd-k">UV<\/div><div class="rd-w">Low<\/div>/);
+  assert.match(html, /<div class="rd-v num st-good">42<\/div><div class="rd-k">Air<\/div><div class="rd-w">Good<\/div>/);
 });
 
 test('weather card tints UV + AQI amber (st-warn) in the moderate/high band', () => {
   const { html } = renderWeatherHtml(WX_WARN);
-  // UV 6 (high) + AQI 75 (moderate) -> amber st-warn on value + ring
-  assert.match(html, /<div class="g-num num st-warn">6<\/div><\/div><div class="k">UV Index<\/div><span class="wx-band">High<\/span>/);
-  assert.match(html, /<div class="g-num num st-warn">75<\/div><\/div><div class="k">Air Quality<\/div><span class="wx-band">Moderate<\/span>/);
-  assert.match(html, /class="g-fill st-warn"[^>]*stroke-dasharray="65.1 120"/);   // uv 6 of 11
+  // UV 6 (high) + AQI 75 (moderate) -> amber st-warn on the number
+  assert.match(html, /<div class="rd-v num st-warn">6<\/div><div class="rd-k">UV<\/div><div class="rd-w">High<\/div>/);
+  assert.match(html, /<div class="rd-v num st-warn">75<\/div><div class="rd-k">Air<\/div><div class="rd-w">Moderate<\/div>/);
 });
 
 test('weather card tints UV + AQI red (st-crit) when out of range', () => {
@@ -6514,89 +6544,88 @@ test('weather card tints UV + AQI red (st-crit) when out of range', () => {
   const { html } = renderWeatherHtml({
     ...WX_GOOD, uv: 9, uv_desc: 'Very High', aqi: 151, aqi_cat: 'Unhealthy',
   });
-  assert.match(html, /<div class="g-num num st-crit">9<\/div><\/div><div class="k">UV Index<\/div><span class="wx-band">Very High<\/span>/);
-  assert.match(html, /<div class="g-num num st-crit">151<\/div><\/div><div class="k">Air Quality<\/div><span class="wx-band">Unhealthy<\/span>/);
-  assert.match(html, /class="g-fill st-crit"/);
+  assert.match(html, /<div class="rd-v num st-crit">9<\/div><div class="rd-k">UV<\/div><div class="rd-w">Very High<\/div>/);
+  assert.match(html, /<div class="rd-v num st-crit">151<\/div><div class="rd-k">Air<\/div><div class="rd-w">Unhealthy<\/div>/);
 });
 
-test('weather card: an off-scale UV/AQI fills the ring to 100%, never past it', () => {
-  // UV 13 (> 11 full-scale) and AQI 260 (> 200) both clamp to a full ring via
-  // clampFrac — the render-level proof that the gauge fill can't overflow.
-  // Full circumference = 2π·19 = 119.4 (the ring's 100% mark).
+test('weather card: an off-scale UV/AQI still reads as its own number, in red', () => {
+  // UV 13 (past the scale's 11) and AQI 260: the readings row has no ring to
+  // overflow any more, so the only thing to hold is that the real number
+  // shows, tinted crit, with nothing broken around it.
   const { html } = renderWeatherHtml({
     ...WX_GOOD, uv: 13, uv_desc: 'Extreme', aqi: 260, aqi_cat: 'Hazardous',
   });
-  assert.equal((html.match(/stroke-dasharray="119\.4 120"/g) || []).length, 2,
-    'both the UV and AQI rings cap at the full circumference');
-  // no ring overflows past the circumference
-  const fills = [...html.matchAll(/stroke-dasharray="([\d.]+) /g)].map((m) => Number(m[1]));
-  assert.ok(fills.every((f) => f <= 119.4), `all ring fills <= 119.4 (saw ${fills})`);
+  assert.match(html, /<div class="rd-v num st-crit">13<\/div><div class="rd-k">UV<\/div><div class="rd-w">Extreme<\/div>/);
+  assert.match(html, /<div class="rd-v num st-crit">260<\/div><div class="rd-k">Air<\/div><div class="rd-w">Hazardous<\/div>/);
+  assert.ok(!/NaN|undefined/.test(html));
 });
 
 test('weather card: UV/AQI color follow the NUMBER, not the category text', () => {
-  // The band (color + ring) is driven by the numeric reading — the standard EPA/
-  // AQI scale — while the category string is shown only as the label. So a feed
+  // The band is driven by the numeric reading: the standard EPA/
+  // AQI scale: while the category string is shown only as the word. So a feed
   // whose text disagrees with its number is colored by the number.
   const { html } = renderWeatherHtml({
     ...WX_GOOD, aqi: 200, aqi_cat: 'Good', uv: 3, uv_desc: 'Extreme',
   });
   // aqi 200 is unhealthy -> red, even though the category says "Good"
-  assert.match(html, /<div class="g-num num st-crit">200<\/div><\/div><div class="k">Air Quality<\/div><span class="wx-band">Good<\/span>/);
+  assert.match(html, /<div class="rd-v num st-crit">200<\/div><div class="rd-k">Air<\/div><div class="rd-w">Good<\/div>/);
   // uv 3 is moderate -> neutral (no st- tint), even though the desc says "Extreme"
-  assert.match(html, /<div class="g-num num">3<\/div><\/div><div class="k">UV Index<\/div><span class="wx-band">Extreme<\/span>/);
+  assert.match(html, /<div class="rd-v num">3<\/div><div class="rd-k">UV<\/div><div class="rd-w">Extreme<\/div>/);
 });
 
-test('weather card: a fully missing UV/AQI reading shows a dash, no color, an empty ring', () => {
+test('weather card: a fully missing UV/AQI reading shows a dash, no color, no word', () => {
   const { html } = renderWeatherHtml({ ...WX_GOOD, uv: null, uv_desc: '', aqi: null, aqi_cat: '' });
-  // no number AND no category -> en-dash, no st- class, no label, zero fill
-  assert.match(html, /<div class="g-num num">–<\/div><\/div><div class="k">UV Index<\/div><\/div>/);
-  assert.match(html, /<div class="g-num num">–<\/div><\/div><div class="k">Air Quality<\/div><\/div>/);
-  assert.match(html, /class="g-fill"[^>]*stroke-dasharray="0 120"/);
+  // no number AND no category -> en-dash, no st- class, no word
+  assert.match(html, /<div class="rd-v num">–<\/div><div class="rd-k">UV<\/div><\/div>/);
+  assert.match(html, /<div class="rd-v num">–<\/div><div class="rd-k">Air<\/div><\/div>/);
 });
 
 test('weather card: a danger CATEGORY with a missing number still colors (regression guard)', () => {
   // The feed sends four independent fields; it can label the air "Unhealthy" /
   // UV "Extreme" but omit the number. The number is authoritative WHEN PRESENT,
   // but when it is missing the category drives the band, so the card never shows
-  // a calm grey "Unhealthy" — the value AND its label carry the red tint.
+  // a calm grey "Unhealthy": the dash AND its word carry the red tint.
   const { html } = renderWeatherHtml({
     ...WX_GOOD, uv: null, uv_desc: 'Extreme', aqi: null, aqi_cat: 'Unhealthy',
   });
-  assert.match(html, /<div class="g-num num st-crit">–<\/div><\/div><div class="k">UV Index<\/div><span class="wx-band st-crit">Extreme<\/span>/);
-  assert.match(html, /<div class="g-num num st-crit">–<\/div><\/div><div class="k">Air Quality<\/div><span class="wx-band st-crit">Unhealthy<\/span>/);
+  assert.match(html, /<div class="rd-v num st-crit">–<\/div><div class="rd-k">UV<\/div><div class="rd-w st-crit">Extreme<\/div>/);
+  assert.match(html, /<div class="rd-v num st-crit">–<\/div><div class="rd-k">Air<\/div><div class="rd-w st-crit">Unhealthy<\/div>/);
 });
 
 test('weather card draws the temp chart with an observed/forecast split and a "now" marker', () => {
   const { html } = renderWeatherHtml(WX_GOOD);   // 8 pts, now at index 4
   assert.ok(html.includes('<svg class="spark"'), 'the temp chart svg is present');
-  assert.match(html, /viewBox="0 0 300 64"/, 'normalized to the 0 0 300 64 viewBox');
-  assert.match(html, /<path d="M[^"]*Z" fill="url\(#sg\)"/, 'gradient area under the curve');
+  // drawn as wide as the wall card's inside, so its 12px labels are 12px
+  assert.match(html, /viewBox="0 0 390 62"/);
+  assert.match(html, /<path class="sp-area" d="M[^"]*Z"\/>/, 'filled area under the curve');
   // the observed-past line is the chart's primary content, so pin it against
   // accidental removal; the forecast-ahead segment draws in its faded class
   assert.match(html, /<path class="sp-past" d="M/, 'solid observed-past line');
   assert.match(html, /<path class="sp-future" d="M/, 'faded forecast segment');
   // now marker: a pulsing dot + a faint vertical guide at the current hour
-  // (i=4 of 8 -> x=171.4)
-  assert.match(html, /<circle class="sp-dot sp-nowdot" cx="171\.4"/, 'dot on the current hour');
-  assert.match(html, /<circle class="sp-halo" cx="171\.4"/, 'pulse halo on the current hour');
-  assert.match(html, /<line class="sp-guide" x1="171\.4"/, 'faint "now" guide line');
+  // (i=4 of 8 -> x=222.9)
+  assert.match(html, /<circle class="sp-dot sp-nowdot" cx="222\.9"/, 'dot on the current hour');
+  assert.match(html, /<circle class="sp-halo" cx="222\.9"/, 'pulse halo on the current hour');
+  assert.match(html, /<line class="sp-guide" x1="222\.9"/, 'faint "now" guide line');
   // the high/low points carry small value labels (80/70 in this series)
   assert.match(html, /class="sp-hilo"[^>]*>80°</, 'labeled high point');
   assert.match(html, /class="sp-hilo"[^>]*>70°</, 'labeled low point');
-  // the anchor tick reads "now"
-  assert.match(html, /class="sp-tick sp-now"[^>]*>now</, 'the "now" time tick');
+  // the anchor tick reads "Now"
+  assert.match(html, /class="sp-tick sp-now"[^>]*>Now</, 'the "Now" time tick');
+  // WX_GOOD has no sun times and no hourly rain: neither is drawn, nothing breaks
+  assert.ok(!html.includes('sp-night') && !html.includes('sp-rain') && !html.includes('sp-pop'));
 });
 
 test('temp chart labels real clock times every 6 hours around the now anchor', () => {
   const { sandbox } = newHub();
   // 24 hourly points, min at i=9 and max at i=15 (clear of every tick x), now
-  // at i=12, local hour 14 (2pm) -> ticks at i=0/6/12/18 = 2a, 8a, now, 8p
+  // at i=12, local hour 14 (2pm) -> ticks at i=0/6/12/18 = 2a, 8a, Now, 8p
   const spark = [75, 74, 73, 72, 71, 70, 69, 68, 67, 66, 68, 70,
     72, 74, 76, 78, 77, 76, 75, 74, 73, 72, 71, 70];
   const svg = sandbox.sparkSvg(spark, 12, 14);
   assert.match(svg, /class="sp-tick"[^>]*>2a</);
   assert.match(svg, /class="sp-tick"[^>]*>8a</);
-  assert.match(svg, /class="sp-tick sp-now"[^>]*>now</);
+  assert.match(svg, /class="sp-tick sp-now"[^>]*>Now</);
   assert.match(svg, /class="sp-tick"[^>]*>8p</);
   // midnight and noon read 12a / 12p (hour 18 + 6 -> 12a)
   assert.match(sandbox.sparkSvg(spark, 12, 18), /class="sp-tick"[^>]*>12a</);
@@ -6607,29 +6636,34 @@ test('temp chart labels real clock times every 6 hours around the now anchor', (
 
 test('temp chart drops a time tick that would collide with the low-point label', () => {
   const { sandbox } = newHub();
-  // min at i=1 sits under the i=0 tick (x=0 clamps to 10, low label at x=13):
-  // that tick is dropped; the i=6/12/18 ticks and "now" survive
+  // min at i=1: its label goes under the base line, below its point, which is
+  // where the leftmost tick would sit. That tick is dropped; the i=6/12/18
+  // ticks and "Now" survive
   const spark = [70, 66, 68, 70, 71, 72, 73, 74, 75, 76, 77, 78,
     79, 78, 77, 76, 75, 74, 73, 72, 71, 70, 69, 68];
   const svg = sandbox.sparkSvg(spark, 12, 14);
+  assert.match(svg, /class="sp-hilo"[^>]*>66°</, 'the low is labeled');
   assert.ok(!/class="sp-tick"[^>]*>2a</.test(svg), 'the colliding leftmost tick is dropped');
   assert.match(svg, /class="sp-tick"[^>]*>8a</, 'clear ticks still render');
-  assert.match(svg, /class="sp-tick sp-now"[^>]*>now</);
+  assert.match(svg, /class="sp-tick sp-now"[^>]*>Now</);
 });
 
 test('temp chart falls back to a last-point dot, all solid, when no now index is given', () => {
-  const { html } = renderWeatherHtml({ ...WX_GOOD, spark_now: undefined });
-  assert.match(html, /<circle class="sp-dot sp-nowdot" cx="300"/, 'dot on the last point');
+  const { html } = renderWeatherHtml({ ...WX_GOOD, spark_now: undefined, sunrise: '06:15', sunset: '20:15',
+    rain: [[Math.floor(Date.now() / 3600000) * 3600 + 3600, 90]] });
+  assert.match(html, /<circle class="sp-dot sp-nowdot" cx="390"/, 'dot on the last point');
   assert.ok(!html.includes('sp-future'), 'no separate forecast segment when now is unknown');
   // without a real anchor the clock labels would be confidently WRONG (the
-  // fallback anchor is the forecast endpoint, ~12h ahead) — no ticks at all
+  // fallback anchor is the forecast endpoint, ~12h ahead): no ticks at all,
+  // and for the same reason no night shading and no rain bars
   assert.ok(!html.includes('sp-tick'), 'no time ticks without a valid now anchor');
+  assert.ok(!html.includes('sp-night') && !html.includes('sp-rain'), 'nothing clock-bound without an anchor');
 });
 
 test('temp chart with an out-of-range integer now index falls back to the last point (no throw)', () => {
   let out;
   assert.doesNotThrow(() => { out = renderWeatherHtml({ ...WX_GOOD, spark_now: 99 }); });
-  assert.match(out.html, /<circle class="sp-dot sp-nowdot" cx="300"/, 'dot on the last point');
+  assert.match(out.html, /<circle class="sp-dot sp-nowdot" cx="390"/, 'dot on the last point');
   assert.ok(!out.html.includes('sp-future'), 'no forecast segment when now is out of range');
   assert.ok(!out.html.includes('sp-tick'), 'no time ticks on an out-of-range anchor');
 });
@@ -6645,7 +6679,7 @@ test('weather card HIDES the sparkline when spark is empty (fewer than 2 points)
   assert.ok(!html.includes('<svg class="spark"'), 'no sparkline with an empty series');
   // the rest of the card still renders
   assert.match(html, /class="temp num">90</);
-  assert.match(html, /<div class="g-num num">70%<\/div><\/div><div class="k">Humidity<\/div>/);
+  assert.match(html, /<div class="rd-v num">70%<\/div><div class="rd-k">Humidity<\/div>/);
 });
 
 test('weather card shows a quiet stale mark when stale is truthy', () => {
@@ -8477,26 +8511,23 @@ test('skySceneHtml nests the drift clouds INSIDE .sky, so the drift keyframe 100
 // Every looping sky element with the phase it was stamped with, keyed by the
 // SKY_LOOPS key it uses. Pseudo-element loops come from their --ph-a/--ph-b vars.
 function skyPhases(html) {
-  const roots = parseFragment(html);
   const out = {};
-  const style = (sel) => { const n = queryFirst(roots, sel); return n ? (n.attrs.style || '') : null; };
-  const num = (s, re) => { const m = re.exec(s || ''); return m ? Number(m[1]) : null; };
-  const delay = /animation-delay:-([\d.]+)s/;
-  for (const c of ['c1', 'c2', 'c3']) {
-    const s = style(`.${c}`);
-    if (s != null) out[c] = num(s, delay);
-  }
-  for (const [key, sel] of [['sun', '.sky-sun'], ['stars', '.sky-stars'], ['fog', '.sky-fog'],
-    ['snowSway', '.sky-snow']]) {
-    const s = style(sel);
-    if (s != null) out[key] = num(s, delay);
-  }
-  for (const [pre, sel] of [['rain', '.sky-rain'], ['snow', '.sky-snow']]) {
-    const s = style(sel);
-    if (s != null) {
-      out[`${pre}A`] = num(s, /--ph-a:-([\d.]+)s/);
-      out[`${pre}B`] = num(s, /--ph-b:-([\d.]+)s/);
-    }
+  const grab = (key, re) => { const m = re.exec(html); if (m) out[key] = Number(m[1]); };
+  const delay = 'animation-delay:-([\\d.]+)s';
+  grab('pan', new RegExp(`class="sky-plate"[^>]*${delay}`));
+  for (const c of ['c1', 'c2', 'c3']) grab(c, new RegExp(`class="sky-cloud ${c}[^"]*"[^>]*${delay}`));
+  grab('sun', new RegExp(`class="sky-sun" style="${delay}`));
+  grab('stars', new RegExp(`class="sky-stars" style="${delay}`));
+  grab('starsB', new RegExp(`class="sky-stars s2" style="${delay}`));
+  grab('fog', new RegExp(`class="sky-fog"[^>]*${delay}`));
+  grab('fogB', new RegExp(`class="sky-fog m2"[^>]*${delay}`));
+  grab('snowSway', new RegExp(`class="sky-snow[^"]*" style="${delay}`));
+  grab('flash', new RegExp(`class="sky-flash" style="${delay}`));
+  grab('flashB', new RegExp(`class="sky-flash f2" style="${delay}`));
+  for (const [pre, cls] of [['rain', 'sky-rain'], ['snow', 'sky-snow']]) {
+    grab(`${pre}A`, new RegExp(`class="${cls}[^"]*" style="[^"]*--ph-a:-([\\d.]+)s`));
+    grab(`${pre}B`, new RegExp(`class="${cls}[^"]*" style="[^"]*--ph-b:-([\\d.]+)s`));
+    grab(`${pre}C`, new RegExp(`class="${cls}[^"]*" style="[^"]*"><i style="${delay}`));
   }
   return out;
 }
@@ -8531,8 +8562,8 @@ test('sky loops keep their phase across a re-render, so clouds drift continuousl
   const loops = skyLoopsFromSource();
   const t0 = 1757950000123;
   const seen = new Set();
-  // day: clouds + sun + rain/snow/fog; night: stars
-  const scenes = [['cloudy', 12], ['partly', 12], ['rain', 12], ['snow', 12], ['fog', 12], ['partly', 23]];
+  // day: the plate, clouds + sun + rain/snow/fog, a storm's third rain layer and lightning; night: stars
+  const scenes = [['cloudy', 12], ['partly', 12], ['rain', 12], ['thunderstorms', 12], ['snow', 12], ['fog', 12], ['partly', 23]];
   for (const [cond, hour] of scenes) {
     for (const dt of [0.25, 60, 60 * 7 + 13]) {
       const a = skyPhases(sandbox.skySceneHtml(SKY_WX(cond), hour, t0));
@@ -8604,17 +8635,26 @@ test('SKY_LOOPS periods match the CSS animation durations they phase', () => {
     return Number(rule[1]) * (/\balternate\b/.test(rule[2]) ? 2 : 1);
   };
   const want = {
+    pan: dur('.sky-plate', 'sky-pan'),
     c1: dur('.sky-cloud.c1', 'drift'), c2: dur('.sky-cloud.c2', 'drift'), c3: dur('.sky-cloud.c3', 'drift'),
-    sun: dur('.sky-sun', 'sun-breathe'), stars: dur('.sky-stars', 'twinkle'),
+    sun: dur('.sky-sun', 'sun-breathe'),
+    stars: dur('.sky-stars', 'twinkle'), starsB: dur('.sky-stars.s2', 'twinkle-b'),
     rainA: dur('.sky-rain::before', 'rain-fall-a'), rainB: dur('.sky-rain::after', 'rain-fall-b'),
+    rainC: dur('.sky-rain i', 'rain-fall-c'),
     snowSway: dur('.sky-snow', 'snow-sway'),
     snowA: dur('.sky-snow::before', 'snow-fall-a'), snowB: dur('.sky-snow::after', 'snow-fall-b'),
-    fog: dur('.sky-fog', 'fog-drift'),
+    snowC: dur('.sky-snow i', 'snow-fall-c'),
+    fog: dur('.sky-fog', 'fog-drift'), fogB: dur('.sky-fog.m2', 'fog-drift-b'),
+    flash: dur('.sky-flash', 'sky-flash'), flashB: dur('.sky-flash.f2', 'sky-flash-b'),
   };
   for (const [key, period] of Object.entries(want)) {
     assert.ok(loops[key], `SKY_LOOPS is missing ${key}`);
     assert.equal(loops[key].period, period, `SKY_LOOPS.${key}.period must equal the CSS loop (${period}s)`);
   }
+  assert.deepEqual(Object.keys(loops).sort(), Object.keys(want).sort(),
+    'every SKY_LOOPS entry is checked against its CSS loop here');
+  // the bolt shares the near flash's stamp, so it must share its loop length
+  assert.equal(dur('.sky-bolt', 'sky-bolt'), loops.flash.period, 'the bolt must keep time with its flash');
 });
 
 /* ---- month grid: overflow, placement, clicks ---- */
@@ -13130,11 +13170,514 @@ test('laundry and printer shrink only when nothing is running', () => {
   assert.doesNotMatch(pr({ state: 'printing' }), /Last print/);
 });
 
-test('a ring reading of 100% takes the narrower type, shorter ones do not', () => {
+// ------------------------------------------------------- the painted-sky card
+// Boxes of the chart's labels, bars and curve, read back out of the drawn svg,
+// so a test can say "no label touches the line or a bar" about any series.
+function chartParts(svg) {
+  const num = (s, k) => Number(new RegExp(`\\b${k}="(-?[\\d.]+)"`).exec(s)[1]);
+  const view = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg);
+  const W = Number(view[1]), H = Number(view[2]);
+  const labels = [...svg.matchAll(/<text class="([^"]+)"([^>]*)>([^<]*)<\/text>/g)].map((m) => {
+    const x = num(m[2], 'x'), y = num(m[2], 'y'), w = m[3].length * 7 + 2;
+    return { cls: m[1], text: m[3], x0: x - w / 2, x1: x + w / 2, y0: y - 9.5, y1: y + 1.5 };
+  });
+  const bars = [...svg.matchAll(/<rect class="sp-rain"([^>]*)\/>/g)].map((m) => ({
+    x: num(m[1], 'x'), y: num(m[1], 'y'), w: num(m[1], 'width'), h: num(m[1], 'height') }));
+  const line = [];
+  for (const cls of ['sp-past', 'sp-future']) {
+    const d = new RegExp(`<path class="${cls}" d="([^"]*)"`).exec(svg);
+    if (d) for (const m of d[1].matchAll(/[ML](-?[\d.]+),(-?[\d.]+)/g)) line.push([Number(m[1]), Number(m[2])]);
+  }
+  line.sort((a, b) => a[0] - b[0]);
+  const base = num(/<line class="sp-base"[^>]*>/.exec(svg)[0], 'y1');
+  const lineY = (x) => {
+    for (let i = 0; i < line.length - 1; i++) {
+      const [ax, ay] = line[i], [bx, by] = line[i + 1];
+      if (x >= ax && x <= bx) return ay + (by - ay) * ((x - ax) / ((bx - ax) || 1));
+    }
+    return x < line[0][0] ? line[0][1] : line[line.length - 1][1];
+  };
+  return { W, H, labels, bars, base, lineY };
+}
+
+// every label inside the chart, clear of the curve, of every rain bar and of
+// every other label
+function assertChartLabelsClear(svg, what) {
+  const { W, H, labels, bars, base, lineY } = chartParts(svg);
+  for (const l of labels) {
+    assert.ok(l.x0 >= 0 && l.x1 <= W && l.y0 >= -1 && l.y1 <= H + 0.5, `${what}: "${l.text}" runs off the chart`);
+    if (l.y1 < base) {
+      for (let x = Math.max(0, l.x0); x <= Math.min(W, l.x1); x += 1) {
+        const y = lineY(x);
+        assert.ok(y <= l.y0 - 2 || y >= l.y1 + 2, `${what}: "${l.text}" sits on the line at x=${x.toFixed(0)}`);
+      }
+    }
+    for (const b of bars) {
+      const hit = l.x0 < b.x + b.w && l.x1 > b.x && l.y0 < b.y + b.h && l.y1 > b.y;
+      assert.ok(!hit, `${what}: "${l.text}" sits on a rain bar`);
+    }
+    for (const o of labels) {
+      if (o === l) continue;
+      const hit = l.x0 < o.x1 && l.x1 > o.x0 && l.y0 < o.y1 && l.y1 > o.y0;
+      assert.ok(!hit, `${what}: "${l.text}" overlaps "${o.text}"`);
+    }
+  }
+  return labels;
+}
+
+const CHART_NOW = Date.UTC(2026, 5, 15, 21, 20);                   // twenty past an hour
+const hourEnd = (i) => Math.floor(CHART_NOW / 3600000) * 3600 + 3600 * (i + 1);   // end of the i-th hour from now
+
+test('temp chart: no label sits on the line or a rain bar, on either chart size, at the edges too', () => {
   const { sandbox } = newHub();
-  assert.match(sandbox.wxGauge('Humidity', 100, '%', '', null, 1), /g-num num wide/);
-  assert.doesNotMatch(sandbox.wxGauge('Humidity', 57, '%', '', null, 0.57), /wide/);
-  assert.doesNotMatch(sandbox.wxGauge('Air Quality', 151, '', '', null, 0.5), /wide/);
+  const shapes = {
+    'evening peak': (i) => 60 + 18 * Math.cos(((i - 11) / 24) * 2 * Math.PI),
+    'high at the left edge': (i) => 80 - i * 0.9,
+    'high at the right edge': (i) => 55 + i * 0.9,
+    'low at now': (i) => 50 + Math.abs(i - 11) * 1.4,
+    'high at now': (i) => 78 - Math.abs(i - 11) * 1.4,
+    'low one from the left': (i) => (i === 1 ? 40 : 52 + i * 0.5),
+    'high one from the right': (i) => (i === 22 ? 90 : 70 - i * 0.4),
+    'flat': () => 61,
+    'saw': (i) => 60 + (i % 2 ? 9 : -9),
+  };
+  const rains = {
+    none: [],
+    'all wet': Array.from({ length: 13 }, (_, i) => [hourEnd(i), 95 - i * 3]),
+    'late peak': Array.from({ length: 13 }, (_, i) => [hourEnd(i), 20 + i * 6]),
+    'peak at now': Array.from({ length: 13 }, (_, i) => [hourEnd(i), Math.max(0, 100 - i * 20)]),
+    'last hour only': [[hourEnd(11), 88]],
+  };
+  let checked = 0;
+  for (const [sname, f] of Object.entries(shapes)) {
+    const spark = Array.from({ length: 24 }, (_, i) => Math.round(f(i) * 10) / 10);
+    for (const [rname, rain] of Object.entries(rains)) {
+      for (const [w, h] of [[390, 62], [326, 84]]) {
+        for (const ni of [11, 0, 23]) {
+          const svg = sandbox.sparkSvg(spark, ni, 21, { sunrise: 5.4, sunset: 20.9, rain, nowMs: CHART_NOW, w, h });
+          const labels = assertChartLabelsClear(svg, `${sname}, rain ${rname}, ${w}x${h}, now at ${ni}`);
+          assert.ok(labels.some((l) => l.cls === 'sp-tick sp-now'), '"Now" always shows');
+          checked++;
+        }
+      }
+    }
+  }
+  assert.equal(checked, 9 * 5 * 2 * 3);
+  // the case from the mockup: the low and the peak rain chance both labeled, both clear
+  const spark = Array.from({ length: 24 }, (_, i) => Math.round(shapes['evening peak'](i)));
+  const svg = sandbox.sparkSvg(spark, 11, 21, { rain: rains['all wet'], nowMs: CHART_NOW });
+  const texts = chartParts(svg).labels.map((l) => l.text);
+  assert.ok(texts.includes('78°') && texts.includes('42°') && texts.includes('95%'), `high, low and peak rain are labeled (${texts})`);
+});
+
+test('temp chart: rain bars are placed by their hour, not by their place in the list', () => {
+  const { sandbox } = newHub();
+  const spark = Array.from({ length: 24 }, (_, i) => 60 + i * 0.3);
+  const draw = (rain, o = {}) => chartParts(sandbox.sparkSvg(spark, 11, 21, { rain, nowMs: CHART_NOW, ...o })).bars;
+  const step = 390 / 23, nowX = Math.round(11 * step * 10) / 10;
+  // the first entry is the hour in progress: its bar starts at the "now" guide
+  const full = draw(Array.from({ length: 5 }, (_, i) => [hourEnd(i), 50]));
+  assert.equal(full.length, 5);
+  assert.ok(Math.abs(full[0].x - (nowX + 1)) < 0.2, `first bar starts at now (${full[0].x} vs ${nowX})`);
+  assert.ok(Math.abs(full[1].x - full[0].x - step) < 0.2, 'bars are an hour apart');
+  // an hour missing from the feed leaves a GAP; the later bars do not slide left
+  const gap = draw([[hourEnd(0), 50], [hourEnd(1), 50], [hourEnd(3), 50], [hourEnd(4), 50]]);
+  assert.equal(gap.length, 4);
+  assert.ok(Math.abs(gap[2].x - full[3].x) < 0.2, 'the bar after a missing hour keeps its own hour');
+  // out of order, the same picture
+  const mixed = draw([[hourEnd(4), 50], [hourEnd(0), 50], [hourEnd(3), 50], [hourEnd(1), 50]]);
+  assert.deepEqual(mixed.map((b) => b.x).sort((a, b) => a - b), gap.map((b) => b.x));
+  // hours already over, and hours past the end of the chart, draw nothing
+  assert.equal(draw([[hourEnd(-1), 90], [hourEnd(-5), 90]]).length, 0, 'a past hour has no bar');
+  assert.equal(draw([[hourEnd(12), 90], [hourEnd(40), 90]]).length, 0, 'an hour past the chart has no bar');
+  // the last hour that fits ends at the chart's right edge, never past it
+  const last = draw([[hourEnd(11), 90]]);
+  assert.equal(last.length, 1);
+  assert.ok(last[0].x + last[0].w <= 390, 'the last bar stays inside the chart');
+  // a taller chance is a taller bar; under 20% is not drawn
+  const tall = draw([[hourEnd(0), 30], [hourEnd(1), 90], [hourEnd(2), 19], [hourEnd(3), 0]]);
+  assert.equal(tall.length, 2);
+  assert.ok(tall[1].h > tall[0].h * 2.5);
+});
+
+test('temp chart: missing or broken hourly rain means no bars and no error', () => {
+  const { sandbox } = newHub();
+  const spark = Array.from({ length: 24 }, (_, i) => 60 + i * 0.3);
+  const plain = sandbox.sparkSvg(spark, 11, 21, { nowMs: CHART_NOW });
+  assert.ok(!plain.includes('sp-rain') && !plain.includes('sp-pop'), 'an older feed (no key) draws no bars');
+  const bad = [undefined, null, [], 'rain', 7, {}, [null], [[hourEnd(0)]], [[hourEnd(0), null]], [['x', 50]],
+    [[hourEnd(0), '50']], [[hourEnd(0), NaN]], [[Infinity, 50]], [[hourEnd(0), 140]], [[hourEnd(0), -5]],
+    [{ t: hourEnd(0), p: 50 }], [[hourEnd(0), 50, 1]]];
+  for (const rain of bad) {
+    let svg;
+    assert.doesNotThrow(() => { svg = sandbox.sparkSvg(spark, 11, 21, { rain, nowMs: CHART_NOW }); }, JSON.stringify(rain));
+    assert.ok(!svg.includes('sp-rain') && !/NaN|undefined|Infinity/.test(svg), `no bar and no junk for ${JSON.stringify(rain)}`);
+  }
+  // one good hour among broken ones still draws
+  const some = sandbox.sparkSvg(spark, 11, 21, { rain: [null, [hourEnd(1), 70], ['x', 2]], nowMs: CHART_NOW });
+  assert.equal((some.match(/class="sp-rain"/g) || []).length, 1);
+  // no clock to place them by: no bars, rather than bars in the wrong hours
+  assert.ok(!sandbox.sparkSvg(spark, 11, 21, { rain: [[hourEnd(1), 70]] }).includes('sp-rain'));
+  assert.ok(!sandbox.sparkSvg(spark, 11, 21, { rain: [[hourEnd(1), 70]], nowMs: NaN }).includes('sp-rain'));
+  // and the whole card takes the tile's `rain` through to the chart
+  const real = Date.now, T = CHART_NOW;
+  const card = sandbox.weatherCardHtml({ ...WX_GOOD, spark, spark_now: 11, rain: [[hourEnd(0), 80]] }, 21.3, T);
+  assert.equal((card.match(/class="sp-rain"/g) || []).length, 1, 'the card passes hourly rain to its chart');
+  assert.equal(Date.now, real);
+});
+
+test('temp chart: night is shaded between sunset and sunrise, with the sun marks on the base line', () => {
+  const { sandbox } = newHub();
+  const spark = Array.from({ length: 24 }, (_, i) => 60 + i * 0.3);
+  // now 2pm at i=11: the window runs 3am to 2am; sunrise 6, sunset 20
+  const svg = sandbox.sparkSvg(spark, 11, 14, { sunrise: 6, sunset: 20 });
+  const nights = [...svg.matchAll(/<rect class="sp-night" x="([\d.]+)" y="0" width="([\d.]+)"/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  const step = 390 / 23;
+  assert.equal(nights.length, 2, 'the end of last night and the start of tonight');
+  assert.ok(Math.abs(nights[0][0]) < 0.2 && Math.abs(nights[0][1] - 3 * step) < 0.3, 'last night: 3am to 6am');
+  assert.ok(Math.abs(nights[1][0] - 17 * step) < 0.3 && Math.abs(nights[1][0] + nights[1][1] - 390) < 0.3, 'tonight: 8pm to the edge');
+  assert.equal((svg.match(/class="sp-sun sp-rise"/g) || []).length, 1);
+  assert.equal((svg.match(/class="sp-sun sp-set"/g) || []).length, 1);
+  // sun times that are missing or make no sense: no shading, no error
+  for (const [sr, ss] of [[null, 20], [6, null], [NaN, 20], [20, 6], ['6', '20'], [undefined, undefined]]) {
+    const out = sandbox.sparkSvg(spark, 11, 14, { sunrise: sr, sunset: ss });
+    assert.ok(!out.includes('sp-night') && !out.includes('sp-sun'), `no night for ${sr}/${ss}`);
+  }
+});
+
+test('forecast strip: a rain chance shows beside the icon only when the feed has a real one', () => {
+  const { sandbox } = newHub();
+  const days = [
+    { day: 'Mon', hi: 81, lo: 59, cond: 'Sunny', pp: 5 },
+    { day: 'Tue', hi: 84, lo: 62, cond: 'Rain', pp: 60 },
+    { day: 'Wed', hi: 78, lo: 61, cond: 'Rain', pp: null },
+    { day: 'Thu', hi: 73, lo: 57, cond: 'Rain' },
+    { day: 'Fri', hi: 79, lo: 58, cond: 'Rain', pp: 100 },
+  ];
+  const html = sandbox.wxForecastHtml(days, 'F');
+  const cols = html.split('<div class="wf-day').slice(1);
+  assert.equal(cols.length, 5);
+  const pct = cols.map((c) => { const m = /<span class="wf-pp num">([^<]*)<\/span>/.exec(c); return m ? m[1] : null; });
+  // under 20% is left off (a dry day needs no number); missing or null is never shown as 0%
+  assert.deepEqual(pct, [null, '60%', null, null, '100%']);
+  // every column has the same parts in the same order, percent or not, so the
+  // icon is centered by its box and not pushed left by an empty percent slot
+  for (const c of cols) {
+    assert.match(c, /<div class="wf-ico"><svg class="wx-glyph[^>]*>.*?<\/svg>(<span class="wf-pp num">\d+%<\/span>)?<\/div>/);
+  }
+  for (const bad of ['sixty', NaN, -3, 140, {}, [], true, Infinity]) {
+    const out = sandbox.wxForecastHtml([{ day: 'Mon', hi: 1, lo: 0, pp: bad }, { day: 'Tue', hi: 1, lo: 0 }], 'F');
+    assert.ok(!out.includes('wf-pp'), `a rain chance of ${JSON.stringify(bad)} is not shown`);
+    assert.ok(!/NaN|undefined|Infinity/.test(out));
+  }
+  // the week's range bar: each day's bar sits inside the week's coldest to warmest
+  const bars = [...html.matchAll(/<span class="wf-bar"><i style="left:(\d+)%;right:(\d+)%"><\/i><\/span>/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  assert.equal(bars.length, 5);
+  for (const [l, r] of bars) assert.ok(l >= 0 && r >= 0 && l + r < 100, `a real bar (${l}, ${r})`);
+  assert.equal(bars[3][0], 0, 'the coldest low starts the scale');
+  assert.equal(bars[1][1], 0, 'the warmest high ends it');
+});
+
+test('forecast strip: the icon box is centered in its column whether or not it holds a percent', () => {
+  const css = readFileSync(join(staticDir, 'styles.css'), 'utf8');
+  const rule = /\.wf-ico\s*\{([^}]*)\}/.exec(css);
+  assert.ok(rule, '.wf-ico is styled');
+  assert.match(rule[1], /display:\s*flex/);
+  assert.match(rule[1], /justify-content:\s*center/, 'icon (and percent) are centered as a group');
+});
+
+test('weather alert pill: only a live, known-level alert shows, and its text is escaped', () => {
+  const { sandbox } = newHub();
+  const T = 1767000000000, later = T / 1000 + 3600;
+  const pill = (alert) => sandbox.wxAlertHtml(alert, T);
+  assert.equal(pill({ event: 'Wind Advisory', level: 'advisory', until: later }), '<span class="wx-alert al-advisory">Wind Advisory</span>');
+  assert.match(pill({ event: 'Flood Watch', level: 'watch', until: null }), /al-watch">Flood Watch</, 'no end time given: still live');
+  assert.match(pill({ event: 'Tornado Warning', level: 'warning' }), /al-warning/);
+  // ended: gone, even though the page still holds the tile that carried it
+  assert.equal(pill({ event: 'Wind Advisory', level: 'advisory', until: T / 1000 - 1 }), '');
+  assert.equal(pill({ event: 'Wind Advisory', level: 'advisory', until: T / 1000 }), '', 'ending this second counts as ended');
+  // an end time that cannot be read: not shown (it may be long over)
+  for (const until of ['soon', NaN, {}, '1767003600', Infinity, true]) {
+    assert.equal(pill({ event: 'Wind Advisory', level: 'advisory', until }), '', `until ${JSON.stringify(until)}`);
+  }
+  // unknown or lesser levels, no name, wrong shapes: nothing
+  for (const a of [null, undefined, 'Wind Advisory', 7, [], {}, { event: 'X' }, { level: 'warning' },
+    { event: '', level: 'warning' }, { event: '   ', level: 'warning' }, { event: 5, level: 'warning' },
+    { event: 'Special Weather Statement', level: 'statement' }, { event: 'Hazardous Weather Outlook', level: 'outlook' },
+    { event: 'X', level: 'WARNING' }, { event: 'X', level: 'warning" onload="x' }]) {
+    assert.equal(pill(a), '', JSON.stringify(a));
+  }
+  // feed text never becomes markup
+  const out = pill({ event: '<img src=x onerror=alert(1)> & "more"', level: 'warning', until: later });
+  assert.ok(!out.includes('<img'), 'no tag from the feed');
+  assert.match(out, /&lt;img src=x onerror=alert\(1\)&gt; &amp; /);
+  // in the card: the pill rides in the sky, and a frozen feed's stale pill sits with it
+  const card = sandbox.weatherCardHtml({ ...WX_GOOD, stale: true, alert: { event: 'Wind Advisory', level: 'advisory', until: later } }, 12, T);
+  assert.match(card, /<div class="sky-pills">.*wx-stale.*wx-alert al-advisory.*<\/div>/s);
+  const ended = sandbox.weatherCardHtml({ ...WX_GOOD, alert: { event: 'Wind Advisory', level: 'advisory', until: T / 1000 - 60 } }, 12, T);
+  assert.ok(!ended.includes('wx-alert'), 'an alert that ended since the last poll is dropped at the next redraw');
+  assert.ok(!sandbox.weatherCardHtml(WX_GOOD, 12, T).includes('sky-pills'), 'no pills row when there is nothing to say');
+});
+
+test('wind steps: the sky changes speed only when the wind really changes', () => {
+  const { sandbox } = newHub();
+  const band = sandbox.wxWindBand;
+  assert.deepEqual([0, 2.9, 3, 9.9, 10, 19.9, 20, 60].map((w) => band(w)), [0, 0, 1, 1, 2, 2, 3, 3]);
+  // no reading is a light breeze, never calm and never a gale
+  for (const w of [null, undefined, 'x', NaN, {}]) assert.equal(band(w), 1, String(w));
+  // a wind sitting on a boundary keeps the step it had, both ways
+  assert.equal(band(10.4, 1), 1, 'just over the line: stay');
+  assert.equal(band(9.6, 2), 2, 'just under the line: stay');
+  assert.equal(band(11.6, 1), 2, 'clearly past it: move');
+  assert.equal(band(8.4, 2), 1);
+  // flapping around the line never flips the step
+  let b = band(9.8);
+  for (const w of [10.2, 9.7, 10.9, 9.1, 10.4, 9.9]) { const next = band(w, b); assert.equal(next, b, `wind ${w}`); b = next; }
+  // a jump of two steps is real however close to a line it lands
+  assert.equal(band(20.5, 1), 3);
+  assert.equal(band(2.8, 2), 0);
+  // a broken previous step is ignored
+  for (const prev of [null, undefined, -1, 4, 1.5, 'x']) assert.equal(band(10.4, prev), 2, String(prev));
+});
+
+test('sky: wind sets the cloud speed and the lean of the rain, and each step is its own loop', () => {
+  const { sandbox } = newHub();
+  const NOW = 1757950000123;
+  const at = (band, cond = 'Rain') => sandbox.skySceneHtml({ ...WX_GOOD, conditions: cond, sunrise: '06:15', sunset: '20:15' }, 12, NOW, { band });
+  const dur = (html, c) => Number(new RegExp(`class="sky-cloud ${c}[^"]*" style="[^"]*animation-duration:([\\d.]+)s`).exec(html)[1]);
+  const slant = (html) => Number(/--slant:(-?[\d.]+)deg/.exec(html)[1]);
+  const speeds = [0, 1, 2, 3].map((b) => dur(at(b), 'c1'));
+  for (let i = 1; i < 4; i++) assert.ok(speeds[i] < speeds[i - 1], `stronger wind, faster cloud (${speeds})`);
+  const leans = [0, 1, 2, 3].map((b) => slant(at(b)));
+  for (let i = 1; i < 4; i++) assert.ok(leans[i] > leans[i - 1], `stronger wind, more lean (${leans})`);
+  assert.ok(leans[3] <= 30, 'rain never lies flat');
+  // the slowest cloud still crosses in minutes and the fastest is not a blur
+  assert.ok(speeds[0] <= 400 && speeds[3] >= 40, `${speeds}`);
+  // the card works its own step out from the wind when not told
+  assert.equal(dur(sandbox.skySceneHtml({ ...WX_GOOD, conditions: 'Rain', wind: 25 }, 12, NOW), 'c1'), speeds[3]);
+  assert.equal(dur(sandbox.skySceneHtml({ ...WX_GOOD, conditions: 'Rain', wind: null }, 12, NOW), 'c1'), speeds[1]);
+  // a redraw a minute later at the SAME step is a minute further on (no jump)
+  for (const b of [0, 1, 2, 3]) {
+    const delay = (ms) => Number(/class="sky-cloud c1[^"]*" style="[^"]*animation-delay:-([\d.]+)s/.exec(
+      sandbox.skySceneHtml({ ...WX_GOOD, conditions: 'Rain' }, 12, ms, { band: b }))[1]);
+    const p = speeds[b], moved = ((delay(NOW + 60000) - delay(NOW)) % p + p) % p;
+    assert.ok(Math.abs(moved - (60 % p)) < 0.002, `step ${b}: a minute later is a minute further (${moved})`);
+  }
+});
+
+test('sky: each weather and time of day asks for its own picture, sized for the screen', () => {
+  const { sandbox } = newHub();
+  const NOW = 1757950000123;
+  const plate = (conditions, hour, o) => /class="sky-plate" data-plate="([a-z-]+)" style="background-image:url\(([^)]+)\)/.exec(
+    sandbox.skySceneHtml({ ...WX_GOOD, conditions, sunrise: '06:00', sunset: '20:00' }, hour, NOW, o));
+  const conds = { Sunny: 'clear', 'Partly cloudy': 'partly', Overcast: 'cloudy', 'Light Rain': 'rain',
+    Thunderstorms: 'storm', Snow: 'snow', Fog: 'fog', 'Light Drizzle': 'rain', 'Mainly Clear': 'clear' };
+  const hours = { dawn: 6.2, day: 13, dusk: 19.8, night: 23.5 };
+  const files = new Set(readdirSync(join(staticDir, 'sky')));
+  for (const [text, key] of Object.entries(conds)) {
+    for (const [phase, hour] of Object.entries(hours)) {
+      const m = plate(text, hour);
+      assert.ok(m, `${text} at ${phase} draws a plate`);
+      assert.equal(m[1], `${key}-${phase}`);
+      assert.equal(m[2], `sky/${key}-${phase}-720.webp`);
+      assert.equal(plate(text, hour, { big: true })[2], `sky/${key}-${phase}-1200.webp`);
+      assert.ok(files.has(`${key}-${phase}-720.webp`) && files.has(`${key}-${phase}-1200.webp`), `${key}-${phase} ships in both sizes`);
+    }
+  }
+  // weather the page does not know falls back to a sky that exists
+  const odd = plate('Volcanic ash <b>', 13);
+  assert.ok(files.has(odd[2].replace('sky/', '')), 'an unknown condition still gets a real picture');
+  assert.ok(!sandbox.skySceneHtml({ ...WX_GOOD, conditions: 'Volcanic ash <b>' }, 13, NOW).includes('<b>'));
+  // every sprite the sky lays over the plate ships too
+  const all = Object.keys(conds).flatMap((c) => Object.values(hours).map((h) =>
+    sandbox.skySceneHtml({ ...WX_GOOD, conditions: c, sunrise: '06:00', sunset: '20:00' }, h, NOW)));
+  const used = new Set(all.flatMap((h) => [...h.matchAll(/url\(sky\/([^)]+)\)/g)].map((m) => m[1])));
+  for (const f of used) assert.ok(files.has(f), `sky/${f} is used by the card and must ship`);
+  assert.ok(used.size > 30, `the sweep found the sprites too (${used.size} files)`);
+});
+
+test('storm: lightning is rare and soft, a storm only, and never strobes', () => {
+  const { sandbox } = newHub();
+  const NOW = 1757950000123;
+  const storm = sandbox.skySceneHtml({ ...WX_GOOD, conditions: 'Thunderstorms' }, 12, NOW);
+  assert.equal((storm.match(/class="sky-flash/g) || []).length, 2, 'a near flash and a far one');
+  assert.equal((storm.match(/class="sky-bolt"/g) || []).length, 1);
+  for (const c of ['Sunny', 'Overcast', 'Rain', 'Heavy rain', 'Snow', 'Fog']) {
+    assert.ok(!sandbox.skySceneHtml({ ...WX_GOOD, conditions: c }, 12, NOW).includes('sky-flash'), `${c} has no lightning`);
+  }
+  // Photosensitivity: the usual limit is three flashes in any one second. This
+  // sky stays far under it: each loop holds ONE soft pulse, the loops are most
+  // of a minute long, and the two together never give two flashes in a second.
+  const css = readFileSync(join(staticDir, 'styles.css'), 'utf8');
+  const loops = skyLoopsFromSource();
+  assert.ok(loops.flash.period >= 30 && loops.flashB.period >= 30, 'each flash comes less than twice a minute');
+  const frames = (name) => {
+    const a = css.indexOf(`@keyframes ${name} {`);
+    assert.ok(a >= 0, `@keyframes ${name}`);
+    let end = css.indexOf('{', a) + 1;
+    for (let depth = 1; depth > 0; end++) depth += css[end] === '{' ? 1 : css[end] === '}' ? -1 : 0;
+    const body = css.slice(css.indexOf('{', a) + 1, end - 1);
+    return [...body.matchAll(/([\d.,%\s]+)\{\s*opacity:\s*([\d.]+)/g)].flatMap((m) =>
+      m[1].split(',').map((p) => [parseFloat(p), Number(m[2])])).sort((x, y) => x[0] - y[0]);
+  };
+  const lit = {};
+  for (const [name, key] of [['sky-flash', 'flash'], ['sky-flash-b', 'flashB'], ['sky-bolt', 'flash']]) {
+    const f = frames(name);
+    assert.ok(f.length >= 3, `${name} has frames`);
+    assert.equal(f[0][1], 0, `${name} starts dark`);
+    assert.equal(f[f.length - 1][1], 0, `${name} ends dark`);
+    const peak = Math.max(...f.map((x) => x[1]));
+    if (name !== 'sky-bolt') assert.ok(peak <= 0.5, `${name} is a soft glow, not a white-out (${peak})`);
+    // one pulse: brightness rises once and falls once
+    let turns = 0;
+    for (let i = 1; i < f.length - 1; i++) if ((f[i][1] - f[i - 1][1]) * (f[i + 1][1] - f[i][1]) < 0) turns++;
+    assert.equal(turns, 1, `${name} is a single pulse, no flicker (${JSON.stringify(f)})`);
+    const on = f.filter((x) => x[1] > 0);
+    const from = f[f.findIndex((x) => x[1] > 0) - 1][0], to = f[f.findIndex((x) => x === on[on.length - 1]) + 1][0];
+    const secs = ((to - from) / 100) * loops[key].period;
+    assert.ok(secs >= 0.5 && secs <= 3, `${name} swells and fades over ${secs.toFixed(2)}s, not a snap`);
+    lit[name] = [(from / 100) * loops[key].period, (to / 100) * loops[key].period, loops[key]];
+  }
+  // the two loops over a full day: their pulses never start within a second of each other
+  const starts = [];
+  for (const name of ['sky-flash', 'sky-flash-b']) {
+    const [from, , loop] = lit[name];
+    for (let t = from - loop.offset; t < 86400; t += loop.period) if (t >= 0) starts.push(t);
+  }
+  starts.sort((a, b) => a - b);
+  let closest = Infinity;
+  for (let i = 1; i < starts.length; i++) closest = Math.min(closest, starts[i] - starts[i - 1]);
+  assert.ok(closest >= 2, `two flashes are never closer than 2s (closest ${closest.toFixed(2)}s)`);
+  // and none of it under reduced motion
+  const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
+  assert.match(reduced, /\.sky-flash[^{]*\{[^}]*(display:\s*none|animation:\s*none)/s, 'no flash under reduced motion');
+  assert.match(reduced, /\.sky-bolt[^{]*\{[^}]*(display:\s*none|animation:\s*none)/s, 'no bolt under reduced motion');
+});
+
+// A tiny page for the plate keeper: just enough element to move plates about.
+function plateRig() {
+  const h = newHub();
+  const images = [];
+  h.sandbox.Image = class { constructor() { images.push(this); } set src(v) { this._src = v; } get src() { return this._src; } };
+  const timers = [];
+  h.sandbox.setTimeout = (fn) => { timers.push(fn); return timers.length; };
+  const mk = (name, url, delay) => ({
+    _attrs: { 'data-plate': name }, style: { backgroundImage: `url(${url})`, animationDelay: delay, opacity: '' },
+    classList: makeClassList(), parentNode: null, offsetWidth: 1,
+    getAttribute(k) { return this._attrs[k]; },
+  });
+  const draw = (name, url, delay = '-10s') => {
+    const plate = mk(name, url, delay);
+    const sky = {
+      kids: [plate],
+      replaceChild(a, b) { this.kids[this.kids.indexOf(b)] = a; a.parentNode = this; b.parentNode = null; },
+      insertBefore(a, before) { const i = before ? this.kids.indexOf(before) : this.kids.length; this.kids.splice(i < 0 ? this.kids.length : i, 0, a); a.parentNode = this; },
+      removeChild(a) { this.kids.splice(this.kids.indexOf(a), 1); a.parentNode = null; },
+    };
+    plate.parentNode = sky;
+    Object.defineProperty(plate, 'nextSibling', { get() { const p = this.parentNode; return p ? p.kids[p.kids.indexOf(this) + 1] || null : null; } });
+    h.sandbox.skyPlateSync({ querySelector: (sel) => (sel === '.sky-plate' ? sky.kids.find((k) => k === plate) || plate : null) });
+    return { plate, sky };
+  };
+  return Object.assign(h, { images, timers, draw });
+}
+
+test('sky picture: a redraw with the same sky keeps the painted picture (no flash each minute)', () => {
+  const rig = plateRig();
+  const a = rig.draw('rain-day', 'sky/rain-day-720.webp', '-10s');
+  assert.deepEqual(a.sky.kids, [a.plate]);
+  assert.equal(a.plate.style.opacity, '0', 'a first picture waits, unseen, until it has loaded');
+  rig.images[0].onload();
+  assert.equal(a.plate.style.opacity, '', 'then it shows');
+  const made = rig.images.length;
+  // the 60 second redraw: a brand new element arrives for the same picture
+  const b = rig.draw('rain-day', 'sky/rain-day-720.webp', '-70s');
+  assert.deepEqual(b.sky.kids, [a.plate], 'the already-painted element is put back in place of the new one');
+  assert.equal(a.plate.style.animationDelay, '-70s', 'and takes the new stamp, so its slow drift carries on');
+  assert.equal(a.plate.style.opacity, '');
+  assert.equal(rig.images.length, made, 'nothing is fetched again');
+  // and again, many times: still the one element
+  for (let i = 0; i < 5; i++) assert.deepEqual(rig.draw('rain-day', 'sky/rain-day-720.webp').sky.kids, [a.plate]);
+});
+
+test('sky picture: a change of weather or time of day fades the old picture out over the new one', () => {
+  const rig = plateRig();
+  const a = rig.draw('rain-day', 'sky/rain-day-720.webp');
+  rig.images[0].onload();
+  const b = rig.draw('rain-dusk', 'sky/rain-dusk-720.webp');
+  assert.deepEqual(b.sky.kids, [b.plate, a.plate], 'the old picture is laid over the new one');
+  assert.ok(!a.plate.classList.contains('out'), 'and stays fully shown while the new one loads');
+  assert.equal(b.plate.style.opacity, '', 'the new one sits underneath at full strength');
+  const probe = rig.images.find((i) => i.src === 'sky/rain-dusk-720.webp' && i.onload);
+  probe.onload();
+  assert.ok(a.plate.classList.contains('out'), 'once loaded, the old one fades');
+  assert.deepEqual(b.sky.kids, [b.plate, a.plate], 'it is still there during the fade');
+  rig.timers.forEach((fn) => fn());
+  assert.deepEqual(b.sky.kids, [b.plate], 'and is taken away after it');
+  // the same weather on a sharper screen is a different file: also a fade, not a pop
+  const c = rig.draw('rain-dusk', 'sky/rain-dusk-1200.webp');
+  assert.deepEqual(c.sky.kids, [c.plate, b.plate]);
+});
+
+test('sky picture: only the picture in use and the next time of day are fetched', () => {
+  const rig = plateRig();
+  rig.draw('cloudy-dawn', 'sky/cloudy-dawn-720.webp');
+  assert.deepEqual(rig.images.map((i) => i.src).sort(), ['sky/cloudy-dawn-720.webp', 'sky/cloudy-day-720.webp']);
+  rig.images[0].onload();
+  rig.draw('cloudy-dawn', 'sky/cloudy-dawn-720.webp');
+  rig.draw('cloudy-dawn', 'sky/cloudy-dawn-720.webp');
+  assert.equal(rig.images.length, 2, 'redraws fetch nothing more');
+  rig.draw('cloudy-day', 'sky/cloudy-day-720.webp');
+  const srcs = rig.images.map((i) => i.src);
+  assert.ok(srcs.includes('sky/cloudy-dusk-720.webp'), 'the next one after that is lined up');
+  assert.ok(!srcs.some((s) => /night|rain|storm|snow|fog|clear|partly/.test(s)), `nothing else is fetched (${srcs})`);
+  // night wraps round to dawn
+  rig.draw('fog-night', 'sky/fog-night-1200.webp');
+  assert.ok(rig.images.map((i) => i.src).includes('sky/fog-dawn-1200.webp'));
+});
+
+test('sky picture: one that will not load leaves a readable sky and says so', () => {
+  const rig = plateRig();
+  const warned = [];
+  rig.sandbox.console = { ...rig.sandbox.console, warn: (m) => warned.push(String(m)) };
+  const a = rig.draw('snow-day', 'sky/snow-day-720.webp');
+  rig.images[0].onerror();
+  assert.equal(warned.length, 1);
+  assert.match(warned[0], /snow-day-720\.webp/);
+  assert.deepEqual(a.sky.kids, [a.plate], 'the card is left standing');
+  // the fallback sky is plain CSS under the plate: every weather and time of day has one
+  const css = readFileSync(join(staticDir, 'styles.css'), 'utf8');
+  for (const k of ['day', 'dawn', 'dusk', 'night']) {
+    assert.match(css, new RegExp(`\\.sky\\.ph-${k}\\s*\\{[^}]*background:\\s*linear-gradient`), `.sky.ph-${k} has a sky color of its own`);
+    assert.match(rig.sandbox.skySceneHtml({ ...WX_GOOD, sunrise: '06:00', sunset: '20:00' }, { day: 13, dawn: 6.2, dusk: 19.8, night: 23 }[k], 0),
+      new RegExp(`class="sky[^"]* ph-${k}[ "]`), `the ${k} sky carries it`);
+  }
+  // a failed CHANGE drops the old picture too, so a rain sky never sits under "Sunny"
+  rig.images.length = 0;
+  const b = rig.draw('clear-day', 'sky/clear-day-720.webp');
+  assert.deepEqual(b.sky.kids, [b.plate, a.plate]);
+  rig.images.find((i) => i.onerror).onerror();
+  rig.timers.forEach((fn) => fn());
+  assert.deepEqual(b.sky.kids, [b.plate]);
+});
+
+test('sky picture: a page that cannot move elements, or has no sky, is left alone', () => {
+  const { sandbox } = newHub();
+  for (const host of [null, undefined, {}, { querySelector: () => null },
+    { querySelector: () => ({ parentNode: null }) },
+    { querySelector: () => ({ parentNode: {}, getAttribute: () => 'rain-day', style: {} }) },
+    { querySelector: () => ({ parentNode: { replaceChild() {}, insertBefore() {} }, style: {} }) }]) {
+    assert.doesNotThrow(() => sandbox.skyPlateSync(host));
+  }
+});
+
+test('the card stops its motion while the page is hidden', () => {
+  const css = readFileSync(join(staticDir, 'styles.css'), 'utf8');
+  const rule = /\.wx-hidden \.wx \*[^{]*\{([^}]*)\}/.exec(css);
+  assert.ok(rule, 'a hidden page has a rule for the card');
+  assert.match(rule[1], /animation-play-state:\s*paused/);
+  const js = readFileSync(join(staticDir, 'hub.js'), 'utf8');
+  assert.match(js, /visibilitychange[\s\S]{0,300}wx-hidden/, 'the page sets it when it is hidden');
 });
 
 // ------------------------------------------------------------ the right now line
