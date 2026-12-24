@@ -16938,18 +16938,18 @@ test('opened page: a repaint keeps the keyboard on its row and asks for one more
 test('the tick pops once, on the row just ticked, after the repaint; a failed save pops nothing', async () => {
   const { sandbox, document } = newHub();
   const seen = [];
-  const row = () => ({ classList: { add: (c) => seen.push(`+${c}`), remove: (c) => seen.push(`-${c}`) } });
+  const order = [];
+  const row = () => ({ classList: { add: (c) => { seen.push(`+${c}`); order.push('pop'); }, remove: (c) => seen.push(`-${c}`) } });
   const all = document.querySelectorAll.bind(document);
   document.querySelectorAll = (sel) => (sel === '.chore-row.done[data-chore="42"]' ? [row(), row()] : all(sel));
   const later = [];
   sandbox.setTimeout = (fn, ms) => { later.push([fn, ms]); return later.length; };
-  const order = [];
   sandbox.poll = async () => { order.push('poll'); };
   sandbox.floatMoney = () => order.push('float');
   sandbox.attemptToggle = async () => { sandbox.attemptToggle.lastPin = null; return true; };
   await sandbox.toggleChore(42, false);
   assert.deepEqual(seen, ['+just-ticked', '+just-ticked'], 'card and opened page both');
-  assert.deepEqual(order, ['poll', 'float'], 'after the repaint, or the new row wipes it');
+  assert.deepEqual(order, ['poll', 'pop', 'pop', 'float'], 'after the repaint, or the new row wipes it');
   later.filter(([, ms]) => ms === 700).forEach(([fn]) => fn());
   assert.deepEqual(seen.slice(2), ['-just-ticked', '-just-ticked']);
   seen.length = 0; order.length = 0;
@@ -17012,4 +17012,128 @@ test('the all-done moment on the opened page: only the card in front, only from 
   sandbox.poll = async () => {};
   await sandbox.toggleChore(1, true, '2026-08-14');
   assert.equal(played.length, 3);
+});
+
+// --- review fixes: the settle repaint, forgotten rows, a finish seen early ---
+
+function settlePage(people) {
+  const ctx = mountChoresFull(people);
+  const timers = [];
+  let now = 1_000_000;
+  ctx.sandbox.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
+  const cleared = [];
+  ctx.sandbox.clearTimeout = (id) => { cleared.push(id); };
+  vm.runInContext('Date.now = () => testNow()', Object.assign(ctx.sandbox, { testNow: () => now }));
+  ctx.read('lastInteraction = 0; pointerHeld = false; pagePlaceReset();');
+  const paint = (p) => { ctx.sandbox._now = p; ctx.read('hubData = { people: _now }; renderChoresFull(_now);'); };
+  const settle = () => timers.filter((t) => t.ms === 2060);
+  const sunk = () => [...ctx.choresFull.innerHTML.matchAll(/class="chore-row([^"]*)"[^>]*data-chore="(\d+)"/g)]
+    .filter((m) => / sunk/.test(m[1])).map((m) => m[2]);
+  return Object.assign(ctx, { timers, cleared, paint, settle, sunk, tick: (ms) => { now += ms; }, at: () => now });
+}
+
+test('opened page: the booked repaint really moves the row, and waits while the screen is touched', () => {
+  const h = settlePage([RING_P([RC(1, false), RC(2, false)])]);
+  const ticked = [RING_P([RC(1, true), RC(2, false)])];
+  h.paint([RING_P([RC(1, false), RC(2, false)])]);
+  h.paint(ticked);
+  assert.deepEqual(h.sunk(), [], 'held where it was ticked');
+  assert.equal(h.settle().length, 1);
+  // someone presses the screen just before the timer: no repaint, booked again
+  h.tick(2060);
+  h.sandbox.t = h.at() - 300; h.read('lastInteraction = t');
+  const html = h.choresFull.innerHTML;
+  h.settle()[0].fn();
+  assert.equal(h.choresFull.innerHTML, html, 'the page was not redrawn under the finger');
+  assert.equal(h.settle().length, 2, 'it asked again');
+  // a press still held, however long ago it began
+  h.tick(5000); h.read('pointerHeld = true');
+  h.settle()[1].fn();
+  assert.deepEqual(h.sunk(), [], 'still held');
+  assert.equal(h.settle().length, 3);
+  // quiet at last: the row sinks, and nothing more is booked
+  h.read('pointerHeld = false'); h.tick(2060);
+  h.settle()[2].fn();
+  assert.deepEqual(h.sunk(), ['1']);
+  assert.equal(h.settle().length, 3, 'nothing left waiting');
+});
+
+test('opened page: the booked repaint does nothing once the page is closed, edited or on another day', () => {
+  for (const [why, code] of [['closed', 'openView = null'], ['editing', 'choreState.editing = true'],
+    ['another day', 'choreState.day = "2026-08-13"'], ['no data', 'hubData = null']]) {
+    const h = settlePage([RING_P([RC(1, false)])]);
+    h.paint([RING_P([RC(1, false)])]);
+    h.paint([RING_P([RC(1, true)])]);
+    h.read(code); h.tick(9000);
+    let painted = 0;
+    h.sandbox.renderChoresFull = () => { painted++; };
+    h.settle()[0].fn();
+    assert.equal(painted, 0, why);
+    assert.equal(h.settle().length, 1, `${why}: and it does not book another`);
+  }
+});
+
+test('opened page: a chore that vanished is forgotten, so the page stops repainting for it', () => {
+  const h = settlePage([RING_P([RC(1, false), RC(2, false)])]);
+  h.paint([RING_P([RC(1, false), RC(2, false)])]);
+  h.paint([RING_P([RC(1, true), RC(2, false)])]);
+  assert.equal(h.settle().length, 1, 'chore 1 waits to move');
+  // chore 1 is deleted on another screen before it settles
+  h.paint([RING_P([RC(2, false)])]);
+  assert.equal(h.read('pagePlace.size'), 1);
+  assert.equal(h.settle().length, 1, 'nothing waiting any more: no new repaint booked');
+  // the same when its person goes away (an away card draws its rows unsorted)
+  h.paint([RING_P([RC(2, true)])]);
+  assert.equal(h.settle().length, 2);
+  h.paint([RING_P([RC(2, true)], { away: true })]);
+  assert.equal(h.read('pagePlace.size'), 0);
+  assert.equal(h.settle().length, 2);
+});
+
+test('opened page: turning to another day or opening the editor forgets where rows sat; reset stops the timer', async () => {
+  const h = settlePage([RING_P([RC(1, false)])]);
+  h.paint([RING_P([RC(1, false)])]);
+  h.paint([RING_P([RC(1, true)])]);
+  assert.equal(h.read('pagePlace.size'), 1);
+  h.sandbox.fetch = async () => ({ ok: true, status: 200, json: async () => ({ date: '2026-08-13', people: [RING_P([RC(1, true)])], away_ok: true }) });
+  h.read('choreState.day = "2026-08-13"');
+  await h.sandbox.renderChoresFull();
+  assert.equal(h.read('pagePlace.size'), 0, 'another day');
+  h.read('choreState.day = "2026-08-14"');
+  h.paint([RING_P([RC(1, true)])]);
+  assert.deepEqual(h.sunk(), ['1'], 'back on today it is simply sorted');
+  // reset: the map is emptied and the booked repaint is called off
+  h.paint([RING_P([RC(1, false)])]);
+  const booked = h.settle().length;
+  assert.ok(booked >= 1);
+  h.cleared.length = 0;
+  h.read('pagePlaceReset()');
+  assert.equal(h.read('pagePlace.size'), 0);
+  assert.deepEqual(h.cleared, [h.timers.length], 'the timer it booked last');
+  assert.equal(h.read('pageSettleTimer'), null);
+});
+
+test('the all-done moment on the opened page survives a background poll that saw the finish first', async () => {
+  const ctx = mountChoresFull([RING_P([RC(1, true), RC(2, false)])]);
+  const { sandbox, document } = ctx;
+  const played = [];
+  sandbox.celebrate = (card) => played.push(card.where);
+  const one = document.querySelector.bind(document);
+  document.querySelector = (sel) => (sel === '#chores-full .person-card[data-person="1"]'
+    ? { where: 'page', style: { getPropertyValue: () => '#E86A9E' } }
+    : sel === '.person-card[data-person="1"]' ? { where: 'card' } : one(sel));
+  sandbox._full = [RING_P([RC(1, true), RC(2, true)])];
+  ctx.read('lastPeople = _people; celebratedNow.push(1);');   // left over from a finish no tap of ours caused
+  // the write lands, and the wall's own scheduled poll sees the finish before ours does
+  sandbox.attemptToggle = async () => {
+    sandbox.attemptToggle.lastPin = null;
+    ctx.read('hubData = { ...hubData, people: _full }; fireCelebrations(_full); lastPeople = _full;');
+    return true;
+  };
+  sandbox.poll = async () => { ctx.read('fireCelebrations(_full); lastPeople = _full;'); };   // nothing new for ours
+  await sandbox.toggleChore(2, false, '2026-08-14');
+  assert.deepEqual(played, ['card', 'page'], 'the card in front still plays, once, and not for the leftover');
+  assert.equal(ctx.read('celebratedNow.length'), 0);
+  await sandbox.toggleChore(1, true, '2026-08-14');
+  assert.deepEqual(played, ['card', 'page'], 'and never again');
 });

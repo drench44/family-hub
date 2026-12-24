@@ -2065,7 +2065,8 @@ body.integ-off-right_now .now-line + .spacer { display: block; }
    a name on two lines is struck on both (one bar across the box ran between
    the lines). Still: a moving background is neither transform nor opacity. */
 .chore-row.done .chore-title > span {
-  background: linear-gradient(var(--pc, var(--good)), var(--pc, var(--good))) no-repeat 0 58% / 100% 2px;
+  --strike: color-mix(in srgb, var(--pc, var(--good)) 62%, var(--ink));   /* as the empty check's edge: navy on a dark card was no line at all */
+  background: linear-gradient(var(--strike), var(--strike)) no-repeat 0 58% / 100% 2px;
 }
 .chore-row.done .chore-icon { opacity: .62; }
 .chore-row:not(.done) .chore-title { font-weight: 600; }
@@ -3648,13 +3649,17 @@ body.integ-off-todos .todo-slot { display: none; }
 }
 
 /* "covering for Milo" sits under the chore's name on the main card too, as it
-   does on the opened page, so the name keeps its one line */
-.people-list .chore-body:has(> .chore-covering) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0; }
-.people-list .chore-body:has(> .chore-covering) > * { grid-column: 1; grid-row: 1 / span 2; }
-.people-list .chore-body:has(> .chore-covering) > .chore-icon { margin-right: 8px; }
-.people-list .chore-body:has(> .chore-covering) > .chore-money { grid-column: 3; }
-.people-list .chore-body:has(> .chore-covering) > .chore-title { grid-column: 2; grid-row: 1; line-height: 1.15; }
-.people-list .chore-body:has(> .chore-covering) > .chore-covering { grid-column: 2; grid-row: 2; line-height: 1.15; }
+   does on the opened page, so the name keeps its one line. Every piece has a
+   cell of its own: a chore that rotates and is covered carries the turn note
+   as well, and left unplaced it drew on top of the icon. It goes on the
+   second line after "covering for", where there is room for it, so the row
+   is two lines and no taller. */
+.people-list .chore-body:has(> .chore-covering) { display: grid; grid-template-columns: auto minmax(0, auto) minmax(0, 1fr) auto; gap: 0; }
+.people-list .chore-body:has(> .chore-covering) > .chore-icon { grid-column: 1; grid-row: 1 / span 2; margin-right: 8px; }
+.people-list .chore-body:has(> .chore-covering) > .chore-money { grid-column: 4; grid-row: 1 / span 2; }
+.people-list .chore-body:has(> .chore-covering) > .chore-title { grid-column: 2 / span 2; grid-row: 1; line-height: 1.15; }
+.people-list .chore-body:has(> .chore-covering) > .chore-covering { grid-column: 2; grid-row: 2; line-height: 1.15; white-space: nowrap; }
+.people-list .chore-body:has(> .chore-covering) > .chore-rot { grid-column: 3; grid-row: 2; margin-left: 8px; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* A wide screen has room for everyone side by side: one column each, sharing the
    width (--people, set by renderChoresFull), and a second row once a column

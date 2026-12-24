@@ -3959,6 +3959,9 @@ def test_a_done_chore_on_two_lines_is_struck_on_both():
     assert '<span class="chore-title"><span>${escapeHtml(ch.title)}</span></span>' in HUB
     # it used to sweep in, and swept again on every repaint of the card
     assert "strike-sweep" not in CSS and "animation" not in rule
+    # a navy custom color on a dark card struck nothing: the line leans to the ink
+    assert "--strike: color-mix(in srgb, var(--pc, var(--good)) 62%, var(--ink));" in rule
+    assert "linear-gradient(var(--strike), var(--strike))" in rule
 
 
 def test_the_printer_line_wraps_instead_of_losing_its_end():
@@ -4613,3 +4616,24 @@ def test_the_all_done_word_gives_way_to_a_long_name():
     assert "flex: 1 1 0" in word and "flex-wrap: wrap" in word and "overflow: hidden" in word
     assert ".ph-done i { flex: none;" in CSS
     assert "flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis" in _css_rule(".person-head .person-name")
+
+
+def test_a_covered_chore_that_rotates_gives_every_piece_its_own_cell():
+    """Review, 2026-12-24: the turn note had no cell on the main card and drew
+    on top of the icon."""
+    on = ".people-list .chore-body:has(> .chore-covering)"
+    cells = {}
+    for part in (".chore-icon", ".chore-title", ".chore-rot", ".chore-covering", ".chore-money"):
+        rule = _css_rule(f"{on} > {part}")
+        col, row = re.search(r"grid-column: ([^;]+);", rule), re.search(r"grid-row: ([^;]+);", rule)
+        assert col and row, part
+        cells[part] = (col.group(1), row.group(1))
+    assert len(set(cells.values())) == 5, cells
+    assert cells[".chore-rot"] == ("3", "2"), "after 'covering for': the row stays two lines"
+    assert f"{on} > * " not in CSS, "no catch-all cell for a piece nobody placed"
+
+
+def test_a_held_press_is_known_to_the_settle_timer():
+    assert "document.addEventListener('pointerdown', () => { pointerHeld = true; }, { passive: true });" in HUB
+    assert "document.addEventListener(evt, () => { pointerHeld = false; noteInteraction(); }, { passive: true }));" in HUB
+    assert "['pointerup', 'pointercancel'].forEach((evt) =>" in HUB
