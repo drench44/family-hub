@@ -167,8 +167,9 @@ def day_events(day, date, like):
     return sorted(out, key=lambda e: e["start_ts"])
 
 
-def day_weather(day, date, tile):
-    """The demo's weather tile with the day's numbers, its curve and its week."""
+def day_weather(day, date, tile, days=0):
+    """The demo's weather tile with the day's numbers, its curve and its week. The
+    hourly rain chances are times, so they move by the same `days` as the page."""
     want = day.get("weather", {})
     out = {**tile, **want}
     lo, hi, lo0, hi0 = out["low"], out["high"], tile["low"], tile["high"]
@@ -179,8 +180,11 @@ def day_weather(day, date, tile):
     out["spark"][tile["spark_now"]] = out["temp"]
     out["forecast"] = [{"day": (date + datetime.timedelta(days=i)).strftime("%a"),
                         "hi": round(fit(f["hi"])), "lo": round(fit(f["lo"])),
-                        "cond": (want["conditions"] if i % 2 == 0 else "Cloudy") if want else f["cond"]}
+                        "cond": (want["conditions"] if i % 2 == 0 else "Cloudy") if want else f["cond"],
+                        # a day of its own has no rain in it, so only the demo's own week keeps its chances
+                        "pp": 10 if want else f.get("pp")}
                        for i, f in enumerate(tile["forecast"])]
+    out["rain"] = [] if want else [[t + days * 86400, pct] for t, pct in tile.get("rain", [])]
     if want:
         # dew point from temperature and humidity (Magnus), so the card agrees with itself
         t = (out["temp"] - 32) / 1.8
@@ -289,7 +293,7 @@ def set_day(ctx, day, zone):
             text = json.dumps(hub)
         elif path.endswith("/api/tiles/weather"):
             seen.add("tiles/weather")
-            text = json.dumps(day_weather(day, date, json.loads(text)))
+            text = json.dumps(day_weather(day, date, json.loads(text), days))
         elif path.endswith("/api/tiles/climate"):
             seen.add("tiles/climate")
             tile = json.loads(text)
