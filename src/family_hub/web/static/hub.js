@@ -1699,6 +1699,12 @@ function todoArrange(list, items, now) {
   todoOrder.set(list, out.map((r) => r.t.id));
   return out.map((r) => r.t);
 }
+/* An item the family has just put somewhere themselves (a drag, a move) goes
+   where they put it: stop holding it at the place its tick or untick left it. */
+function todoRelease(id) {
+  const s = todoPlace.get(`t:${id}`);
+  if (s) s.sunk = s.was;
+}
 /* True while the item is drawn down with the done ones (todoDigest asks). */
 function todoIsSunk(t) {
   const s = todoPlace.get(`t:${t.id}`);
@@ -2014,7 +2020,7 @@ function remindersFullHtml() {
     return `<div class="cal-empty page-glass">iCloud isn’t connected. Add it in Settings.</div>`;
   }
   const writable = !!r.writable;
-  remLingerCheck(r.buckets, 'full', todosFullApplied);
+  remLingerCheck(r.buckets, 'full', remFullApplied);
   const buckets = remWithLingering(r.buckets, Date.now());
   const lists = (hubData && hubData.reminder_lists) || [];
   const total = REM_BUCKETS.reduce((n, [bk]) => n + (buckets[bk] || []).length, 0);
@@ -2047,7 +2053,7 @@ function remLingerAdd(id) {
       if (index >= 0) {
         // poll and full: the newest fetch of each kind begun so far. Only an
         // answer to a later one can say the reminder was opened again.
-        remLinger.set(String(id), { r: b[bk][index], bucket: bk, index, at: Date.now(), poll: pollSeq, full: todosFullSeq });
+        remLinger.set(String(id), { r: b[bk][index], bucket: bk, index, at: Date.now(), poll: pollSeq, full: remFullSeq });
         return;
       }
     }
@@ -2209,6 +2215,11 @@ function renderTodosPaint() {
    the pre-write list over the fresh one. */
 let todosFullSeq = 0;
 let todosFullApplied = 0;
+/* The same, counting only fetches of the reminders (remLingerCheck asks which
+   answer todoState.reminders came from; a fetch of the hub's own list, made
+   while the source was switched, must not make old reminders look newer). */
+let remFullSeq = 0;
+let remFullApplied = 0;
 
 async function renderTodosFull() {
   // The full view follows the same source as the home card. Read it from the
@@ -2218,11 +2229,12 @@ async function renderTodosFull() {
   const icloud = source === 'icloud';
   const had = icloud ? todoState.reminders != null : todoState.data != null;
   const seq = ++todosFullSeq;
+  const remSeq = icloud ? ++remFullSeq : 0;
   try {
     const got = await j(icloud ? '/api/reminders' : '/api/todos');
     if (seq < todosFullApplied) return;
     todosFullApplied = seq;
-    if (icloud) todoState.reminders = got;
+    if (icloud) { todoState.reminders = got; remFullApplied = remSeq; }
     else todoState.data = got;
   } catch (e) {
     if (seq < todosFullApplied) return;   // a newer refresh already painted
@@ -2326,6 +2338,7 @@ async function addTodo() {
 async function moveTodo(id, bucket) {
   const r = await attemptTodo(`/api/todos/${id}`, 'PATCH', { bucket });
   if (!r.ok) showToast(todoFailMessage(r.error));
+  else todoRelease(Number(id));
   todoState.openId = null;
   await refreshTodos();
 }
@@ -2387,6 +2400,7 @@ async function placeTodo(id, bucket, order) {
     todoPlaces.failed = null;
   }
   todoPlaces.pending += 1;
+  todoRelease(id);
   if (d && d.buckets) {
     let item = null;
     Object.keys(d.buckets).forEach((b) => {
@@ -2597,6 +2611,14 @@ async function deleteTodo(id) {
    land in either order; the click handler ignores a reminder in this set. */
 const reminderWrites = new Set();
 
+/* The hub's 404 for a reminder that is gone (deleted on another screen). The
+   same words reminderFailMessage reads; a missing LIST is a different 404 and
+   says nothing about the reminder. */
+function reminderGone(error) {
+  const s = String(error || '');
+  return s.includes('unknown reminder') && !s.includes('unknown reminder list');
+}
+
 async function toggleReminder(id, completed) {
   reminderWrites.add(id);
   let r;
@@ -2607,6 +2629,8 @@ async function toggleReminder(id, completed) {
   }
   if (!r.ok) {
     showToast(reminderFailMessage(r.error));
+    // gone on another screen: nothing is left to keep up, ticked or not
+    if (reminderGone(r.error)) remLinger.delete(String(id));
     // The write failed, so UNDO the click handler's optimistic .done flip. Can't
     // lean on refreshTodos()'s repaint: its poll() only repaints the home card
     // inside a successful try, so offline (write fails AND the poll fails too)
@@ -2655,7 +2679,9 @@ async function addReminder() {
 async function deleteReminder(id) {
   const r = await attemptTodo('/api/reminders/delete', 'POST', { id });
   if (!r.ok) showToast(reminderFailMessage(r.error));
-  else remLinger.delete(String(id));   // deleted while still shown ticked: gone now, not in five minutes
+  // deleted while still shown ticked (here, or already on another screen):
+  // gone now, not in five minutes. Any other failure keeps it.
+  if (r.ok || reminderGone(r.error)) remLinger.delete(String(id));
   todoState.openId = null;
   await refreshTodos();
 }
