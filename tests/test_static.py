@@ -3344,9 +3344,24 @@ def test_all_chores_gives_each_person_a_column_on_a_wide_screen_only():
     needs; a phone keeps the one list, and only people share the columns."""
     assert "#chores-full { display: flex; flex-direction: column; gap: 12px; }" in CSS
     wide = next(b for b in _media_blocks(CSS, "(min-width: 1001px)") if "#chores-full" in b)
+    grid = "#chores-full { display: grid; gap: 16px; align-items: start;"
+    assert grid in wide
+    assert CSS.index(grid) > CSS.index("#chores-full { display: flex;"), "equal weight, so the later one wins"
     assert "repeat(auto-fill, minmax(max(330px, calc((100% - (var(--people, 1) - 1) * 16px) / var(--people, 1) - 1px)), 1fr))" in wide
     assert "#chores-full > * { grid-column: 1 / -1; min-width: 0; }" in wide
     assert "#chores-full > .person-card { grid-column: auto; }" in wide
+
+
+def test_all_chores_puts_the_small_words_under_the_chore():
+    """Beside it they squeezed a title until it broke mid-word."""
+    row = ("#chores-full :where(.chore-body:has(> .chore-covering), "
+           ".is-editing > .chore-body:has(> .chore-rot, > .chore-goal))")
+    assert row + " { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0; }" in CSS
+    for part, place in (("*", "grid-column: 1; grid-row: 1 / span 4;"), (".chore-icon", "margin-right: 8px;"),
+                        (".chore-money", "grid-column: 3;"), (".chore-title", "grid-column: 2; grid-row: 1;"),
+                        (".chore-covering", "grid-column: 2; grid-row: 2;"), (".chore-rot", "grid-column: 2; grid-row: 3;")):
+        assert f"{row} > {part} {{ {place} }}" in CSS, part
+    assert "#chores-full .is-editing > .chore-body > .chore-goal { grid-column: 2; grid-row: 4;" in CSS
 
 
 def test_wall_refresh_spin_stands_still_for_reduced_motion():
