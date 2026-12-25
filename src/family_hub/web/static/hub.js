@@ -5105,7 +5105,7 @@ function roomBand(room) {
    shared bands, and so does the warm end of every room. */
 const ROOM_MID_F = 71;       // the middle of comfortable: no tint within a degree and a half of it
 const ROOM_COOL_OK_F = 55;   // an unheated room this cool or warmer is cool, not a warning
-const ROOM_UNHEATED = /garage|crawl|basement|cellar|attic|\bshed/i;   // "shed" as a word: "Finished room" is not one
+const ROOM_UNHEATED = /garage|crawl|basement|cellar|attic|\bsheds?\b/i;   // "shed" as a word: "Finished room" is not one
 function roomTempBand(tempF, name) {
   const n = _reading(tempF);
   const unheated = typeof name === 'string' && ROOM_UNHEATED.test(name);
