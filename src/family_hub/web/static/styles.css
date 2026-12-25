@@ -2682,6 +2682,8 @@ body.hub-empty .tabbar { display: none; }
 }
 :is(body:not(.far) .tiles, .camgrid) .tile-camera .tile-offline.hidden { display: none; }
 :is(body:not(.far) .tiles, .camgrid) .tile-camera .tile-offline::first-letter { text-transform: uppercase; }
+/* nobody has answered yet: as tall as the picture to come, so the page does not jump when it arrives */
+:is(body:not(.far) .tiles, .camgrid) .tile-camera.is-waiting { aspect-ratio: 16 / 9; background: #0B0F16; }
 /* offline with no picture: a slim plate with a camera-off mark, the name and the word */
 :is(body:not(.far) .tiles, .camgrid) .tile-camera.no-pic { display: flex; align-items: center; gap: 10px; min-height: 61px; padding: 0 14px; }
 :is(body:not(.far) .tiles, .camgrid) .tile-camera.no-pic .tile-label { position: static; flex: 0 1 auto; min-width: 0; max-width: none; color: var(--ink); text-shadow: none; }
