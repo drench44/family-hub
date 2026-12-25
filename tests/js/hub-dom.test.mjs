@@ -18756,7 +18756,7 @@ test('climate: only a room whose name says it is unheated is calm from 55 to 62,
     assert.match(roomHtml({ name, temp_f: 85 }), /^<div class="room crit">/);
   }
   // a name the list does not know keeps warning, and so does a missing or odd one
-  for (const name of ['Bedroom', 'Sunroom', 'Workshop', 'Finished Room', 'Washed', '', undefined, null, 7, ['Garage']]) {
+  for (const name of ['Bedroom', 'Sunroom', 'Workshop', 'Finished Room', 'Shedrick Room', 'Washed', '', undefined, null, 7, ['Garage']]) {
     assert.match(roomHtml({ name, temp_f: 57 }), /^<div class="room crit">/, `${String(name)} at 57 is red`);
     assert.match(roomHtml({ name, temp_f: 60 }), /^<div class="room warn">/, `${String(name)} at 60 is amber`);
   }
