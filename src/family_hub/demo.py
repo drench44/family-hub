@@ -370,18 +370,20 @@ def demo_weather() -> dict:
 
 def demo_climate() -> dict:
     """A live-shaped climate tile (matches tiles.climate_tile): four rooms, all
-    fresh, plus indoor RH / dew point."""
+    fresh, plus indoor RH / dew point. ``trend_f`` is each room's change in
+    temperature: one room warming, one cooling, one steady and one with no
+    history yet, so the card shows both arrows and both ways of drawing none."""
     return {
         "available": True,
         "rooms": [
             {"name": "Upstairs", "channel": 1, "temp_f": 75.0,
-             "humidity": 48, "stale": False},
+             "humidity": 48, "stale": False, "trend_f": 1.6},
             {"name": "Downstairs", "channel": 2, "temp_f": 75.0,
-             "humidity": 51, "stale": False},
+             "humidity": 51, "stale": False, "trend_f": 0.2},
             {"name": "Garage", "channel": 3, "temp_f": 77.0,
-             "humidity": 55, "stale": False},
+             "humidity": 55, "stale": False, "trend_f": -1.4},
             {"name": "Crawl Space", "channel": 4, "temp_f": 68.0,
-             "humidity": 62, "stale": False},
+             "humidity": 62, "stale": False, "trend_f": None},
         ],
         "indoor_rh": 51,
         "indoor_dp": 55.5,
