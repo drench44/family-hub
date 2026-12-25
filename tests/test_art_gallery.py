@@ -399,7 +399,7 @@ def test_every_capture_goes_through_the_check():
     src = (ART / "make_gallery.py").read_text()
     assert src.count(".screenshot(") == 1
     bodies = re.findall(r"^def (capture\w*)\(.*?(?=^def )", src, re.M | re.S)
-    assert len(bodies) == 5
+    assert len(bodies) == 6
     for name in bodies:
         body = re.search(rf"^def {name}\(.*?(?=^def )", src, re.M | re.S).group(0)
         assert "return shoot(ctx, page, check" in body, name
@@ -408,7 +408,7 @@ def test_every_capture_goes_through_the_check():
 
 def test_the_moving_picture_is_redone_with_a_kitchen_it_is_made_of():
     assert mg.picked(["christmas"], CFG) == ["christmas", "lead"]
-    assert mg.picked(["far"], CFG) == ["far"]
+    assert mg.picked(["far", "pages"], CFG) == ["far", "pages"]
     assert mg.picked(None, CFG) == []
 
 
