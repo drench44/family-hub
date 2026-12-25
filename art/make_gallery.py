@@ -15,6 +15,7 @@ It writes, all from the same demo:
   docs/year.jpg                    the year in review, wall and phone
   docs/settings.jpg                the Settings page, wall and phone
   docs/far.jpg                     the far view on the wall
+  docs/pages.jpg                   the chores and to-do pages opened full screen, each in a holiday look
   docs/gallery/<name>.jpg          each shot of art/gallery.json on its kitchen screen
   docs/gallery/<name>-thumb.jpg    the small copy the README strip shows
 
@@ -364,6 +365,21 @@ def capture_settings(browser, url, width, height, zone, group, day, scale=1, the
     return shoot(ctx, page, check)
 
 
+def capture_page(browser, url, width, height, zone, name, theme, look, day):
+    """One of the hub's own pages (chores, calendar, todos) opened full screen."""
+    ctx = browser.new_context(viewport={"width": width, "height": height}, timezone_id=zone)
+    check = set_day(ctx, day, zone)
+    ctx.add_init_script(prefs_script(theme, look))
+    page = ctx.new_page()
+    page.goto(url)
+    page.wait_for_selector(".person-card", timeout=20000)
+    page.wait_for_timeout(1500)
+    page.evaluate("(n) => openOverlay(n)", name)
+    page.wait_for_timeout(2500)
+    return shoot(ctx, page, check, "document.getElementById('overlay').classList.contains('open')"
+                 f" && document.documentElement.getAttribute('data-look') === {json.dumps(look)}")
+
+
 def capture_far(browser, url, zone, theme, look, day):
     """The far view, as the wall looks two minutes after the last touch."""
     ctx = browser.new_context(viewport={"width": 1920, "height": 1080}, timezone_id=zone)
@@ -468,7 +484,7 @@ def picked(only, cfg):
     """The names to redo. A name nothing is called stops the script, and the
     moving picture is redone with any kitchen it is made of."""
     only = list(only or [])
-    unknown = set(only) - {"lead", "hub", "seasons", "streak", "year", "settings", "far", cfg["phone"]["name"],
+    unknown = set(only) - {"lead", "hub", "seasons", "streak", "year", "settings", "far", "pages", cfg["phone"]["name"],
                            *(s["name"] for s in cfg["shots"])}
     if unknown:
         raise SystemExit(f"no picture is called {', '.join(sorted(unknown))}")
@@ -478,7 +494,7 @@ def picked(only, cfg):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=8141, help="port for the demo this script starts")
-    ap.add_argument("--only", nargs="*", help="shot names to redo: lead, hub, phone, streak, year, settings, far or a gallery.json name")
+    ap.add_argument("--only", nargs="*", help="shot names to redo: lead, hub, phone, streak, year, settings, far, pages or a gallery.json name")
     a = ap.parse_args()
     cfg = json.loads((ART / "gallery.json").read_text())
     screens = json.loads((ART / "kitchen" / "screens.json").read_text())
@@ -526,6 +542,13 @@ def main():
                 fc = cfg["far"]
                 capture_far(browser, url, zone, fc["theme"], fc["look"], days[fc["day"]]).save(DOCS / "far.jpg", quality=86, optimize=True)
                 print("docs/far.jpg")
+            if want("pages"):
+                pc = cfg["pages"]
+                pic = sheet([capture_page(browser, url, *pc["page"], zone, s["page"], s["theme"], s["look"], days[s["day"]])
+                             for s in pc["shots"]], pc["cols"], pc["gap"])
+                pic.resize((pc["out_width"], round(pc["out_width"] * pic.height / pic.width)),
+                           Image.LANCZOS).save(DOCS / "pages.jpg", quality=86)
+                print("docs/pages.jpg")
             ph = cfg["phone"]
             if want(ph["name"]):
                 shot = capture(browser, url, ph["width"], ph["height"], ph["theme"], ph["look"], zone,
