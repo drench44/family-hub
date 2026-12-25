@@ -783,7 +783,7 @@ def test_climate_weather_out_of_range_visuals_are_styled():
     for old in (".g-track", ".g-fill", ".g-num", ".g-wrap", ".wx-dew", ".wx-band"):
         assert not _css_rule(old).strip(), f"{old} is a leftover of the old weather card"
     # the room thermometer mercury carries each band color
-    assert "var(--good)" in _css_rule(".t-merc.st-good")
+    assert "var(--dim)" in _css_rule(".t-merc.st-good"), "a room in range is quiet; its tint colors it (the redraw)"
     assert "var(--crit)" in _css_rule(".t-merc.st-crit")
     # an out-of-range room tile carries a wash keyed to its band
     assert "--warn" in _css_rule(".room.warn")
@@ -3976,8 +3976,11 @@ def test_a_done_chore_on_two_lines_is_struck_on_both():
 
 
 def test_the_printer_line_wraps_instead_of_losing_its_end():
-    line = _css_rule(".pr-line")
-    assert "nowrap" not in line and "ellipsis" not in line, "the time left was cut off"
+    # the line itself wraps; in the redrawn card each of its pieces stays whole and the line breaks between them
+    for sel in (".pr-line", ".printer.pr-live .pr-line"):
+        line = _rule(sel)
+        assert "nowrap" not in line and "ellipsis" not in line and "overflow: hidden" not in line, "the time left was cut off"
+    assert "flex-wrap: wrap" in _rule(".printer.pr-live .pr-line")
 
 
 def test_right_now_line_static_guards():
@@ -4960,3 +4963,287 @@ def test_the_opened_calendar_is_its_own_render_step_and_old_helpers_are_gone():
     for gone in ("function eventRow(", "function inkFor(", "gets struck through on the wall"):
         assert gone not in HUB and gone not in COMMON, gone
     assert "A timed event whose end has passed goes small and faint on the wall." in COMMON
+
+
+# ---------------------------------------------------------------------------
+# Small cards makeover (2026-12): house climate, cameras, 3D printer, laundry.
+# ---------------------------------------------------------------------------
+
+CAM_NEW = ":is(body:not(.far) .tiles, .camgrid) .tile-camera"
+HUB_JS = (STATIC / "hub.js").read_text()
+
+
+def _r(selector):
+    return _rule(selector).strip()
+
+
+def _small_rules():
+    """(selector, body) of every plain rule in styles.css, comments dropped."""
+    css = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
+    return [(m.group(1).strip(), m.group(2)) for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", css)]
+
+
+def test_the_new_camera_look_never_reaches_the_far_view_the_camera_page_or_full_screen():
+    """Every rule of the redrawn tile starts with the main page and Cameras tab
+    scope, which leaves out the far view (body.far), the camera page and the
+    full-screen view. Only the two hide-by-default rules are unscoped."""
+    start = CSS.index("/* ---- camera tiles on the main page and the phone's Cameras tab, redrawn")
+    end = CSS.index("/* Demo-mode camera tiles:")
+    block = re.sub(r"/\*.*?\*/", "", CSS[start:end], flags=re.S)
+    rules = [(m.group(1).strip(), m.group(2)) for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", block)]
+    assert len(rules) > 20
+    free = [part for sel, _ in rules for part in _parts(sel) if not part.startswith(CAM_NEW)]
+    assert free == [".cam-off", ".cam-shade", "from", ".cam-off-b", ".cam-off-s"], free
+    assert _r(".cam-off, .cam-shade") == "display: none;"
+    # the far view, the camera page and the tap target keep their own rules, word for word
+    assert ".far .tiles :is(.cam-frame, .cam-demo) { border-radius: 13px; }" in CSS
+    assert ".camera-page .tile-camera { grid-column: auto; min-height: 0; padding: 0; }" in CSS
+    assert "pointer-events: none;   /* taps land on the tile -> full-screen overlay */" in CSS
+    assert "pointer-events: none" in _r(f"{CAM_NEW} .cam-shade"), "the shade must not take the tap"
+
+
+def test_a_camera_picture_can_never_be_left_hidden_by_its_fade():
+    """The fade names a start only, so the finished, cancelled or never-run
+    animation leaves the picture at full strength, and nothing can hold it at
+    its first frame."""
+    block = CSS[CSS.index("@keyframes cam-in"):]
+    assert block.startswith("@keyframes cam-in { from { opacity: 0; } }\n")
+    fade = _r(f"{CAM_NEW} .cam-frame:not(.hidden)")
+    assert fade == "animation: cam-in .5s ease-out;"
+    for bad in ("both", "forwards", "backwards", "infinite", "paused", "delay"):
+        assert bad not in fade, bad
+    # no rule sets a camera frame's opacity or visibility; only .hidden hides one
+    for sel, body in _small_rules():
+        if "cam-frame" in sel:
+            assert "opacity" not in body and "visibility" not in body, sel
+    # nothing pauses an animation on a tile: each pausing rule names its own part of the page
+    pausers = [sel for sel, body in _small_rules() if "animation-play-state: paused" in body]
+    assert pausers and all("tile" not in s and "cam" not in s and not re.fullmatch(r"\*|:root|html|body", s) for s in pausers), pausers
+    # reduced motion: no fade at all, with a selector as strong as the fade's own
+    line = f"  {CAM_NEW} .cam-frame:not(.hidden), .ln-m.just-ticked .ln-check,\n"
+    at = CSS.index(line)
+    block = CSS[CSS.rindex("@media (prefers-reduced-motion: reduce) {", 0, at):at]
+    assert "\n}\n" not in block, "the line sits inside the reduced-motion block"
+    after = CSS[at:]
+    assert after[:after.index("}")].rstrip().endswith("{ animation: none;")
+
+
+def test_camera_tile_plate_and_words():
+    label = _r(f"{CAM_NEW} .tile-label")
+    for want in ("text-overflow: ellipsis", "white-space: nowrap", "max-width: calc(100% - 150px)", "color: #FFF", "text-transform: none"):
+        assert want in label, want
+    plate = _r(f"{CAM_NEW}.no-pic")
+    assert "min-height: 61px" in plate and "display: flex" in plate
+    assert "min-width: 0" in _r(f"{CAM_NEW}.no-pic .tile-label"), "a long name gives way to the word offline"
+    assert "flex: none" in _r(f"{CAM_NEW}.no-pic .tile-offline")
+    assert _r(f"{CAM_NEW}.is-offline") == "opacity: 1;", "the shade dims the picture, not the whole card"
+    assert _r(f"{CAM_NEW} .tile-live.hidden") == "display: none;"
+    assert _r(f"{CAM_NEW} .tile-offline.hidden") == "display: none;"
+    # the tile markup still carries what the far view and the camera page read
+    assert "`<span class=\"tile-live hidden\">${CAM_LIVE}</span>`" in HUB_JS
+    assert "tile.classList.toggle('no-pic', !live && !ok);" in HUB_JS
+
+
+def test_climate_tiles_tint_cool_to_warm_and_the_warning_stays_strongest():
+    assert "\n.rooms { --rt-cool: #3E9BE8; --rt-warm: #F0784A; }\n" in CSS
+    tint = _r(".room:is(.is-cool, .is-warm):not(.warn, .crit)")
+    assert "calc(var(--rt-s, 0) * 46%)" in tint and "var(--surface-2)" in tint
+    assert _r(".room.is-cool") == "--rt-h: var(--rt-cool);"
+    assert _r(".room.is-warm") == "--rt-h: var(--rt-warm);"
+    # the warning pill is a filled color; a tinted tile never is
+    pill = _r(".room .rh:is(.st-warn, .st-crit)")
+    assert "background: var(--warn)" in pill and "color: #1B1203" in pill
+    assert "background: #C8322D" in _r(".room .rh.st-crit")
+    assert "ROOM_COOL_OK_F = 55;" in HUB_JS and "ROOM_TREND_MIN_F = 1;" in HUB_JS
+    assert ": { side: 'cool', s: Math.min(1, -d / 16) * 0.7 };" in HUB_JS
+    # a room's name is one line cut with dots (it comes from the house's settings)
+    name = _css_rule(".rk")
+    assert "text-overflow: ellipsis" in name and "white-space: nowrap" in name
+    up, down = _r(".rtrend.up path"), _r(".rtrend.down path")
+    assert "var(--rt-warm)" in up and "var(--ink)" in up and "var(--rt-cool)" in down and "var(--ink)" in down
+
+
+def test_printer_drawing_shows_on_every_theme_and_the_rest_card_is_left_alone():
+    fill = _r(".pr-draw-fill")
+    assert "fill: var(--pr-fil, var(--accent))" in fill
+    assert "stroke: color-mix(in srgb, var(--ink) 72%, var(--pr-fil, var(--accent)))" in fill, \
+        "the edge is mixed from the theme's ink, so a black or a white spool still has an outline"
+    assert "var(--ink)" in _r(".pr-draw-lay") and "var(--ink)" in _r(".pr-draw-ghost")
+    # every redrawn rule is for .pr-live, the class a resting card never has
+    start = CSS.index("/* ---- the 3D printer card, redrawn")
+    block = re.sub(r"/\*.*?\*/", "", CSS[start:CSS.index(".printer.pr-live .pr-foot", start)], flags=re.S)
+    sels = [m.group(1).strip() for m in re.finditer(r"([^{}]+)\{[^{}]*\}", block)]
+    assert len(sels) > 30
+    loose = [p for s in sels for p in _parts(s) if not p.startswith((".printer.pr-live", ".pr-draw", ".pr-pct"))]
+    assert loose == [], loose
+    assert "rest ? ' pr-rest' : ' pr-live'" in HUB_JS
+    assert "const art = rest ? printerRingHtml(pct, st.tone)" in HUB_JS
+    # the filament units sit two up; one alone takes the row
+    assert "grid-template-columns: repeat(2, minmax(0, 1fr))" in _r(".printer.pr-live .pr-ams")
+    assert _r(".printer.pr-live .pr-ams-row:only-child") == "grid-column: 1 / -1;"
+
+
+def test_the_laundry_check_pops_with_the_chores_tick():
+    assert _r(".ln-m.just-ticked .ln-check").startswith("animation: tick-pop 340ms")
+    assert "if (fresh.length) tickJust(null, fresh);" in HUB_JS
+    assert "  laundryFinishTick(ln, host);\n}" in HUB_JS
+
+
+# ---- review round: scope lists split on top-level commas, later rules, the
+# warning order, the shade and the season's trim ----
+
+def _parts(selector):
+    """A selector list split on its top-level commas (not the ones inside :is() or :not())."""
+    out, depth, cur = [], 0, ""
+    for ch in selector:
+        if ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth -= 1
+        if ch == "," and depth == 0:
+            out.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+    out.append(cur.strip())
+    return [p for p in out if p]
+
+
+def test_selector_lists_split_on_top_level_commas_only():
+    assert _parts(".a, .b") == [".a", ".b"]
+    assert _parts(f"{CAM_NEW} .x, .far .tiles .x") == [f"{CAM_NEW} .x", ".far .tiles .x"]
+    assert _parts(".a:is(.b, .c) .d,\n.e:not(.f, .g)") == [".a:is(.b, .c) .d", ".e:not(.f, .g)"]
+
+
+def _block_rules(start_mark, end_mark):
+    start = CSS.index(start_mark)
+    block = re.sub(r"/\*.*?\*/", "", CSS[start:CSS.index(end_mark, start)], flags=re.S)
+    return [(m.group(1).strip(), m.group(2)) for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", block)]
+
+
+def test_no_part_of_a_camera_selector_list_leaves_the_main_page_scope():
+    rules = _block_rules("/* ---- camera tiles on the main page and the phone's Cameras tab, redrawn", "/* Demo-mode camera tiles:")
+    assert len(rules) > 20
+    free = [part for sel, _ in rules for part in _parts(sel) if not part.startswith(CAM_NEW)]
+    assert free == [".cam-off", ".cam-shade", "from", ".cam-off-b", ".cam-off-s"], free
+
+
+def test_no_part_of_a_printer_selector_list_reaches_the_rest_card():
+    rules = _block_rules("/* ---- the 3D printer card, redrawn", ".printer.pr-live .pr-foot")
+    assert len(rules) > 30
+    loose = [part for sel, _ in rules for part in _parts(sel)
+             if not part.startswith((".printer.pr-live", ".pr-draw", ".pr-pct"))]
+    assert loose == [], loose
+
+
+def test_no_later_rule_shows_a_hidden_live_badge_or_blanks_the_print_block():
+    """_rule reads the first rule with a selector. These walk every rule."""
+    hidden = [(sel, body.strip()) for sel, body in _small_rules()
+              if any(p.endswith(".tile-live.hidden") or p.endswith(".tile-offline.hidden") for p in _parts(sel))]
+    assert len(hidden) == 2, hidden
+    assert all(body == "display: none;" for _, body in hidden), hidden
+    # nothing after the redrawn badge sets its display again with a selector as strong
+    live = [sel for sel, body in _small_rules() if "display" in body and any(p.endswith(".tile-live") for p in _parts(sel))]
+    assert live == [f"{CAM_NEW} .tile-live"], live
+    assert CSS.index(f"\n{CAM_NEW} .tile-live.hidden {{") > CSS.index(f"\n{CAM_NEW} .tile-live {{")
+    fills = [(sel, body) for sel, body in _small_rules() if any(p.endswith(".pr-draw-fill") for p in _parts(sel))]
+    assert [sel for sel, _ in fills] == [".pr-draw-fill", ".pr-draw.tone-crit .pr-draw-fill"], fills
+    for sel, body in fills:
+        assert re.search(r"(?<![-\w])fill: (var|color-mix)\(", body), sel
+        for bad in ("fill: none", "transparent", "display", "opacity", "visibility"):
+            assert bad not in body, (sel, bad)
+
+
+def test_camera_words_sit_at_the_bottom_clear_of_a_burned_in_time_stamp():
+    label = _r(f"{CAM_NEW} .tile-label")
+    assert "left: 14px; bottom: 10px;" in label and "top:" not in label
+    assert "max-width: calc(100% - 150px)" in label, "a long name stops short of the word on the right"
+    live = _r(f"{CAM_NEW} .tile-live")
+    assert "right: 10px; bottom: 8px;" in live
+    assert "background: rgba(6, 9, 15, .8)" in live, "a solid chip, so Live reads over a stamp in that corner"
+    assert "font-size: 12.5px" in live and "text-transform: none" in live
+    off = _r(f"{CAM_NEW} .tile-offline")
+    assert "right: 10px; bottom: 8px;" in off and "background: rgba(6, 9, 15, .8)" in off
+    # one shade, along the bottom only
+    shade = _r(f"{CAM_NEW} .cam-shade")
+    assert "background: linear-gradient(to top, rgba(6, 9, 15, .74)" in shade and "rgba(6, 9, 15, 0) 62px)" in shade
+    assert "radial-gradient" not in shade and shade.count("gradient(") == 1
+    # the demo badge sits top left
+    assert _r(f"{CAM_NEW} .cam-demo") == "align-items: flex-start; padding: 10px 0 0 12px;"
+
+
+def test_live_is_said_once_and_needs_no_generated_text():
+    assert "const CAM_LIVE = '<i aria-hidden=\"true\">●</i> Live';" in HUB_JS
+    assert HUB_JS.count("${CAM_LIVE}</span>") == 2 and "● LIVE" not in HUB_JS
+    assert 'content: "Live"' not in CSS and "content: 'Live'" not in CSS
+    for sel, body in _small_rules():
+        if "tile-live" in sel:
+            assert "font-size: 0" not in body, sel
+            if "content:" in body:
+                assert 'content: "";' in body, (sel, "only an empty box may be generated on the badge")
+    assert _r(f"{CAM_NEW} .tile-live i") == "display: none;", "the redrawn tile draws its own dot"
+    assert "text-transform: uppercase;" in _rule(".tile-live"), "the far view and the camera page still read LIVE"
+
+
+def test_the_camera_card_is_not_clipped_and_keeps_the_seasons_trim():
+    assert _r(CAM_NEW) == "padding: 0;"
+    for sel, body in _small_rules():
+        if any(p == CAM_NEW or p.startswith(CAM_NEW + ".") or p.startswith(CAM_NEW + ":") for p in _parts(sel)) \
+                and not any(" " in p[len(CAM_NEW):] for p in _parts(sel)):
+            assert "overflow" not in body and "clip-path" not in body and "contain:" not in body, sel
+    # the picture and the shade round their own corners
+    assert _r(f"{CAM_NEW} :is(.cam-frame, .cam-demo)") == "border-radius: 13px;"
+    assert "border-radius: 13px" in _r(f"{CAM_NEW} .cam-shade")
+    # frost and glitter (::after) stay off a picture; the trim on the top edge (::before) is never hidden
+    assert _r(f"{CAM_NEW}:not(.no-pic)::after") == "display: none;"
+    assert not [p for sel, _ in _small_rules() for p in _parts(sel)
+                if "tile-camera" in p and "::before" in p and "tile-live" not in p]
+
+
+def test_a_room_warning_beats_the_tint_and_red_beats_amber():
+    # one rule each for the amber and the red tile
+    for band, mix, edge in (("warn", "13%", "70%"), ("crit", "15%", "80%")):
+        rules = [body.strip() for sel, body in _small_rules() if sel == f".room.{band}"]
+        assert rules == [f"background: color-mix(in srgb, var(--{band}) {mix}, var(--surface-2)); "
+                         f"border-color: color-mix(in srgb, var(--{band}) {edge}, transparent);"], rules
+    # the tint can never paint a warned tile, whatever the order of the rules
+    tints = [sel for sel, body in _small_rules() if "--rt-s" in body and "background" in body]
+    assert tints == [".room:is(.is-cool, .is-warm):not(.warn, .crit)"], tints
+    assert "const tint = rowCls ? { side: '', s: 0 } : roomTint(room.temp_f);" in HUB_JS
+    # the red pill comes after the amber one, with the same strength of selector
+    amber = CSS.index("\n.room .rh:is(.st-warn, .st-crit) {")
+    red = CSS.index("\n.room .rh.st-crit { color: #FFF; background: #C8322D; }")
+    assert red > amber
+    assert not [sel for sel, body in _small_rules()[::-1] if "background" in body and ".rh" in sel
+                and CSS.index(sel + " {") > red], "nothing repaints the pill after the red rule"
+
+
+def test_a_room_name_stays_on_one_line_in_the_rule_that_wins():
+    rules = [(sel, body) for sel, body in _small_rules() if any(p.endswith(".room .rk") for p in _parts(sel))]
+    assert len(rules) >= 1
+    for sel, body in rules:
+        if "white-space" in body:
+            assert "white-space: nowrap" in body, sel
+    last_ws = [body for _, body in rules if "white-space" in body][-1]
+    assert "white-space: nowrap" in last_ws and "overflow: hidden" in last_ws and "text-overflow: ellipsis" in last_ws
+    assert "text-transform" not in "".join(body for _, body in rules), "sentence case, as the house typed it"
+
+
+def test_unheated_rooms_are_named_and_every_other_room_keeps_its_warnings():
+    assert "const ROOM_UNHEATED = /garage|crawl|basement|cellar|attic|\\bsheds?\\b/i;" in HUB_JS
+    assert "  bump(roomTempBand(room.temp_f, room.name));" in HUB_JS
+    assert "  const tb = roomTempBand(room.temp_f, room.name);" in HUB_JS
+    assert HUB_JS.count("roomTempBand(") == 3, "every caller passes the room's name"
+
+
+def test_paused_and_error_marks_on_the_print_drawing_are_styled():
+    assert _r(".pr-draw.is-paused .pr-draw-noz") == "fill: var(--warn);"
+    assert "var(--warn)" in _r(".pr-draw.is-paused .pr-draw-rail")
+    assert _r(".pr-draw-dot.is-paused") == "fill: var(--warn);"
+    assert "stroke: #1B1203" in _r(".pr-draw-bars")
+    assert _r(".pr-draw-dot.is-alert") == "fill: #C8322D;"
+    assert "stroke: #FFF" in _r(".pr-draw-bang")
+    assert CSS.index("\n.pr-draw-dot.is-alert {") > CSS.index("\n.pr-draw-dot {"), "the red mark's rule comes after the green one"
+    # the ring is drawn for a resting printer only, and its old warning colors are gone
+    for old in (".pr-ring.tone-warn", ".pr-ring.tone-crit", ".pr-ring.tone-good"):
+        assert old not in CSS, old
