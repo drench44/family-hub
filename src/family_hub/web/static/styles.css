@@ -852,28 +852,27 @@ button, input, select, textarea { font-family: inherit; }
    name) must squeeze and ellipsize, never push the column out of the card
    (same convention as .hub-grid's columns) */
 .roomgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.room { display: flex; align-items: stretch; gap: 9px; padding: 7px 10px;
-  border-radius: 11px; background: var(--surface-2); border: 1px solid transparent; }
+.room { position: relative; display: flex; align-items: stretch; gap: 9px; padding: 5px 10px 5px 9px;
+  border-radius: 11px; background: var(--surface-2); border: 1.5px solid transparent; }
 /* the tile wash = roomBand (worst of temp, humidity, stale) — the successor
    to the old status dot; a comfortable room stays calm neutral */
-.room.warn { background: color-mix(in srgb, var(--warn) 10%, var(--surface-2));
-  border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
-.room.crit { background: color-mix(in srgb, var(--crit) 11%, var(--surface-2));
-  border-color: color-mix(in srgb, var(--crit) 40%, transparent); }
+.room.warn { background: color-mix(in srgb, var(--warn) 13%, var(--surface-2)); border-color: color-mix(in srgb, var(--warn) 70%, transparent); }
+.room.crit { background: color-mix(in srgb, var(--crit) 15%, var(--surface-2)); border-color: color-mix(in srgb, var(--crit) 80%, transparent); }
 /* the mini thermometer: mercury 50–90°F, colored by the temp band */
 .thermo { width: 16px; height: 48px; flex: none; align-self: center; }
-.t-tube { fill: var(--edge); }
-.t-merc.st-good, .t-bulb.st-good { fill: var(--good); }
+.t-tube { fill: color-mix(in srgb, var(--ink) 16%, transparent); }
+.t-merc.st-good, .t-bulb.st-good { fill: var(--dim); }
 .t-merc.st-warn, .t-bulb.st-warn { fill: var(--warn); }
 .t-merc.st-crit, .t-bulb.st-crit { fill: var(--crit); }
 .t-bulb.t-none { fill: var(--edge); }
 .rmain { flex: 1; min-width: 0; display: flex; flex-direction: column;
   justify-content: center; gap: 2px; }
-.room .rv { font-size: 21px; font-weight: 350; line-height: 1; letter-spacing: -.01em; }
-.room .rk { font-size: 12px; letter-spacing: .09em; text-transform: uppercase;
-  color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.room .rh { font-size: 13px; color: var(--dim); display: flex; align-items: center; gap: 4px; }
-.room .drop { width: 9px; height: 11px; flex: none; fill: currentColor; opacity: .75; }
+.room .rv { font-size: 22px; font-weight: 650; letter-spacing: -.02em; line-height: 22px; display: flex; align-items: center; gap: 5px; }
+/* a room's name comes from the house's own settings: sentence case, one line, cut with dots */
+.room .rk { font-size: 12.5px; font-weight: 600; line-height: 16px; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.room .rh { font-size: 14px; font-weight: 650; line-height: 18px; color: color-mix(in srgb, var(--ink) 70%, var(--dim)); display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.room .drop { width: 9px; height: 11px; flex: none; fill: color-mix(in srgb, var(--rt-cool) 70%, var(--dim)); }
 /* Out-of-range temp/humidity cells tint to their band. These need to out-rank
    `.room .rh`'s own color, so they're written at cell specificity (not the bare
    .st-* utility, which .room .rh would beat). */
@@ -881,18 +880,18 @@ button, input, select, textarea { font-family: inherit; }
 .room .rv.st-crit, .room .rh.st-crit { color: var(--crit); }
 /* a stale sensor announces itself on the tile — on the temp line, never
    inside the ellipsizing .rk where a long room name would clip it away */
-.rstale { margin-left: 6px; font-size: 12px; font-weight: 700; letter-spacing: .08em;
+.rstale { margin-left: 1px; font-size: 12px; line-height: 15px; font-weight: 700; letter-spacing: .08em;
   color: var(--warn-text); border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent);
-  border-radius: 4px; padding: 0 3px; vertical-align: 4px; }
+  border-radius: 4px; padding: 0 3px; }
 /* whole-house indoor aggregate (RH + dew) — a labeled footer under the rooms,
    with the RH marked on a comfort-zone track (the tinted zone = humidityBand's
    ok range, 30–55%) */
 .rfoot { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--edge-soft); }
-.rfoot-line { display: flex; align-items: baseline; gap: 12px; }
-.rfoot .rk { flex: 1; font-size: 13px; letter-spacing: .1em; text-transform: uppercase;
-  color: var(--faint); }
-.rfoot-v { font-size: 14px; color: var(--dim); }
-.rfoot-v .num { color: var(--ink); font-weight: 650; }
+.rfoot-line { display: flex; align-items: center; gap: 12px; line-height: 18px; }
+.rfoot .rk { flex: 1; font-size: 12.5px; font-weight: 700; color: var(--dim); }
+/* two facts split by space and weight, no dot */
+.rfoot-v { font-size: 12.5px; color: color-mix(in srgb, var(--ink) 65%, var(--dim)); display: flex; gap: 14px; white-space: nowrap; }
+.rfoot-v b { font-size: 14.5px; font-weight: 650; color: var(--ink); margin-right: 3px; }
 .htrack { position: relative; height: 6px; border-radius: 999px;
   background: var(--edge-soft); margin-top: 9px; }
 .hzone { position: absolute; top: 0; bottom: 0; left: 30%; width: 25%;
@@ -908,20 +907,12 @@ button, input, select, textarea { font-family: inherit; }
    Two fixed hues carry cool and warm in every theme; amber and red stay for
    warnings, so a warm room never looks like one. ---- */
 .rooms { --rt-cool: #3E9BE8; --rt-warm: #F0784A; }
-.room { position: relative; padding: 5px 10px 5px 9px; border-width: 1.5px; }
-.room:is(.is-cool, .is-warm) {
+.room:is(.is-cool, .is-warm):not(.warn, .crit) {
   background: linear-gradient(100deg, color-mix(in srgb, var(--rt-h) calc(var(--rt-s, 0) * 46%), var(--surface-2)), color-mix(in srgb, var(--rt-h) calc(var(--rt-s, 0) * 12%), var(--surface-2)) 78%);
 }
 .room.is-cool { --rt-h: var(--rt-cool); }
 .room.is-warm { --rt-h: var(--rt-warm); }
-.room .rv { font-size: 22px; font-weight: 650; letter-spacing: -.02em; line-height: 22px; display: flex; align-items: center; gap: 5px; }
-/* a room's name comes from the house's own settings: sentence case, one line, cut with dots */
-.room .rk { font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink); line-height: 16px; }
-.room .rh { font-size: 14px; font-weight: 650; color: color-mix(in srgb, var(--ink) 70%, var(--dim)); line-height: 18px; white-space: nowrap; }
-.room .drop { opacity: 1; fill: color-mix(in srgb, var(--rt-cool) 70%, var(--dim)); }
 /* the thermometer takes the room's own cool or warm hue (a warning keeps amber or red) */
-.room .t-tube { fill: color-mix(in srgb, var(--ink) 16%, transparent); }
-.room .t-merc.st-good, .room .t-bulb.st-good { fill: var(--dim); }
 .room:is(.is-cool, .is-warm) :is(.t-merc.st-good, .t-bulb.st-good) { fill: color-mix(in srgb, var(--rt-h) calc(35% + var(--rt-s, 0) * 65%), var(--dim)); }
 /* the trend: an arrow only when the climate service sent a real change (roomTrendHtml) */
 .rtrend { flex: none; width: 15px; height: 15px; }
@@ -929,21 +920,14 @@ button, input, select, textarea { font-family: inherit; }
 /* mixed toward the theme's ink, so the arrow is lighter on a dark theme and darker on a light one */
 .rtrend.up path { stroke: color-mix(in srgb, var(--rt-warm) 56%, var(--ink)); }
 .rtrend.down path { stroke: color-mix(in srgb, var(--rt-cool) 56%, var(--ink)); }
-/* the warning is the one filled color on the card: no tint, a firm edge, and a pill that says it */
-.room.warn { background: color-mix(in srgb, var(--warn) 13%, var(--surface-2)); border-color: color-mix(in srgb, var(--warn) 70%, transparent); }
-.room.crit { background: color-mix(in srgb, var(--crit) 15%, var(--surface-2)); border-color: color-mix(in srgb, var(--crit) 80%, transparent); }
+/* the warning is the one filled color on the card: no tint, a firm edge (.room.warn and
+   .room.crit above), and a pill that says it. The red pill's rule comes after the amber one. */
 .room .rh:is(.st-warn, .st-crit) {
   align-self: flex-start; padding: 1px 8px 1px 6px; margin: 1px 0 0 -6px; border-radius: 7px; gap: 5px;
   font-weight: 700; color: #1B1203; background: var(--warn);
 }
 .room .rh.st-crit { color: #FFF; background: #C8322D; }
 .room .rh:is(.st-warn, .st-crit) .drop { fill: currentColor; }
-.rstale { margin-left: 1px; vertical-align: 0; line-height: 15px; }
-/* the indoor line: two facts split by space and weight, no dot */
-.rfoot-line { align-items: center; line-height: 18px; }
-.rfoot .rk { font-size: 12.5px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--dim); }
-.rfoot-v { font-size: 12.5px; color: color-mix(in srgb, var(--ink) 65%, var(--dim)); display: flex; gap: 14px; white-space: nowrap; }
-.rfoot-v b { font-size: 14.5px; font-weight: 650; color: var(--ink); margin-right: 3px; }
 
 /* ------- native laundry card (washer/dryer portholes) ------- */
 /* The signature is the porthole: each machine drawn as its front-loader door,
@@ -1279,9 +1263,6 @@ button, input, select, textarea { font-family: inherit; }
 .pr-ring svg { display: block; }
 .pr-ring-track { fill: none; stroke: var(--edge-soft); stroke-width: 8; }
 .pr-ring-arc { fill: none; stroke: var(--accent); stroke-width: 8; stroke-linecap: round; }
-.pr-ring.tone-warn .pr-ring-arc { stroke: var(--warn); }
-.pr-ring.tone-crit .pr-ring-arc { stroke: var(--crit); }
-.pr-ring.tone-good .pr-ring-arc { stroke: var(--good); }
 .pr-ring.tone-idle .pr-ring-arc { stroke: var(--faint); }
 .pr-ring-pct { position: absolute; inset: 0; display: grid; place-items: center;
   font-size: 23px; font-weight: 700; color: var(--ink); letter-spacing: -.02em; }
@@ -1376,6 +1357,14 @@ button, input, select, textarea { font-family: inherit; }
 .pr-draw-rail { fill: none; stroke: color-mix(in srgb, var(--ink) 30%, transparent); stroke-width: 1.6; stroke-linecap: round; }
 .pr-draw-dot { fill: var(--good); }
 .pr-draw-tick { fill: none; stroke: #06251A; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+/* paused: an amber nozzle held still under an amber pause mark */
+.pr-draw.is-paused .pr-draw-noz { fill: var(--warn); }
+.pr-draw.is-paused .pr-draw-rail { stroke: color-mix(in srgb, var(--warn) 70%, transparent); }
+.pr-draw-dot.is-paused { fill: var(--warn); }
+.pr-draw-bars { fill: none; stroke: #1B1203; stroke-width: 2.6; stroke-linecap: round; }
+/* finished with an error: a red mark where the green check would be */
+.pr-draw-dot.is-alert { fill: #C8322D; }
+.pr-draw-bang { fill: none; stroke: #FFF; stroke-width: 2.6; stroke-linecap: round; }
 .pr-draw.tone-crit .pr-draw-fill { fill: color-mix(in srgb, var(--crit) 55%, var(--surface)); stroke: color-mix(in srgb, var(--crit) 62%, var(--ink)); }
 .pr-draw.tone-crit .pr-draw-ghost { stroke: color-mix(in srgb, var(--crit) 62%, var(--ink)); }
 .pr-draw.is-none .pr-draw-ghost { stroke-dasharray: none; }
@@ -1383,7 +1372,7 @@ button, input, select, textarea { font-family: inherit; }
 /* the theme's red is a fill color; as small words it is mixed toward the ink so it reads on every theme */
 .printer.pr-live .pr-error, .printer.pr-live.tone-crit .pr-state { color: color-mix(in srgb, var(--crit) 50%, var(--ink)); }
 .printer.pr-live .pr-job { font-size: 14.5px; font-weight: 650; -webkit-line-clamp: 1; }
-.printer.pr-live .pr-job span { font-weight: 500; color: var(--dim); margin-right: 8px; }
+.printer.pr-live .pr-job span { font-weight: 500; color: var(--dim); margin-right: 4px; }
 /* temperatures: one line of label and reading, no boxes */
 .printer.pr-live .pr-temps { display: flex; flex-wrap: wrap; gap: 4px 18px; border-top: 1px solid var(--edge-soft); padding-top: 8px; }
 .printer.pr-live .pr-temp { background: none; padding: 0; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
@@ -2632,43 +2621,49 @@ body.hub-empty .tabbar { display: none; }
   color: #4FD8A0; /* on the picture, so bright in every theme */
   background: rgba(10, 13, 20, 0.7);
   border-radius: 999px; padding: 2px 7px;
+  text-transform: uppercase;   /* the markup says "Live" (CAM_LIVE) */
 }
+.tile-live i { font-style: normal; }   /* the dot: text, hidden from a screen reader */
 
 /* ---- camera tiles on the main page and the phone's Cameras tab, redrawn
-   (2026-12). The picture runs edge to edge and the card's corner clips it. The
-   name sits on the picture, top left, in white on a soft corner shade, and
-   "Live" sits bottom right. The far view, the camera page and full screen keep
-   their own rules: nothing here reaches them, and the tap, zoom and reconnect
-   code is untouched. ---- */
+   (2026-12). The picture runs edge to edge. Real cameras burn their own time
+   stamp into the top left of the picture, and some put one at the bottom
+   right, so the top of the picture is left alone: the name sits bottom left
+   and "Live" bottom right, on one soft shade along the bottom, and "Live" has
+   its own small solid chip so it reads over a stamp. The far view, the camera
+   page and full screen keep their own rules: nothing here reaches them, and
+   the tap, zoom and reconnect code is untouched. ---- */
 .cam-off, .cam-shade { display: none; }
-:is(body:not(.far) .tiles, .camgrid) .tile-camera { padding: 0; overflow: hidden; }
+/* The picture and its shade round their own corners. The card itself is not
+   clipped, so a season's trim on its edge (snow, confetti) still shows. */
+:is(body:not(.far) .tiles, .camgrid) .tile-camera { padding: 0; }
 :is(body:not(.far) .tiles, .camgrid) .tile-camera :is(.cam-frame, .cam-demo) { border-radius: 13px; }
-/* a holiday look's frost belongs on a card, not across a camera picture (its snow cap stays) */
+/* a season's frost or glitter belongs on a card, not across a camera picture (the trim on its top edge stays) */
 :is(body:not(.far) .tiles, .camgrid) .tile-camera:not(.no-pic)::after { display: none; }
-/* the shade sits only behind the words: a glow in the name's corner and one under "Live" */
 :is(body:not(.far) .tiles, .camgrid) .tile-camera .cam-shade {
   display: block; position: absolute; z-index: 1; inset: 0; pointer-events: none; border-radius: 13px;
-  background: radial-gradient(380px 120px at 0 0, rgba(6, 9, 15, .7), rgba(6, 9, 15, .6) 38%, rgba(6, 9, 15, 0) 100%),
-              radial-gradient(200px 84px at 100% 100%, rgba(6, 9, 15, .7), rgba(6, 9, 15, .58) 38%, rgba(6, 9, 15, 0) 100%);
+  background: linear-gradient(to top, rgba(6, 9, 15, .74), rgba(6, 9, 15, .5) 24px, rgba(6, 9, 15, 0) 62px);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1);
 }
 :is(body:not(.far) .tiles, .camgrid) .tile-camera.no-pic .cam-shade { display: none; }
-/* the name comes from the house's own settings: one line, cut with dots, clear of the far corner */
+/* the name comes from the house's own settings: one line, cut with dots, clear of the word on the right */
 :is(body:not(.far) .tiles, .camgrid) .tile-camera .tile-label {
-  position: absolute; z-index: 2; left: 14px; top: 10px; margin: 0; max-width: calc(100% - 28px);
+  position: absolute; z-index: 2; left: 14px; bottom: 10px; margin: 0; max-width: calc(100% - 150px);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   font-size: 15px; font-weight: 650; letter-spacing: 0; text-transform: none; color: #FFF;
   text-shadow: 0 1px 2px rgba(0, 0, 0, .85), 0 0 9px rgba(0, 0, 0, .6);
 }
-/* "Live": the words in the markup are kept for the other surfaces; here a green dot and one plain word */
+/* "Live": the word in the markup, with our own green dot in place of its text dot */
 :is(body:not(.far) .tiles, .camgrid) .tile-camera .tile-live {
-  z-index: 2; right: 12px; bottom: 10px; padding: 0; background: none; font-size: 0; letter-spacing: 0;
-  display: flex; align-items: center; gap: 6px; color: #FFF; text-shadow: 0 1px 2px rgba(0, 0, 0, .85), 0 0 9px rgba(0, 0, 0, .6);
+  z-index: 2; right: 10px; bottom: 8px; padding: 3px 9px 3px 8px; border-radius: 999px; background: rgba(6, 9, 15, .8);
+  font-size: 12.5px; font-weight: 700; letter-spacing: 0; text-transform: none;
+  display: flex; align-items: center; gap: 6px; color: #FFF;
 }
 :is(body:not(.far) .tiles, .camgrid) .tile-camera .tile-live.hidden { display: none; }
-:is(body:not(.far) .tiles, .camgrid) .tile-camera .tile-live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #4FD8A0; box-shadow: 0 0 0 2px rgba(6, 9, 15, .45); }
-:is(body:not(.far) .tiles, .camgrid) .tile-camera .tile-live::after { content: "Live"; font-size: 12.5px; font-weight: 700; }
-:is(body:not(.far) .tiles, .camgrid) .tile-camera .cam-demo { padding: 0 0 10px 14px; }
+:is(body:not(.far) .tiles, .camgrid) .tile-camera .tile-live i { display: none; }
+:is(body:not(.far) .tiles, .camgrid) .tile-camera .tile-live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #4FD8A0; }
+/* the demo badge moves to the top left, out of the name's way */
+:is(body:not(.far) .tiles, .camgrid) .tile-camera .cam-demo { align-items: flex-start; padding: 10px 0 0 12px; }
 :is(body:not(.far) .tiles, .camgrid) .tile-camera .cam-demo-mark { font-size: 12px; letter-spacing: 0; text-transform: none; font-weight: 600; background: rgba(6, 9, 15, .5); }
 /* A picture that has just come up fades in once. Opacity only, and only as a
    start: the keyframes name no end, so when the animation is over, switched
@@ -2682,15 +2677,15 @@ body.hub-empty .tabbar { display: none; }
 :is(body:not(.far) .tiles, .camgrid) .tile-camera.is-offline { opacity: 1; }
 :is(body:not(.far) .tiles, .camgrid) .tile-camera.is-offline .cam-shade { background: rgba(6, 9, 15, .6); }
 :is(body:not(.far) .tiles, .camgrid) .tile-camera .tile-offline {
-  position: absolute; z-index: 2; right: 12px; bottom: 10px; font-size: 12.5px; font-weight: 700; color: #FFF;
-  display: inline-block; text-shadow: 0 1px 2px rgba(0, 0, 0, .85), 0 0 9px rgba(0, 0, 0, .6);
+  position: absolute; z-index: 2; right: 10px; bottom: 8px; padding: 3px 9px; border-radius: 999px; background: rgba(6, 9, 15, .8);
+  font-size: 12.5px; font-weight: 700; color: #FFF; display: inline-block;
 }
 :is(body:not(.far) .tiles, .camgrid) .tile-camera .tile-offline.hidden { display: none; }
 :is(body:not(.far) .tiles, .camgrid) .tile-camera .tile-offline::first-letter { text-transform: uppercase; }
 /* offline with no picture: a slim plate with a camera-off mark, the name and the word */
 :is(body:not(.far) .tiles, .camgrid) .tile-camera.no-pic { display: flex; align-items: center; gap: 10px; min-height: 61px; padding: 0 14px; }
 :is(body:not(.far) .tiles, .camgrid) .tile-camera.no-pic .tile-label { position: static; flex: 0 1 auto; min-width: 0; max-width: none; color: var(--ink); text-shadow: none; }
-:is(body:not(.far) .tiles, .camgrid) .tile-camera.no-pic .tile-offline { position: static; flex: none; margin-left: auto; color: var(--ink); text-shadow: none; }
+:is(body:not(.far) .tiles, .camgrid) .tile-camera.no-pic .tile-offline { position: static; flex: none; margin-left: auto; padding: 0; background: none; color: var(--ink); }
 :is(body:not(.far) .tiles, .camgrid) .tile-camera.no-pic .cam-off { display: block; flex: none; width: 24px; height: 24px; }
 .cam-off-b { fill: color-mix(in srgb, var(--ink) 24%, var(--surface)); stroke: color-mix(in srgb, var(--ink) 40%, var(--surface)); stroke-width: 1; }
 .cam-off-s { fill: none; stroke: var(--dim); stroke-width: 2; stroke-linecap: round; }

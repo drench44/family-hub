@@ -3030,6 +3030,11 @@ const CAM_OFF_SVG = '<svg class="cam-off" viewBox="0 0 24 24" aria-hidden="true"
   + '<rect class="cam-off-b" x="2.5" y="6.5" width="13" height="11" rx="3"/>'
   + '<path class="cam-off-b" d="M15.5 10.6l5-2.8v8.4l-5-2.8z"/><path class="cam-off-s" d="M4 4l16 16"/></svg>';
 const CAM_SHADE = '<span class="cam-shade" aria-hidden="true"></span>';
+/* The words of the Live badge, said once: the dot is hidden from a screen
+   reader and the word is real text. The older surfaces (far view, camera page)
+   show it in capitals by their own style; the redrawn tile hides the dot and
+   draws its own. No generated text, so every browser reads the same thing. */
+const CAM_LIVE = '<i aria-hidden="true">●</i> Live';
 
 function tileCamera(cam) {
   if (cam.demo) return tileCameraDemo(cam);
@@ -3044,7 +3049,7 @@ function tileCamera(cam) {
     + `<div class="tile-label">${escapeHtml(cam.label)}</div>`
     + `<iframe class="cam-frame hidden" title="${escapeHtml(cam.label)} camera"></iframe>`
     + CAM_SHADE
-    + `<span class="tile-live hidden">● LIVE</span>`
+    + `<span class="tile-live hidden">${CAM_LIVE}</span>`
     + `<span class="tile-offline">offline</span>`
     + `</button>`;
 }
@@ -3072,7 +3077,7 @@ function tileCameraDemo(cam) {
     + `<div class="tile-label">${escapeHtml(cam.label)}</div>`
     + `<div class="${cls}"${stillAttr}><span class="cam-demo-mark">Demo view</span></div>`
     + CAM_SHADE
-    + `<span class="tile-live">● LIVE</span>`
+    + `<span class="tile-live">${CAM_LIVE}</span>`
     + `</button>`;
 }
 
@@ -5085,23 +5090,26 @@ function roomBand(room) {
   const rank = { '': 0, ok: 1, good: 1, warn: 2, crit: 3 };
   let worst = 0;
   const bump = (b) => { if (rank[b] > worst) worst = rank[b]; };
-  bump(roomTempBand(room.temp_f));
+  bump(roomTempBand(room.temp_f, room.name));
   bump(humidityBand(room.humidity));
   if (room && room.stale) bump('warn');
   return ['', 'good', 'warn', 'crit'][worst];
 }
 
 /* A room's temperature band on the climate card. The shared band (tempBandF)
-   calls anything under 62 a warning, which is right for a bedroom and wrong
-   for a garage or a crawl space that sits at 55 to 62 all winter: there the
-   tile would shout every day. From ROOM_COOL_OK_F up to the comfortable middle
-   a room is only cool, and the tile says so with its blue tint. Colder than
-   that, and the warm end, keep the shared bands. */
+   warns under 62 and goes red under 58, which is right for a bedroom (the heat
+   is off) and wrong for a garage or a crawl space that sits at 55 to 62 all
+   winter: there the tile would shout every day. So a room whose NAME says it
+   is unheated (ROOM_UNHEATED) is only cool from ROOM_COOL_OK_F up, and red
+   under it. Every other room, and any name this list does not know, keeps the
+   shared bands, and so does the warm end of every room. */
 const ROOM_MID_F = 71;       // the middle of comfortable: no tint within a degree and a half of it
-const ROOM_COOL_OK_F = 55;   // a room this cool or warmer is cool, not a warning
-function roomTempBand(tempF) {
+const ROOM_COOL_OK_F = 55;   // an unheated room this cool or warmer is cool, not a warning
+const ROOM_UNHEATED = /garage|crawl|basement|cellar|attic|\bshed/i;   // "shed" as a word: "Finished room" is not one
+function roomTempBand(tempF, name) {
   const n = _reading(tempF);
-  if (n !== null && n >= ROOM_COOL_OK_F && n < ROOM_MID_F) return 'ok';
+  const unheated = typeof name === 'string' && ROOM_UNHEATED.test(name);
+  if (unheated && n !== null && n >= ROOM_COOL_OK_F && n < ROOM_MID_F) return 'ok';
   return tempBandF(tempF);
 }
 
@@ -5179,12 +5187,12 @@ function roomTileHtml(room) {
   const humOk = room.humidity != null && String(room.humidity) !== '' && isFinite(h);
   const humCell = humOk ? `${Math.round(h)}%` : '—';
   const name = escapeHtml(String(room.name == null ? '' : room.name));
-  const tb = roomTempBand(room.temp_f);
+  const tb = roomTempBand(room.temp_f, room.name);
   const hb = humidityBand(room.humidity);
   const cell = (b) => ((b === 'warn' || b === 'crit') ? ` st-${b}` : '');
   const band = roomBand(room);
   const rowCls = (band === 'warn' || band === 'crit') ? ` ${band}` : '';
-  // a warned tile drops its tint: the warning is the one strong color on the card
+  // a warned tile drops its tint: amber or red always wins over the blue or the coral
   const tint = rowCls ? { side: '', s: 0 } : roomTint(room.temp_f);
   const tintCls = tint.side ? ` is-${tint.side}` : '';
   const tintStyle = tint.side ? ` style="--rt-s:${tint.s.toFixed(2)}"` : '';
@@ -6076,10 +6084,12 @@ function printerRingHtml(pct, tone) {
    on top. It is a drawing of progress, not of the model (the printer sends
    no picture), and says so to a screen reader. `pct` out of range or missing
    draws the empty outline, never a made-up amount. `color` is "#RRGGBB" or
-   null (an unknown spool color draws in the theme's accent). */
+   null (an unknown spool color draws in the theme's accent). A paused print
+   holds an amber nozzle under a pause mark. A print that finished with an
+   error code (`trouble`) shows a red mark in place of the green check. */
 const PR_DRAW_TOP = 14;      // the block's top edge at 100%
 const PR_DRAW_FLOOR = 74;    // the bed's surface
-function printerDrawHtml(pct, tone, phase, color) {
+function printerDrawHtml(pct, tone, phase, color, trouble = false) {
   const ok = Number.isFinite(pct) && pct >= 0 && pct <= 100;
   const p = ok ? pct / 100 : 0;
   const full = PR_DRAW_FLOOR - PR_DRAW_TOP;
@@ -6087,13 +6097,22 @@ function printerDrawHtml(pct, tone, phase, color) {
   let layers = '';
   for (let y = PR_DRAW_FLOOR - 4; y > top + 1.5; y -= 4) layers += `M17 ${y}H67`;
   const done = phase === 'done';
+  const paused = phase === 'paused';
   const moving = ok && !done && phase !== 'failed';
   const fil = (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) ? ` style="--pr-fil:${color}"` : '';
-  const says = !ok ? 'Print progress unknown'
-    : done ? 'Print finished'
+  const says = !ok ? (paused ? 'Print paused, progress unknown'
+    : done && trouble ? 'Print finished, check the printer' : 'Print progress unknown')
+    : done ? (trouble ? 'Print finished, check the printer' : 'Print finished')
       : phase === 'failed' ? `Print stopped at ${Math.round(pct)} percent`
-        : `Print progress, ${Math.round(pct)} percent`;
-  return `<svg class="pr-draw tone-${tone}${ok ? '' : ' is-none'}" viewBox="0 0 84 84" role="img" aria-label="${says}"${fil}>`
+        : paused ? `Print paused at ${Math.round(pct)} percent`
+          : `Print progress, ${Math.round(pct)} percent`;
+  // the corner mark: a check for a clean finish, a red mark for one with an error, a pause mark
+  const mark = !ok && !paused ? ''
+    : done && trouble ? '<circle class="pr-draw-dot is-alert" cx="68" cy="14" r="10"/><path class="pr-draw-bang" d="M68 8.6v6.6M68 19.3v.2"/>'
+      : done ? '<circle class="pr-draw-dot" cx="68" cy="14" r="10"/><path class="pr-draw-tick" d="M63.5 14.2l3.2 3.2 5.8-6.4"/>'
+        : paused ? '<circle class="pr-draw-dot is-paused" cx="68" cy="14" r="10"/><path class="pr-draw-bars" d="M65 10v8M71 10v8"/>'
+          : '';
+  return `<svg class="pr-draw tone-${tone}${ok ? '' : ' is-none'}${paused ? ' is-paused' : ''}" viewBox="0 0 84 84" role="img" aria-label="${says}"${fil}>`
     + `<rect class="pr-draw-ghost" x="16" y="${PR_DRAW_TOP}" width="52" height="${full}" rx="3"/>`
     + (ok && p > 0 ? `<rect class="pr-draw-fill" x="16" y="${top.toFixed(1)}" width="52" height="${(full * p).toFixed(1)}" rx="2"/>` : '')
     + (layers ? `<path class="pr-draw-lay" d="${layers}"/>` : '')
@@ -6101,7 +6120,7 @@ function printerDrawHtml(pct, tone, phase, color) {
       + `<rect class="pr-draw-noz" x="41" y="${(top - 16).toFixed(1)}" width="14" height="9" rx="2"/>`
       + `<path class="pr-draw-noz" d="M43.5 ${(top - 7).toFixed(1)}h9l-4.5 5.5z"/>` : '')
     + `<rect class="pr-draw-bed" x="6" y="${PR_DRAW_FLOOR}" width="72" height="6" rx="3"/>`
-    + (done ? `<circle class="pr-draw-dot" cx="68" cy="14" r="10"/><path class="pr-draw-tick" d="M63.5 14.2l3.2 3.2 5.8-6.4"/>` : '')
+    + mark
     + `</svg>`;
 }
 
@@ -6250,7 +6269,7 @@ function printerCardHtml(fl, stale = false, now = Date.now()) {
   const rest = st.phase === 'idle' && !p.errorCode && !hot;
   const job = printerJobName(p.job);
   const jobHtml = job
-    ? `<div class="pr-job">${st.phase === 'done' || st.phase === 'idle' ? (rest ? '<span>Last print · </span>' : '<span>Last print</span>') : ''}${escapeHtml(job)}</div>`
+    ? `<div class="pr-job">${st.phase === 'done' || st.phase === 'idle' ? (rest ? '<span>Last print · </span>' : '<span>Last print</span> ') : ''}${escapeHtml(job)}</div>`
     : '';
   const stage = (typeof p.stage === 'string' && p.stage && st.phase !== 'idle')
     ? `<div class="pr-stage">${escapeHtml(p.stage)}</div>` : '';
@@ -6277,7 +6296,7 @@ function printerCardHtml(fl, stale = false, now = Date.now()) {
   // spool in use while one is really feeding, else the theme's accent.
   const pctOk = Number.isFinite(pct) && pct >= 0 && pct <= 100;
   const art = rest ? printerRingHtml(pct, st.tone)
-    : printerDrawHtml(pct, st.tone, st.phase, feeding ? printerActiveColor(p.ams) : null);
+    : printerDrawHtml(pct, st.tone, st.phase, feeding ? printerActiveColor(p.ams) : null, !!p.errorCode);
   // the one big number. A finished print shows a check on the drawing, not "100"
   const big = (!rest && pctOk && st.phase !== 'done')
     ? `<div class="pr-pct num">${Math.round(pct)}<small>%</small></div>` : '';
