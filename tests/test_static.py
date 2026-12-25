@@ -5042,6 +5042,7 @@ def test_camera_tile_plate_and_words():
     # the tile markup still carries what the far view and the camera page read
     assert "`<span class=\"tile-live hidden\">${CAM_LIVE}</span>`" in HUB_JS
     assert "tile.classList.toggle('no-pic', !live && !ok);" in HUB_JS
+    assert _r(f"{CAM_NEW}.is-waiting") == "aspect-ratio: 16 / 9; background: #0B0F16;", "as tall as the picture to come, so the page does not jump"
 
 
 def test_climate_tiles_tint_cool_to_warm_and_the_warning_stays_strongest():

@@ -3039,18 +3039,20 @@ const CAM_LIVE = '<i aria-hidden="true">●</i> Live';
 function tileCamera(cam) {
   if (cam.demo) return tileCameraDemo(cam);
   // Live WebRTC embed (sub-second), not a snapshot loop — the 5s JPEG refresh
-  // read as choppy on the wall. Starts offline; the probe flips it live.
+  // read as choppy on the wall. Starts waiting: nobody has asked the camera
+  // yet, so it says "connecting" at the height of the picture to come. The
+  // first probe ends that, either live or on the slim offline plate.
   const src = escapeHtml(cam.src);
-  // no-pic: no picture is up (it starts that way; the probe keeps the class
-  // in step with the hidden frame). cam-off and cam-shade are drawn only by
+  // no-pic: the camera did not answer (the probe keeps the class in step
+  // with the hidden frame). cam-off and cam-shade are drawn only by
   // the main page's camera tiles; every other surface hides them.
-  return `<button class="card tile tile-camera is-offline no-pic" type="button" data-overlay="camera:${src}" data-cam="${src}">`
+  return `<button class="card tile tile-camera is-offline is-waiting" type="button" data-overlay="camera:${src}" data-cam="${src}">`
     + CAM_OFF_SVG
     + `<div class="tile-label">${escapeHtml(cam.label)}</div>`
     + `<iframe class="cam-frame hidden" title="${escapeHtml(cam.label)} camera"></iframe>`
     + CAM_SHADE
     + `<span class="tile-live hidden">${CAM_LIVE}</span>`
-    + `<span class="tile-offline">offline</span>`
+    + `<span class="tile-offline">connecting</span>`
     + `</button>`;
 }
 
@@ -3506,6 +3508,7 @@ async function probeOneCamera(cam) {
     // display:none can't be seen to start playing again. Only a camera that
     // doesn't answer hides its frame behind the offline badge.
     frame.classList.toggle('hidden', !live && !ok);
+    tile.classList.remove('is-waiting');
     tile.classList.toggle('no-pic', !live && !ok);   // the slim "offline" plate, in step with the frame
     tile.querySelector('.tile-live').classList.toggle('hidden', !live);
     const badge = tile.querySelector('.tile-offline');

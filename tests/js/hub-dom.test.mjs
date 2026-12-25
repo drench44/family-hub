@@ -18566,11 +18566,25 @@ test('climate: a humidity warning says high or low, from the hub\'s own bands', 
   assert.doesNotMatch(roomHtml({ temp_f: 70, humidity: null }), /high|low/);
 });
 
-test('cameras: a tile starts as a no-picture plate and the probe keeps that in step with the frame', async () => {
+test('cameras: a tile says connecting at full height until the first answer, never offline before anyone asked', async () => {
+  for (const up of [true, false]) {
+    const { document, sandbox } = hubWithTiles([CAM1]);
+    const tile = document.querySelector('.tile-camera[data-cam="cam1"]');
+    assert.ok(tile.classList.contains('is-waiting') && !tile.classList.contains('no-pic'), 'full height, not the slim plate');
+    assert.ok(tile.querySelector('.tile-live').classList.contains('hidden'), 'and never Live');
+    assert.match(sandbox.tileCamera(CAM1), /<span class="tile-offline">connecting<\/span>/);
+    sandbox.fetch = async () => { if (!up) throw new Error('down'); return { ok: true }; };
+    await sandbox.probeCamera();
+    assert.equal(tile.classList.contains('is-waiting'), false, 'one answer, either way, ends the wait');
+    assert.equal(tile.classList.contains('no-pic'), !up);
+  }
+});
+
+test('cameras: the probe keeps the no-picture plate in step with the frame', async () => {
   const { document, sandbox } = hubWithTiles([CAM1]);
   const tile = document.querySelector('.tile-camera[data-cam="cam1"]');
   const frame = tile.querySelector('.cam-frame');
-  assert.ok(tile.classList.contains('no-pic') && frame.classList.contains('hidden'), 'before any answer: no picture');
+  assert.ok(frame.classList.contains('hidden'), 'before any answer: no picture');
   assert.ok(tile.querySelector('.cam-off') && tile.querySelector('.cam-shade'), 'the mark and the shade are in the tile');
   sandbox.fetch = async () => ({ ok: true });
   await sandbox.probeCamera();
@@ -18774,7 +18788,7 @@ test('climate: the card header counts a cold bedroom and not a cool garage', () 
 test('cameras: Live is in the markup once, as a word, with the dot hidden from a screen reader', () => {
   const { sandbox } = newHub();
   const real = sandbox.tileCamera({ src: 'a"b', label: 'Front <Walk>' });
-  assert.match(real, /^<button class="card tile tile-camera is-offline no-pic" type="button" data-overlay="camera:a&quot;b" data-cam="a&quot;b">/);
+  assert.match(real, /^<button class="card tile tile-camera is-offline is-waiting" type="button" data-overlay="camera:a&quot;b" data-cam="a&quot;b">/);
   assert.match(real, /<div class="tile-label">Front &lt;Walk&gt;<\/div><iframe class="cam-frame hidden"/);
   assert.match(real, /<span class="cam-shade" aria-hidden="true"><\/span><span class="tile-live hidden"><i aria-hidden="true">●<\/i> Live<\/span>/);
   assert.match(real, /<svg class="cam-off" viewBox="0 0 24 24" aria-hidden="true">/);
