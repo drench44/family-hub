@@ -5230,7 +5230,7 @@ def test_a_room_name_stays_on_one_line_in_the_rule_that_wins():
 
 
 def test_unheated_rooms_are_named_and_every_other_room_keeps_its_warnings():
-    assert "const ROOM_UNHEATED = /garage|crawl|basement|cellar|attic|\\bshed/i;" in HUB_JS
+    assert "const ROOM_UNHEATED = /garage|crawl|basement|cellar|attic|\\bsheds?\\b/i;" in HUB_JS
     assert "  bump(roomTempBand(room.temp_f, room.name));" in HUB_JS
     assert "  const tb = roomTempBand(room.temp_f, room.name);" in HUB_JS
     assert HUB_JS.count("roomTempBand(") == 3, "every caller passes the room's name"
