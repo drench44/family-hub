@@ -1223,7 +1223,7 @@ def test_tiles_routes_happy_end_to_end(client, monkeypatch):
           "tempSeries": {"temps": [70.0, 71.5, 73.0], "nowIndex": 1}}
     rooms = {"available": True, "rooms": [
         {"name": "Living Room", "channel": 1, "temp_f": 71.0, "humidity": 48,
-         "stale": False, "battery_low": False}]}
+         "stale": False, "battery_low": False, "trend_f": 1.4}]}
     humidity = {"indoor_rh": 45, "indoor_dp": 51.2}
 
     class FakeResp:
@@ -1261,7 +1261,8 @@ def test_tiles_routes_happy_end_to_end(client, monkeypatch):
     cj = c.json()
     assert cj["available"] is True
     assert cj["rooms"] == [{"name": "Living Room", "channel": 1,
-                            "temp_f": 71.0, "humidity": 48, "stale": False}]
+                            "temp_f": 71.0, "humidity": 48, "stale": False,
+                            "trend_f": 1.4}]
     assert cj["indoor_rh"] == 45 and cj["indoor_dp"] == 51.2
 
 
