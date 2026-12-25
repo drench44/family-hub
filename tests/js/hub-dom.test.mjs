@@ -6910,14 +6910,14 @@ test('climate card tints a HUMID room red on the humidity cell (mold risk)', () 
     { name: 'Bathroom', channel: 'ch1', temp_f: 70, humidity: 68, stale: false }] });
   assert.match(html, /<div class="room crit"><svg class="thermo"/);
   assert.match(html, /<div class="rv num">70°<\/div><div class="rk">Bathroom<\/div><div class="rh num st-crit">/);
-  assert.match(html, /68%<\/div>/);
+  assert.match(html, /68% high<\/div>/);
 });
 
 test('climate card tints a COLD room red on the temp cell', () => {
   const { html } = renderClimateHtml({ available: true, rooms: [
-    { name: 'Basement', channel: 'ch1', temp_f: 55, humidity: 45, stale: false }] });
+    { name: 'Basement', channel: 'ch1', temp_f: 54, humidity: 45, stale: false }] });
   assert.match(html, /<div class="room crit">/);
-  assert.match(html, /<div class="rv num st-crit">55°<\/div>/);
+  assert.match(html, /<div class="rv num st-crit">54°<\/div>/);
   // the cold room's mercury reddens too
   assert.match(html, /class="t-merc st-crit"/);
 });
@@ -6970,8 +6970,7 @@ test('climate card shows the indoor RH + dew aggregate footer (labeled, fail-sof
   const { html } = renderClimateHtml(CLIMATE);   // indoor_rh 48, indoor_dp 55
   assert.match(html, /class="rfoot"/, 'the indoor aggregate footer renders');
   assert.match(html, /class="rk">Indoor<\/span>/);
-  assert.match(html, /48%<\/b> RH/);
-  assert.match(html, /55°<\/b> dew/);
+  assert.match(html, /<span class="rfoot-v"><span><b class="num">48%<\/b>humidity<\/span><span><b class="num">55°<\/b>dew point<\/span><\/span>/);
   // the comfort track marks the indoor RH (48% is in range -> neutral marker)
   assert.match(html, /<div class="htrack" aria-hidden="true"><i class="hzone"><\/i><i class="hdot" style="left:48%"><\/i><\/div>/);
   // an out-of-range indoor RH tints the marker (66% > 60 ceiling -> crit)
@@ -6987,15 +6986,15 @@ test('climate card shows the indoor RH + dew aggregate footer (labeled, fail-sof
   const rhOnly = renderClimateHtml({ available: true, indoor_rh: 48, indoor_dp: null,
     rooms: [{ name: 'Bedroom', channel: 'ch1', temp_f: 70, humidity: 50, stale: false }] });
   assert.match(rhOnly.html, /class="rfoot"/, 'RH-only still renders the footer');
-  assert.match(rhOnly.html, /48%<\/b> RH/);
+  assert.match(rhOnly.html, /48%<\/b>humidity/);
   assert.ok(!rhOnly.html.includes('dew'), 'no dew segment when indoor_dp is absent');
 
   // partial: dew present, RH absent -> footer shows ONLY dew
   const dpOnly = renderClimateHtml({ available: true, indoor_rh: null, indoor_dp: 55,
     rooms: [{ name: 'Bedroom', channel: 'ch1', temp_f: 70, humidity: 50, stale: false }] });
   assert.match(dpOnly.html, /class="rfoot"/, 'dew-only still renders the footer');
-  assert.match(dpOnly.html, /55°<\/b> dew/);
-  assert.ok(!dpOnly.html.includes(' RH'), 'no RH segment when indoor_rh is absent');
+  assert.match(dpOnly.html, /55°<\/b>dew point/);
+  assert.ok(!dpOnly.html.includes('humidity'), 'no humidity segment when indoor_rh is absent');
 });
 
 test('the streak chip shows the fire count with an honest tooltip (no misleading "days in a row" claim)', () => {
@@ -8049,7 +8048,8 @@ test('fleetCardHtml/printerCardHtml: a wrong-typed/partial proxy payload renders
         remainingMinutes: 'x', nozzleF: 'hot', bedF: null, online: true,
         layerCurrent: 'a', layerTotal: 0, speed: 3, stage: {}, ams: 'nope' },
     });
-    assert.match(pr, /pr-ring-none/, 'a non-number progress is no ring, not 0%');
+    assert.match(pr, /class="pr-draw tone-idle is-none"/, 'a non-number progress is an empty outline, not 0%');
+    assert.doesNotMatch(pr, /pr-pct|pr-draw-fill/);
     assert.doesNotMatch(pr, /pr-temp"|pr-ams"|Layer|done /);
   });
 });
@@ -8086,18 +8086,18 @@ test('printerCardHtml: printing: ring at the percent, finish time, layers, temps
   const { sandbox } = newHub();
   const now = new Date(2026, 10, 15, 14, 0).getTime();
   const html = sandbox.printerCardHtml(PRINTER_LIVE, false, now);
-  assert.match(html, /class="card printer tone-run"/);
+  assert.match(html, /class="card printer tone-run pr-live"/);
   assert.match(html, /<div class="pr-state">Printing</);
-  const dash = (2 * Math.PI * 34 * 0.45).toFixed(2);
-  assert.match(html, new RegExp(`stroke-dasharray="${dash} `), 'arc length is 45% of the ring');
-  assert.match(html, />45<small>%<\/small>/);
-  assert.match(html, /done 3:36pm\u00A0· 1h 36m left/);
+  assert.match(html, /<rect class="pr-draw-fill" x="16" y="47\.0" width="52" height="27\.0"/, 'the block is 45% of the way up');
+  assert.match(html, /role="img" aria-label="Print progress, 45 percent"/);
+  assert.match(html, /<div class="pr-pct num">45<small>%<\/small><\/div>/);
+  assert.match(html, /<div class="pr-line num"><b>1h 36m left<\/b><span>done 3:36pm<\/span><\/div>/);
   assert.match(html, /Layer 187 of 412/);
   assert.match(html, /holiday ornaments 4 colors</, 'file name reads as words');
   assert.match(html, /Nozzle<\/span><span class="pr-temp-v num">428°<small>F/);
   assert.match(html, /Chamber<\/span><span class="pr-temp-v num">88°/);
   assert.doesNotMatch(html, /heating to/, 'at target: no heating line');
-  assert.match(html, /Printing with White PLA Basic · Standard speed/);
+  assert.match(html, /<div class="pr-foot"><span>Printing with White PLA Basic<\/span><span>Standard speed<\/span><\/div>/);
 });
 
 test('printerCardHtml: AMS spools in their colors, the feeding one lit, empty slots dashed', () => {
@@ -8105,7 +8105,7 @@ test('printerCardHtml: AMS spools in their colors, the feeding one lit, empty sl
   const html = sandbox.printerCardHtml(PRINTER_LIVE);
   assert.match(html, /AMS 1<\/span>/);
   assert.match(html, /AMS HT<\/span>/, 'an id of 128+ is an AMS HT, not "AMS 2"');
-  assert.match(html, /21% RH/);
+  assert.match(html, /21% humidity/);
   assert.match(html, /style="fill:#1F8A5B"/);
   assert.equal((html.match(/pr-spool is-active/g) || []).length, 1);
   assert.match(html, /pr-spool is-empty/);
@@ -8122,7 +8122,7 @@ test('printerCardHtml: a spool color is only ever a #RRGGBB in the style attribu
   assert.doesNotMatch(html, /style="fill:/, 'no unchecked color reaches the style');
   assert.match(html, /pr-spool no-color/);
   assert.doesNotMatch(html, /<b>x<\/b>/, 'type is escaped');
-  assert.doesNotMatch(html, /RH/, 'unknown humidity is left out');
+  assert.doesNotMatch(html, /humidity/, 'unknown humidity is left out');
 });
 
 test('printerCardHtml: getting ready shows the stage and the heaters climbing', () => {
@@ -8133,10 +8133,11 @@ test('printerCardHtml: getting ready shows the stage and the heaters climbing', 
   assert.match(html, /<div class="pr-stage">Heating the bed</);
   assert.match(html, /heating to 149°/);
   assert.match(html, /heating to 428°/);
-  assert.doesNotMatch(html, /pr-ring-arc/, 'a 0% arc is not drawn (its round cap is a dot)');
+  assert.doesNotMatch(html, /pr-draw-fill|pr-pct/, 'getting ready draws no progress');
   // getting ready can still carry the LAST job's progress and time left
   const prep = sandbox.printerCardHtml(prWith({ state: 'PREPARE', stage: 'Leveling the bed' }));
-  assert.match(prep, /pr-ring-none/, 'no ring percent while getting ready');
+  assert.match(prep, /pr-draw tone-\w+ is-none/, 'no percent while getting ready');
+  assert.doesNotMatch(prep, /pr-pct/);
   assert.doesNotMatch(prep, /m left|done /, 'no time left while getting ready');
 });
 
@@ -8150,14 +8151,14 @@ test('printerCardHtml: paused shows time left but no finish clock; failed shows 
   assert.match(paused, /Paused on White PLA Basic/);
   const failed = sandbox.printerCardHtml(prWith({ state: 'FAILED', errorCode: '03008001' }));
   assert.match(failed, /tone-crit/);
-  assert.match(failed, /Error 0300-8001 · check the printer/);
+  assert.match(failed, /<div class="pr-error"><span>Error 0300-8001<\/span><span>check the printer<\/span><\/div>/);
   assert.doesNotMatch(failed, /m left|done |speed/);
 });
 
 test('printerCardHtml: an error turns the card red but a paused print keeps its details', () => {
   const { sandbox } = newHub();
   const html = sandbox.printerCardHtml(prWith({ errorCode: '0500C010' }));
-  assert.match(html, /class="card printer tone-crit"/);
+  assert.match(html, /class="card printer tone-crit pr-live"/);
   assert.match(html, /Error 0500-C010/);
   const paused = sandbox.printerCardHtml(prWith({ state: 'PAUSE', errorCode: '03008001',
     stage: 'Paused: nozzle clog' }));
@@ -8166,9 +8167,9 @@ test('printerCardHtml: an error turns the card red but a paused print keeps its 
   assert.match(paused, /1h 36m left/, 'time left stays on a print paused by an error');
   assert.match(paused, /Layer 187 of 412/);
   assert.match(paused, /pr-spool is-active/, 'the loaded spool stays lit');
-  assert.match(paused, /Paused on White PLA Basic · Standard speed/);
+  assert.match(paused, /<span>Paused on White PLA Basic<\/span><span>Standard speed<\/span>/);
   // a code in an unexpected shape is shown as sent, never dropped
-  assert.match(sandbox.printerCardHtml(prWith({ errorCode: 'E-12' })), /Error E-12 ·/);
+  assert.match(sandbox.printerCardHtml(prWith({ errorCode: 'E-12' })), /<span>Error E-12<\/span>/);
 });
 
 test('printerCardHtml: finished and idle never claim heating, a finish time or a 0%', () => {
@@ -8176,7 +8177,8 @@ test('printerCardHtml: finished and idle never claim heating, a finish time or a
   const done = sandbox.printerCardHtml(prWith({ state: 'FINISH', progressPercent: 100,
     remainingMinutes: 0, nozzleF: 95, bedF: 88 }));
   assert.match(done, /Finished/);
-  assert.match(done, /Last print · /);
+  assert.match(done, /<span>Last print<\/span>holiday/);
+  assert.match(done, /pr-draw-tick/, 'a finished print shows its check');
   assert.doesNotMatch(done, /heating to|done |Layer|speed/);
   const idle = sandbox.printerCardHtml(prWith({ state: 'IDLE', job: null, progressPercent: 0,
     remainingMinutes: 0, nozzleF: 72, bedF: 70 }));
@@ -8200,7 +8202,7 @@ test('printerCardHtml: a finish after midnight names the day; a stale card drops
   const { sandbox } = newHub();
   const now = new Date(2026, 10, 15, 23, 30).getTime();   // Sun 11:30pm local
   const html = sandbox.printerCardHtml(prWith({ remainingMinutes: 120 }), false, now);
-  assert.match(html, /done Mon 1:30am\u00A0· 2h 0m left/);
+  assert.match(html, /<b>2h 0m left<\/b><span>done Mon 1:30am<\/span>/);
   const stale = sandbox.printerCardHtml(prWith({ remainingMinutes: 120 }), true, now);
   assert.doesNotMatch(stale, /done |m left/,
     'a stale card shows no time: it would not count down, and now + left would slide');
@@ -8234,7 +8236,7 @@ test('printerCardHtml: unknown, non-string and prototype-named states read as wo
   }
   const five = sandbox.printerCardHtml(prWith({ state: 5 }));
   assert.match(five, /pr-state">Unknown</);
-  assert.match(five, /pr-ring-none/, 'an unknown state shows no progress');
+  assert.match(five, /pr-draw tone-idle is-none/, 'an unknown state shows no progress');
   assert.match(sandbox.printerCardHtml(prWith({ state: '__proto__' })), /pr-state">Proto</);
   assert.match(sandbox.printerCardHtml(prWith({ state: ' Running ' })), /pr-state">Printing</);
 });
@@ -8348,7 +8350,7 @@ test('renderPrinter: header, loading placeholder, unavailable note, and the stal
   assert.match(slot.innerHTML, /pr-state">Printing/, 'every fleet poll repaints the printer card');
   sandbox.fetch = async () => { throw new Error('down'); };
   await sandbox.fetchFleet();
-  assert.match(slot.innerHTML, /class="card printer tone-run is-stale"/);
+  assert.match(slot.innerHTML, /class="card printer tone-run is-stale pr-live"/);
   assert.match(slot.innerHTML, /fleet-stale">stale</);
   await sandbox.fetchFleet();
   await sandbox.fetchFleet();   // past the failure limit: gives up honestly
@@ -18505,4 +18507,234 @@ test('the days the clocks change: the card lists each day once, in order, and th
       }
     });
   }
+});
+
+// ---------------------------------------------------------------------------
+// Small cards makeover (2026-12): house climate, cameras, the 3D printer and
+// the laundry finish tick.
+// ---------------------------------------------------------------------------
+
+const roomHtml = (room) => newHub().sandbox.roomTileHtml({ name: 'Den', channel: 'c', humidity: 45, stale: false, ...room });
+
+test('climate: a trend arrow only for a real change of a degree or more, with words', () => {
+  const up = roomHtml({ temp_f: 72, trend_f: 1.6 });
+  assert.match(up, /72°<svg class="rtrend up" viewBox="0 0 16 16" role="img" aria-label="up 2 degrees in the last hour">/);
+  const down = roomHtml({ temp_f: 72, trend_f: -1 });
+  assert.match(down, /class="rtrend down"[^>]*aria-label="down 1 degree in the last hour"/);
+  assert.match(roomHtml({ temp_f: 72, trend_f: 1 }), /rtrend up/, 'exactly one degree counts');
+  for (const t of [0.99, -0.99, 0, 0.2, null, undefined, '2', true, NaN, Infinity, -Infinity, [3], {}]) {
+    assert.doesNotMatch(roomHtml({ temp_f: 72, trend_f: t }), /rtrend/, `no arrow for ${String(t)}`);
+  }
+});
+
+test('climate: never an arrow on a stale room or one with no reading', () => {
+  assert.doesNotMatch(roomHtml({ temp_f: 72, trend_f: 3, stale: true }), /rtrend/);
+  assert.match(roomHtml({ temp_f: 72, trend_f: 3, stale: true }), /rstale/, 'it says stale instead');
+  assert.doesNotMatch(roomHtml({ temp_f: null, trend_f: 3 }), /rtrend/);
+  assert.match(roomHtml({ temp_f: 72, trend_f: 3 }), /rtrend up/, 'the same room fresh draws it');
+});
+
+test('climate: a room from 55 up to the middle is cool, not a warning; colder and hot keep their bands', () => {
+  for (const t of [55, 57.9, 58, 61.9, 62, 66]) {
+    const html = roomHtml({ temp_f: t });
+    assert.match(html, /^<div class="room is-cool" style="--rt-s:0\.\d\d">/, `${t} is only cool`);
+    assert.doesNotMatch(html, /st-warn|st-crit/, `${t} warns nowhere`);
+  }
+  const cold = roomHtml({ temp_f: 54.9 });
+  assert.match(cold, /^<div class="room crit">/, 'under 55 keeps the cold alarm');
+  assert.match(cold, /class="rv num st-crit">55°/);
+  assert.match(roomHtml({ temp_f: 80 }), /^<div class="room warn">/, 'the warm end is unchanged');
+  assert.match(roomHtml({ temp_f: 85 }), /^<div class="room crit">/);
+});
+
+test('climate: the tint grows with distance from 71, softer on the cool side, and a warned tile has none', () => {
+  const tint = (t) => newHub().sandbox.roomTint(t);
+  assert.deepEqual({ ...tint(71) }, { side: '', s: 0 });
+  assert.deepEqual({ ...tint(72.4) }, { side: '', s: 0 }, 'inside a degree and a half: no tint');
+  assert.deepEqual({ ...tint(69.6) }, { side: '', s: 0 });
+  assert.equal(tint(75.5).side, 'warm'); assert.equal(tint(75.5).s, 0.5);
+  assert.equal(tint(95).s, 1, 'the warm tint stops at full');
+  assert.equal(tint(63).side, 'cool'); assert.ok(Math.abs(tint(63).s - 0.35) < 1e-9, 'eight below is half of 0.7');
+  assert.ok(Math.abs(tint(40).s - 0.7) < 1e-9, 'the cool tint never passes 0.7');
+  assert.ok(tint(62).s < tint(80).s, 'nine below is weaker than nine above');
+  assert.deepEqual({ ...tint(null) }, { side: '', s: 0 });
+  assert.deepEqual({ ...tint('warm') }, { side: '', s: 0 });
+  assert.match(roomHtml({ temp_f: 78 }), /^<div class="room is-warm" style="--rt-s:0\.78">/);
+  assert.match(roomHtml({ temp_f: 71 }), /^<div class="room">/);
+  // a humid warm room: the warning is the one strong color
+  assert.match(roomHtml({ temp_f: 78, humidity: 68 }), /^<div class="room crit">/);
+  assert.match(roomHtml({ temp_f: 78, stale: true }), /^<div class="room warn">/);
+});
+
+test('climate: a humidity warning says high or low, from the hub\'s own bands', () => {
+  assert.match(roomHtml({ temp_f: 70, humidity: 61 }), /class="rh num st-crit">[^]*?61% high<\/div>/);
+  assert.match(roomHtml({ temp_f: 70, humidity: 56 }), /class="rh num st-warn">[^]*?56% high<\/div>/);
+  assert.match(roomHtml({ temp_f: 70, humidity: 29 }), /class="rh num st-warn">[^]*?29% low<\/div>/);
+  assert.match(roomHtml({ temp_f: 70, humidity: 24 }), /class="rh num st-crit">[^]*?24% low<\/div>/);
+  for (const h of [30, 45, 55]) {
+    const html = roomHtml({ temp_f: 70, humidity: h });
+    assert.match(html, new RegExp(`class="rh num">[^]*?${h}%</div>`), `${h} is in range`);
+    assert.doesNotMatch(html, /high|low/);
+  }
+  assert.doesNotMatch(roomHtml({ temp_f: 70, humidity: null }), /high|low/);
+});
+
+test('cameras: a tile starts as a no-picture plate and the probe keeps that in step with the frame', async () => {
+  const { document, sandbox } = hubWithTiles([CAM1]);
+  const tile = document.querySelector('.tile-camera[data-cam="cam1"]');
+  const frame = tile.querySelector('.cam-frame');
+  assert.ok(tile.classList.contains('no-pic') && frame.classList.contains('hidden'), 'before any answer: no picture');
+  assert.ok(tile.querySelector('.cam-off') && tile.querySelector('.cam-shade'), 'the mark and the shade are in the tile');
+  sandbox.fetch = async () => ({ ok: true });
+  await sandbox.probeCamera();
+  assert.equal(frame.classList.contains('hidden'), false);
+  assert.equal(tile.classList.contains('no-pic'), false, 'a picture is up: the plate is gone');
+  sandbox.fetch = async () => { throw new Error('down'); };
+  for (let i = 0; i < 6 && !frame.classList.contains('hidden'); i++) await sandbox.probeCamera();
+  assert.equal(tile.classList.contains('no-pic'), frame.classList.contains('hidden'), 'always the same as the frame');
+});
+
+test('cameras: a camera that answers but is still connecting keeps its picture, not the plate', async () => {
+  const { document, sandbox } = hubWithTiles([CAM1]);
+  const { tile, frame } = liveTile(sandbox, document);
+  await sandbox.probeCamera();
+  fakePlayer(frame, { mode: 'error' });
+  await sandbox.probeCamera();
+  assert.ok(tile.classList.contains('is-offline'), 'not live');
+  assert.equal(frame.classList.contains('hidden'), false, 'the frame is kept');
+  assert.equal(tile.classList.contains('no-pic'), false, 'so the tile is a picture with a word on it, not the slim plate');
+});
+
+test('cameras: the tile keeps its tap target, its name and its Live words in the markup', () => {
+  const { sandbox } = newHub();
+  const html = sandbox.tileCamera({ src: 'a"b', label: 'Front <Walk>' });
+  assert.match(html, /^<button class="card tile tile-camera is-offline no-pic" type="button" data-overlay="camera:a&quot;b" data-cam="a&quot;b">/);
+  assert.match(html, /<div class="tile-label">Front &lt;Walk&gt;<\/div><iframe class="cam-frame hidden"/);
+  assert.match(html, /<span class="cam-shade" aria-hidden="true"><\/span><span class="tile-live hidden">● LIVE<\/span>/);
+  assert.match(html, /<svg class="cam-off" viewBox="0 0 24 24" aria-hidden="true">/);
+});
+
+test('printer drawing: the block fills from the bed up and says its progress in words', () => {
+  const { sandbox } = newHub();
+  const half = sandbox.printerDrawHtml(50, 'run', 'printing', '#F4F1EA');
+  assert.match(half, /^<svg class="pr-draw tone-run" viewBox="0 0 84 84" role="img" aria-label="Print progress, 50 percent" style="--pr-fil:#F4F1EA">/);
+  assert.match(half, /<rect class="pr-draw-fill" x="16" y="44\.0" width="52" height="30\.0" rx="2"\/>/);
+  assert.match(half, /pr-draw-noz/, 'the nozzle rides on a print under way');
+  const full = sandbox.printerDrawHtml(100, 'good', 'done', null);
+  assert.match(full, /aria-label="Print finished"/);
+  assert.match(full, /pr-draw-fill" x="16" y="14\.0" width="52" height="60\.0"/);
+  assert.match(full, /pr-draw-tick/);
+  assert.doesNotMatch(full, /pr-draw-noz|--pr-fil/);
+  const failed = sandbox.printerDrawHtml(31.4, 'crit', 'failed', '#000000');
+  assert.match(failed, /aria-label="Print stopped at 31 percent"/);
+  assert.doesNotMatch(failed, /pr-draw-noz|pr-draw-tick/);
+  const zero = sandbox.printerDrawHtml(0, 'run', 'printing', null);
+  assert.doesNotMatch(zero, /pr-draw-fill|pr-draw-lay/, 'nothing printed yet: only the outline');
+  assert.match(zero, /aria-label="Print progress, 0 percent"/);
+  for (const bad of [null, undefined, 'x', NaN, -1, 101, Infinity]) {
+    const none = sandbox.printerDrawHtml(bad, 'idle', 'prep', null);
+    assert.match(none, /class="pr-draw tone-idle is-none"[^>]*aria-label="Print progress unknown"/, String(bad));
+    assert.doesNotMatch(none, /pr-draw-fill|pr-draw-noz|NaN/, String(bad));
+  }
+});
+
+test('printer drawing: only a plain #RRGGBB reaches the style; very light and very dark spools pass', () => {
+  const { sandbox } = newHub();
+  for (const ok of ['#FFFFFF', '#000000', '#1b1b1f']) {
+    assert.match(sandbox.printerDrawHtml(40, 'run', 'printing', ok), new RegExp(`style="--pr-fil:${ok}"`));
+  }
+  for (const bad of ['red', '#FFF', '#12345', '#1234567', 'red;background:url(x)', '"><b>', 7, null, undefined, {}]) {
+    assert.doesNotMatch(sandbox.printerDrawHtml(40, 'run', 'printing', bad), /style=|<b>/, String(bad));
+  }
+  const spool = (color, over = {}) => [{ id: 0, trays: [PR_TRAY(0, 'PLA', '#111111'), PR_TRAY(1, 'PLA', color, { active: true, ...over })] }];
+  assert.equal(sandbox.printerActiveColor(spool('#F4F1EA')), '#F4F1EA');
+  assert.equal(sandbox.printerActiveColor(spool('url(x)')), null, 'an unknown color is none');
+  assert.equal(sandbox.printerActiveColor(spool(null)), null);
+  assert.equal(sandbox.printerActiveColor(spool('#F4F1EA', { loaded: false })), null, 'an empty slot feeds nothing');
+  assert.equal(sandbox.printerActiveColor(spool('#F4F1EA', { active: false })), null);
+  for (const odd of [null, undefined, 'nope', [], [null, 5, { trays: 'x' }, { trays: [null] }]]) {
+    assert.equal(sandbox.printerActiveColor(odd), null);
+  }
+});
+
+test('printer card: the spool color only while one is really feeding; a rest card keeps its old markup', () => {
+  const { sandbox } = newHub();
+  assert.match(sandbox.printerCardHtml(PRINTER_LIVE), /--pr-fil:#F4F1EA/);
+  assert.match(sandbox.printerCardHtml(prWith({ state: 'PAUSE' })), /--pr-fil:#F4F1EA/);
+  assert.doesNotMatch(sandbox.printerCardHtml(PRINTER_LIVE, true), /--pr-fil/, 'stale: no live claim');
+  for (const state of ['FINISH', 'FAILED', 'PREPARE']) {
+    assert.doesNotMatch(sandbox.printerCardHtml(prWith({ state })), /--pr-fil/, state);
+  }
+  const idle = sandbox.printerCardHtml(prWith({ state: 'IDLE', nozzleF: 72, bedF: 70 }));
+  assert.match(idle, /class="card printer tone-idle pr-rest"/);
+  assert.match(idle, /<div class="pr-hero"><div class="pr-ring tone-idle">/, 'the resting card keeps its ring');
+  assert.match(idle, /<span>Last print · <\/span>holiday ornaments/);
+  assert.doesNotMatch(idle, /pr-live|pr-draw|pr-pct/);
+  // idle but hot (someone loading filament) is a full card in the new look
+  const hot = sandbox.printerCardHtml(prWith({ state: 'IDLE', nozzleF: 428 }));
+  assert.match(hot, /tone-idle pr-live"/);
+  assert.match(hot, /pr-draw [^"]*is-none/);
+  assert.match(hot, /<span>Last print<\/span>holiday/);
+});
+
+test('printer card: any number of filament units, and missing layers or temperatures, still draw', () => {
+  const { sandbox } = newHub();
+  const unit = (id) => ({ id, humidityPercent: 20 + id, trays: [PR_TRAY(0, 'PLA', '#1F8A5B'), PR_TRAY(1, 'PLA', '#F4F1EA')] });
+  const rows = (html) => (html.match(/class="pr-ams-row"/g) || []).length;
+  for (const n of [1, 2, 4]) {
+    const html = sandbox.printerCardHtml(prWith({ ams: Array.from({ length: n }, (_, i) => unit(i)) }));
+    assert.equal(rows(html), n, `${n} units`);
+    assert.match(html, /pr-pct num">45</);
+  }
+  for (const none of [[], null, undefined, 'nope']) {
+    const html = sandbox.printerCardHtml(prWith({ ams: none }));
+    assert.doesNotMatch(html, /pr-ams|Printing with|--pr-fil|undefined/, JSON.stringify(none));
+    assert.match(html, /pr-draw tone-run"/, 'the drawing is there in the accent color');
+  }
+  const bare = sandbox.printerCardHtml(prWith({ layerCurrent: null, layerTotal: null,
+    nozzleF: null, bedF: null, chamberF: null, nozzleTargetF: null, bedTargetF: null }));
+  assert.doesNotMatch(bare, /Layer|pr-temps|pr-temp"|undefined|null|NaN/);
+  assert.match(bare, /<b>1h 36m left<\/b>/);
+  assert.match(bare, /pr-pct num">45<small>%<\/small>/);
+  assert.doesNotMatch(sandbox.printerCardHtml(prWith({ state: 'FINISH', progressPercent: 100 })), /pr-pct/, 'finished shows a check, not 100');
+});
+
+test('laundry: a load that finishes while the page is open ticks once, never on first paint or a repaint', () => {
+  const running = { ...LN_DRYER_DONE, phase: 'running', status: 'drying', finishes_at: lnIso(5) };
+  const first = renderLaundryHtml({ available: true, machines: [LN_WASHER_RUNNING, LN_DRYER_DONE] });
+  const cell = (r, i) => r.slot.querySelectorAll('.ln-m')[i];
+  assert.equal(cell(first, 1).classList.contains('just-ticked'), false, 'done already when the page opened: no tick');
+
+  const r = renderLaundryHtml({ available: true, machines: [LN_WASHER_RUNNING, running] });
+  const timers = captureTimers(r.sandbox);
+  r.sandbox.renderLaundry({ available: true, machines: [LN_WASHER_RUNNING, LN_DRYER_DONE] }, LN_NOW);
+  assert.equal(cell(r, 1).classList.contains('just-ticked'), true, 'the dryer finished in front of us');
+  assert.equal(cell(r, 0).classList.contains('just-ticked'), false, 'the washer did not');
+  const off = nextTimer(timers, 700);
+  assert.ok(off, 'the class comes off again');
+  const ticked = cell(r, 1);
+  off.done = true; off.fn();
+  assert.equal(ticked.classList.contains('just-ticked'), false);
+  // the same finished load painted again (a listing change, a refresh of the card)
+  r.sandbox.renderLaundry({ available: true, machines: [LN_WASHER_RUNNING, LN_DRYER_DONE] }, LN_NOW);
+  assert.equal(cell(r, 1).classList.contains('just-ticked'), false, 'one finish, one tick');
+});
+
+test('laundry: only a load seen running or paused can finish; an outage in between is not a change', () => {
+  const dryer = (phase) => ({ ...LN_DRYER_DONE, phase });
+  const paint = (r, phase) => r.sandbox.renderLaundry({ available: true, machines: [dryer(phase)] }, LN_NOW);
+  const ticked = (r) => r.slot.querySelectorAll('.ln-m')[0].classList.contains('just-ticked');
+  for (const was of ['idle', 'offline', 'error', 'waiting', 'scheduled']) {
+    const r = renderLaundryHtml({ available: true, machines: [dryer(was)] });
+    paint(r, 'done');
+    assert.equal(ticked(r), false, `${was} then done is not a finish we watched`);
+  }
+  const paused = renderLaundryHtml({ available: true, machines: [dryer('paused')] });
+  paint(paused, 'done');
+  assert.equal(ticked(paused), true);
+  const gap = renderLaundryHtml({ available: true, machines: [dryer('running')] });
+  gap.sandbox.renderLaundry({ available: false }, LN_NOW);
+  gap.sandbox.renderLaundry(null, LN_NOW);
+  paint(gap, 'done');
+  assert.equal(ticked(gap), true, 'it was running before the feed dropped');
 });

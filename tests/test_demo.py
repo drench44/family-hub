@@ -163,6 +163,18 @@ def test_demo_camera_page_is_a_four_tile_grid(demo_client):
     assert all(c["demo"] is True and "tile" not in c for c in grid)
 
 
+def test_demo_climate_shows_both_arrows_and_both_kinds_of_none(demo_client):
+    """The README picture and every visual check read this: one room a degree
+    or more up, one down, one steady, one with no history."""
+    rooms = demo_client.get("/api/tiles/climate").json()["rooms"]
+    trends = [r["trend_f"] for r in rooms]
+    assert any(t is not None and t >= 1 for t in trends)
+    assert any(t is not None and t <= -1 for t in trends)
+    assert any(t is not None and abs(t) < 1 for t in trends)
+    assert any(t is None for t in trends)
+    assert all(set(r) == {"name", "channel", "temp_f", "humidity", "stale", "trend_f"} for r in rooms)
+
+
 def test_demo_weather_and_climate_tiles_are_canned(demo_client):
     wj = demo_client.get("/api/tiles/weather").json()
     assert wj["available"] is True and wj["temp"] == 74.8 and wj["uv"] == 6

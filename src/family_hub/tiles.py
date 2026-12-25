@@ -168,12 +168,22 @@ def reset_caches() -> None:
     _ha_auth_strikes.clear()
 
 
+def _room_trend(value):
+    """A room's temperature change (degrees F) as the climate service sent it,
+    or None. Only a real, finite number counts: the card draws an arrow from
+    it, so a string, a bool, NaN or an infinity must read as "no trend"."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return value if math.isfinite(value) else None
+
+
 async def climate_tile(client, cfg) -> dict:
     """Proxy the climate service into a trimmed, fail-soft tile.
 
     PRIMARY: ``{climate_base}/api/rooms`` -> ``{available, rooms:[{name, channel,
-    temp_f, humidity, stale, battery_low, ...}]}``. Each room is trimmed to
-    ``{name, channel, temp_f, humidity, stale}``. This is a FAITHFUL passthrough:
+    temp_f, humidity, stale, battery_low, trend_f, ...}]}``. Each room is trimmed to
+    ``{name, channel, temp_f, humidity, stale, trend_f}``; ``trend_f`` is None
+    unless it is a finite number (an older service sends none). This is a FAITHFUL passthrough:
     every room (including any "Outside" sensor) is included — the frontend filters
     which sensors it shows, not this proxy.
 
@@ -205,7 +215,8 @@ async def climate_tile(client, cfg) -> dict:
         mapped = [
             {"name": rm.get("name"), "channel": rm.get("channel"),
              "temp_f": rm.get("temp_f"), "humidity": rm.get("humidity"),
-             "stale": rm.get("stale")}
+             "stale": rm.get("stale"),
+             "trend_f": _room_trend(rm.get("trend_f"))}
             for rm in raw_rooms if isinstance(rm, dict)
         ]
         # The freshest room says when the sensors last reported (age_s is

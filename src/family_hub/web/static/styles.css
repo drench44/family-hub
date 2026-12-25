@@ -903,6 +903,48 @@ button, input, select, textarea { font-family: inherit; }
 .hdot.st-warn { background: var(--warn); }
 .hdot.st-crit { background: var(--crit); }
 
+/* ---- house climate, redrawn (2026-12). Each tile is tinted from cool blue to
+   warm coral by its temperature (roomTint sets --rt-s, 0 to 1, and the side).
+   Two fixed hues carry cool and warm in every theme; amber and red stay for
+   warnings, so a warm room never looks like one. ---- */
+.rooms { --rt-cool: #3E9BE8; --rt-warm: #F0784A; }
+.room { position: relative; padding: 5px 10px 5px 9px; border-width: 1.5px; }
+.room:is(.is-cool, .is-warm) {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--rt-h) calc(var(--rt-s, 0) * 46%), var(--surface-2)), color-mix(in srgb, var(--rt-h) calc(var(--rt-s, 0) * 12%), var(--surface-2)) 78%);
+}
+.room.is-cool { --rt-h: var(--rt-cool); }
+.room.is-warm { --rt-h: var(--rt-warm); }
+.room .rv { font-size: 22px; font-weight: 650; letter-spacing: -.02em; line-height: 22px; display: flex; align-items: center; gap: 5px; }
+/* a room's name comes from the house's own settings: sentence case, one line, cut with dots */
+.room .rk { font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink); line-height: 16px; }
+.room .rh { font-size: 14px; font-weight: 650; color: color-mix(in srgb, var(--ink) 70%, var(--dim)); line-height: 18px; white-space: nowrap; }
+.room .drop { opacity: 1; fill: color-mix(in srgb, var(--rt-cool) 70%, var(--dim)); }
+/* the thermometer takes the room's own cool or warm hue (a warning keeps amber or red) */
+.room .t-tube { fill: color-mix(in srgb, var(--ink) 16%, transparent); }
+.room .t-merc.st-good, .room .t-bulb.st-good { fill: var(--dim); }
+.room:is(.is-cool, .is-warm) :is(.t-merc.st-good, .t-bulb.st-good) { fill: color-mix(in srgb, var(--rt-h) calc(35% + var(--rt-s, 0) * 65%), var(--dim)); }
+/* the trend: an arrow only when the climate service sent a real change (roomTrendHtml) */
+.rtrend { flex: none; width: 15px; height: 15px; }
+.rtrend path { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+/* mixed toward the theme's ink, so the arrow is lighter on a dark theme and darker on a light one */
+.rtrend.up path { stroke: color-mix(in srgb, var(--rt-warm) 56%, var(--ink)); }
+.rtrend.down path { stroke: color-mix(in srgb, var(--rt-cool) 56%, var(--ink)); }
+/* the warning is the one filled color on the card: no tint, a firm edge, and a pill that says it */
+.room.warn { background: color-mix(in srgb, var(--warn) 13%, var(--surface-2)); border-color: color-mix(in srgb, var(--warn) 70%, transparent); }
+.room.crit { background: color-mix(in srgb, var(--crit) 15%, var(--surface-2)); border-color: color-mix(in srgb, var(--crit) 80%, transparent); }
+.room .rh:is(.st-warn, .st-crit) {
+  align-self: flex-start; padding: 1px 8px 1px 6px; margin: 1px 0 0 -6px; border-radius: 7px; gap: 5px;
+  font-weight: 700; color: #1B1203; background: var(--warn);
+}
+.room .rh.st-crit { color: #FFF; background: #C8322D; }
+.room .rh:is(.st-warn, .st-crit) .drop { fill: currentColor; }
+.rstale { margin-left: 1px; vertical-align: 0; line-height: 15px; }
+/* the indoor line: two facts split by space and weight, no dot */
+.rfoot-line { align-items: center; line-height: 18px; }
+.rfoot .rk { font-size: 12.5px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--dim); }
+.rfoot-v { font-size: 12.5px; color: color-mix(in srgb, var(--ink) 65%, var(--dim)); display: flex; gap: 14px; white-space: nowrap; }
+.rfoot-v b { font-size: 14.5px; font-weight: 650; color: var(--ink); margin-right: 3px; }
+
 /* ------- native laundry card (washer/dryer portholes) ------- */
 /* The signature is the porthole: each machine drawn as its front-loader door,
    built as material — a brushed-steel bezel (gradient ring, light from the
@@ -1150,6 +1192,9 @@ button, input, select, textarea { font-family: inherit; }
 }
 .ln-check { fill: none; stroke: var(--good); stroke-width: 7;
   stroke-linecap: round; stroke-linejoin: round; }
+/* a load that finished while this page was open: the check pops once, the way
+   a chore's does (laundryFinishTick, through tickJust) */
+.ln-m.just-ticked .ln-check { animation: tick-pop 340ms cubic-bezier(.3, 1.5, .5, 1); transform-box: fill-box; transform-origin: center; }
 .ln-bang { fill: var(--crit); font: 700 34px var(--sans); }
 /* quiet phases quiet the door — gently: below ~.7 it disappears entirely on
    the wall panel (operator feedback 2026-08-17) */
@@ -1303,6 +1348,70 @@ button, input, select, textarea { font-family: inherit; }
   box-shadow: 0 0 14px 3px var(--accent-soft); }
 .pr-spool.is-active .pr-spool-k { color: var(--accent-text); }
 .pr-foot { font-size: 14px; color: var(--dim); }
+
+/* ---- the 3D printer card, redrawn (2026-12). The ring gives way to a small
+   drawing of a print on its bed (printerDrawHtml), the percent is the one big
+   number, and the temperatures are a line, not three boxes. A resting printer
+   keeps the card it had: every rule here is for .pr-live, which a resting card
+   never has. ---- */
+.printer.pr-live { padding: 10px 14px 12px; gap: 8px; }
+.printer.pr-live .pr-hero { gap: 14px; align-items: center; }
+.printer.pr-live .pr-hero-txt { flex: 1; gap: 2px; }
+.printer.pr-live .pr-state { font-size: 20px; font-weight: 650; line-height: 24px; }
+.printer.pr-live .pr-line { font-size: 14.5px; font-weight: 500; line-height: 19px; color: color-mix(in srgb, var(--ink) 45%, var(--dim)); display: flex; flex-wrap: wrap; gap: 0 10px; }
+.printer.pr-live .pr-line b { color: var(--ink); font-weight: 650; white-space: nowrap; }
+.printer.pr-live .pr-line span { white-space: nowrap; }
+.pr-pct { flex: none; margin-left: auto; align-self: flex-start; font-size: 38px; font-weight: 600; letter-spacing: -.035em; line-height: 40px; color: var(--ink); white-space: nowrap; }
+.pr-pct small { font-size: 18px; font-weight: 650; letter-spacing: 0; color: var(--dim); margin-left: 1px; }
+/* The drawing. The block takes the spool's own color (--pr-fil), which can be
+   anything from white to black, so its edge and its layer lines are mixed
+   from the theme's ink: a black spool still shows on the dark themes and a
+   white one on the light ones. */
+.pr-draw { flex: none; width: 84px; height: 84px; display: block; overflow: visible; }
+.pr-draw-bed { fill: color-mix(in srgb, var(--ink) 30%, var(--surface)); }
+.pr-draw-ghost { fill: color-mix(in srgb, var(--ink) 6%, transparent); stroke: color-mix(in srgb, var(--ink) 38%, transparent); stroke-width: 1.2; stroke-dasharray: 3 3; }
+.pr-draw-fill { fill: var(--pr-fil, var(--accent)); stroke: color-mix(in srgb, var(--ink) 72%, var(--pr-fil, var(--accent))); stroke-width: 1.4; }
+.pr-draw-lay { fill: none; stroke: color-mix(in srgb, var(--ink) 45%, var(--pr-fil, var(--accent))); stroke-width: .9; opacity: .6; }
+.pr-draw-noz { fill: color-mix(in srgb, var(--ink) 62%, var(--surface)); }
+.pr-draw-rail { fill: none; stroke: color-mix(in srgb, var(--ink) 30%, transparent); stroke-width: 1.6; stroke-linecap: round; }
+.pr-draw-dot { fill: var(--good); }
+.pr-draw-tick { fill: none; stroke: #06251A; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.pr-draw.tone-crit .pr-draw-fill { fill: color-mix(in srgb, var(--crit) 55%, var(--surface)); stroke: color-mix(in srgb, var(--crit) 62%, var(--ink)); }
+.pr-draw.tone-crit .pr-draw-ghost { stroke: color-mix(in srgb, var(--crit) 62%, var(--ink)); }
+.pr-draw.is-none .pr-draw-ghost { stroke-dasharray: none; }
+.printer.pr-live .pr-error { display: flex; flex-wrap: wrap; gap: 0 12px; }
+/* the theme's red is a fill color; as small words it is mixed toward the ink so it reads on every theme */
+.printer.pr-live .pr-error, .printer.pr-live.tone-crit .pr-state { color: color-mix(in srgb, var(--crit) 50%, var(--ink)); }
+.printer.pr-live .pr-job { font-size: 14.5px; font-weight: 650; -webkit-line-clamp: 1; }
+.printer.pr-live .pr-job span { font-weight: 500; color: var(--dim); margin-right: 8px; }
+/* temperatures: one line of label and reading, no boxes */
+.printer.pr-live .pr-temps { display: flex; flex-wrap: wrap; gap: 4px 18px; border-top: 1px solid var(--edge-soft); padding-top: 8px; }
+.printer.pr-live .pr-temp { background: none; padding: 0; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
+.printer.pr-live .pr-temp-k { font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--dim); }
+.printer.pr-live .pr-temp-v { font-size: 15px; }
+.printer.pr-live .pr-temp-v small { display: none; }
+.printer.pr-live .pr-temp-sub { flex-basis: 100%; font-size: 12.5px; color: color-mix(in srgb, var(--warn-text) 70%, var(--ink)); }
+/* the filament units two up, however many there are (one alone takes the row):
+   name and humidity on one line, spools under it */
+.printer.pr-live .pr-ams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; padding-top: 8px; }
+.printer.pr-live .pr-ams-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "k rh" "sp sp"; gap: 5px 6px; align-content: start; }
+.printer.pr-live .pr-ams-row:only-child { grid-column: 1 / -1; }
+.printer.pr-live .pr-ams-k { grid-area: k; font-size: 12.5px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--dim); white-space: nowrap; }
+.printer.pr-live .pr-ams-rh { grid-area: rh; font-size: 12.5px; color: var(--faint); }
+.printer.pr-live .pr-spools { grid-area: sp; gap: 2px; justify-content: space-between; }
+.printer.pr-live .pr-ams-row:only-child .pr-spools { justify-content: flex-start; gap: 10px; }
+.printer.pr-live .pr-spool { flex: 1 1 0; padding-top: 3px; gap: 3px; }
+.printer.pr-live .pr-ams-row:only-child .pr-spool { flex: 0 1 46px; }
+.printer.pr-live .pr-spool svg { width: 28px; height: 28px; }
+.printer.pr-live .pr-spool-k { font-size: 12px; line-height: 1.2; }
+.printer.pr-live .pr-spool:not(.is-active, .is-empty) .pr-spool-k { color: color-mix(in srgb, var(--ink) 40%, var(--dim)); }
+/* a very narrow phone: one filament unit a row, so "empty" and a spool's percent keep their line */
+@media (max-width: 380px) {
+  .printer.pr-live .pr-ams { grid-template-columns: minmax(0, 1fr); }
+  .printer.pr-live .pr-spools { justify-content: flex-start; gap: 10px; }
+  .printer.pr-live .pr-spool { flex: 0 1 46px; }
+}
+.printer.pr-live .pr-foot { font-size: 12.5px; font-weight: 500; color: var(--dim); display: flex; flex-wrap: wrap; gap: 0 14px; }
 
 /* ========================== calendar ========================= */
 .cal { grid-area: cal; display: flex; flex-direction: column; gap: 12px; }
@@ -2524,6 +2633,67 @@ body.hub-empty .tabbar { display: none; }
   background: rgba(10, 13, 20, 0.7);
   border-radius: 999px; padding: 2px 7px;
 }
+
+/* ---- camera tiles on the main page and the phone's Cameras tab, redrawn
+   (2026-12). The picture runs edge to edge and the card's corner clips it. The
+   name sits on the picture, top left, in white on a soft corner shade, and
+   "Live" sits bottom right. The far view, the camera page and full screen keep
+   their own rules: nothing here reaches them, and the tap, zoom and reconnect
+   code is untouched. ---- */
+.cam-off, .cam-shade { display: none; }
+:is(body:not(.far) .tiles, .camgrid) .tile-camera { padding: 0; overflow: hidden; }
+:is(body:not(.far) .tiles, .camgrid) .tile-camera :is(.cam-frame, .cam-demo) { border-radius: 13px; }
+/* a holiday look's frost belongs on a card, not across a camera picture (its snow cap stays) */
+:is(body:not(.far) .tiles, .camgrid) .tile-camera:not(.no-pic)::after { display: none; }
+/* the shade sits only behind the words: a glow in the name's corner and one under "Live" */
+:is(body:not(.far) .tiles, .camgrid) .tile-camera .cam-shade {
+  display: block; position: absolute; z-index: 1; inset: 0; pointer-events: none; border-radius: 13px;
+  background: radial-gradient(380px 120px at 0 0, rgba(6, 9, 15, .7), rgba(6, 9, 15, .6) 38%, rgba(6, 9, 15, 0) 100%),
+              radial-gradient(200px 84px at 100% 100%, rgba(6, 9, 15, .7), rgba(6, 9, 15, .58) 38%, rgba(6, 9, 15, 0) 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1);
+}
+:is(body:not(.far) .tiles, .camgrid) .tile-camera.no-pic .cam-shade { display: none; }
+/* the name comes from the house's own settings: one line, cut with dots, clear of the far corner */
+:is(body:not(.far) .tiles, .camgrid) .tile-camera .tile-label {
+  position: absolute; z-index: 2; left: 14px; top: 10px; margin: 0; max-width: calc(100% - 28px);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: 15px; font-weight: 650; letter-spacing: 0; text-transform: none; color: #FFF;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .85), 0 0 9px rgba(0, 0, 0, .6);
+}
+/* "Live": the words in the markup are kept for the other surfaces; here a green dot and one plain word */
+:is(body:not(.far) .tiles, .camgrid) .tile-camera .tile-live {
+  z-index: 2; right: 12px; bottom: 10px; padding: 0; background: none; font-size: 0; letter-spacing: 0;
+  display: flex; align-items: center; gap: 6px; color: #FFF; text-shadow: 0 1px 2px rgba(0, 0, 0, .85), 0 0 9px rgba(0, 0, 0, .6);
+}
+:is(body:not(.far) .tiles, .camgrid) .tile-camera .tile-live.hidden { display: none; }
+:is(body:not(.far) .tiles, .camgrid) .tile-camera .tile-live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #4FD8A0; box-shadow: 0 0 0 2px rgba(6, 9, 15, .45); }
+:is(body:not(.far) .tiles, .camgrid) .tile-camera .tile-live::after { content: "Live"; font-size: 12.5px; font-weight: 700; }
+:is(body:not(.far) .tiles, .camgrid) .tile-camera .cam-demo { padding: 0 0 10px 14px; }
+:is(body:not(.far) .tiles, .camgrid) .tile-camera .cam-demo-mark { font-size: 12px; letter-spacing: 0; text-transform: none; font-weight: 600; background: rgba(6, 9, 15, .5); }
+/* A picture that has just come up fades in once. Opacity only, and only as a
+   start: the keyframes name no end, so when the animation is over, switched
+   off, or never runs at all, the picture is simply there. Nothing waits on an
+   event, so a missed one cannot leave it hidden. The frame under it is a quiet
+   dark plate, never a flash of black. */
+:is(body:not(.far) .tiles, .camgrid) .tile-camera .cam-frame { background: #0B0F16; }
+:is(body:not(.far) .tiles, .camgrid) .tile-camera .cam-frame:not(.hidden) { animation: cam-in .5s ease-out; }
+@keyframes cam-in { from { opacity: 0; } }
+/* still connecting: the picture stays, dimmed by the shade (not by fading the whole card), and says so */
+:is(body:not(.far) .tiles, .camgrid) .tile-camera.is-offline { opacity: 1; }
+:is(body:not(.far) .tiles, .camgrid) .tile-camera.is-offline .cam-shade { background: rgba(6, 9, 15, .6); }
+:is(body:not(.far) .tiles, .camgrid) .tile-camera .tile-offline {
+  position: absolute; z-index: 2; right: 12px; bottom: 10px; font-size: 12.5px; font-weight: 700; color: #FFF;
+  display: inline-block; text-shadow: 0 1px 2px rgba(0, 0, 0, .85), 0 0 9px rgba(0, 0, 0, .6);
+}
+:is(body:not(.far) .tiles, .camgrid) .tile-camera .tile-offline.hidden { display: none; }
+:is(body:not(.far) .tiles, .camgrid) .tile-camera .tile-offline::first-letter { text-transform: uppercase; }
+/* offline with no picture: a slim plate with a camera-off mark, the name and the word */
+:is(body:not(.far) .tiles, .camgrid) .tile-camera.no-pic { display: flex; align-items: center; gap: 10px; min-height: 61px; padding: 0 14px; }
+:is(body:not(.far) .tiles, .camgrid) .tile-camera.no-pic .tile-label { position: static; flex: 0 1 auto; min-width: 0; max-width: none; color: var(--ink); text-shadow: none; }
+:is(body:not(.far) .tiles, .camgrid) .tile-camera.no-pic .tile-offline { position: static; flex: none; margin-left: auto; color: var(--ink); text-shadow: none; }
+:is(body:not(.far) .tiles, .camgrid) .tile-camera.no-pic .cam-off { display: block; flex: none; width: 24px; height: 24px; }
+.cam-off-b { fill: color-mix(in srgb, var(--ink) 24%, var(--surface)); stroke: color-mix(in srgb, var(--ink) 40%, var(--surface)); stroke-width: 1; }
+.cam-off-s { fill: none; stroke: var(--dim); stroke-width: 2; stroke-linecap: round; }
 
 /* Demo-mode camera tiles: no go2rtc stream to embed, so a static gradient
    placeholder stands in for a live picture. Front-door tiles read cool/bluish,
@@ -3829,15 +3999,15 @@ body.integ-off-todos .todo-slot { display: none; }
   .ln { padding: 8px 12px; }
   .ln-m { padding: 4px 4px 5px; }
   .ln-label { margin-top: 4px; }
-  .rooms { padding: 9px 12px; }
-  .room { padding: 6px 10px; }
+  .rooms { padding: 10px 12px; }
+  .room { padding: 5px 10px 5px 9px; }
   .thermo { height: 40px; }
   .rmain { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: baseline; gap: 4px 8px; }
   .room .rv { white-space: nowrap; }
   .room .rk { grid-area: 2 / 1 / 3 / 3; }
   .room .rh { grid-area: 1 / 2; font-size: 14px; }
-  .rfoot { margin-top: 7px; padding-top: 7px; }
-  .htrack { margin-top: 7px; }
+  .rfoot { margin-top: 8px; padding-top: 7px; }
+  .htrack { margin-top: 8px; }
   .ln-door { width: 104px; height: 104px; }
   .ln-big { font-size: 32px; }
   .ln-big .num { font-size: 38px; }
@@ -4117,6 +4287,7 @@ body.integ-off-todos .todo-slot { display: none; }
   .todo-row.just-ticked .chore-check, .todo-row-full.just-ticked .chore-check,
   .todo-row.just-ticked .chore-check::after, .todo-row-full.just-ticked .chore-check::after,
   .todo-row.just-ticked .todo-title, .todo-row-full.just-ticked .todo-title,
+  :is(body:not(.far) .tiles, .camgrid) .tile-camera .cam-frame:not(.hidden), .ln-m.just-ticked .ln-check,
   .sky-plate, .sky-sun, .sky-stars, .sky-cloud, .sky-fog,
   .sky-rain::before, .sky-rain::after, .sky-rain i,
   .sky-snow, .sky-snow::before, .sky-snow::after, .sky-snow i,
