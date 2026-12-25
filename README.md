@@ -45,6 +45,12 @@ computer, and there is no account, no subscription and no tracking.
 | "Who's at the door?" | Live cameras on the wall and on phones, picture only, never sound |
 | "We're away next week" | Tap Trip. Chores pause, and nobody loses a streak |
 
+Tap a title and that part fills the screen. The holiday comes along.
+
+![The chores page in a Halloween look and the to-do page in a Christmas look, each filling the screen](docs/pages.jpg)
+
+Hit 100 days of chores in a row and the whole wall celebrates.
+
 ![The 100-day streak celebration on the wall and on a phone](docs/streak.jpg)
 
 In December the hub looks back with a **year in review**, a few pages to tap
@@ -78,17 +84,17 @@ through together with everyone's own numbers.
 | **Chores** | A card per person that opens big with a tap on the name, turns that rotate, streaks, one-time chores, and a pause for trips |
 | **Chore wallet** | Optional pay per chore, streak bonuses, shields for a missed day, and a payout button |
 | **Calendar** | Google Calendar, iCloud and any ICS feed, by day, week and month, with family birthdays and a small picture on holidays |
-| **To-Dos** | One shared list, sorted into now, soon and later. Two-way with iCloud Reminders if you like |
+| **To-Dos** | One shared list, sorted into now, soon and later, dragged into any order. Two-way with iCloud Reminders if you like |
 | **Cameras** | Live UniFi, Wyze and other cameras, video only, full screen with a tap, pinch to zoom in |
 | **Laundry** | How long is left, and whether the wash is still waiting |
-| **Weather and climate** | The forecast and air quality, plus the temperature of every room |
+| **Weather and climate** | A sky that matches the weather outside, the forecast and air quality, plus every room's temperature and whether it is warming or cooling |
 | **Right now line** | The one thing that matters this minute, readable from the doorway |
 | **Evening view** | After 5pm the wall turns to what is left and what is next |
 | **Far view** | Leave the wall alone and it grows big enough to read from across the room |
 | **Seasonal looks** | Photographs, paintings and pictures made for each holiday, with falling leaves, snow, bats and fireworks, by the calendar or all year |
 | **Year in review** | The family's year in a few pages, every December |
 | **Dimming** | Dims at night, and can dim when nobody is home |
-| **Home lab** | A Fleet Console health line for your servers, and a 3D printer card |
+| **Home lab** | A Fleet Console health line for your servers, and a 3D printer card that fills in as it prints |
 | **Backups** | A copy every hour, to wherever you choose, with a monthly test that it restores |
 
 **[Read about each one in detail](docs/features.md)**

@@ -92,6 +92,14 @@
   "width": 1280, "hold_ms": 3200, "fade_ms": 90, "fade_steps": 5, "quality": 71
  },
  "far": {"theme": "dark", "look": "christmas-santa-moon", "day": "christmas"},
+ "pages": {
+  "about": "docs/pages.jpg: two of the hub's pages opened full screen, each in a holiday look. A page wears the look too.",
+  "cols": 2, "gap": 12, "out_width": 1940, "page": [1920, 1080],
+  "shots": [
+   {"page": "chores", "theme": "dark", "look": "halloween-pumpkin-path", "day": "halloween"},
+   {"page": "todos", "theme": "dark", "look": "christmas-cabin-eve", "day": "christmas"}
+  ]
+ },
  "seasons": {
   "about": "docs/seasons.jpg, the README's seasonal-looks picture: a 2x2 sheet of the wall in its best looks. The owner: 'Our seasonal one should really showcase the best, which is Christmas and Halloween.'",
   "cols": 2, "gap": 12, "out_width": 1940, "page": [1920, 1080],
