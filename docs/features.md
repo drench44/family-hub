@@ -15,8 +15,10 @@ after it sets, by your own sunrise and sunset) **with a pick-your-accent color**
 (green, cyan, violet, orchid, slate or amber), set from the wall itself or any
 phone and remembered per device.
 
-A camera's picture fills its card edge to edge, with the camera's name and
-"Live" on the picture. It fades in when it arrives. A camera that answers but
+A camera's picture fills its card edge to edge. The camera's name sits at the
+bottom left and "Live" at the bottom right, so the top of the picture stays
+clear for the time stamp many cameras burn into it. It fades in when it
+arrives. A camera that answers but
 has no video yet keeps its picture, dimmed, and says "Connecting"; one with no
 picture at all folds to a slim line that says "Offline". Tap a picture for
 full screen, and pinch to zoom.
@@ -222,9 +224,12 @@ stale). Tap the title of either to open your full weather or climate dashboard.
 Both fail soft: a dead feed quietly hides its card, never the wall.
 
 Each room's tile is tinted by its temperature, from a soft blue for a cool room
-to coral for a warm one, and plain near 71. A room between 55 and 62 (an
-unheated garage, a crawl space) is only cool: it gets the blue and no warning.
-Colder than 55, or 80 and up, still warns. An arrow beside the temperature
+to coral for a warm one, and plain near 71. A room warns in amber under 62
+and in red under 58, as before, and the amber or red always replaces the tint.
+The exception is a room whose name says it is unheated (it contains garage,
+crawl, basement, cellar, attic or the word shed, in any case): that one is only cool
+from 55 to 62 and turns red under 55. Any other name keeps the normal
+warnings. 80 and up still warns in every room. An arrow beside the temperature
 shows a room that moved a degree or more in the last hour, when the climate
 feed sends each room's change (`trend_f`); a stale room never shows one. Amber
 and red are kept for warnings, and a humidity warning is the strongest thing
@@ -444,7 +449,8 @@ bed ...), any error code, the speed mode, and every AMS spool drawn in its
 real filament color, with what's left on tagged spools and the spool feeding
 the nozzle lit. The drawing shows progress, not the model (the printer sends
 no picture of it), and a screen reader hears it as "Print progress, 45
-percent". A finished print shows a check. Filament units sit two across,
+percent". A paused print shows an amber pause mark, a finished one a check,
+and one that finished with an error a red mark in its place. Filament units sit two across,
 however many there are. An idle printer keeps its one quiet line.
 Has its own switch in Settings, so either card can be turned off alone.
 

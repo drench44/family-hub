@@ -8177,7 +8177,7 @@ test('printerCardHtml: finished and idle never claim heating, a finish time or a
   const done = sandbox.printerCardHtml(prWith({ state: 'FINISH', progressPercent: 100,
     remainingMinutes: 0, nozzleF: 95, bedF: 88 }));
   assert.match(done, /Finished/);
-  assert.match(done, /<span>Last print<\/span>holiday/);
+  assert.match(done, /<span>Last print<\/span> holiday/);
   assert.match(done, /pr-draw-tick/, 'a finished print shows its check');
   assert.doesNotMatch(done, /heating to|done |Layer|speed/);
   const idle = sandbox.printerCardHtml(prWith({ state: 'IDLE', job: null, progressPercent: 0,
@@ -18534,19 +18534,6 @@ test('climate: never an arrow on a stale room or one with no reading', () => {
   assert.match(roomHtml({ temp_f: 72, trend_f: 3 }), /rtrend up/, 'the same room fresh draws it');
 });
 
-test('climate: a room from 55 up to the middle is cool, not a warning; colder and hot keep their bands', () => {
-  for (const t of [55, 57.9, 58, 61.9, 62, 66]) {
-    const html = roomHtml({ temp_f: t });
-    assert.match(html, /^<div class="room is-cool" style="--rt-s:0\.\d\d">/, `${t} is only cool`);
-    assert.doesNotMatch(html, /st-warn|st-crit/, `${t} warns nowhere`);
-  }
-  const cold = roomHtml({ temp_f: 54.9 });
-  assert.match(cold, /^<div class="room crit">/, 'under 55 keeps the cold alarm');
-  assert.match(cold, /class="rv num st-crit">55°/);
-  assert.match(roomHtml({ temp_f: 80 }), /^<div class="room warn">/, 'the warm end is unchanged');
-  assert.match(roomHtml({ temp_f: 85 }), /^<div class="room crit">/);
-});
-
 test('climate: the tint grows with distance from 71, softer on the cool side, and a warned tile has none', () => {
   const tint = (t) => newHub().sandbox.roomTint(t);
   assert.deepEqual({ ...tint(71) }, { side: '', s: 0 });
@@ -18603,15 +18590,6 @@ test('cameras: a camera that answers but is still connecting keeps its picture, 
   assert.ok(tile.classList.contains('is-offline'), 'not live');
   assert.equal(frame.classList.contains('hidden'), false, 'the frame is kept');
   assert.equal(tile.classList.contains('no-pic'), false, 'so the tile is a picture with a word on it, not the slim plate');
-});
-
-test('cameras: the tile keeps its tap target, its name and its Live words in the markup', () => {
-  const { sandbox } = newHub();
-  const html = sandbox.tileCamera({ src: 'a"b', label: 'Front <Walk>' });
-  assert.match(html, /^<button class="card tile tile-camera is-offline no-pic" type="button" data-overlay="camera:a&quot;b" data-cam="a&quot;b">/);
-  assert.match(html, /<div class="tile-label">Front &lt;Walk&gt;<\/div><iframe class="cam-frame hidden"/);
-  assert.match(html, /<span class="cam-shade" aria-hidden="true"><\/span><span class="tile-live hidden">● LIVE<\/span>/);
-  assert.match(html, /<svg class="cam-off" viewBox="0 0 24 24" aria-hidden="true">/);
 });
 
 test('printer drawing: the block fills from the bed up and says its progress in words', () => {
@@ -18674,7 +18652,7 @@ test('printer card: the spool color only while one is really feeding; a rest car
   const hot = sandbox.printerCardHtml(prWith({ state: 'IDLE', nozzleF: 428 }));
   assert.match(hot, /tone-idle pr-live"/);
   assert.match(hot, /pr-draw [^"]*is-none/);
-  assert.match(hot, /<span>Last print<\/span>holiday/);
+  assert.match(hot, /<span>Last print<\/span> holiday/);
 });
 
 test('printer card: any number of filament units, and missing layers or temperatures, still draw', () => {
@@ -18737,4 +18715,123 @@ test('laundry: only a load seen running or paused can finish; an outage in betwe
   gap.sandbox.renderLaundry(null, LN_NOW);
   paint(gap, 'done');
   assert.equal(ticked(gap), true, 'it was running before the feed dropped');
+});
+
+// ---- review round: unheated rooms by name, the Live words, paused and
+// finished-with-an-error drawings ----
+
+test('climate: a normal room keeps the cold warnings, amber from 58 and red under it', () => {
+  for (const t of [58, 60, 61.9]) {
+    const html = roomHtml({ temp_f: t });
+    assert.match(html, /^<div class="room warn">/, `${t} in a normal room is amber`);
+    assert.match(html, /class="rv num st-warn">/);
+    assert.doesNotMatch(html, /is-cool|--rt-s/, 'amber wins over the blue tint');
+  }
+  for (const t of [57.9, 57, 55, 40]) {
+    const html = roomHtml({ temp_f: t });
+    assert.match(html, /^<div class="room crit">/, `${t} in a normal room is red`);
+    assert.doesNotMatch(html, /is-cool|--rt-s/, 'red wins over the blue tint');
+  }
+  for (const t of [62, 66]) {
+    const html = roomHtml({ temp_f: t });
+    assert.match(html, /^<div class="room is-cool" style="--rt-s:0\.\d\d">/, `${t} is only cool`);
+    assert.doesNotMatch(html, /st-warn|st-crit/);
+  }
+  assert.match(roomHtml({ temp_f: 80 }), /^<div class="room warn">/, 'the warm end is unchanged');
+  assert.match(roomHtml({ temp_f: 85 }), /^<div class="room crit">/);
+});
+
+test('climate: only a room whose name says it is unheated is calm from 55 to 62, and red under 55', () => {
+  for (const name of ['Garage', 'Crawl Space', 'crawlspace', 'BASEMENT', 'Wine cellar', 'Attic', 'Tool Shed', 'Shed']) {
+    for (const t of [55, 57, 57.9, 58, 61.9]) {
+      const html = roomHtml({ name, temp_f: t });
+      assert.match(html, /^<div class="room is-cool" style="--rt-s:0\.\d\d">/, `${name} at ${t} is only cool`);
+      assert.doesNotMatch(html, /st-warn|st-crit/, `${name} at ${t} warns nowhere`);
+    }
+    const cold = roomHtml({ name, temp_f: 54.9 });
+    assert.match(cold, /^<div class="room crit">/, `${name} under 55 is red`);
+    assert.match(cold, /class="rv num st-crit">55°/);
+    assert.doesNotMatch(cold, /is-cool|--rt-s/);
+    assert.match(roomHtml({ name, temp_f: 80 }), /^<div class="room warn">/, `${name}: the warm end is unchanged`);
+    assert.match(roomHtml({ name, temp_f: 85 }), /^<div class="room crit">/);
+  }
+  // a name the list does not know keeps warning, and so does a missing or odd one
+  for (const name of ['Bedroom', 'Sunroom', 'Workshop', 'Finished Room', 'Washed', '', undefined, null, 7, ['Garage']]) {
+    assert.match(roomHtml({ name, temp_f: 57 }), /^<div class="room crit">/, `${String(name)} at 57 is red`);
+    assert.match(roomHtml({ name, temp_f: 60 }), /^<div class="room warn">/, `${String(name)} at 60 is amber`);
+  }
+});
+
+test('climate: the card header counts a cold bedroom and not a cool garage', () => {
+  const { sandbox } = newHub();
+  const band = (rooms) => sandbox.roomBand ? rooms.map((r) => sandbox.roomTempBand(r.temp_f, r.name)) : null;
+  assert.deepEqual([...band([{ name: 'Bedroom', temp_f: 57 }, { name: 'Garage', temp_f: 57 }])], ['crit', 'ok']);
+  assert.deepEqual([...band([{ name: 'Bedroom', temp_f: 60 }, { name: 'Garage', temp_f: 54 }])], ['warn', 'crit']);
+  assert.equal(sandbox.roomTempBand(57), 'crit', 'no name at all: the normal bands');
+  assert.equal(sandbox.roomTempBand(null, 'Garage'), sandbox.tempBandF(null), 'no reading: whatever the shared band says');
+});
+
+test('cameras: Live is in the markup once, as a word, with the dot hidden from a screen reader', () => {
+  const { sandbox } = newHub();
+  const real = sandbox.tileCamera({ src: 'a"b', label: 'Front <Walk>' });
+  assert.match(real, /^<button class="card tile tile-camera is-offline no-pic" type="button" data-overlay="camera:a&quot;b" data-cam="a&quot;b">/);
+  assert.match(real, /<div class="tile-label">Front &lt;Walk&gt;<\/div><iframe class="cam-frame hidden"/);
+  assert.match(real, /<span class="cam-shade" aria-hidden="true"><\/span><span class="tile-live hidden"><i aria-hidden="true">●<\/i> Live<\/span>/);
+  assert.match(real, /<svg class="cam-off" viewBox="0 0 24 24" aria-hidden="true">/);
+  const demo = sandbox.tileCameraDemo({ src: 'front', label: 'Front Door', tone: 'cool' });
+  assert.match(demo, /<span class="cam-demo-mark">Demo view<\/span><\/div><span class="cam-shade" aria-hidden="true"><\/span><span class="tile-live"><i aria-hidden="true">●<\/i> Live<\/span><\/button>$/,
+    'the demo tile has the shade under its words too');
+  for (const html of [real, demo]) {
+    assert.equal(html.match(/live(?![\w-])/gi).filter((w) => w !== 'live').length, 1, 'the word is there once');
+    assert.doesNotMatch(html, /LIVE/);
+  }
+});
+
+test('printer drawing: a paused print has its own look and says paused', () => {
+  const { sandbox } = newHub();
+  const p = sandbox.printerDrawHtml(42.4, 'warn', 'paused', '#F4F1EA');
+  assert.match(p, /^<svg class="pr-draw tone-warn is-paused" viewBox="0 0 84 84" role="img" aria-label="Print paused at 42 percent"/);
+  assert.match(p, /<circle class="pr-draw-dot is-paused" cx="68" cy="14" r="10"\/><path class="pr-draw-bars" d="M65 10v8M71 10v8"\/><\/svg>$/);
+  assert.match(p, /pr-draw-noz/, 'the nozzle stays where it stopped');
+  assert.doesNotMatch(p, /pr-draw-tick|pr-draw-bang/);
+  const blind = sandbox.printerDrawHtml(null, 'warn', 'paused', null);
+  assert.match(blind, /class="pr-draw tone-warn is-none is-paused"[^>]*aria-label="Print paused, progress unknown"/);
+  assert.match(blind, /pr-draw-bars/, 'paused shows even with no progress number');
+  const running = sandbox.printerDrawHtml(42.4, 'run', 'printing', null);
+  assert.doesNotMatch(running, /is-paused|pr-draw-bars|paused/);
+  // through the card
+  const card = sandbox.printerCardHtml(prWith({ state: 'pause', progressPercent: 42 }));
+  assert.match(card, /class="pr-draw tone-warn is-paused"[^>]*aria-label="Print paused at 42 percent"/);
+  assert.match(card, /pr-draw-bars/);
+});
+
+test('printer drawing: a finish with an error code is not a green check', () => {
+  const { sandbox } = newHub();
+  const bad = sandbox.printerDrawHtml(100, 'crit', 'done', null, true);
+  assert.match(bad, /aria-label="Print finished, check the printer"/);
+  assert.match(bad, /<circle class="pr-draw-dot is-alert" cx="68" cy="14" r="10"\/><path class="pr-draw-bang"/);
+  assert.doesNotMatch(bad, /pr-draw-tick|class="pr-draw-dot"/);
+  const clean = sandbox.printerDrawHtml(100, 'good', 'done', null);
+  assert.match(clean, /aria-label="Print finished"/);
+  assert.match(clean, /class="pr-draw-dot" cx="68"[^>]*\/><path class="pr-draw-tick"/);
+  assert.doesNotMatch(clean, /is-alert|pr-draw-bang/);
+  assert.match(sandbox.printerDrawHtml(null, 'crit', 'done', null, true), /aria-label="Print finished, check the printer"/);
+  // through the card: the printer's own error code decides
+  const card = sandbox.printerCardHtml(prWith({ state: 'finish', progressPercent: 100, errorCode: '0300-8004' }));
+  assert.match(card, /aria-label="Print finished, check the printer"/);
+  assert.match(card, /pr-draw-bang/);
+  assert.doesNotMatch(card, /pr-draw-tick/);
+  const fine = sandbox.printerCardHtml(prWith({ state: 'finish', progressPercent: 100 }));
+  assert.match(fine, /pr-draw-tick/);
+  assert.doesNotMatch(fine, /pr-draw-bang/);
+  // an error on a running print does not put a finish mark on it
+  const run = sandbox.printerCardHtml(prWith({ state: 'running', progressPercent: 30, errorCode: '0300-8004' }));
+  assert.doesNotMatch(run, /pr-draw-bang|pr-draw-tick|pr-draw-bars/);
+});
+
+test('printer card: "Last print" and the name are two words to a screen reader', () => {
+  const { sandbox } = newHub();
+  const html = sandbox.printerCardHtml(prWith({ state: 'finish', progressPercent: 100 }));
+  assert.match(html, /<span>Last print<\/span> \S/);
+  assert.doesNotMatch(html, /<span>Last print<\/span>\S/);
 });
