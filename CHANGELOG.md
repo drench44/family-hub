@@ -12,6 +12,12 @@ fragments, and anything under `## [Unreleased]`, into a dated version via
 
 ## [Unreleased]
 
+## [1.74.1] — 2026-12-24
+
+### Changed
+
+- The GitHub page shows the chores and to-do pages opened full screen in their holiday looks.
+
 ## [1.74.0] — 2026-12-24
 
 ### Changed
