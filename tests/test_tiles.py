@@ -39,6 +39,28 @@ ROOMS_OK = {"available": True, "rooms": [
 HUMIDITY_OK = {"indoor_rh": 45, "indoor_dp": 51.2, "outdoor_aqi": 30}
 
 
+def test_climate_passes_a_room_trend_through_only_when_it_is_a_finite_number():
+    """The card draws an arrow from trend_f, so anything that is not a real
+    number must arrive as None: a string, a bool, NaN, an infinity, a list."""
+    tiles.reset_caches()
+    sent = [1.6, -2, 0, 0.2, None, "1.5", True, float("nan"), float("inf"), [1], {"f": 1}]
+    want = [1.6, -2, 0, 0.2, None, None, None, None, None, None, None]
+
+    def handler(req):
+        if req.url.path == "/api/rooms":
+            rooms = [{"name": f"Room {i}", "channel": i, "temp_f": 70, "humidity": 45,
+                      "stale": False, "trend_f": v} for i, v in enumerate(sent)]
+            # NaN and Infinity are not JSON, but a careless service writes them anyway
+            body = json.dumps({"available": True, "rooms": rooms}, allow_nan=True)
+            return httpx.Response(200, content=body, headers={"content-type": "application/json"})
+        return httpx.Response(200, json=HUMIDITY_OK)
+    t = run_tile(tiles.climate_tile, handler)
+    assert [rm["trend_f"] for rm in t["rooms"]] == want
+    assert all(rm["trend_f"] is None or type(rm["trend_f"]) in (int, float) for rm in t["rooms"])
+    # and the tile still goes out as strict JSON (NaN would break the page's parse)
+    json.dumps(t, allow_nan=False)
+
+
 def test_climate_happy_maps_rooms_and_humidity():
     tiles.reset_caches()
 
@@ -50,14 +72,15 @@ def test_climate_happy_maps_rooms_and_humidity():
         return httpx.Response(404)
     t = run_tile(tiles.climate_tile, handler)
     assert t["available"] is True
-    # each room trimmed to name/channel/temp_f/humidity/stale (no battery_low)
+    # each room trimmed to name/channel/temp_f/humidity/stale/trend_f (no
+    # battery_low); a service that sends no trend reads as none
     assert t["rooms"] == [
         {"name": "Living Room", "channel": 1, "temp_f": 71.0,
-         "humidity": 48, "stale": False},
+         "humidity": 48, "stale": False, "trend_f": None},
         {"name": "Garage", "channel": 2, "temp_f": 66.5,
-         "humidity": 52, "stale": True},
+         "humidity": 52, "stale": True, "trend_f": None},
         {"name": "Outside", "channel": 3, "temp_f": 84.0,
-         "humidity": 40, "stale": False}]
+         "humidity": 40, "stale": False, "trend_f": None}]
     # the Outside sensor is PRESENT in the passthrough — T9 filters it, not T8
     assert any(rm["name"] == "Outside" for rm in t["rooms"])
     # stale flags survive per-room

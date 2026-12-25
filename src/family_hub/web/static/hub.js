@@ -3024,15 +3024,32 @@ function celebrate(card, color) {
 
 /* --------------------------------------------------------------- tiles */
 
+/* A camera with a line through it, for a tile with no picture to show, and
+   the soft shade that sits over a picture behind the name and the word Live. */
+const CAM_OFF_SVG = '<svg class="cam-off" viewBox="0 0 24 24" aria-hidden="true">'
+  + '<rect class="cam-off-b" x="2.5" y="6.5" width="13" height="11" rx="3"/>'
+  + '<path class="cam-off-b" d="M15.5 10.6l5-2.8v8.4l-5-2.8z"/><path class="cam-off-s" d="M4 4l16 16"/></svg>';
+const CAM_SHADE = '<span class="cam-shade" aria-hidden="true"></span>';
+/* The words of the Live badge, said once: the dot is hidden from a screen
+   reader and the word is real text. The older surfaces (far view, camera page)
+   show it in capitals by their own style; the redrawn tile hides the dot and
+   draws its own. No generated text, so every browser reads the same thing. */
+const CAM_LIVE = '<i aria-hidden="true">●</i> Live';
+
 function tileCamera(cam) {
   if (cam.demo) return tileCameraDemo(cam);
   // Live WebRTC embed (sub-second), not a snapshot loop — the 5s JPEG refresh
   // read as choppy on the wall. Starts offline; the probe flips it live.
   const src = escapeHtml(cam.src);
-  return `<button class="card tile tile-camera is-offline" type="button" data-overlay="camera:${src}" data-cam="${src}">`
+  // no-pic: no picture is up (it starts that way; the probe keeps the class
+  // in step with the hidden frame). cam-off and cam-shade are drawn only by
+  // the main page's camera tiles; every other surface hides them.
+  return `<button class="card tile tile-camera is-offline no-pic" type="button" data-overlay="camera:${src}" data-cam="${src}">`
+    + CAM_OFF_SVG
     + `<div class="tile-label">${escapeHtml(cam.label)}</div>`
     + `<iframe class="cam-frame hidden" title="${escapeHtml(cam.label)} camera"></iframe>`
-    + `<span class="tile-live hidden">● LIVE</span>`
+    + CAM_SHADE
+    + `<span class="tile-live hidden">${CAM_LIVE}</span>`
     + `<span class="tile-offline">offline</span>`
     + `</button>`;
 }
@@ -3059,7 +3076,8 @@ function tileCameraDemo(cam) {
   return `<button class="card tile tile-camera" type="button" data-overlay="camera:${src}" data-cam="${src}">`
     + `<div class="tile-label">${escapeHtml(cam.label)}</div>`
     + `<div class="${cls}"${stillAttr}><span class="cam-demo-mark">Demo view</span></div>`
-    + `<span class="tile-live">● LIVE</span>`
+    + CAM_SHADE
+    + `<span class="tile-live">${CAM_LIVE}</span>`
     + `</button>`;
 }
 
@@ -3488,6 +3506,7 @@ async function probeOneCamera(cam) {
     // display:none can't be seen to start playing again. Only a camera that
     // doesn't answer hides its frame behind the offline badge.
     frame.classList.toggle('hidden', !live && !ok);
+    tile.classList.toggle('no-pic', !live && !ok);   // the slim "offline" plate, in step with the frame
     tile.querySelector('.tile-live').classList.toggle('hidden', !live);
     const badge = tile.querySelector('.tile-offline');
     badge.classList.toggle('hidden', live);
@@ -5071,10 +5090,58 @@ function roomBand(room) {
   const rank = { '': 0, ok: 1, good: 1, warn: 2, crit: 3 };
   let worst = 0;
   const bump = (b) => { if (rank[b] > worst) worst = rank[b]; };
-  bump(tempBandF(room.temp_f));
+  bump(roomTempBand(room.temp_f, room.name));
   bump(humidityBand(room.humidity));
   if (room && room.stale) bump('warn');
   return ['', 'good', 'warn', 'crit'][worst];
+}
+
+/* A room's temperature band on the climate card. The shared band (tempBandF)
+   warns under 62 and goes red under 58, which is right for a bedroom (the heat
+   is off) and wrong for a garage or a crawl space that sits at 55 to 62 all
+   winter: there the tile would shout every day. So a room whose NAME says it
+   is unheated (ROOM_UNHEATED) is only cool from ROOM_COOL_OK_F up, and red
+   under it. Every other room, and any name this list does not know, keeps the
+   shared bands, and so does the warm end of every room. */
+const ROOM_MID_F = 71;       // the middle of comfortable: no tint within a degree and a half of it
+const ROOM_COOL_OK_F = 55;   // an unheated room this cool or warmer is cool, not a warning
+const ROOM_UNHEATED = /garage|crawl|basement|cellar|attic|\bsheds?\b/i;   // "shed" as a word: "Finished room" is not one
+function roomTempBand(tempF, name) {
+  const n = _reading(tempF);
+  const unheated = typeof name === 'string' && ROOM_UNHEATED.test(name);
+  if (unheated && n !== null && n >= ROOM_COOL_OK_F && n < ROOM_MID_F) return 'ok';
+  return tempBandF(tempF);
+}
+
+/* How strongly a room tile is tinted, and toward which end: { side, s } with
+   side 'cool', 'warm' or '' and s from 0 to 1. Nine degrees over the middle is
+   a full warm tint. The cool end is softer on purpose (it takes sixteen
+   degrees and stops at seven tenths), so an unheated room reads as cool and
+   never as an alarm. */
+function roomTint(tempF) {
+  const n = _reading(tempF);
+  if (n === null) return { side: '', s: 0 };
+  const d = n - ROOM_MID_F;
+  if (Math.abs(d) < 1.5) return { side: '', s: 0 };
+  return d > 0
+    ? { side: 'warm', s: Math.min(1, d / 9) }
+    : { side: 'cool', s: Math.min(1, -d / 16) * 0.7 };
+}
+
+/* The arrow beside a room's temperature: its change over the last hour, as
+   the climate service worked it out (trend_f). Drawn only for a real number
+   of a degree or more either way, and never for a stale room (an old change
+   is not a trend) or one with no reading. Says itself in words. */
+const ROOM_TREND_MIN_F = 1;
+const ROOM_TREND_PATH = { up: 'M8 13V3M3.5 7.5L8 3l4.5 4.5', down: 'M8 3v10M3.5 8.5L8 13l4.5-4.5' };
+function roomTrendHtml(room, tempOk) {
+  const tr = room.trend_f;
+  if (room.stale || !tempOk || typeof tr !== 'number' || !Number.isFinite(tr)
+      || Math.abs(tr) < ROOM_TREND_MIN_F) return '';
+  const dir = tr > 0 ? 'up' : 'down';
+  const n = Math.round(Math.abs(tr));
+  return `<svg class="rtrend ${dir}" viewBox="0 0 16 16" role="img"`
+    + ` aria-label="${dir} ${n} degree${n === 1 ? '' : 's'} in the last hour"><path d="${ROOM_TREND_PATH[dir]}"/></svg>`;
 }
 
 /* A mini thermometer for a room tile: the mercury height maps 50–90°F onto
@@ -5120,21 +5187,28 @@ function roomTileHtml(room) {
   const humOk = room.humidity != null && String(room.humidity) !== '' && isFinite(h);
   const humCell = humOk ? `${Math.round(h)}%` : '—';
   const name = escapeHtml(String(room.name == null ? '' : room.name));
-  const tb = tempBandF(room.temp_f);
+  const tb = roomTempBand(room.temp_f, room.name);
   const hb = humidityBand(room.humidity);
   const cell = (b) => ((b === 'warn' || b === 'crit') ? ` st-${b}` : '');
   const band = roomBand(room);
   const rowCls = (band === 'warn' || band === 'crit') ? ` ${band}` : '';
+  // a warned tile drops its tint: amber or red always wins over the blue or the coral
+  const tint = rowCls ? { side: '', s: 0 } : roomTint(room.temp_f);
+  const tintCls = tint.side ? ` is-${tint.side}` : '';
+  const tintStyle = tint.side ? ` style="--rt-s:${tint.s.toFixed(2)}"` : '';
+  // a humidity warning says which way it is off. The band (humidityBand) has
+  // already found it out of range; 40 only tells the dry side from the damp one.
+  const humWord = !(humOk && (hb === 'warn' || hb === 'crit')) ? '' : h < 40 ? 'low' : 'high';
   // the stale tag rides the temp line, NOT the name line — .rk ellipsizes a
   // long room name, which would silently clip the tag out of existence and
   // leave only an ambiguous amber wash
   const stale = room.stale ? '<span class="rstale">stale</span>' : '';
-  return `<div class="room${rowCls}">`
+  return `<div class="room${rowCls}${tintCls}"${tintStyle}>`
     + thermoSvg(room.temp_f, tb)
     + `<div class="rmain">`
-    + `<div class="rv num${cell(tb)}">${tempCell}${stale}</div>`
+    + `<div class="rv num${cell(tb)}">${tempCell}${roomTrendHtml(room, tempOk)}${stale}</div>`
     + `<div class="rk">${name}</div>`
-    + `<div class="rh num${cell(hb)}">${dropSvg()}${humCell}</div>`
+    + `<div class="rh num${cell(hb)}">${dropSvg()}${humCell}${humWord && ` ${humWord}`}</div>`
     + `</div></div>`;
 }
 
@@ -5149,8 +5223,8 @@ function climateCardHtml(cl) {
   // present render; the track needs a finite RH.
   const rh = cl.indoor_rh, dp = cl.indoor_dp;
   const parts = [];
-  if (Number.isFinite(rh)) parts.push(`<b class="num">${Math.round(rh)}%</b> RH`);
-  if (Number.isFinite(dp)) parts.push(`<b class="num">${Math.round(dp)}°</b> dew`);
+  if (Number.isFinite(rh)) parts.push(`<span><b class="num">${Math.round(rh)}%</b>humidity</span>`);
+  if (Number.isFinite(dp)) parts.push(`<span><b class="num">${Math.round(dp)}°</b>dew point</span>`);
   const hb = humidityBand(rh);
   const hdotCls = (hb === 'warn' || hb === 'crit') ? ` st-${hb}` : '';
   const track = Number.isFinite(rh)
@@ -5159,7 +5233,7 @@ function climateCardHtml(cl) {
     : '';
   const foot = parts.length
     ? `<div class="rfoot"><div class="rfoot-line"><span class="rk">Indoor</span>`
-      + `<span class="rfoot-v">${parts.join(' · ')}</span></div>${track}</div>` : '';
+      + `<span class="rfoot-v">${parts.join('')}</span></div>${track}</div>` : '';
   return `<article class="card rooms">`
     + rows
     + foot
@@ -5550,6 +5624,30 @@ function renderLaundry(ln = laundryData, now = Date.now()) {
       ? laundryCardHtml(ln, now)
       : `<div class="wx-offline">Laundry unavailable</div>`;
   host.innerHTML = head + body;
+  laundryFinishTick(ln, host);
+}
+
+/* A load that finishes while this page is open ticks once, the way a chore
+   does (tickJust: the same class, the same pop, on the machine's check). Only a change this page
+   itself saw counts: the first look at a machine (a page load, a refresh)
+   never ticks, so a dryer that finished an hour ago does not pop again, and a
+   machine seen offline or idle has no load to finish. */
+const lnPhaseSeen = new Map();   // machine id -> the phase last painted
+const LN_LOAD_PHASES = ['running', 'paused'];
+function laundryFinishTick(ln, host) {
+  const machines = (ln && ln.available && Array.isArray(ln.machines)) ? ln.machines : null;
+  if (!machines) return;   // no reading: keep what was seen, an outage is not a change
+  // the card draws one cell a machine, in this order (laundryCardHtml)
+  const cells = [...host.querySelectorAll('.ln-m')];
+  const fresh = [];
+  machines.forEach((m, i) => {
+    if (!m || m.id == null) return;
+    const id = String(m.id);
+    const was = lnPhaseSeen.get(id);
+    lnPhaseSeen.set(id, m.phase);
+    if (m.phase === 'done' && LN_LOAD_PHASES.includes(was) && cells[i]) fresh.push(cells[i]);
+  });
+  if (fresh.length) tickJust(null, fresh);
 }
 
 /* Between polls the countdown stays live: recompute the changing text + the
@@ -5981,6 +6079,64 @@ function printerRingHtml(pct, tone) {
     + mid + `</div>`;
 }
 
+/* The progress drawing: a block on the print bed that fills from the bottom
+   as the job goes, in the color of the spool in use, with the nozzle riding
+   on top. It is a drawing of progress, not of the model (the printer sends
+   no picture), and says so to a screen reader. `pct` out of range or missing
+   draws the empty outline, never a made-up amount. `color` is "#RRGGBB" or
+   null (an unknown spool color draws in the theme's accent). A paused print
+   holds an amber nozzle under a pause mark. A print that finished with an
+   error code (`trouble`) shows a red mark in place of the green check. */
+const PR_DRAW_TOP = 14;      // the block's top edge at 100%
+const PR_DRAW_FLOOR = 74;    // the bed's surface
+function printerDrawHtml(pct, tone, phase, color, trouble = false) {
+  const ok = Number.isFinite(pct) && pct >= 0 && pct <= 100;
+  const p = ok ? pct / 100 : 0;
+  const full = PR_DRAW_FLOOR - PR_DRAW_TOP;
+  const top = PR_DRAW_FLOOR - full * p;
+  let layers = '';
+  for (let y = PR_DRAW_FLOOR - 4; y > top + 1.5; y -= 4) layers += `M17 ${y}H67`;
+  const done = phase === 'done';
+  const paused = phase === 'paused';
+  const moving = ok && !done && phase !== 'failed';
+  const fil = (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) ? ` style="--pr-fil:${color}"` : '';
+  const says = !ok ? (paused ? 'Print paused, progress unknown'
+    : done && trouble ? 'Print finished, check the printer' : 'Print progress unknown')
+    : done ? (trouble ? 'Print finished, check the printer' : 'Print finished')
+      : phase === 'failed' ? `Print stopped at ${Math.round(pct)} percent`
+        : paused ? `Print paused at ${Math.round(pct)} percent`
+          : `Print progress, ${Math.round(pct)} percent`;
+  // the corner mark: a check for a clean finish, a red mark for one with an error, a pause mark
+  const mark = !ok && !paused ? ''
+    : done && trouble ? '<circle class="pr-draw-dot is-alert" cx="68" cy="14" r="10"/><path class="pr-draw-bang" d="M68 8.6v6.6M68 19.3v.2"/>'
+      : done ? '<circle class="pr-draw-dot" cx="68" cy="14" r="10"/><path class="pr-draw-tick" d="M63.5 14.2l3.2 3.2 5.8-6.4"/>'
+        : paused ? '<circle class="pr-draw-dot is-paused" cx="68" cy="14" r="10"/><path class="pr-draw-bars" d="M65 10v8M71 10v8"/>'
+          : '';
+  return `<svg class="pr-draw tone-${tone}${ok ? '' : ' is-none'}${paused ? ' is-paused' : ''}" viewBox="0 0 84 84" role="img" aria-label="${says}"${fil}>`
+    + `<rect class="pr-draw-ghost" x="16" y="${PR_DRAW_TOP}" width="52" height="${full}" rx="3"/>`
+    + (ok && p > 0 ? `<rect class="pr-draw-fill" x="16" y="${top.toFixed(1)}" width="52" height="${(full * p).toFixed(1)}" rx="2"/>` : '')
+    + (layers ? `<path class="pr-draw-lay" d="${layers}"/>` : '')
+    + (moving ? `<path class="pr-draw-rail" d="M9 ${(top - 11.5).toFixed(1)}H75"/>`
+      + `<rect class="pr-draw-noz" x="41" y="${(top - 16).toFixed(1)}" width="14" height="9" rx="2"/>`
+      + `<path class="pr-draw-noz" d="M43.5 ${(top - 7).toFixed(1)}h9l-4.5 5.5z"/>` : '')
+    + `<rect class="pr-draw-bed" x="6" y="${PR_DRAW_FLOOR}" width="72" height="6" rx="3"/>`
+    + mark
+    + `</svg>`;
+}
+
+/* The "#RRGGBB" of the spool feeding the nozzle, or null (none loaded and
+   active, or a color the printer did not send as a plain hex). */
+function printerActiveColor(ams) {
+  for (const u of Array.isArray(ams) ? ams : []) {
+    for (const t of (u && Array.isArray(u.trays)) ? u.trays : []) {
+      if (t && t.loaded === true && t.active === true) {
+        return (typeof t.color === 'string' && /^#[0-9a-f]{6}$/i.test(t.color)) ? t.color : null;
+      }
+    }
+  }
+  return null;
+}
+
 /* One temperature cell. Shows "heating to N°" under the reading while a
    heater is still climbing toward its target (more than ~5°F short). */
 function printerTempHtml(label, now, target, warming = true) {
@@ -6038,7 +6194,7 @@ function printerAmsHtml(ams, feeding = true) {
     const label = u.id >= 128 ? `AMS HT${u.id > 128 ? ` ${u.id - 127}` : ''}` : `AMS ${u.id + 1}`;
     const rh = (Number.isFinite(u.humidityPercent) && u.humidityPercent >= 0
       && u.humidityPercent <= 100)
-      ? `<span class="pr-ams-rh num">${Math.round(u.humidityPercent)}% RH</span>` : '';
+      ? `<span class="pr-ams-rh num">${Math.round(u.humidityPercent)}% humidity</span>` : '';
     return `<div class="pr-ams-row"><span class="pr-ams-k">${label}</span>`
       + `<div class="pr-spools">${u.trays.map((t) => printerSpoolHtml(t, feeding)).join('')}</div>${rh}</div>`;
   });
@@ -6093,26 +6249,32 @@ function printerCardHtml(fl, stale = false, now = Date.now()) {
     && Number.isFinite(p.remainingMinutes) && p.remainingMinutes > 0
     && p.remainingMinutes <= PR_MAX_MINUTES
     ? fleetRemainStr(p.remainingMinutes).replace(/^~/, '') : '';
+  // what is left leads in strong ink; when it ends follows, quieter
   if (left && st.phase === 'printing') {
     const when = lnWhen(new Date(now + p.remainingMinutes * 60000).toISOString(), now);
-    lines.push(`done ${when} · ${left}`);
+    lines.push(`<b>${escapeHtml(left)}</b><span>done ${escapeHtml(when)}</span>`);
   } else if (left) {
-    lines.push(left);
+    lines.push(`<b>${escapeHtml(left)}</b>`);
   }
   // layers for a print under way, or where a failed one stopped
   if ((underway || st.phase === 'failed')
       && Number.isInteger(p.layerCurrent) && Number.isInteger(p.layerTotal)
       && p.layerTotal > 0 && p.layerCurrent >= 0 && p.layerCurrent <= p.layerTotal) {
-    lines.push(`Layer ${p.layerCurrent} of ${p.layerTotal}`);
+    lines.push(`<span>Layer ${p.layerCurrent} of ${p.layerTotal}</span>`);
   }
+  // only a truly idle printer rests on one line: an error keeps the full card,
+  // and so does heat (someone preheating or loading filament at the printer,
+  // which still reports idle)
+  const hot = p.nozzleF > 120 || p.bedF > 110;
+  const rest = st.phase === 'idle' && !p.errorCode && !hot;
   const job = printerJobName(p.job);
   const jobHtml = job
-    ? `<div class="pr-job">${st.phase === 'done' || st.phase === 'idle' ? '<span>Last print · </span>' : ''}${escapeHtml(job)}</div>`
+    ? `<div class="pr-job">${st.phase === 'done' || st.phase === 'idle' ? (rest ? '<span>Last print · </span>' : '<span>Last print</span> ') : ''}${escapeHtml(job)}</div>`
     : '';
   const stage = (typeof p.stage === 'string' && p.stage && st.phase !== 'idle')
     ? `<div class="pr-stage">${escapeHtml(p.stage)}</div>` : '';
   const err = p.errorCode
-    ? `<div class="pr-error">Error ${escapeHtml(printerErrorStr(p.errorCode))} · check the printer</div>`
+    ? `<div class="pr-error"><span>Error ${escapeHtml(printerErrorStr(p.errorCode))}</span><span>check the printer</span></div>`
     : '';
   // live claims ("heating to", the lit spool, "Printing with") only on
   // fresh data: a stale card shows what was last seen, not what is happening
@@ -6127,18 +6289,22 @@ function printerCardHtml(fl, stale = false, now = Date.now()) {
   const foot = [
     filament ? `${st.phase === 'printing' ? 'Printing with' : 'Paused on'} ${escapeHtml(filament)}` : '',
     (typeof p.speed === 'string' && p.speed && underway) ? `${escapeHtml(p.speed)} speed` : '',
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).map((f) => `<span>${f}</span>`).join('');
   const staleTag = stale ? '<span class="fleet-stale">stale</span>' : '';
-  // only a truly idle printer rests on one line: an error keeps the full card,
-  // and so does heat (someone preheating or loading filament at the printer,
-  // which still reports idle)
-  const hot = p.nozzleF > 120 || p.bedF > 110;
-  const rest = st.phase === 'idle' && !p.errorCode && !hot;
-  return `<article class="card printer tone-${st.tone}${stale ? ' is-stale' : ''}${rest ? ' pr-rest' : ''}">`
-    + `<div class="pr-hero">${printerRingHtml(pct, st.tone)}`
+  // The resting printer keeps its ring (the wall folds that card to one
+  // line and hides it). Any other state draws the print: in the color of the
+  // spool in use while one is really feeding, else the theme's accent.
+  const pctOk = Number.isFinite(pct) && pct >= 0 && pct <= 100;
+  const art = rest ? printerRingHtml(pct, st.tone)
+    : printerDrawHtml(pct, st.tone, st.phase, feeding ? printerActiveColor(p.ams) : null, !!p.errorCode);
+  // the one big number. A finished print shows a check on the drawing, not "100"
+  const big = (!rest && pctOk && st.phase !== 'done')
+    ? `<div class="pr-pct num">${Math.round(pct)}<small>%</small></div>` : '';
+  return `<article class="card printer tone-${st.tone}${stale ? ' is-stale' : ''}${rest ? ' pr-rest' : ' pr-live'}">`
+    + `<div class="pr-hero">${art}`
     + `<div class="pr-hero-txt"><div class="pr-state">${escapeHtml(st.word)}${staleTag}</div>`
-    + lines.map((l) => `<div class="pr-line num">${escapeHtml(l).replace(/ · /g, '\u00A0· ')}</div>`).join('')
-    + `</div></div>`
+    + lines.map((l) => `<div class="pr-line num">${l}</div>`).join('')
+    + `</div>${big}</div>`
     + stage + err + jobHtml
     + (temps ? `<div class="pr-temps">${temps}</div>` : '')
     + printerAmsHtml(p.ams, feeding)
