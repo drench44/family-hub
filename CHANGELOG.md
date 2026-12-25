@@ -12,6 +12,12 @@ fragments, and anything under `## [Unreleased]`, into a dated version via
 
 ## [Unreleased]
 
+## [1.74.2] — 2026-12-24
+
+### Fixed
+
+- A camera says "Connecting" at full height while the page loads, instead of a slim "Offline" line that jumped to a picture a moment later.
+
 ## [1.74.1] — 2026-12-24
 
 ### Changed
