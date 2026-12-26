@@ -90,8 +90,25 @@ def test_ci_policy_callers_pin_the_same_commit():
     assert all(len(s) == 1 for s in shas.values()) and shas["pr-policy.yml"] == shas["main-watch.yml"], shas
 
 
+# Compared whole: a typo in any of these lines stops the weekly PR, which looks the same as nothing new.
+DEPENDABOT = [
+    'version: 2',
+    'updates:',
+    '  - package-ecosystem: "github-actions"',
+    '    directory: "/"',
+    '    schedule:',
+    '      interval: "weekly"',
+    '    allow:',
+    '      - dependency-name: "drench44/ci-shared*"',
+    '    groups:',
+    '      ci-shared:',
+    '        patterns: ["drench44/ci-shared*"]',
+    '    commit-message:',
+    '      prefix: "chore"',
+]
+
+
 def test_dependabot_moves_both_callers_in_one_pull_request():
     """Two separate PRs would each fail the same-commit test above."""
     text = (WORKFLOWS.parent / "dependabot.yml").read_text()
-    assert 'interval: "weekly"' in text and 'patterns: ["drench44/ci-shared*"]' in text
-    assert "ignore:" not in text
+    assert [l for l in text.splitlines() if l.strip() and not l.lstrip().startswith("#")] == DEPENDABOT
