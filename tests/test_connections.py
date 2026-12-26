@@ -203,7 +203,14 @@ def test_adding_reads_the_website_once_and_shows_its_events_at_once(hub, monkeyp
     hub.post(BASE + "/test", json={"link": LINK})
     monkeypatch.setattr(hub.mod, "CHECKED_FOR_S", -1)
     hub.post(BASE + "/test", json={"link": LINK})
-    assert asked[-2:] == [LINK, LINK]               # nor for long
+    assert _add(hub, link=other, name="C").status_code == 422
+    assert asked[-3:] == [LINK, LINK, other]        # nor for long
+
+
+def test_checking_again_always_asks_the_website_again(hub):
+    assert hub.post(BASE + "/test", json={"link": LINK}).status_code == 200
+    hub.sites[LINK] = sl.NO_ANSWER
+    assert hub.post(BASE + "/test", json={"link": LINK}).status_code == 422
 
 
 def test_a_new_link_drops_the_old_calendars_events_at_once(hub):

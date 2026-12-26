@@ -110,8 +110,8 @@ with a web browser. Our wall is a used all-in-one PC that cost $150.
 **Good to know first.** Your chores and cameras stay in your house, and
 the hub only talks out to the calendars and services you connect.
 There is no login, so anyone on your home network can use it, and it should
-never be opened to the internet. Calendars and cameras are connected by editing
-a settings file, so somebody at home should be comfortable with that.
+never be opened to the internet. Cameras are still connected by editing a
+settings file, so somebody at home should be comfortable with that.
 
 ## Try the demo
 
