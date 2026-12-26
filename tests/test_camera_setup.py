@@ -455,6 +455,7 @@ def test_a_damaged_entry_is_never_written_over(hub, bad):
     assert path.read_text() == text
 
 
+@pytest.mark.engine_checkout
 def test_the_example_file_works_untouched():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
