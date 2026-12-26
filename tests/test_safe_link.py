@@ -253,3 +253,44 @@ def test_a_zip_cut_off_part_way_is_not_taken_for_the_calendar(web):
 def test_the_real_client_follows_nothing_and_uses_no_proxy():
     c = sl._client()
     assert c.follow_redirects is False and c.trust_env is False
+
+
+@pytest.mark.parametrize("link, why", [
+    ("https://ana@cal.example.com/a.ics", sl.HAS_PASSWORD),
+    ("https://cal.example.com/a\x07b", sl.NOT_A_LINK),
+])
+def test_more_links_that_are_refused(link, why, web):
+    assert _why(link) == why
+    assert web.asked == []
+
+
+def test_reserved_and_site_local_addresses_are_not_public():
+    assert sl.is_public("4000::1") is False
+
+
+@pytest.mark.parametrize("status", [301, 303, 307, 308])
+def test_every_kind_of_redirect_is_followed(web, status):
+    web.pages = lambda r: (httpx.Response(status, headers={"location": "/end"})
+                           if r.url.path == "/start" else page(b"ok"))
+    assert sl.fetch("https://cal.example.com/start") == b"ok"
+
+
+def test_ipv4_is_used_first_and_an_empty_answer_is_no_site(web):
+    web.names["dual.example.com"] = ["2606:4700::1111", PUBLIC]
+    web.names["none.example.com"] = []
+    sl.fetch("https://dual.example.com/a")
+    assert web.asked[0].url.host == PUBLIC
+    assert _why("https://none.example.com/a") == sl.NO_SUCH_SITE
+
+
+def test_a_plain_answer_labelled_identity_is_read(web):
+    web.pages = lambda r: page(b"ok", content_encoding="identity")
+    assert sl.fetch("https://cal.example.com/a") == b"ok"
+
+
+@pytest.mark.parametrize("error", [httpx.InvalidURL("https://x/TOKEN"), httpx.StreamClosed()])
+def test_every_kind_of_failure_is_the_same_plain_sentence(web, error):
+    def broken(request):
+        raise error
+    web.pages = broken
+    assert _why("https://cal.example.com/TOKEN") == sl.NO_ANSWER

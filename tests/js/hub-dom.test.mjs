@@ -19106,3 +19106,106 @@ test('printer card: "Last print" and the name are two words to a screen reader',
   assert.match(html, /<span>Last print<\/span> \S/);
   assert.doesNotMatch(html, /<span>Last print<\/span>\S/);
 });
+
+
+test('calendars: names from outside are escaped in the list and the form', async () => {
+  const s = await linkPage([{ ...TYPED, name: '<img x> "q"' }]);
+  assert.ok(!s.html().includes('<img x>'));
+  assert.ok(!s.html().includes('aria-label="Edit <img'));
+  await s.tap(`[data-st-cal="${TYPED.id}"]`);
+  assert.ok(!s.html().includes('<img x>'));
+});
+
+test('calendars: Enter saves an edit, and other keys do nothing', async () => {
+  const s = await linkPage(undefined, { [`PATCH ${CALS}/${TYPED.id}`]: {} });
+  await s.tap(`[data-st-cal="${TYPED.id}"]`);
+  const target = s.need('[name="st_cal_name"]');
+  s.fire('keydown', { key: 'a', target, preventDefault() {} });
+  await settleReload();
+  assert.equal(s.sent('PATCH', `${CALS}/${TYPED.id}`).length, 0);
+  s.fire('keydown', { key: 'Enter', target, preventDefault() {} });
+  await settleReload();
+  assert.equal(s.sent('PATCH', `${CALS}/${TYPED.id}`).length, 1);
+});
+
+test('calendars: a second Save while one is going sends nothing, and the form is off', async () => {
+  let answer;
+  const s = await linkPage(undefined, { [`PATCH ${CALS}/${TYPED.id}`]: () => new Promise((r) => { answer = r; }) });
+  await s.tap(`[data-st-cal="${TYPED.id}"]`);
+  const first = s.press('[data-st-cal-save]');
+  await flush();
+  assert.notEqual(s.need('[name="st_cal_name"]').getAttribute('disabled'), null);
+  s.sandbox.stCalSave();
+  s.sandbox.stCalRemove(true);
+  await flush();
+  assert.equal(s.sent('PATCH', `${CALS}/${TYPED.id}`).length, 1);
+  assert.equal(s.sent('DELETE', `${CALS}/${TYPED.id}`).length, 0);
+  answer({});
+  await first;
+});
+
+test('calendars: a failed save still reloads the list, and Try again after Cancel sends nothing', async () => {
+  const s = await linkPage(undefined, { [`PATCH ${CALS}/${TYPED.id}`]: refuse(422, 'No.') });
+  await s.tap(`[data-st-cal="${TYPED.id}"]`);
+  const before = s.sent('GET', '/api/integrations').length;
+  await s.press('[data-st-cal-save]');
+  assert.equal(s.sent('GET', '/api/integrations').length, before + 1);
+  await s.tap('[data-st-cal="none"]');
+  if (s.el('[data-st-retry]')) await s.tap('[data-st-retry]');
+  assert.equal(s.sent('PATCH', `${CALS}/${TYPED.id}`).length, 1);
+});
+
+test('calendars: a typed name is kept, one event is singular, and words for no answer and slow', async () => {
+  const s = await linkPage([], { [`POST ${CALS}/test`]: { ...FOUND, count: 1 } });
+  await s.tap('[data-st-cal="new"]');
+  typeIn(s, 'st_cal_link', '   ');
+  await s.press('[data-st-cal-check]');
+  assert.equal(s.sent('POST', `${CALS}/test`).length, 0);
+  typeIn(s, 'st_cal_link', SECRET);
+  s.run("stCal.name = 'Mine'");
+  await s.press('[data-st-cal-check]');
+  assert.match(s.html(), /1 event is coming up/);
+  assert.equal(s.need('[name="st_cal_name"]').getAttribute('value'), 'Mine');
+  await s.tap('[data-st-cal="none"]');
+  await s.tap('[data-st-cal="new"]');
+  typeIn(s, 'st_cal_link', SECRET);
+  s.routes[`POST ${CALS}/test`] = () => { throw Object.assign(new Error('signal timed out'), { name: 'TimeoutError' }); };
+  await s.press('[data-st-cal-check]');
+  assert.match(s.html(), /That took too long\./);
+  s.routes[`POST ${CALS}/test`] = () => { throw new TypeError('Failed to fetch'); };
+  await s.press('[data-st-cal-check]');
+  assert.match(s.html(), /Couldn’t reach the hub\./);
+  assert.doesNotMatch(s.html(), /Failed to fetch/);
+});
+
+test('calendars: reopening Settings forgets the typed link', async () => {
+  const s = await linkPage([]);
+  await s.tap('[data-st-cal="new"]');
+  typeIn(s, 'st_cal_link', SECRET);
+  s.sandbox.renderSettingsFull('cal');
+  await settleReload();
+  assert.equal(s.run('stCal'), null);
+});
+
+test('a brand-new hub: iCloud counts as a calendar, and the gear names no page', () => {
+  const h = newHub();
+  const { document, sandbox } = h;
+  const went = [];
+  sandbox.openSettings = (page) => went.push(page);
+  vm.runInContext("hubData = { integrations: [{ id: 'icloud_caldav', enabled: true }] };", sandbox);
+  sandbox.renderPeople({ people: [] });
+  assert.equal(document.getElementById('people').querySelector('[data-open-settings]'), null);
+  const gear = document.createElement('button');
+  gear.id = 'wall-gear'; gear._id = 'wall-gear';
+  document.body.appendChild(gear);
+  h.fire('click', { target: gear });
+  assert.deepEqual(went, [undefined]);
+});
+
+test('calendars: a list that could not refresh says it may be old', async () => {
+  const s = await linkPage();
+  s.routes['GET /api/integrations'] = undefined;
+  await s.sandbox.stLoadSetup();
+  s.sandbox.stPaint(true);
+  assert.match(s.html(), /This list may be out of date/);
+});

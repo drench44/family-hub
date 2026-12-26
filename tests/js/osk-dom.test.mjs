@@ -363,3 +363,13 @@ test('kiosk pointer: a phone or laptop (no kiosk flag) never changes, and gets n
   tap(fire, 'touch');
   assert.ok(!document.body.classList.contains(HIDDEN));
 });
+
+test('osk: a field marked data-osk gets the keyboard', () => {
+  const { document, osk, fire } = loadOsk();
+  const inp = new El('input', document);
+  inp.dataset.osk = '1'; inp.type = 'text';
+  document.body.appendChild(inp);
+  inp.focus();
+  fire('focusin', { target: inp });
+  assert.ok(!osk.classList.contains('hidden'));
+});
