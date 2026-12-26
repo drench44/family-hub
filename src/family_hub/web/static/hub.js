@@ -1554,13 +1554,22 @@ function tripBlockHtml(data) {
   return tripBannerHtml(data.trips, tripPeople());
 }
 
+/* What a brand-new hub shows where the family will be: the two things worth
+   doing first, each one tap away. */
+function firstRunHtml() {
+  const cal = ['google_calendar', 'ics_calendar', 'icloud_caldav'].some((id) => stIntegrations().some((i) => i.id === id));
+  return `<div class="card first-run"><h3>Welcome to your hub</h3>`
+    + `<p>${cal ? 'Add your family to start.' : 'Start with your family and a calendar.'} Everything else is in Settings, whenever you like.</p>`
+    + `<button class="first-go" type="button" data-first-people="1">Add your family</button>`
+    + (cal ? '' : `<button class="first-go" type="button" data-open-settings="cal">Add a calendar</button>`) + `</div>`;
+}
+
 function renderPeople(data, now = Date.now()) {
   const evening = settleChores(data, now);
   const host = document.getElementById('people');
   if (!data.people.length) {
     host.innerHTML = sectionHead('Chores', { overlay: 'chores', opens: 'all chores' })
-      + `<div class="empty-hub">No people yet`
-      + `<div class="empty-sub">tap Chores, then Edit to add your family</div></div>`;
+      + firstRunHtml();
     lastPeople = [];
     return;
   }
@@ -8506,7 +8515,9 @@ document.addEventListener('click', (e) => {
   const refreshBtn = e.target.closest('#wall-refresh');
   if (refreshBtn) { refreshWall(refreshBtn); return; }
   if (e.target.closest('[data-open-help]')) { openHelp(); return; }
-  if (e.target.closest('#wall-gear') || e.target.closest('[data-open-settings]')) openSettings();
+  const toSettings = e.target.closest('[data-open-settings]');
+  if (toSettings || e.target.closest('#wall-gear')) openSettings((toSettings && toSettings.dataset.openSettings) || undefined);
+  if (e.target.closest('[data-first-people]')) stEditChores();
 });
 
 // Escape closes the topmost layer, one per press: the delete

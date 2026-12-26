@@ -1,0 +1,4 @@
+### Added
+
+- Calendars can be added, changed and removed in Settings, on the wall or a phone. Paste a calendar's link, the hub checks it and says what it found, then pick a name and a color.
+- A brand-new hub shows two buttons, one to add your family and one to add a calendar.

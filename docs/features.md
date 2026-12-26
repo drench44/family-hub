@@ -112,7 +112,8 @@ more each one.
 *Everyone's calendars, by day, week and month.*
 
 Google Calendar, iCloud and any ICS feed (school, sports, holidays) together, each
-in its own color. [How to connect them](configuration.md#calendars-google).
+in its own color. Add one from Settings by pasting its link; the hub checks it
+and names it for you. [How to connect them](configuration.md#calendars-add-one-from-settings).
 
 **On the home page** today has a card of its own: what is over goes small and
 faint, the thing happening now sits on one filled plate ("Now, until 3:15pm"),
@@ -487,7 +488,7 @@ every card), **People and chores**, the **Chore wallet**,
 one plain line that says what it does, saves the moment you change it, and says
 so when it could not. **Look** has a live picture of the wall (or your phone),
 so you see a theme, a color or a season's photo on your own cards as you tap. With a parent PIN set, money, turning a card off, deleting
-a person and signing out of iCloud ask for it.
+a person, calendar links and signing out of iCloud ask for it.
 
 ## How it works
 
