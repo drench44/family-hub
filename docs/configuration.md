@@ -21,7 +21,37 @@ Every key, then each source step by step. Start from
 | `fleet` | Fleet Console card and the 3D printer card (each with its own Settings switch): `{"base": "http://192.168.1.50:3000"}`, the base URL of a separate home-lab dashboard app exposing a compact `/api/rollup` status endpoint (host + 3D-printer status). Optional `"label"`. Omit to skip the card. Pair with a `"fleet"` entry in `panels` (below) to get the **⛶ Console** full-screen button. |
 | `theme` | House default display theme, `{"mode","accent","columns","layout","idleReturn","season"}` (`mode`: light/soft/dark/grey/black/daynight, `accent`: green/cyan/violet/orchid/slate/amber, `columns`: none/wells/lines/spotlight/sheets/banners, `layout`: auto/desktop, `idleReturn`: on/off, `season`: on/off for seasonal looks). Applied on a fresh device with no saved override |
 
-## Calendars: Google
+## Calendars: add one from Settings
+
+The easy way, and nothing to edit. Open Settings, **Calendars and lists**, tap
+**Add a calendar** and paste the calendar's link. The hub reads it first, says
+what it found, and then you pick a name and a color. It is easiest on a phone,
+where you can paste.
+
+Where to find the link:
+
+- **Google.** On a computer, open Google Calendar's settings, pick the calendar
+  on the left and copy its **Secret address in iCal format**.
+- **iPhone or iCloud.** Connect the account instead (below), or share one
+  calendar as a **Public Calendar** and copy its link.
+- **A school, a team, anything else.** Look for *Subscribe*, *Export* or *iCal*
+  on its website.
+
+A private link opens that calendar for anyone who has it, so the hub keeps it in
+`data/connections.json` (readable only by the hub, and in the settings backup)
+and never sends it back to a screen. With a parent PIN set, adding, changing and
+removing ask for it. For safety a typed link has to start with `https://` or
+`webcal://` and lead to a public website, never to something on your home
+network. For a calendar on your own network, use the setup file as below.
+
+Calendars in `config.json` keep working and come first. Settings shows them
+without an Edit button.
+
+## Calendars: Google, with a sign-in
+
+This way also brings each event's own Google color, and needs a one-time setup
+on a computer.
+
 
 Each entry: `{"id": "you@gmail.com", "label": "You", "color": "#5BC9F0"}`.
 The `id` is the calendar's ID from Google Calendar settings (your address for
@@ -38,7 +68,7 @@ your primary calendar). One-time auth, from any desktop:
 3. Copy `token.json` into the box's `data/` directory. Done. The next 5-min
    sync picks it up. Your own sidebar colors and per-event colors carry over.
 
-## Calendars: Apple / iCloud / any ICS feed
+## Calendars: Apple / iCloud / any ICS feed, in the setup file
 
 Add `"kind": "ics"` and a `"url"`. No auth needed:
 
