@@ -1160,6 +1160,11 @@ def delete_calendar_events(conn, calendar_id: str) -> None:
         conn.execute("DELETE FROM events WHERE calendar_id = ?", (calendar_id,))
 
 
+def add_calendar_events(conn, events: list[dict]) -> None:
+    """Show a calendar's events the moment it is added; the next sync takes over."""
+    _replace_events(conn, events, "0", ())
+
+
 def list_events(conn) -> list[dict]:
     rows = conn.execute("SELECT * FROM events ORDER BY start_ts")
     return [dict(r) for r in rows]

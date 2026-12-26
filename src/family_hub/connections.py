@@ -38,8 +38,9 @@ GOOGLE_PRIVATE = ("Google says that calendar isn’t public. Copy the Secret add
                   "format instead of the public one.")
 TAKEN = "That calendar is already here."
 FULL = f"The hub can hold {MAX_CALENDARS} calendar links."
-BROKEN = ("The hub can’t read its saved calendar links (data/connections.json), so it won’t "
-          "change them. Restore that file from a backup, or delete it to start over.")
+BROKEN = ("The hub can’t read its saved calendar links (data/connections.json), so the calendars "
+          "added here are off. On the hub’s computer, restore that file from a backup, or delete "
+          "it to start over.")
 
 
 class Broken(Exception):
@@ -118,10 +119,13 @@ def _calendar_name(data: bytes) -> str:
     return "" if "@" in name else name[:MAX_NAME]
 
 
-def check(link: str, now: dt.datetime, days: int) -> dict:
+def check(link: str, now: dt.datetime, days: int, read=None) -> dict:
     """Read a typed calendar link and say what is in it: {url, name, count,
-    next}. LinkError with a sentence to show when it can't be used."""
+    next, data}. LinkError with a sentence to show when it can't be used.
+    `read` is an earlier check of the same link, to use instead of fetching."""
     url = safe_link.clean(link)
+    if read and read["url"] == url:
+        return read
     if _google(url) and "/ical/" not in url:
         raise LinkError(GOOGLE_PAGE)
     try:
@@ -142,7 +146,7 @@ def check(link: str, now: dt.datetime, days: int) -> dict:
                     if (e["end_ts"] > today.isoformat() if e["all_day"] else e["end_ts"] >= here)),
                    key=lambda e: e["start_ts"])
     first = ahead[0] if ahead else None
-    return {"url": url, "name": _calendar_name(data), "count": len(ahead),
+    return {"url": url, "data": data, "name": _calendar_name(data), "count": len(ahead),
             "next": {"title": first["title"][:120], "start_ts": first["start_ts"],
                      "all_day": bool(first["all_day"])} if first else None}
 

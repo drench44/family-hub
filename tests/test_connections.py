@@ -166,9 +166,75 @@ def test_the_same_link_is_not_added_twice(hub):
     hub.sites["https://team.example.com/t.ics"] = _ics()
     assert _add(hub).status_code == 200
     for link in (LINK, LINK.replace("https", "webcal"), "https://team.example.com/t.ics"):
-        r = _add(hub, link=link)
+        r = _add(hub, link=link, name="Again")
         assert r.status_code == 422 and r.json()["detail"] == cn.TAKEN
     assert len(hub.mod.cfg.calendars) == 3
+
+
+def test_the_same_tap_sent_again_is_the_same_calendar(hub):
+    """An answer that never arrived: the page tries again, and it isn't an error."""
+    first = _add(hub).json()["id"]
+    r = _add(hub, color="#8AE0AD")
+    assert r.status_code == 200 and r.json()["id"] == first
+    assert [(c["id"], c["color"]) for c in _shown(hub)[2:]] == [(first, "#8AE0AD")]
+
+
+def test_adding_reads_the_website_once_and_shows_its_events_at_once(hub, monkeypatch):
+    asked = []
+    real = sl.fetch
+    monkeypatch.setattr(sl, "fetch", lambda u: asked.append(u) or real(u))
+    hub.post(BASE + "/test", json={"link": LINK})
+    cid = _add(hub).json()["id"]
+    assert asked == [LINK]
+    # with no sync yet, and past days too
+    assert {e["calendar_id"] for e in hub.mod.fdb.list_events(hub.mod._db())} == {cid}
+    assert {e["title"] for e in hub.get("/api/calendar?days=30").json()["events"]} == {"Old", "Science fair", "Recital"}
+    assert hub.mod._checked is None                 # the link is not kept around
+    other = "https://b.example.com/b"
+    hub.sites[other] = _ics()
+    hub.post(BASE + "/test", json={"link": LINK})
+    assert _add(hub, link=other, name="B").status_code == 200
+    assert asked[-1] == other                       # an earlier check never stands in for another link
+    hub.post(BASE + "/test", json={"link": LINK})
+    monkeypatch.setattr(hub.mod, "CHECKED_FOR_S", -1)
+    hub.post(BASE + "/test", json={"link": LINK})
+    assert asked[-2:] == [LINK, LINK]               # nor for long
+
+
+def test_a_new_link_drops_the_old_calendars_events_at_once(hub):
+    old = _add(hub).json()["id"]
+    new = "https://b.example.com/right"
+    hub.sites[new] = _ics()                          # the right one, with nothing on it yet
+    r = hub.patch(f"{BASE}/{old}", json={"link": new})
+    assert r.json()["id"] != old
+    assert hub.get("/api/calendar?days=30").json()["events"] == []
+    assert hub.mod.fdb.list_events(hub.mod._db()) == []
+
+
+def test_a_busy_database_does_not_say_a_saved_calendar_was_not(hub, monkeypatch, caplog):
+    import sqlite3
+
+    def busy(*a, **k):
+        raise sqlite3.OperationalError("database is locked")
+    hub.mod._db()               # the one-time setup is done by now
+    for name in ("seed_integration", "add_calendar_events", "delete_calendar_events"):
+        monkeypatch.setattr(hub.mod.fdb, name, busy)
+    r = _add(hub)
+    assert r.status_code == 200 and "could not be switched on" in caplog.text
+    assert hub.delete(f"{BASE}/{r.json()['id']}").status_code == 200
+    assert len(hub.mod.cfg.calendars) == 2
+
+
+def test_a_sync_that_crashes_keeps_saying_which_calendar_is_failing(hub, monkeypatch):
+    from family_hub import calendar_sync
+    conn = hub.mod._db()
+    hub.mod.fdb.kv_set(conn, "calendar_status", {"ok": False, "failing": ["ui-1"]})
+    monkeypatch.setattr(calendar_sync, "cached_ids_in_window", lambda *a: 1 / 0)
+
+    class NoGoogle:
+        def configured(self):
+            return False
+    assert calendar_sync.sync_once(NoGoogle(), conn, hub.mod.cfg, hub.mod._now_local())["failing"] == ["ui-1"]
 
 
 def test_there_is_a_most(hub, monkeypatch):
@@ -185,9 +251,10 @@ def test_name_color_and_link_can_change_and_a_bad_link_changes_nothing(hub):
     r = hub.patch(f"{BASE}/{cid}", json={"name": "Middle  school", "color": "#8AE0AD"})
     assert r.json() == {"id": cid}
     assert hub.patch(f"{BASE}/{cid}", json={"link": new}).json()["count"] == 1
+    cid = hub.mod.cfg.calendars[-1]["id"]          # a new link is a new calendar
     saved = {"id": cid, "label": "Middle school", "color": "#8AE0AD", "url": new}
     assert cn.load(str(hub.tmp / "connections.json"))["calendars"] == [saved]
-    assert hub.patch(f"{BASE}/{cid}", json={"link": new}).status_code == 200       # its own link is no twin
+    assert hub.patch(f"{BASE}/{cid}", json={"link": new}).json()["id"] == cid      # its own link is no twin
     r = hub.patch(f"{BASE}/{cid}", json={"name": "Other", "link": "https://nope.example.com/a"})
     assert r.status_code == 422
     assert cn.load(str(hub.tmp / "connections.json"))["calendars"] == [saved]
@@ -239,7 +306,15 @@ def test_a_damaged_file_is_said_and_never_written_over(hub, caplog, text):
         r = c.post(BASE, json={"link": LINK, "name": "A", "color": "#C39BEA"})
         assert r.status_code == 503 and r.json()["detail"] == cn.BROKEN
         assert c.get("/health/full").json()["settings"]["connections"]["ok"] is False
-    assert path.read_text() == text
+        assert c.get("/api/integrations").json()["calendars_problem"] == cn.BROKEN
+        assert path.read_text() == text
+        # put right by hand: the next sync takes it up, with no restart
+        hub.mod._heal_connections()
+        assert len(hub.mod.cfg.calendars) == 2
+        cn.save(str(path), {"calendars": [{"id": "ui-0123456789ab", "label": "A", "color": "#C39BEA", "url": LINK}]})
+        hub.mod._heal_connections()
+        assert hub.mod.cfg.calendars[-1]["label"] == "A"
+        assert "calendars_problem" not in c.get("/api/integrations").json()
 
 
 def test_a_save_that_fails_changes_nothing(hub, monkeypatch):

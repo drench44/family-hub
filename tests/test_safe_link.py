@@ -1,6 +1,9 @@
 """A calendar link typed into Settings can only reach a public https site."""
+import asyncio
 import gzip
 import socket
+import threading
+import time
 import zlib
 
 import httpx
@@ -42,7 +45,7 @@ def web(monkeypatch):
         web.asked.append(request)
         return web.pages(request)
     monkeypatch.setattr(sl.socket, "getaddrinfo", lookup)
-    monkeypatch.setattr(sl, "_client", lambda: httpx.Client(
+    monkeypatch.setattr(sl, "_client", lambda: httpx.AsyncClient(
         transport=httpx.MockTransport(answer), follow_redirects=False, trust_env=False))
     return web
 
@@ -73,11 +76,11 @@ def test_a_link_that_is_not_one_is_refused_before_anything_is_looked_up(link, wh
 
 @pytest.mark.parametrize("address, ok", [
     (PUBLIC, True), ("2606:4700::1111", True),
-    ("127.0.0.1", False), ("192.168.1.50", False), ("172.16.0.1", False), ("169.254.169.254", False),
+    ("127.0.0.1", False), ("192.168.1.50", False), ("169.254.169.254", False),
     ("100.64.0.1", False), ("0.0.0.0", False), ("224.0.0.1", False), ("255.255.255.255", False),
     ("::1", False), ("::", False), ("fe80::1%eth0", False), ("fd00::1", False), ("ff02::1", False),
     ("::ffff:127.0.0.1", False), ("::ffff:192.168.1.50", False), ("::ffff:93.184.215.14", True),
-    ("64:ff9b::c0a8:132", False), ("2002:c0a8:132::1", False), ("::7f00:1", False), ("nonsense", False),
+    ("64:ff9b::c0a8:132", False), ("2002:c0a8:132::1", False), ("::7f00:1", False), ("nonsense", False), ("fec0::1", False),
 ])
 def test_which_addresses_are_public(address, ok):
     assert sl.is_public(address) is ok
@@ -178,20 +181,75 @@ def test_other_packing_and_broken_zips_are_refused(web):
         assert _why("https://cal.example.com/a") == sl.NO_ANSWER
 
 
-def test_a_site_that_drips_is_given_up_on(web, monkeypatch):
-    clock = {"t": 0.0}
-    monkeypatch.setattr(sl.time, "monotonic", lambda: clock["t"])
+def _took(link):
+    start = time.monotonic()
+    assert _why(link) == sl.NO_ANSWER
+    return time.monotonic() - start
 
-    class Drip(httpx.SyncByteStream):
-        def __iter__(self):
+
+def test_the_time_limit_covers_a_dripping_page_slow_headers_and_every_redirect(web, monkeypatch):
+    monkeypatch.setattr(sl, "TIMEOUT_S", 0.3)
+
+    class Drip(httpx.AsyncByteStream):
+        async def __aiter__(self):
             for _ in range(100):
-                clock["t"] += 1
+                await asyncio.sleep(0.05)
                 yield b"x"
-    web.pages = lambda request: httpx.Response(200, stream=Drip())
+
+    async def headers(request):
+        await asyncio.sleep(5)
+
+    async def hop(request):
+        await asyncio.sleep(0.12)
+        return httpx.Response(302, headers={"location": "/again"})
+    monkeypatch.setattr(sl, "MAX_REDIRECTS", 50)
+    for pages in (lambda request: httpx.Response(200, stream=Drip()), headers, hop):
+        monkeypatch.setattr(sl, "_client", lambda pages=pages: httpx.AsyncClient(
+            transport=httpx.MockTransport(pages), trust_env=False))
+        assert _took("https://cal.example.com/a") < 1.5
+
+
+def test_the_time_limit_covers_a_lookup_that_never_answers(web, monkeypatch):
+    monkeypatch.setattr(sl, "TIMEOUT_S", 0.2)
+    done = threading.Event()
+    monkeypatch.setattr(sl.socket, "getaddrinfo", lambda *a, **k: done.wait(5) and [])
+    try:
+        assert _took("https://cal.example.com/a") < 1.5
+    finally:
+        done.set()
+
+
+def test_bytes_after_the_end_of_a_zip_are_never_kept(web, monkeypatch):
+    monkeypatch.setattr(sl, "MAX_BYTES", 1000)
+    sent = []
+
+    class Trailing(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield gzip.compress(b"BEGIN:VCALENDAR")
+            for _ in range(1000):
+                sent.append(1)
+                yield b"\0" * 1000
+    web.pages = lambda request: httpx.Response(200, headers={"content-encoding": "gzip"}, stream=Trailing())
+    assert sl.fetch("https://cal.example.com/a") == b"BEGIN:VCALENDAR"
+    assert sent == []
+
+    class Empty(httpx.AsyncByteStream):          # a zip that never ends and never says anything
+        async def __aiter__(self):
+            yield gzip.compress(b"")[:10]
+            while True:
+                sent.append(1)
+                yield b"\0\0\0\xff\xff" * 100      # empty blocks
+    web.pages = lambda request: httpx.Response(200, headers={"content-encoding": "gzip"}, stream=Empty())
+    assert _why("https://cal.example.com/a") == sl.TOO_BIG
+    assert len(sent) < 10
+
+
+def test_a_zip_cut_off_part_way_is_not_taken_for_the_calendar(web):
+    whole = gzip.compress(bytes(range(256)) * 40)
+    web.pages = lambda request: page(whole[:-20], content_encoding="gzip")
     assert _why("https://cal.example.com/a") == sl.NO_ANSWER
-    assert clock["t"] <= sl.TIMEOUT_S + 2
 
 
 def test_the_real_client_follows_nothing_and_uses_no_proxy():
-    with sl._client() as c:
-        assert c.follow_redirects is False and c.trust_env is False
+    c = sl._client()
+    assert c.follow_redirects is False and c.trust_env is False

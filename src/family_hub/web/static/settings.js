@@ -479,7 +479,11 @@ async function stLoadBackups() {
 
 async function stLoadSetup() {
   stSetupError = false;
-  try { stSetup = await j('/api/integrations'); } catch (e) {
+  try {
+    stSetup = await j('/api/integrations');
+    // the one being changed was removed, here or on another screen
+    if (stCal && stCal.id !== 'new' && !(stSetup.calendars || []).some((c) => c.id === stCal.id)) stCal = null;
+  } catch (e) {
     stSetupError = true;
     console.warn('settings: the not-set-up list did not load', e);
   }
@@ -1201,6 +1205,7 @@ function stCalListHtml(cals) {
     return stNote(stSetupError ? 'Couldn’t load the calendar list.' : 'Loading.')
       + (stSetupError ? stBtn('Try again', 'data-st-reload="setup"') : '');
   }
+  const broken = stSetup.calendars_problem;
   const adding = stCal && stCal.id === 'new';
   const filed = cals.some((c) => !c.id);
   return (stSetupError ? stNote('This list may be out of date. The hub could not refresh it.', 'warn') : '')
@@ -1210,8 +1215,8 @@ function stCalListHtml(cals) {
         s: c.failing ? 'Not loading. The wall keeps the last events it saw.' : '', warn: !!c.failing,
         ctl: c.id ? stBtn('Edit', `data-st-cal="${escapeHtml(c.id)}" aria-label="Edit ${escapeHtml(c.name)}"`)
           : `<span class="st-tag">${c.kind === 'ics' ? 'Shared link' : 'Google'}</span>` }))).join('')
-    + (cals.length ? '' : adding ? '' : stNote('No calendars yet. Add one with its link, and its events show up on every screen.'))
-    + (adding ? stCalFormHtml() : stCal ? '' : `<div class="st-btns">${stBtn('Add a calendar', 'data-st-cal="new"', 'pri')}</div>`)
+    + (broken ? stNote(escapeHtml(broken), 'warn') : cals.length ? '' : adding ? '' : stNote('No calendars yet. Add one with its link, and its events show up on every screen.'))
+    + (adding ? stCalFormHtml() : stCal || broken ? '' : `<div class="st-btns">${stBtn('Add a calendar', 'data-st-cal="new"', 'pri')}</div>`)
     + (filed && !stCal ? stNote(cals.some((c) => c.id) ? 'The ones without an Edit button come from the setup file on the hub’s computer.'
       : 'These come from the setup file on the hub’s computer.') : '');
 }
@@ -1228,13 +1233,25 @@ const ST_CAL_HELP = [
 function stCalOpen(id) {
   const cals = (stSetup && stSetup.calendars) || [];
   const cal = cals.find((c) => c.id && c.id === id);
-  if (id !== 'new' && !cal) { stCal = null; return stPaint(true); }
+  if (id !== 'new' && !cal) {
+    const was = stCal && stCal.id;
+    stCal = null; stFeedback = null;
+    stPaint(true);
+    return stCalFocus(`[data-st-cal="${was || 'new'}"]`);
+  }
   stFeedback = null;
   stCal = { id, link: '', name: cal ? cal.name : '', color: cal ? cal.color : stCalColor(cals), found: null, busy: '', error: '', ask: false };
   stPaint(true);
-  const first = !cal && stPart('pane') && stPart('pane').querySelector('[name="st_cal_link"]');
-  if (first && !phoneLayoutActive()) { try { first.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
+  // a field would bring up a phone's keyboard unasked
+  stCalFocus(cal || phoneLayoutActive() ? '.st-calform' : '[name="st_cal_link"]');
   return undefined;
+}
+
+/* The control that was tapped is gone after most steps here: put the keyboard's
+   place on what comes next, not back at the top of the page. */
+function stCalFocus(sel) {
+  const el = stPart('pane') && stPart('pane').querySelector(sel);
+  if (el && el.focus) { try { el.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
 }
 
 /* A color no calendar has yet, far from its neighbors on the wheel. */
@@ -1258,7 +1275,7 @@ function stCalFormHtml() {
   const linkField = (label) => `<label>${label}<input class="st-in" data-osk="1" name="st_cal_link" type="text" inputmode="url" value="${escapeHtml(f.link)}" placeholder="Paste the link here" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"${off}></label>`;
   const why = f.error ? `<div class="st-why" role="alert">${escapeHtml(f.error)}</div>` : '';
   const cancel = stBtn('Cancel', 'data-st-cal="none"', '', f.busy);
-  const open = `<div class="st-form st-calform" data-st-key="cal_form">`;
+  const open = `<div class="st-form st-calform" data-st-key="cal_form" role="group" tabindex="-1" aria-label="${isNew ? 'Add a calendar' : 'Change this calendar'}">`;
   if (isNew && !f.found) {
     return `${open}${linkField('Calendar link')}${why}`
       + `<div class="st-btns">${stBtn(f.busy ? 'Checking…' : 'Check the link', 'data-st-cal-check="1"', 'pri', f.busy)}${cancel}</div>`
@@ -1266,7 +1283,8 @@ function stCalFormHtml() {
       + ST_CAL_HELP.map(([k, s]) => `<p class="st-note"><b>${k}.</b> ${s}</p>`).join('') + `</details>`
       + stNote(`${phoneLayoutActive() ? '' : 'On the wall? It’s easier to open the hub on a phone or computer, where you can paste. '}The hub only reads the calendar. A private link stays on the hub and is never shown again.`) + `</div>`;
   }
-  return `${open}${isNew ? `<div class="st-calfound" role="status">${ST_IC.check}<span>${stCalFoundWords(f.found)}</span></div>` : ''}`
+  return `${open}${isNew ? `<div class="st-calfound" role="status">${ST_IC.check}<span>${stCalFoundWords(f.found)}</span></div>`
+    + `<div>${stBtn('Use a different link', 'data-st-cal-relink="1"', 'bare', f.busy)}</div>` : ''}`
     + `<label>Name<input class="st-in" data-osk="1" name="st_cal_name" type="text" maxlength="40" value="${escapeHtml(f.name)}" autocomplete="off"${off}></label>`
     + `<div class="st-calcolor"><span id="st-cal-color">Color</span><div class="swatches" role="group" aria-labelledby="st-cal-color">`
     + SWATCHES.map((hx, n) => `<button class="swatch${hx === f.color ? ' selected' : ''}" type="button" style="background:${safeColor(hx)}" data-st-cal-color="${hx}" aria-pressed="${hx === f.color ? 'true' : 'false'}" aria-label="Color ${n + 1} of ${SWATCHES.length}"${off}></button>`).join('') + `</div></div>`
@@ -1300,7 +1318,9 @@ async function stCalCheck() {
     f.error = slow ? 'That took too long. Try again in a minute.' : (said || 'Couldn’t reach the hub. Check that it’s on, then try again.');
   }
   f.busy = '';
-  if (stCal === f) stPaint(true);      // closed or left meanwhile: nothing to draw
+  if (stCal !== f) return;             // closed or left meanwhile: nothing to draw
+  stPaint(true);
+  stCalFocus(f.found ? '[data-st-cal-save]' : '[data-st-cal-check]');
 }
 
 function stCalSave() {
@@ -1311,14 +1331,14 @@ function stCalSave() {
   if (f.error) { stPaint(true); return Promise.resolve(false); }
   const isNew = f.id === 'new';
   const body = { name: f.name, color: f.color, ...(f.link.trim() ? { link: f.link } : {}) };
-  return stCalWrite(f, isNew ? 'Adding…' : 'Saving…', isNew ? 'POST' : 'PATCH', body, isNew ? `${f.name.trim()} is added. Its events show up in a moment` : 'Saved for the whole family');
+  return stCalWrite(f, isNew ? 'Adding…' : 'Saving…', isNew ? 'POST' : 'PATCH', body, isNew ? `${f.name.trim()} is added` : 'Saved for the whole family');
 }
 
 function stCalRemove(sure) {
   const f = stCal;
   if (!f || f.busy) return Promise.resolve(false);
   f.error = '';
-  if (!sure) { f.ask = true; stPaint(true); return Promise.resolve(false); }
+  if (!sure) { f.ask = true; stPaint(true); stCalFocus('[data-st-cal-remove]'); return Promise.resolve(false); }
   return stCalWrite(f, 'Removing…', 'DELETE', null, `${f.name.trim() || 'The calendar'} is removed`);
 }
 
@@ -1337,7 +1357,8 @@ async function stCalWrite(f, busy, method, body, words) {
       f.busy = '';
       await stLoadSetup();        // also after a failure: a slow hub may have done it
     }
-  }, { words, retry: () => (stCal === f ? stCalWrite(f, busy, method, body, words) : undefined) });
+  }, { words, retry: () => (stCal !== f ? undefined : method === 'DELETE' ? stCalRemove(true) : stCalSave()) });   // what the fields say now
+  if (ok) stCalFocus('[data-st-cal="new"]');
   return ok;
 }
 
@@ -1744,7 +1765,7 @@ function stAboutHtml() {
     stCard('This hub', `<div class="st-ver" id="settings-version"></div>`
       + stNote('New versions and what changed are listed on the project’s GitHub page.')
       + `<details class="st-fold" data-st-fold="viewport"><summary>Troubleshooting</summary><p class="st-note" id="settings-viewport"></p></details>`)
-    + stCard('Set on the hub’s computer', `<ul class="st-list"><li>Google and shared calendars, and their colors</li><li>Cameras</li><li>Weather, climate and server feeds</li>`
+    + stCard('Set on the hub’s computer', `<ul class="st-list"><li>Signing in to Google, and any calendars set up there</li><li>Cameras</li><li>Weather, climate and server feeds</li>`
       + `<li>Home Assistant, for laundry and who is home</li><li>The time zone and the backup folder</li></ul>`
       + stNote('These stay in the setup files, because the wall has no login.')));
 }
@@ -1834,6 +1855,11 @@ function stClick(t) {
   if ((el = hit('[data-todo-source]'))) return setTodoSource(el.dataset.todoSource);
   if ((el = hit('[data-st-cal]'))) return stCalOpen(el.dataset.stCal);
   if (hit('[data-st-cal-check]')) return stCalCheck();
+  if (hit('[data-st-cal-relink]')) {
+    if (stCal) { stCal.found = null; stCal.error = ''; stFeedback = null; }
+    stPaint(true);
+    return stCalFocus('[name="st_cal_link"]');
+  }
   if (hit('[data-st-cal-save]')) return stCalSave();
   if ((el = hit('[data-st-cal-remove]'))) return stCalRemove(el.dataset.stCalRemove === 'yes');
   if ((el = hit('[data-st-cal-color]'))) { if (stCal) stCal.color = el.dataset.stCalColor; return stPaint(true); }

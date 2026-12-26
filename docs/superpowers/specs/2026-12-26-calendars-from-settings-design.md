@@ -24,11 +24,12 @@ developer project as well. That is the hardest part of setting up a hub.
 - `safe_link.py` fetches typed links only: https, public addresses only, connect
   to the address that was checked, at most 3 redirects each checked the same
   way, 5 MB and 8 seconds. Links in `config.json` keep their old rules.
-- The link is read before it is saved, by the check and again by the save. Errors
+- The link is read before it is saved, and its events show at once. Errors
   are fixed sentences. A link never goes back to a browser or into a log.
 - Every route needs a home address for the hub and the parent PIN when one is set.
 - A change swaps `cfg` whole and wakes the sync loop. Removing a calendar also
-  drops its cached events.
+  drops its cached events. A new link gives it a new id, so nothing of the old one
+  can show again.
 
 ## Not in it
 
