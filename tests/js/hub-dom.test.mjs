@@ -19332,16 +19332,19 @@ test('cameras: leaving the page forgets what was typed, and the wall cards page 
 });
 
 test('cameras: a sharper link that did not play is said, and so is a card that stayed off', async () => {
-  const s = await camPage([], { [`POST ${CAM_API}/test`]: { ...LOOKED, sharper: false, sharper_failed: true },
+  const s = await camPage([], { [`POST ${CAM_API}/test`]: { ...LOOKED, sharper: false, sharper_failed: 'It sent <b>no</b> picture.' },
     [`POST ${CAM_API}`]: { id: CAM_TYPED.id, shown: false } });
   await typeCamera(s);
   await s.press('[data-st-cam-look]');
-  assert.match(s.html(), /The sharper link sent no picture/);
+  assert.match(s.html(), /The sharper link didn’t work.*It sent &lt;b&gt;no/);
+  const toasts = [];
+  s.sandbox.showToast = (m) => toasts.push(m);
   typeIn(s, 'st_cam_name', 'Gate');
   await s.press('[data-st-cam-save]');
   assert.match(s.run('stFeedback && stFeedback.text') || '', /Added, but Cameras is off/);
+  assert.match(toasts.join(), /Added, but Cameras is off/, 'a phone hides the words beside the check mark');
   const fine = await camPage([], { [`POST ${CAM_API}/test`]: LOOKED });
   await typeCamera(fine);
   await fine.press('[data-st-cam-look]');
-  assert.doesNotMatch(fine.html(), /sharper link sent no picture/);
+  assert.doesNotMatch(fine.html(), /sharper link didn’t work/);
 });

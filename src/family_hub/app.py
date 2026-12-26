@@ -3762,7 +3762,7 @@ async def camera_look(body: CameraLook, request: Request):
     await asyncio.to_thread(_connect_guard, request, "camera")
     got = await _look_through(body)
     return {"picture": "data:image/jpeg;base64," + base64.b64encode(got["picture"]).decode(),
-            "sharper": bool(got["hd"]), "sharper_failed": got["missed"] and not body.brand}
+            "sharper": bool(got["hd"]), "sharper_failed": "" if body.brand else got["missed"]}
 
 
 @app.post("/api/connections/cameras")
