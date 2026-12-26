@@ -45,9 +45,11 @@ on its own.
 
 Per-person cards in each person's color. Each card starts with a ring for
 today, one piece for each chore, lit as each is ticked; it carries no number,
-and screen readers hear the count in words ("2 of 5 done"). A day with nothing
-to do, or a day away, shows a dotted ring and never looks finished. When the
-last chore is ticked the top of the card turns the person's color with a check
+and screen readers hear the count in words ("2 of 5 done"). A day with no
+chores for someone who has them on other days counts as finished: the card has
+its color, its check and "All done" from the start. A day away, and a person
+with no chores set up yet, shows a dotted ring and never looks finished. When
+the last chore is ticked the top of the card turns the person's color with a check
 and "All done": it sweeps in once on the screen that saw the tick, never on a
 reload or a refresh, and stops under reduced motion. On that color everything
 is drawn in black or white, whichever reads on it (any custom color reaches

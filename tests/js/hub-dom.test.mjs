@@ -16826,7 +16826,45 @@ test('choreRingHtml: one piece for each chore, no number or letter, hidden from 
   assert.match(sandbox.choreRingHtml(9, 5, false), /is-all/, 'never more than all');
 });
 
-test('a day with nothing to do never looks finished: dotted ring, no band, its own words', () => {
+test('a day off for someone who has chores is drawn as finished, today only', () => {
+  const { sandbox } = newHub();
+  const day = sandbox.todayISO(Date.now());
+  const off = RING_P([], { free_day: true });
+  for (const opts of [{ day }, { day, page: true }]) {
+    const card = sandbox.personCardHtml(off, opts);
+    assert.match(card, /class="card person-card card-done has-ink/);
+    assert.match(card, /pring is-all[^]*pring-tick/);
+    assert.match(card, /class="ph-done" aria-hidden="true"><i>All done/);
+    assert.match(card, /cal-empty">nothing to do today</);
+    assert.match(card, /<span class="sr-only">All done, no chores today<\/span>/);
+    assert.doesNotMatch(card, /is-idle/);
+  }
+  // each of these must keep the plain card
+  for (const [why, p, opts] of [
+    ['another day', off, { day: '2020-01-01', readonly: true }],
+    ['an answer left up past midnight', off, { day: '2020-01-01' }],
+    ['the editor', off, { day, editing: true }],
+    ['away', { ...off, away: true }, { day }],
+    ['a person nobody has given a chore', RING_P([], { free_day: false }), { day }],
+    ['an older hub that does not say', RING_P([]), { day }],
+    ['a chore still open', RING_P([RC(1, false)], { free_day: true }), { day }]]) {
+    assert.doesNotMatch(sandbox.personCardHtml(p, opts), /card-done|ph-done|is-all|nothing to do today/, why);
+  }
+});
+
+test('a day off never plays the all-done show by itself', async () => {
+  const { sandbox } = newHub();
+  const played = [];
+  sandbox.celebrate = (card, color) => played.push(color);
+  const data = (p) => ({ ...hubPayload(true), people: [p] });
+  for (const p of [RING_P([RC(1, false)]), RING_P([], { free_day: true }), RING_P([], { free_day: true })]) {
+    sandbox.fetch = async () => okResp(data(p));
+    await sandbox.poll();
+  }
+  assert.deepEqual(played, []);
+});
+
+test('any other day with nothing to do never looks finished: dotted ring, no band, its own words', () => {
   const { sandbox } = newHub();
   const day = sandbox.todayISO(Date.now());
   for (const [ring, why] of [[sandbox.choreRingHtml(0, 0, false), 'no chores'],

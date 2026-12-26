@@ -1638,9 +1638,10 @@ button, input, select, textarea { font-family: inherit; }
 .pring-round { stroke-linecap: round; }
 .pring .pring-disc { fill: var(--pc, var(--good)); stroke: none; }
 .pring-tick { fill: none; stroke: var(--pci, var(--accent-ink)); stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }
-/* nothing to do this day (no chores, or away): dotted, never the finished disc */
+/* away, another day with nothing on it, or nobody's chores yet: dotted, never
+   the finished disc. A day off today gets the disc (free_day). */
 .pring.is-idle .pring-track { stroke: color-mix(in srgb, var(--ink) 38%, transparent); stroke-width: 3; stroke-dasharray: 1.6 4.68; stroke-linecap: round; }
-/* "nothing this day" has to be read, or an empty card looks like a finished one */
+/* the words on a card with no rows have to be read */
 .person-card .cal-empty { color: color-mix(in srgb, var(--ink) 70%, var(--dim)); }
 /* said for a screen reader, drawn for nobody */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }

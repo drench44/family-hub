@@ -74,8 +74,16 @@ test('the line beside the name says what is left', () => {
   const { personViewHtml } = hub();
   const said = (p) => /class="solo-said([^"]*)">([^<]*)</.exec(personViewHtml(p, { day: DAY })).slice(1);
   assert.deepEqual(said(person()), ['', '1 of 2 left today']);
+  // the hub never sends both, but a day off must not hide open chores
+  assert.deepEqual(said(person({ free_day: true })), ['', '1 of 2 left today']);
   assert.deepEqual(said(person({ chores: [{ id: 7, done: true }] })), [' is-done', 'All done today']);
   assert.deepEqual(said(person({ chores: [] })), ['', 'No chores today']);
+  assert.deepEqual(said(person({ chores: [], free_day: true })), [' is-done', 'All done, no chores today']);
+  assert.deepEqual(said(person({ chores: [], free_day: true, away: true })), ['', 'Away ✈️']);
+  for (const late of [{ old: true }, { isToday: false }]) {
+    const out = personViewHtml(person({ chores: [], free_day: true }), { day: DAY, ...late });
+    assert.match(out, /class="solo-said">No chores today</, 'an answer from before never says done');
+  }
   assert.deepEqual(said(person({ chores: [], away: true })), ['', 'Away ✈️']);
   assert.deepEqual(said(person({ birthday: { turns: 10 } })), ['', 'Happy birthday! 10 today. 1 of 2 left today']);
   assert.deepEqual(said(person({ birthday: { turns: null }, chores: [] })), ['', 'Happy birthday! No chores today']);
@@ -124,6 +132,17 @@ test('each poll repaints the open person, and a deleted one goes home', () => {
   h.hubData.people = [];
   h.renderPersonFull();
   assert.equal(h.closed, 1);
+});
+
+test('a day off left on screen past midnight stops saying done', () => {
+  const h = hub();
+  h.openView = 'person:1';
+  h.hubData = { date: h.todayISO(Date.now()), people: [person({ chores: [], free_day: true })] };
+  h.renderPersonFull();
+  assert.match(h.host.innerHTML, /solo-said is-done">All done, no chores today</);
+  h.hubData.date = DAY;
+  h.renderPersonFull();
+  assert.match(h.host.innerHTML, /solo-said">No chores today</);
 });
 
 test('a shield question and the celebration can be answered from here', () => {

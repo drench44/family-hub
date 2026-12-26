@@ -225,6 +225,23 @@ def plan_rows(chores: list[dict], people: list[dict], d: dt.date,
     return rows
 
 
+def doers(chores: list[dict]) -> set[int]:
+    """Everyone a repeating chore is set for: its one person, or every name in
+    its turns. Somebody in here with nothing to do today has a free day;
+    somebody who is not has simply never been given a chore (a new person, or
+    a hub still being set up). A one-time item is over once done, so it does
+    not count."""
+    out: set[int] = set()
+    for chore in chores:
+        if chore.get("schedule_kind") == "once":
+            continue
+        if chore["assign_kind"] == "rotation":
+            out.update(chore["rotation_order"] or [])
+        elif chore["fixed_person_id"] is not None:
+            out.add(chore["fixed_person_id"])
+    return out
+
+
 def frozen_kind(chore: dict) -> str:
     """The kind a served row is frozen with: 'house' (earns, counts for the
     chore wallet's streak), 'personal' (a personal goal: neither), or 'once'
