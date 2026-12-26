@@ -389,6 +389,77 @@ def test_weather_warns_when_temp_present_but_no_chart_series(caplog):
         "a valid-temp-but-empty-chart feed must warn (the original silent bug)"
 
 
+# The shape Weather Almanac writes (lib/almanac_emit.py), made-up numbers.
+ALMANAC_NOW = 1_798_308_900   # 25 minutes to the next full hour
+
+
+def _almanac(**change):
+    top = ALMANAC_NOW - ALMANAC_NOW % 3600
+    return {"ts": ALMANAC_NOW, "obsAgeSec": 40, "temp": 43.8, "tempUnit": "°F", "conditions": "Fog",
+            "fcLow": 36, "fcHigh": 48, "fcStale": False,
+            "fcDaily": [
+                {"day": "SAT", "date": "2026-12-26", "today": True, "hi": 48, "lo": 36, "code": 45, "pp": 10,
+                 "qpf": 0.0, "gust": 12},
+                {"day": "SUN", "date": "2026-12-27", "today": False, "hi": 50, "lo": 41, "code": 63, "pp": 95,
+                 "qpf": 0.6, "gust": 40},
+                {"day": "MON", "date": "2026-12-28", "today": False, "hi": 39, "lo": 30, "code": 1234, "pp": None,
+                 "qpf": None, "gust": None}],
+            "fcHourly": [[top + 3600 * i, 40.0 + i, 10 + i] for i in range(38)], **change}
+
+
+def test_weather_almanac_feed_fills_the_strip_and_the_chart(monkeypatch):
+    monkeypatch.setattr(tiles.time, "time", lambda: ALMANAC_NOW)
+    tiles.reset_caches()
+    t = run_tile(tiles.weather_tile, lambda req: httpx.Response(200, json=_almanac()))
+    assert t["forecast"] == [
+        {"day": "Sat", "hi": 48, "lo": 36, "cond": "Fog", "pp": 10},
+        {"day": "Sun", "hi": 50, "lo": 41, "cond": "Rain", "pp": 95},
+        {"day": "Mon", "hi": 39, "lo": 30, "cond": None, "pp": None}]
+    # now, then the next 23 hours: the hour already begun is the reading itself
+    assert t["spark"] == [43.8, *(41.0 + i for i in range(23))] and t["spark_now"] == 0
+    assert t["stale"] is False
+
+
+def test_weather_a_feed_with_its_own_keys_keeps_them():
+    own = _almanac(dailyForecast=[], tempSeries=None, weatherStale=False, obsAgeSec=9e9)
+    got = tiles._weather_adopt(own, ALMANAC_NOW)
+    assert got == own
+    assert "dailyForecast" not in _almanac()   # the sample really lacks them
+
+
+@pytest.mark.parametrize("age,want", [(1800, False), (1801, True)])
+def test_weather_almanac_station_gone_quiet_is_stale(age, want):
+    assert tiles._weather_adopt(_almanac(obsAgeSec=age), ALMANAC_NOW)["weatherStale"] is want
+
+
+@pytest.mark.parametrize("change", [
+    {"fcStale": True}, {"fcDaily": None}, {"fcDaily": []}, {"fcDaily": "soon"}, {"fcDaily": ["x"]},
+    {"fcDaily": [{"day": "SUN", "today": False, "hi": 50, "lo": 41, "code": 63}]},   # first column would say Today
+])
+def test_weather_almanac_days_are_left_out_when_in_doubt(change):
+    assert "dailyForecast" not in tiles._weather_adopt(_almanac(**change), ALMANAC_NOW)
+
+
+@pytest.mark.parametrize("change", [
+    {"fcStale": True}, {"fcHourly": None}, {"fcHourly": []}, {"fcHourly": "x"}, {"fcHourly": [["soon", 40]]},
+    {"temp": None},
+    {"fcHourly": [[ALMANAC_NOW - 7200, 40], [ALMANAC_NOW - 3600, 41]]},             # all in the past
+    {"fcHourly": [[ALMANAC_NOW + 7000, 40], [ALMANAC_NOW + 10600, 41]]},            # the next hour is missing
+    {"fcHourly": [[ALMANAC_NOW + 1500, 40], [ALMANAC_NOW + 8700, 41]]},             # a gap
+])
+def test_weather_almanac_chart_is_left_out_when_in_doubt(change):
+    assert "tempSeries" not in tiles._weather_adopt(_almanac(**change), ALMANAC_NOW)
+
+
+@pytest.mark.parametrize("change,word", [({"fcDaily": "soon"}, "fcDaily"), ({"fcHourly": "x"}, "fcHourly")])
+def test_weather_almanac_odd_shape_is_logged_once(change, word, caplog):
+    tiles._weather_warned.clear()
+    with caplog.at_level(logging.WARNING, logger="family_hub.tiles"):
+        for _ in range(3):
+            tiles._weather_adopt(_almanac(**change), ALMANAC_NOW)
+    assert sum(word in r.getMessage() for r in caplog.records) == 1
+
+
 def test_weather_forecast_normalizes_daily_array():
     # the contract shape (docs/weather-feed.md): today first, {day, hi, lo, cond}
     assert tiles._weather_forecast({"dailyForecast": [

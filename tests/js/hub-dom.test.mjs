@@ -2620,6 +2620,45 @@ test('renderPeople: a brand-new hub offers the family and a calendar, each one t
   assert.ok(!html.includes('admin.html'), 'no reference to the retired admin page');
 });
 
+test('a brand-new hub: Add your family goes straight to the form, over a page with nothing that needs a person', async () => {
+  const ctx = mountChoresFull([], { people: [], chores: [] });
+  const run = (code) => vm.runInContext(code, ctx.sandbox);
+  run('openView = null;');
+  ctx.tapConfirm(['[data-first-people]']);   // a tap on the welcome card's button
+  await flush();
+  assert.equal(run('openView'), 'chores');
+  assert.equal(run('choreState.editing'), true);
+  assert.ok(!ctx.document.getElementById('chore-modal').classList.contains('hidden'), 'the form is open');
+  assert.match(ctx.document.getElementById('chore-editor').innerHTML, /Add person/);
+  const html = ctx.document.getElementById('chores-full').innerHTML;
+  assert.match(html, /data-padd="1"/);
+  assert.match(html, /Add everyone in the family/);
+  assert.ok(!/data-trip-open|data-add-chore|Every chore/.test(html), 'no trips or chore list before anyone is here');
+});
+
+test('a new person starts with a color nobody has, on the welcome card and after', async () => {
+  const ctx = mountChoresFull(SAMPLE_PEOPLE);
+  const first = ctx.sandbox.freshPersonModel([]).color;
+  const next = ctx.sandbox.freshPersonModel([{ color: first.toLowerCase() }]).color;
+  assert.notEqual(next, first);
+  ctx.read('hubData.people[0].person').color = first;
+  ctx.read('choreAdminPeople = null');
+  let model;
+  ctx.sandbox.buildPersonForm = (host, m) => { model = m; };
+  ctx.read("openPersonEditor({ mode: 'add' })");
+  assert.equal(model.color, next, 'the form is told who is already here');
+});
+
+test('chores page: everyone switched off is not a brand-new hub, so nothing is hidden', async () => {
+  const off = SAMPLE_PEOPLE.map((p) => ({ ...p.person, active: 0 }));
+  const ctx = mountChoresFull([], { people: off, chores: [] });
+  await enterEditWithPeople(ctx);
+  const html = ctx.choresFull.innerHTML;
+  assert.match(html, /data-trip-open/);
+  assert.match(html, /Every chore/);
+  assert.ok(!/Add everyone in the family/.test(html));
+});
+
 // --- inline people admin on the Chores page (edit mode) ------------------
 
 // Enter edit mode and let ensurePeopleThenRerender's /api/admin/state fetch
@@ -2856,7 +2895,7 @@ test('the chores page puts its lone lines on glass: nobody yet, and a day that d
   const run = (code) => vm.runInContext(code, ctx.sandbox);
   run("data_date = '2026-08-14'; choreState.day = data_date; choreState.editing = false;");
   await ctx.sandbox.renderChoresFull([]);
-  assert.match(ctx.choresFull.innerHTML, /<div class="cal-empty page-glass">no people yet</);
+  assert.match(ctx.choresFull.innerHTML, /<div class="cal-empty page-glass">Nobody here yet\. Tap Edit chores/);
   ctx.sandbox.fetch = async () => { throw new Error('offline in test'); };
   run("choreState.day = '2026-08-13';");
   await ctx.sandbox.renderChoresFull(null);
@@ -7702,8 +7741,13 @@ const FLEET_HEALTHY = {
     nozzleF: 410, bedF: 140, online: true },
 };
 
+// The server's list says this hub has it, as on a wall with it in config.json.
+const setUp = (sandbox, ...ids) => vm.runInContext(
+  `hubData = { people: [], integrations: ${JSON.stringify(ids.map((id) => ({ id, enabled: true })))} };`, sandbox);
+
 function renderFleetHtml(payload) {
   const { document, sandbox } = newHub();
+  setUp(sandbox, 'fleet');
   const slot = document.createElement('div');
   slot._id = 'fleet-slot';
   document.body.appendChild(slot);
@@ -7891,9 +7935,28 @@ test('buildPanels: a configured fleet panels entry is full-screen-only (no alway
   assert.match(d2.getElementById('panels').innerHTML, /id="fleet-slot"/);
 });
 
+test('a hub with no fleet or printer set up shows nothing for them, and a live one always shows', async () => {
+  const { document, sandbox } = newHub();
+  await flush();
+  const slots = ['fleet-slot', 'printer-slot'].map((id) => {
+    const el = document.createElement('div');
+    el._id = id;
+    document.body.appendChild(el);
+    return el;
+  });
+  setUp(sandbox, 'chores', 'weather');
+  sandbox.fetch = async () => ({ ok: true, status: 200, json: async () => ({ available: false }) });
+  await sandbox.fetchFleet();
+  assert.deepEqual(slots.map((s) => s.innerHTML), ['', ''], 'no dead cards on a new hub');
+  sandbox.fetch = async () => ({ ok: true, status: 200, json: async () => FLEET_HEALTHY });
+  await sandbox.fetchFleet();
+  assert.match(slots[0].innerHTML, /3 of 3 hosts up/, 'live data outranks a missing list entry');
+});
+
 test('fetchFleet: keeps the last good card through a transient failure, gives up after the limit', async () => {
   const { document, sandbox } = newHub();
   await flush();
+  setUp(sandbox, 'fleet');
   const slot = document.createElement('div');
   slot._id = 'fleet-slot';
   document.body.appendChild(slot);
@@ -8334,6 +8397,7 @@ test('printerJobName: slicer file names read as words', () => {
 test('renderPrinter: header, loading placeholder, unavailable note, and the stale mark', async () => {
   const { document, sandbox } = newHub();
   await flush();
+  setUp(sandbox, 'printer');
   const slot = document.createElement('div');
   slot._id = 'printer-slot';
   document.body.appendChild(slot);
@@ -16175,9 +16239,9 @@ test('calendars: a new one gets a color no other has', async () => {
   const s = await linkPage([]);
   const all = s.run('SWATCHES');
   const got = [];
-  for (let i = 0; i < all.length; i++) got.push(s.sandbox.stCalColor(got.map((color) => ({ color: color.toLowerCase() }))));
+  for (let i = 0; i < all.length; i++) got.push(s.sandbox.freshColor(got.map((color) => ({ color: color.toLowerCase() }))));
   assert.equal(new Set(got).size, all.length);
-  assert.ok(all.includes(s.sandbox.stCalColor(got.map((color) => ({ color })))), 'and still one of them when all are taken');
+  assert.ok(all.includes(s.sandbox.freshColor(got.map((color) => ({ color })))), 'and still one of them when all are taken');
 });
 
 test('cards: calendars can be set up from here, and Google is not asked for once one is', async () => {

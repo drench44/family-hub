@@ -1244,7 +1244,7 @@ function stCalOpen(id) {
     return stFocusOn(`[data-st-cal="${was || 'new'}"]`);
   }
   stFeedback = null;
-  stCal = { id, link: '', name: cal ? cal.name : '', color: cal ? cal.color : stCalColor(cals), found: null, busy: '', error: '', ask: false };
+  stCal = { id, link: '', name: cal ? cal.name : '', color: cal ? cal.color : freshColor(cals), found: null, busy: '', error: '', ask: false };
   stPaint(true);
   // a field would bring up a phone's keyboard unasked
   stFocusOn(cal || phoneLayoutActive() ? '.st-calform' : '[name="st_cal_link"]');
@@ -1256,13 +1256,6 @@ function stCalOpen(id) {
 function stFocusOn(sel) {
   const el = stPart('pane') && stPart('pane').querySelector(sel);
   if (el && el.focus) { try { el.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
-}
-
-/* A color no calendar has yet, far from its neighbors on the wheel. */
-function stCalColor(cals) {
-  const used = new Set(cals.map((c) => String(c.color).toUpperCase()));
-  const order = [8, 0, 5, 11, 2, 14, 7, 1, 12, 4, 9, 15, 3, 10, 6, 13].map((n) => SWATCHES[n]);
-  return order.find((c) => !used.has(c)) || order[cals.length % order.length];
 }
 
 function stCalFoundWords(f) {

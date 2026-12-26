@@ -177,6 +177,19 @@ For a WeatherFlow Tempest producer this maps directly from the
 (`day_start_local`→`day`, `air_temp_high`→`hi`, `air_temp_low`→`lo`,
 `conditions`→`cond`).
 
+### Weather Almanac's own spelling
+
+[Weather Almanac](https://github.com/gneitzke/weather-almanac) is the public feed the
+setup guide points to. It has no `dailyForecast`, `tempSeries` or `weatherStale`, so
+`tiles._weather_adopt` fills those in before the card is built. A feed that has one of
+these keys keeps its own.
+
+| The card reads | Made from | Left out when |
+|---|---|---|
+| `dailyForecast` | `fcDaily` (`day`, `hi`, `lo`, and `code`, a WMO weather code, turned into words) | `fcStale`, or the first row is not marked `today` |
+| `tempSeries` | `temp`, then the next 23 entries of `fcHourly` (`[epoch, temp, ...]`), with `nowIndex` 0 | `fcStale`, or the hours are not exactly an hour apart |
+| `weatherStale` | `obsAgeSec` over 30 minutes. Its `ts` keeps ticking when the station goes quiet | there is no `obsAgeSec` |
+
 `tiles._weather_forecast` accepts a few obvious aliases too (`high`/`low`,
 `conditions`) so a slightly different producer shape still works, but the names
 above are the contract — emit those.

@@ -567,6 +567,85 @@ def _weather_cardinal(value):
     return None
 
 
+# WMO weather codes (what Open-Meteo sends) as the words the card draws a mark
+# from. A code not listed here gives no words, and the card draws a plain mark.
+_WMO_WORDS = {
+    **dict.fromkeys((0, 1), "Clear"), 2: "Partly Cloudy", 3: "Overcast",
+    **dict.fromkeys((45, 48), "Fog"),
+    **dict.fromkeys((51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82), "Rain"),
+    **dict.fromkeys((71, 73, 75, 77, 85, 86), "Snow"),
+    **dict.fromkeys((95, 96, 99), "Thunderstorm"),
+}
+
+
+def _almanac_days(wx: dict) -> list:
+    """``dailyForecast`` rows made from ``fcDaily`` (``{"day": "THU", "today":
+    true, "hi": 48, "lo": 41, "code": 61, "pp": 95}``), or ``[]``. The card
+    calls the first column "Today", so the first row has to be the one the
+    feed marks ``today``. A stale forecast gives none, as on the Almanac's
+    own page."""
+    rows = wx.get("fcDaily")
+    if not rows or _forecast_stale(wx):
+        return []
+    if not isinstance(rows, list) or any(not isinstance(r, dict) for r in rows):
+        _weather_warn_once("fcDaily:rows", "fcDaily is not a list of rows; the 5-day strip stays hidden")
+        return []
+    if rows[0].get("today") is not True:
+        _weather_warn_once("fcDaily:today", "the first fcDaily row is not marked today; the 5-day strip stays hidden")
+        return []
+    out = []
+    for r in rows:
+        day, code = r.get("day"), r.get("code")
+        out.append({"day": day.strip().title() if isinstance(day, str) else None,
+                    "hi": r.get("hi"), "lo": r.get("lo"),
+                    "cond": _WMO_WORDS.get(code) if _real(code) else None})
+    return out
+
+
+def _almanac_series(wx: dict, now: float):
+    """A ``tempSeries`` made from the temperature right now and ``fcHourly``
+    (``[[epoch, temp, ...], ...]``, on the hour, from the current one on), or
+    None. There is no past in that feed, so the chart starts at "now". The
+    points have to be exactly an hour apart: the card places each by its
+    position, and a gap would put every later hour at the wrong time."""
+    raw, temp = wx.get("fcHourly"), wx.get("temp")
+    if not raw or not _real(temp) or _forecast_stale(wx):
+        return None
+    ahead = []
+    for e in raw if isinstance(raw, list) else [None]:
+        if not isinstance(e, (list, tuple)) or len(e) < 2 or not _real(e[0]) or not _real(e[1]):
+            _weather_warn_once("fcHourly:shape", "fcHourly is not a list of [time, temperature]; "
+                                                 "the temperature chart stays hidden")
+            return None
+        if e[0] > now:
+            ahead.append((e[0], e[1]))
+    ahead = ahead[:23]
+    if not ahead or ahead[0][0] - now > 3600 or any(b[0] - a[0] != 3600 for a, b in zip(ahead, ahead[1:])):
+        return None
+    return {"temps": [temp, *(t for _, t in ahead)], "nowIndex": 0}
+
+
+def _weather_adopt(wx, now: float | None = None) -> dict:
+    """The feed, with the three things Weather Almanac spells its own way
+    filled in under the names the card reads (docs/weather-feed.md). A feed
+    that has a key of its own keeps it, whatever is in it."""
+    if not isinstance(wx, dict):
+        raise ValueError("wx.json is not an object")
+    out = dict(wx)
+    if "dailyForecast" not in wx:
+        days = _almanac_days(wx)
+        if days:
+            out["dailyForecast"] = days
+    if "tempSeries" not in wx:
+        series = _almanac_series(wx, time.time() if now is None else now)
+        if series:
+            out["tempSeries"] = series
+    # its ``ts`` keeps ticking when the station goes quiet; this is the reading's own age
+    if "weatherStale" not in wx and _real(wx.get("obsAgeSec")):
+        out["weatherStale"] = wx["obsAgeSec"] > WEATHER_FROZEN_S
+    return out
+
+
 def _weather_forecast(wx: dict) -> list:
     """Daily forecast for the weather card's 5-day strip, from the feed's
     ``dailyForecast`` — a list of ``{day, hi, lo, cond}`` dicts, today first (see
@@ -674,6 +753,7 @@ async def weather_tile(client, cfg) -> dict:
         # which would make wx.get(...) raise AttributeError. Catching it here
         # keeps the fail-soft contract (never a 500) instead of letting it
         # propagate out of the route.
+        wx = _weather_adopt(wx)
         spark = _weather_spark(wx)
         result = {
             "available": True,
