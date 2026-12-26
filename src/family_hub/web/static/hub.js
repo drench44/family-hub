@@ -1289,7 +1289,14 @@ function pageSettleSoon() {
 
 const choreState = { day: '', editing: false };
 
-function choresNavHtml() {
+/* Nobody on the hub yet, as opposed to everyone switched off (the admin list,
+   loaded while editing, still names those). The page then leads with adding someone,
+   and leaves out what needs a person: trips, and an empty list of chores. */
+function nobodyYet(people) {
+  return !people.length && !(choreAdminPeople && choreAdminPeople.length);
+}
+
+function choresNavHtml(nobody = false) {
   const todayStr = data_date;
   const label = dayLabel(choreState.day, todayStr);
   // The Edit/Done toggle only appears on today — history isn't editable.
@@ -1297,8 +1304,8 @@ function choresNavHtml() {
     ? `<span class="spacer"></span>`
       // while editing, a chore for anyone (or for several people) starts here;
       // the per-person "+ Add chore" rows stay for "one more for Ava"
-      + `<button class="cal-nav-btn ch-trip" type="button" data-trip-open="1">✈ Trip</button>`
-      + (choreState.editing
+      + (nobody ? '' : `<button class="cal-nav-btn ch-trip" type="button" data-trip-open="1">✈ Trip</button>`)
+      + (choreState.editing && !nobody
         ? `<button class="cal-nav-btn ch-new" type="button" data-add-chore="">+ New chore</button>` : '')
       + `<button class="cal-nav-btn ch-edit-toggle${choreState.editing ? ' active' : ''}"`
       + ` type="button" data-chedit="1">${choreState.editing ? 'Done' : 'Edit chores'}</button>`
@@ -1358,7 +1365,8 @@ async function renderChoresFull(prefetched) {
   if (editing) {
     if (choreAdminPeople) {
       peopleAdmin = unassignedChoresHtml(unassignedChores(choreAdminChores, choreAdminPeople))
-        + allChoresHtml(choreAdminChores, choreAdminPeople)
+        + (nobodyYet(people) && !(choreAdminChores || []).some((ch) => ch.active) ? ''
+          : allChoresHtml(choreAdminChores, choreAdminPeople))
         + peopleAdminHtml(choreAdminPeople, choreAdminAway);
     }
     else if (choreAdminError) peopleAdmin = `<div class="cal-empty page-glass">couldn’t load people. Is the hub reachable? Tap Done, then Edit to retry.</div>`;
@@ -1379,12 +1387,14 @@ async function renderChoresFull(prefetched) {
   const at = document.activeElement;
   const kept = at && at.dataset && at.dataset.chore && host.contains(at) ? at.dataset.chore : null;
   pagePass++;
-  host.innerHTML = choresNavHtml()
+  host.innerHTML = choresNavHtml(!readonly && nobodyYet(people))
     + (readonly ? '' : tripBlockHtml(hubData))
     + awayNote
     + (people.length
       ? people.map((p) => personCardHtml(p, { readonly, editing, nameById, day, page: true })).join('')
-      : `<div class="cal-empty page-glass">no people yet</div>`)
+      : `<div class="cal-empty page-glass">${readonly || !nobodyYet(people) ? 'Nobody to show on this day.'
+        : editing ? 'Add everyone in the family, then give each person a chore.'
+          : 'Nobody to show yet. Tap Edit chores to add people or switch them on.'}</div>`)
     + peopleAdmin;
   const back = kept && host.querySelector(`.chore-row[data-chore="${Number(kept)}"]`);
   if (back) back.focus({ preventScroll: true });
@@ -1523,7 +1533,7 @@ function peopleAdminHtml(people, awayPeriods) {
 
   return `<div class="padmin page-glass">`
     + `<div class="padmin-head"><span class="padmin-head-label">People</span>`
-    + `<button class="padmin-btn" type="button" data-trip-open="1">✈ Plan a trip</button>`
+    + (people.length ? `<button class="padmin-btn" type="button" data-trip-open="1">✈ Plan a trip</button>` : '')
     + `</div>`
     + awayNowHtml
     + rows
@@ -5614,6 +5624,13 @@ function laundryCardHtml(ln, now = Date.now()) {
     + `</div></article>`;
 }
 
+/* A card for something this hub never had set up: not in the server's list,
+   and its tile has nothing good to show either. */
+function notSetUp(id, tile) {
+  const listed = ((hubData && hubData.integrations) || []).some((i) => i.id === id);
+  return !listed && !(tile && tile.available);
+}
+
 /* Paint the native laundry card into its slot (built by buildPanels). Offline
    (HA unreachable) keeps the header with a slim note, like weather/climate —
    never a blanked column. */
@@ -5629,9 +5646,7 @@ function renderLaundry(ln = laundryData, now = Date.now()) {
   //    registry entry, and blanking a mid-cycle card would be worse;
   //  - listed with the feed down: the honest "Laundry unavailable" below.
   // The card returns by itself the moment the integration reappears.
-  const listed = ((hubData && hubData.integrations) || [])
-    .some((i) => i.id === 'laundry');
-  if (!listed && (ln == null || !ln.available)) { host.innerHTML = ''; return; }
+  if (notSetUp('laundry', ln)) { host.innerHTML = ''; return; }
   const head = sectionHead('Laundry');
   const body = ln == null
     ? `<div class="card wx-loading" aria-hidden="true"></div>`
@@ -5960,6 +5975,7 @@ function fleetCardHtml(fl, stale = false) {
 function renderFleet(fl = fleetData) {
   const host = document.getElementById('fleet-slot');
   if (!host) return;   // panels not built yet (boot race, like laundry)
+  if (notSetUp('fleet', fl)) { host.innerHTML = ''; return; }
   // A last-good card riding out >=1 consecutive fetch failure is stale —
   // see fetchFleet. Only a still-available card can be "stale"; the
   // give-up-after-the-limit case already swaps to the honest offline note.
@@ -6336,6 +6352,7 @@ function printerSlotHtml() {
 function renderPrinter(fl = fleetData) {
   const host = document.getElementById('printer-slot');
   if (!host) return;   // panels not built yet
+  if (notSetUp('printer', fl)) { host.innerHTML = ''; return; }
   const stale = fleetFails > 0 && !!(fl && fl.available);
   const head = sectionHead('3D Printer');
   const body = fl == null
@@ -7155,7 +7172,7 @@ function openPersonEditor(seed) {
       },
     };
   } else {
-    model = freshPersonModel();
+    model = freshPersonModel(choreAdminPeople || tripPeople());
     label = 'Add person';
     onsubmit = (body, errEl) => submitPerson('/api/admin/people', 'POST', body, errEl);
   }
@@ -8507,6 +8524,16 @@ async function refreshWall(btn) {
   }, WALL_RELOAD_STUCK_MS);
 }
 
+/* The welcome card's button: straight to the form, not a page to search. A hub
+   whose people are all switched off shows that card too, and stays on the page
+   that lists them, so nobody is typed in twice. */
+async function addFirstPerson() {
+  stEditChores();
+  let known = [];
+  try { known = (await j('/api/admin/state')).people || []; } catch (e) { /* the page itself says it could not load */ }
+  if (!known.length && openView === 'chores' && choreState.editing) openPersonEditor({ mode: 'add' });
+}
+
 // The top bar's two buttons and the links into Settings. Everything inside
 // Settings is handled in settings.js.
 document.addEventListener('click', (e) => {
@@ -8517,7 +8544,7 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('[data-open-help]')) { openHelp(); return; }
   const toSettings = e.target.closest('[data-open-settings]');
   if (toSettings || e.target.closest('#wall-gear')) openSettings((toSettings && toSettings.dataset.openSettings) || undefined);
-  if (e.target.closest('[data-first-people]')) stEditChores();
+  if (e.target.closest('[data-first-people]')) addFirstPerson();
 });
 
 // Escape closes the topmost layer, one per press: the delete

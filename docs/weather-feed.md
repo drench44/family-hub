@@ -43,7 +43,7 @@ It is a real-time feed for one location, plus a multi-day forecast:
 | Now | current conditions | `temp` `tempUnit` `feelsLike` `feelsDesc` `conditions` `humidity` `dewPoint` `uvIndex` `uvDesc` `aqi` `aqiCategory` `windSpd`/`windGust`/`windCardinal` `slp` `rainToday`/`rainRate` |
 | Today | observed + forecast high/low | `obsLow`/`obsHigh` (observed so far), `fcLow`/`fcHigh` (today's forecast) |
 | ±12h | hourly **temperature** curve | `tempSeries` = `{"temps": [24 hourly °, oldest→newest], "nowIndex": i}` |
-| +48h | hourly **forecast** | `fcHourly` = 48 of `[epoch, temp]` (temperature only, not read by the card). `fcHourlyPct` = up to 48 of `[epoch, percent]`, the chance of rain for each hour (the chart's rain bars; see below) |
+| +48h | hourly **forecast** | `fcHourly` = 48 of `[epoch, temp]` (temperature only, read when the feed has no `tempSeries`; see [Weather Almanac's own spelling](#weather-almanacs-own-spelling)). `fcHourlyPct` = up to 48 of `[epoch, percent]`, the chance of rain for each hour (the chart's rain bars; see below) |
 | +7d | **daily forecast** | `dailyForecast` = `[{day, hi, lo, cond}, …]` (7 entries, today first; feeds the 5-day strip). `fcDaily` carries the same days with more fields (`day, date, today, hi, lo, code, pp, qpf, gust`); the card reads `pp`, the day's chance of rain, and uses `day`, `date` and `today` to put it (and the temperature right now) on the right day (see below) |
 | +12h | hourly **AQI** curve | `aqiForecast` = `[[epoch, aqi], …]` (12 points), plus `aqiPeak`/`aqiPeakTime`/`aqiTrend` |
 | Astronomy | sun/moon | `sunrise` `sunset` `daylight` `moonPhase` `moonIllum` `moonrise` `moonset` `nextFull` `nextNew` |
@@ -79,7 +79,8 @@ RateAgeSec, MissingDays, RateMm), radar`.
 Until then the feed had no daily forecast, and this page said so. It now emits
 `dailyForecast` (the contract below) and the richer `fcDaily`/`fcHourly`
 arrays. The 5-day strip reads `dailyForecast`, plus `pp` from `fcDaily`.
-`fcHourly` is still unread. Before reading anything else off `fcDaily` or
+A feed without `dailyForecast` or `tempSeries` gets them made from these two
+(see [Weather Almanac's own spelling](#weather-almanacs-own-spelling)). Before reading anything else off `fcDaily` or
 `fcHourly`, check its shape against the live feed as described above.
 
 ## What the card reads besides the basics (added 2026-12-24)
@@ -176,6 +177,19 @@ For a WeatherFlow Tempest producer this maps directly from the
 `better_forecast` endpoint's `forecast.daily[]`
 (`day_start_local`→`day`, `air_temp_high`→`hi`, `air_temp_low`→`lo`,
 `conditions`→`cond`).
+
+### Weather Almanac's own spelling
+
+[Weather Almanac](https://github.com/gneitzke/weather-almanac) is the public feed the
+setup guide points to. It has no `dailyForecast`, `tempSeries` or `weatherStale`, so
+`tiles._weather_adopt` fills those in before the card is built. A feed that has one of
+these keys keeps its own.
+
+| The card reads | Made from | Left out when |
+|---|---|---|
+| `dailyForecast` | `fcDaily` (`day`, `hi`, `lo`, and `code`, a WMO weather code, turned into words) | `fcStale`, or the first row is not marked `today` or has no temperatures |
+| `tempSeries` | `temp`, then the next 23 entries of `fcHourly` (`[epoch, temp, ...]`), with `nowIndex` 0 | `fcStale`, or the next hour is missing. A later gap ends the chart there |
+| `weatherStale` | `obsAgeSec` over 30 minutes. Its `ts` keeps ticking when the station goes quiet | there is no `obsAgeSec` |
 
 `tiles._weather_forecast` accepts a few obvious aliases too (`high`/`low`,
 `conditions`) so a slightly different producer shape still works, but the names

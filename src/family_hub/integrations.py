@@ -141,10 +141,11 @@ def available_integrations(cfg, env: dict | None = None,
     # stays listed without a token and reports needs_auth instead.
     add("away_dim", "presence", "Dim when nobody is home",
         bool(presence_base(cfg)), default_on=False)
-    add("fleet", "fleet", "Home servers", bool(getattr(cfg, "fleet", None)))
+    fleet = bool(getattr(cfg, "fleet", None) or getattr(cfg, "fleet_broken", False))
+    add("fleet", "fleet", "Home servers", fleet)
     # The printer card reads the same fleet rollup, so it exists exactly when
     # fleet is configured, with its own switch (keep one card, drop the other).
-    add("printer", "printer", "3D printer", bool(getattr(cfg, "fleet", None)))
+    add("printer", "printer", "3D printer", fleet)
     return out
 
 

@@ -1050,6 +1050,14 @@ const SWATCHES = ['#FA4352', '#F64E06', '#BE7A05', '#978B04',
   '#0594C3', '#3587FA', '#717CFB', '#9371FB',
   '#B95DFB', '#E721F9', '#F928B4', '#FA3C7B'];
 
+/* A color not in `list` yet ([{color}, ...]), far from its neighbors on the
+   wheel, so two new people or calendars never start out alike. */
+function freshColor(list) {
+  const used = new Set((list || []).map((c) => String(c.color).toUpperCase()));
+  const order = [8, 0, 5, 11, 2, 14, 7, 1, 12, 4, 9, 15, 3, 10, 6, 13].map((n) => SWATCHES[n]);
+  return order.find((c) => !used.has(c)) || order[used.size % order.length];
+}
+
 /* Paint the swatch picker into `host` and wire taps to `onpick(hex)`. The
    background is a palette hex (never user input); aria-label carries the hex. */
 function paintSwatches(host, selected, onpick) {
@@ -1273,7 +1281,7 @@ function buildChoreForm(host, model, submitLabel, onsubmit, people, opts = {}) {
         <button class="seg-btn" type="button" data-kind="house">House chore</button>
         <button class="seg-btn" type="button" data-kind="personal">Personal goal</button>
       </div>
-      <div class="hint">A personal goal (like reading or vitamins) stays on the card but doesn't earn money or count for the streak.</div></div>
+      <div class="hint">A personal goal (like reading or vitamins) stays on the card but doesn't earn money or count for the chore wallet's streak.</div></div>
     <div class="chore-preview f-preview hidden" aria-live="polite">
       <div class="preview-head">Coming up</div>
       <div class="preview-cells f-cells"></div>
@@ -1783,8 +1791,8 @@ function freshChoreModel() {
     assign: 'fixed', fixed_person_id: null, rot: [], rotateEvery: 'turn', each: [], date: '' };
 }
 
-function freshPersonModel() {
-  return { name: '', color: SWATCHES[0] };
+function freshPersonModel(people) {
+  return { name: '', color: freshColor(people) };
 }
 
 /* The birthday row of the person form: a month, a day, and a year nobody has to
@@ -2751,7 +2759,7 @@ function walletHelpParas(w) {
   if (!ok) {
     // Not turned on yet, or its numbers can't be read: say so, never guess.
     return [
-      'Each house chore can add money to a wallet on that person’s card, with extra for a long streak. A personal goal stays on the card but doesn’t earn money or count for the streak.',
+      'Each house chore can add money to a wallet on that person’s card, with extra for a long streak. A personal goal stays on the card but doesn’t earn money or count for the wallet’s streak.',
       w ? 'This wall’s wallet amounts can’t be read right now. Settings, under Chore wallet, shows them.'
         : 'A parent turns it on in Settings, under Chore wallet, and the amounts show here once it is on.',
       pay,
@@ -2763,7 +2771,7 @@ function walletHelpParas(w) {
   const bonuses = s.bonus_on && s.milestones.length
     ? s.milestones.map(([d, c]) => `${formatBonus(c)} at ${d} days`).join(', ') : '';
   const paras = [
-    `Each house chore adds ${formatCents(s.cents_per_chore)} to the wallet on that person’s card${s.levels_on && s.levels.length ? ', and more on a long streak' : ''}. The row shows what it pays. A personal goal stays on the card but doesn’t earn money or count for the streak.`,
+    `Each house chore adds ${formatCents(s.cents_per_chore)} to the wallet on that person’s card${s.levels_on && s.levels.length ? ', and more on a long streak' : ''}. The row shows what it pays. A personal goal stays on the card but doesn’t earn money or count for the wallet’s streak.`,
     `The 🔥 line counts days in a row where every house chore got done. A day with nothing due counts too, and away days are skipped.${bonuses ? ` The streak bonus pays ${bonuses}, and starts again after.${s.restart_on ? ' The count on the card starts over too, so the next day says 1.' : ''} Each one you reach leaves a gold badge that takes the place of the 🔥 for good, even if the streak breaks later. Tap it to see them all.` : ''}`,
   ];
   if (s.shields_on && s.shield_max > 0) {

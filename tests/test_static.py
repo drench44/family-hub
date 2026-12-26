@@ -1565,9 +1565,10 @@ def test_laundry_card_static_guards():
     assert re.search(r"function laundrySlotHtml\(\) \{\s*\n?\s*return `<div class=\"laundry-slot\"",
                      hub), "laundrySlotHtml must build the slot unconditionally"
     m = re.search(r"function renderLaundry\(", hub)
-    assert m and re.search(r"\.some\(\(i\) => i\.id === 'laundry'\)",
-                           hub[m.start():m.start() + 1600]), \
+    assert m and "notSetUp('laundry', ln)" in hub[m.start():m.start() + 1600], \
         "renderLaundry must re-check integration availability per render"
+    assert re.search(r"function notSetUp\(id, tile\) \{\s*const listed = \(\(hubData && hubData\.integrations\)", hub), \
+        "and against the server's latest list, not one kept from page load"
     # the REAL-TIME lane: the wall holds an SSE subscription to the server's
     # background watcher, so any status change reaches the card in seconds —
     # everywhere in the cycle, not just near a projected finish (the old

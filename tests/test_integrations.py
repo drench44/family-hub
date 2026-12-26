@@ -209,6 +209,17 @@ def test_fleet_config_cleaning_warns_loudly(caplog):
     assert "dropping malformed config block" in msgs
 
 
+def test_a_fleet_block_that_cannot_be_used_keeps_its_cards_listed(tmp_path):
+    # the page hides cards for what was never set up; a typo is not that
+    from family_hub.config import load_config
+    import json
+    for fleet, listed in (({"label": "Fleet"}, True), ({"base": "http://fleet"}, True), (None, False)):
+        p = tmp_path / "config.json"
+        p.write_text(json.dumps({"calendars": [], "fleet": fleet}))
+        got = {i["id"]: i["available"] for i in fi.available_integrations(load_config(str(p)), {})}
+        assert (got["fleet"], got["printer"]) == (listed, listed), fleet
+
+
 def test_laundry_config_cleaning_warns_loudly(caplog):
     # Dropped machines and a dropped-whole-integration must say so in the log
     # (the operator's only debugging path otherwise is re-reading their JSON

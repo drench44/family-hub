@@ -17,7 +17,7 @@ Settings can add them.
 | `camera_page` | The phone/tablet **Cameras** tab as a 2×2 (row-major) live grid, same entry shape as `cameras`, but its own set and order, so the tab can show cameras the wall column doesn't. Omit to reuse `cameras`. |
 | `panels` | Always-on dashboard embeds (see below) |
 | `go2rtc_base` | Where the hub reaches go2rtc (`http://go2rtc:1984` in the compose stack; the `GO2RTC_FETCH_BASE` env var overrides it). Browsers never use it: they get the player through the hub. Omit if no cameras |
-| `weather_base` | Base URL of a weather JSON feed for the native weather card (the card shows for a configured `weather` panel; empty base = "unavailable" note) |
+| `weather_base` | Base URL of a weather JSON feed for the native weather card (the card shows for a configured `weather` panel; empty base = "unavailable" note). See [Weather](#weather-from-weather-almanac) |
 | `climate_base` | Base URL of a per-room climate JSON feed for the native climate card (shows for a configured `climate` panel; empty base = "unavailable" note). A room may carry `trend_f`, its change in degrees over the last hour; a number of 1 or more either way draws an arrow, and anything else draws none |
 | `laundry` | Washer/dryer status via Home Assistant: `{"ha_base", "machines": [{"id","label","kind","status_entity","remaining_entity"}]}`. `kind` is `washer` or `dryer` (sets the drum tint), the entities are HA sensor ids (LG ThinQ's *Current status* enum + *Remaining time* timestamp, or equivalents). Optional per machine: `total_entity` (cycle length in minutes; LG *Total time*), `start_entity` (LG *Delayed start* timestamp) and `error_entity` (LG *Error* event). Each only adds detail; leave any out. The HA long-lived token comes from the `HA_TOKEN` env var, never this file. Omit to skip the card. |
 | `presence` | Optional, for **Dim when nobody is home**: `{"ha_base", "people": ["person.x", ...]}`. Both keys are optional. With no `ha_base` it uses the laundry block's Home Assistant. With no `people` it reads `zone.home`, whose state is how many people are home; with a list, the wall dims only when every listed person reads as away. Uses the same `HA_TOKEN`. The switch shows wherever a Home Assistant is configured. |
@@ -121,6 +121,38 @@ column. Optionally crop to just the part you want:
 | `crop_top`, `crop_left` | Pan the visible region to a specific card |
 | `full` | Full-screen mode: `"native"` (default; embeds the page raw) or `"fit"` (scales a fixed `vw`×`vh` sheet to fill the screen, for kiosk-style pages) |
 | `full_url` | Different URL for full-screen (defaults to `url`) |
+
+## Weather, from Weather Almanac
+
+The weather card reads a small file from
+[Weather Almanac](https://github.com/gneitzke/weather-almanac), a free project that
+runs on a Raspberry Pi or an Ubuntu PC. It is made for a WeatherFlow Tempest
+station. If you don't have one, its setup can pick a public station near you.
+
+1. Follow its [setup guide](https://github.com/gneitzke/weather-almanac/blob/main/design/almanac/kiosk/PI4-SETUP.md).
+   If that computer has no screen, do the parts up to and including **Configure**,
+   then its
+   [headless steps](https://github.com/gneitzke/weather-almanac/blob/main/design/almanac/kiosk/README.md)
+   in place of the rest.
+2. From another computer, open `http://<its address>:8137/`. When you see the
+   weather there, the hub can read it too. If you only see it on the machine
+   itself, set `WFP_BIND=0.0.0.0` as its guide says.
+3. Put its address in the hub's `config.json`, in both places:
+
+   ```json
+   "weather_base": "http://192.168.1.50:8137",
+   "panels": [
+     { "id": "weather", "label": "Weather", "url": "http://192.168.1.50:8137/",
+       "vw": 1024, "vh": 600, "full": "fit" }
+   ]
+   ```
+
+4. Run `docker compose restart web`.
+
+The card shows the sky, the readings, the coming hours and five days. Tap its
+title for the whole Almanac. It has no hourly chance of rain, so the chart has no
+rain bars, and the chart starts at the current hour. Any other source works too if
+it writes the same file. [What the card reads](weather-feed.md) lists every field.
 
 ## Cameras: add one from Settings
 

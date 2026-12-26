@@ -146,7 +146,7 @@ cp config.starter.json config.json     # works as it is
 cp .env.example .env                   # edit: your server's LAN IP + timezone
 mkdir -p data && chmod 700 data
 cp go2rtc.yaml.example data/go2rtc.yaml   # works as it is; for the cameras
-docker compose up -d --build web go2rtc
+docker compose up -d --build --wait web go2rtc   # comes back when it is ready
 curl -s http://<your-server>:8138/health   # {"status":"ok"}
 ```
 
@@ -155,7 +155,10 @@ the pieces you have, right on the screen or from your phone:
 
 - **Calendars.** Settings, **Calendars and lists**, **Add a calendar**, and paste its link.
 - **Cameras.** Settings, **Cameras**, **Add a camera**. You see its picture before you add it.
-- **[Laundry, weather, dashboards and the rest](docs/configuration.md)**, step by step
+- **[Weather](docs/configuration.md#weather-from-weather-almanac).** It comes from
+  [Weather Almanac](https://github.com/gneitzke/weather-almanac), a free project that
+  runs on a Raspberry Pi or a PC. You don't need your own weather station.
+- **[Laundry, dashboards and the rest](docs/configuration.md)**, step by step
 - **[Backups](docs/backup-and-restore.md)**. The hub copies its database every hour
   and tests once a month that a copy restores. Point it at a NAS to keep the
   copies off the box.
