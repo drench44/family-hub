@@ -130,9 +130,10 @@ runs on a Raspberry Pi or an Ubuntu PC. It is made for a WeatherFlow Tempest
 station. If you don't have one, its setup can pick a public station near you.
 
 1. Follow its [setup guide](https://github.com/gneitzke/weather-almanac/blob/main/design/almanac/kiosk/PI4-SETUP.md).
-   On a computer with no screen, use its
+   If that computer has no screen, do the parts up to and including **Configure**,
+   then its
    [headless steps](https://github.com/gneitzke/weather-almanac/blob/main/design/almanac/kiosk/README.md)
-   instead.
+   in place of the rest.
 2. From another computer, open `http://<its address>:8137/`. When you see the
    weather there, the hub can read it too. If you only see it on the machine
    itself, set `WFP_BIND=0.0.0.0` as its guide says.

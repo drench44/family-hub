@@ -1290,7 +1290,7 @@ function pageSettleSoon() {
 const choreState = { day: '', editing: false };
 
 /* Nobody on the hub yet, as opposed to everyone switched off (the admin list,
-   once loaded, still names those). The page then leads with adding someone,
+   loaded while editing, still names those). The page then leads with adding someone,
    and leaves out what needs a person: trips, and an empty list of chores. */
 function nobodyYet(people) {
   return !people.length && !(choreAdminPeople && choreAdminPeople.length);
@@ -1394,7 +1394,7 @@ async function renderChoresFull(prefetched) {
       ? people.map((p) => personCardHtml(p, { readonly, editing, nameById, day, page: true })).join('')
       : `<div class="cal-empty page-glass">${readonly || !nobodyYet(people) ? 'Nobody to show on this day.'
         : editing ? 'Add everyone in the family, then give each person a chore.'
-          : 'Nobody here yet. Tap Edit chores to add your family.'}</div>`)
+          : 'Nobody to show yet. Tap Edit chores to add people or switch them on.'}</div>`)
     + peopleAdmin;
   const back = kept && host.querySelector(`.chore-row[data-chore="${Number(kept)}"]`);
   if (back) back.focus({ preventScroll: true });
@@ -8524,6 +8524,16 @@ async function refreshWall(btn) {
   }, WALL_RELOAD_STUCK_MS);
 }
 
+/* The welcome card's button: straight to the form, not a page to search. A hub
+   whose people are all switched off shows that card too, and stays on the page
+   that lists them, so nobody is typed in twice. */
+async function addFirstPerson() {
+  stEditChores();
+  let known = [];
+  try { known = (await j('/api/admin/state')).people || []; } catch (e) { /* the page itself says it could not load */ }
+  if (!known.length && openView === 'chores' && choreState.editing) openPersonEditor({ mode: 'add' });
+}
+
 // The top bar's two buttons and the links into Settings. Everything inside
 // Settings is handled in settings.js.
 document.addEventListener('click', (e) => {
@@ -8534,10 +8544,7 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('[data-open-help]')) { openHelp(); return; }
   const toSettings = e.target.closest('[data-open-settings]');
   if (toSettings || e.target.closest('#wall-gear')) openSettings((toSettings && toSettings.dataset.openSettings) || undefined);
-  if (e.target.closest('[data-first-people]')) {
-    stEditChores();
-    if (openView === 'chores') openPersonEditor({ mode: 'add' });   // straight to the form, not a page to search
-  }
+  if (e.target.closest('[data-first-people]')) addFirstPerson();
 });
 
 // Escape closes the topmost layer, one per press: the delete

@@ -594,6 +594,8 @@ def _almanac_days(wx: dict) -> list:
         _weather_warn_once("fcDaily:today", "the first fcDaily row is not marked today; the 5-day strip stays hidden")
         return []
     out = []
+    if not _real(rows[0].get("hi")) and not _real(rows[0].get("lo")):
+        return []   # the strip drops such a day, and tomorrow would be called Today
     for r in rows:
         day, code = r.get("day"), r.get("code")
         out.append({"day": day.strip().title() if isinstance(day, str) else None,
@@ -606,8 +608,8 @@ def _almanac_series(wx: dict, now: float):
     """A ``tempSeries`` made from the temperature right now and ``fcHourly``
     (``[[epoch, temp, ...], ...]``, on the hour, from the current one on), or
     None. There is no past in that feed, so the chart starts at "now". The
-    points have to be exactly an hour apart: the card places each by its
-    position, and a gap would put every later hour at the wrong time."""
+    card places each point by its position, so the chart ends at the first
+    missing hour: past a gap every hour would sit at the wrong time."""
     raw, temp = wx.get("fcHourly"), wx.get("temp")
     if not raw or not _real(temp) or _forecast_stale(wx):
         return None
@@ -619,10 +621,17 @@ def _almanac_series(wx: dict, now: float):
             return None
         if e[0] > now:
             ahead.append((e[0], e[1]))
-    ahead = ahead[:23]
-    if not ahead or ahead[0][0] - now > 3600 or any(b[0] - a[0] != 3600 for a, b in zip(ahead, ahead[1:])):
+    if not ahead or ahead[0][0] - now > 3600:
+        _weather_warn_once("fcHourly:next", "fcHourly has nothing for the next hour (is this computer's clock "
+                                            "right?); the temperature chart stays hidden")
         return None
-    return {"temps": [temp, *(t for _, t in ahead)], "nowIndex": 0}
+    temps, last = [temp], None
+    for t, v in ahead[:23]:
+        if last is not None and t - last != 3600:
+            break
+        temps.append(v)
+        last = t
+    return {"temps": temps, "nowIndex": 0}
 
 
 def _weather_adopt(wx, now: float | None = None) -> dict:

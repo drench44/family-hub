@@ -57,6 +57,9 @@ class Config:
     # missing HA_TOKEN used to cause. The app surfaces this as an error state
     # instead of an absence.
     laundry_config_error: str | None = None
+    # The same for `fleet`: a block was written but could not be used, so its
+    # cards stay listed and say "unavailable" instead of vanishing.
+    fleet_broken: bool = False
     # always-on dashboard embeds, in order. Each: {"id","label","url","vw",
     # "vh"} plus optional "page_w" (lay the page out wider than the visible
     # region), "crop_top"/"crop_left" (pan the region to a card), "full"
@@ -242,6 +245,7 @@ def load_config(path: str) -> Config:
     with open(path, encoding="utf-8") as f:
         raw = json.load(f)
     _laundry_clean, _laundry_err = _clean_laundry(raw.get("laundry"))
+    _fleet = _clean_fleet(raw.get("fleet"))
     return Config(
         port=int(raw.get("port", 8138)),
         climate_base=raw.get("climate_base", ""),
@@ -257,6 +261,7 @@ def load_config(path: str) -> Config:
         laundry_config_error=_laundry_err,
         panels=list(raw.get("panels", [])),
         theme=_clean_theme(raw.get("theme")),
-        fleet=_clean_fleet(raw.get("fleet")),
+        fleet=_fleet,
+        fleet_broken=raw.get("fleet") is not None and _fleet is None,
         presence=_clean_presence(raw.get("presence")),
     )

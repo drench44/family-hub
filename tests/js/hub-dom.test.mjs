@@ -2636,6 +2636,35 @@ test('a brand-new hub: Add your family goes straight to the form, over a page wi
   assert.ok(!/data-trip-open|data-add-chore|Every chore/.test(html), 'no trips or chore list before anyone is here');
 });
 
+test('the welcome button never offers a blank form when everyone is only switched off', async () => {
+  const off = SAMPLE_PEOPLE.map((p) => ({ ...p.person, active: 0 }));
+  const ctx = mountChoresFull([], { people: off, chores: [] });
+  ctx.read('openView = null');
+  let forms = 0;
+  ctx.sandbox.openPersonEditor = () => { forms += 1; };
+  ctx.tapConfirm(['[data-first-people]']);
+  await flush();
+  assert.equal(ctx.read('openView'), 'chores');
+  assert.equal(forms, 0);
+  assert.match(ctx.document.getElementById('chores-full').innerHTML, /Activate/, 'the page lists them instead');
+});
+
+test('the welcome button with chores switched off says so and opens no form', async () => {
+  const ctx = mountChoresFull([], { people: [], chores: [] });
+  ctx.read("openView = null; hubData.integrations = [{ id: 'chores', enabled: false }]");
+  ctx.tapConfirm(['[data-first-people]']);
+  await flush();
+  assert.equal(ctx.read('openView'), null);
+  assert.match(readToast(ctx), /Chores are off/);
+  assert.equal(ctx.document.getElementById('chore-editor').innerHTML, '');
+});
+
+test('chores page: chores left behind by people who are gone stay listed', async () => {
+  const ctx = mountChoresFull([], { people: [], chores: SAMPLE_ADMIN.chores.map((ch) => ({ ...ch, active: 1 })) });
+  await enterEditWithPeople(ctx);
+  assert.match(ctx.choresFull.innerHTML, /Every chore/);
+});
+
 test('a new person starts with a color nobody has, on the welcome card and after', async () => {
   const ctx = mountChoresFull(SAMPLE_PEOPLE);
   const first = ctx.sandbox.freshPersonModel([]).color;
@@ -2647,6 +2676,11 @@ test('a new person starts with a color nobody has, on the welcome card and after
   ctx.sandbox.buildPersonForm = (host, m) => { model = m; };
   ctx.read("openPersonEditor({ mode: 'add' })");
   assert.equal(model.color, next, 'the form is told who is already here');
+  // someone switched off is only on the admin list, and may come back
+  ctx.sandbox._taken = [{ color: first, active: 1 }, { color: next, active: 0 }];
+  ctx.read('choreAdminPeople = _taken');
+  ctx.read("openPersonEditor({ mode: 'add' })");
+  assert.ok(![first, next].includes(model.color));
 });
 
 test('chores page: everyone switched off is not a brand-new hub, so nothing is hidden', async () => {
@@ -2895,7 +2929,7 @@ test('the chores page puts its lone lines on glass: nobody yet, and a day that d
   const run = (code) => vm.runInContext(code, ctx.sandbox);
   run("data_date = '2026-08-14'; choreState.day = data_date; choreState.editing = false;");
   await ctx.sandbox.renderChoresFull([]);
-  assert.match(ctx.choresFull.innerHTML, /<div class="cal-empty page-glass">Nobody here yet\. Tap Edit chores/);
+  assert.match(ctx.choresFull.innerHTML, /<div class="cal-empty page-glass">Nobody to show yet\. Tap Edit chores/);
   ctx.sandbox.fetch = async () => { throw new Error('offline in test'); };
   run("choreState.day = '2026-08-13';");
   await ctx.sandbox.renderChoresFull(null);
@@ -7951,6 +7985,7 @@ test('a hub with no fleet or printer set up shows nothing for them, and a live o
   sandbox.fetch = async () => ({ ok: true, status: 200, json: async () => FLEET_HEALTHY });
   await sandbox.fetchFleet();
   assert.match(slots[0].innerHTML, /3 of 3 hosts up/, 'live data outranks a missing list entry');
+  assert.match(slots[1].innerHTML, />3D Printer</, 'for the printer too');
 });
 
 test('fetchFleet: keeps the last good card through a transient failure, gives up after the limit', async () => {
@@ -16242,6 +16277,10 @@ test('calendars: a new one gets a color no other has', async () => {
   for (let i = 0; i < all.length; i++) got.push(s.sandbox.freshColor(got.map((color) => ({ color: color.toLowerCase() }))));
   assert.equal(new Set(got).size, all.length);
   assert.ok(all.includes(s.sandbox.freshColor(got.map((color) => ({ color })))), 'and still one of them when all are taken');
+  const first = got[0];
+  const open = await linkPage([{ ...TYPED, color: first }]);
+  open.run("stCalOpen('new')");
+  assert.equal(open.run('stCal.color'), got[1], 'the form starts on it');
 });
 
 test('cards: calendars can be set up from here, and Google is not asked for once one is', async () => {

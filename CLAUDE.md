@@ -46,7 +46,8 @@ feed actually provides and says how to pull the live feed off the deploy box.
 Guessing a feed key already cost this repo weeks of a silently-blank chart
 (`hourlyTemps`); the doc exists so that never repeats. The feed has carried a
 7-day `dailyForecast` since late August 2026 (it feeds the 5-day strip), plus
-`fcDaily` and `fcHourly`, which nothing reads yet. Check the live feed before
+`fcDaily` and `fcHourly`, which stand in when a feed lacks the first two
+(`tiles._weather_adopt`, for the public Weather Almanac). Check the live feed before
 reading any field the doc doesn't list.
 
 ## Seasonal looks: read the standards before adding one

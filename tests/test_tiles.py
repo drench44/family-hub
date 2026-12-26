@@ -435,6 +435,7 @@ def test_weather_almanac_station_gone_quiet_is_stale(age, want):
 @pytest.mark.parametrize("change", [
     {"fcStale": True}, {"fcDaily": None}, {"fcDaily": []}, {"fcDaily": "soon"}, {"fcDaily": ["x"]},
     {"fcDaily": [{"day": "SUN", "today": False, "hi": 50, "lo": 41, "code": 63}]},   # first column would say Today
+    {"fcDaily": [{"day": "SAT", "today": True, "hi": None, "lo": None}, {"day": "SUN", "hi": 50, "lo": 41}]},   # and so would this one's second
 ])
 def test_weather_almanac_days_are_left_out_when_in_doubt(change):
     assert "dailyForecast" not in tiles._weather_adopt(_almanac(**change), ALMANAC_NOW)
@@ -445,13 +446,30 @@ def test_weather_almanac_days_are_left_out_when_in_doubt(change):
     {"temp": None},
     {"fcHourly": [[ALMANAC_NOW - 7200, 40], [ALMANAC_NOW - 3600, 41]]},             # all in the past
     {"fcHourly": [[ALMANAC_NOW + 7000, 40], [ALMANAC_NOW + 10600, 41]]},            # the next hour is missing
-    {"fcHourly": [[ALMANAC_NOW + 1500, 40], [ALMANAC_NOW + 8700, 41]]},             # a gap
 ])
 def test_weather_almanac_chart_is_left_out_when_in_doubt(change):
     assert "tempSeries" not in tiles._weather_adopt(_almanac(**change), ALMANAC_NOW)
 
 
-@pytest.mark.parametrize("change,word", [({"fcDaily": "soon"}, "fcDaily"), ({"fcHourly": "x"}, "fcHourly")])
+@pytest.mark.parametrize("codes,word", [
+    ((0, 1), "Clear"), ((2,), "Partly Cloudy"), ((3,), "Overcast"), ((45, 48), "Fog"),
+    ((51, 57, 61, 67, 80, 82), "Rain"), ((71, 77, 85, 86), "Snow"), ((95, 96, 99), "Thunderstorm")])
+def test_weather_almanac_codes_become_words_the_card_draws(codes, word):
+    for code in codes:
+        row = {"day": "SAT", "today": True, "hi": 48, "lo": 36, "code": code}
+        got = tiles._weather_adopt(_almanac(fcDaily=[row]), ALMANAC_NOW)["dailyForecast"]
+        assert got == [{"day": "Sat", "hi": 48, "lo": 36, "cond": word}], code
+
+
+def test_weather_almanac_chart_ends_at_a_missing_hour():
+    top = ALMANAC_NOW - ALMANAC_NOW % 3600
+    hours = [[top + 3600 * i, 40.0 + i] for i in range(10) if i != 4]
+    assert tiles._weather_adopt(_almanac(fcHourly=hours), ALMANAC_NOW)["tempSeries"] == {
+        "temps": [43.8, 41.0, 42.0, 43.0], "nowIndex": 0}
+
+
+@pytest.mark.parametrize("change,word", [({"fcDaily": "soon"}, "fcDaily"), ({"fcHourly": "x"}, "fcHourly"),
+                                         ({"fcHourly": [[ALMANAC_NOW - 60, 40]]}, "clock")])
 def test_weather_almanac_odd_shape_is_logged_once(change, word, caplog):
     tiles._weather_warned.clear()
     with caplog.at_level(logging.WARNING, logger="family_hub.tiles"):
