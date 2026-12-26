@@ -74,6 +74,8 @@ test('the line beside the name says what is left', () => {
   const { personViewHtml } = hub();
   const said = (p) => /class="solo-said([^"]*)">([^<]*)</.exec(personViewHtml(p, { day: DAY })).slice(1);
   assert.deepEqual(said(person()), ['', '1 of 2 left today']);
+  // the hub never sends both, but a day off must not hide open chores
+  assert.deepEqual(said(person({ free_day: true })), ['', '1 of 2 left today']);
   assert.deepEqual(said(person({ chores: [{ id: 7, done: true }] })), [' is-done', 'All done today']);
   assert.deepEqual(said(person({ chores: [] })), ['', 'No chores today']);
   assert.deepEqual(said(person({ chores: [], free_day: true })), [' is-done', 'All done, no chores today']);
