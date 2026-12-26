@@ -48,6 +48,7 @@ from . import rewards
 from . import wallet
 from . import yearreview
 from . import reminders as remlogic
+from . import request_guard
 from . import tiles
 from . import todos as tdlogic
 from . import version as fversion
@@ -2497,6 +2498,7 @@ class PinBody(BaseModel):
 
 @app.post("/api/rewards/pin", status_code=204)
 def rewards_set_pin(body: PinBody, request: Request):
+    require_known_host(request)
     c = _db()
     if parent_pin.is_set(c):
         _pin_gate(c, body.current, _pin_source(request))
@@ -2510,6 +2512,7 @@ def rewards_set_pin(body: PinBody, request: Request):
 @app.delete("/api/rewards/pin", status_code=204)
 def rewards_remove_pin(request: Request):
     """Turn the PIN off (it is optional). Needs the PIN itself."""
+    require_known_host(request)
     c = _db()
     require_parent(request)
     parent_pin.clear(c)
@@ -3009,12 +3012,22 @@ _BACKUP_WHY = {
 }
 
 
+# Set by Disconnect, cleared by the next sign-in: an iCloud login that is gone
+# on purpose is left out of the backup, and one that vanished is reported.
+_ICLOUD_SIGNED_OUT = "icloud_signed_out"
+
+
 def _backup_sources() -> dict:
     data_dir = os.path.dirname(DB_PATH) or "."
-    return {"config.json": CONFIG_PATH, "env": SETTINGS_ENV_PATH,
+    out = {"config.json": CONFIG_PATH, "env": SETTINGS_ENV_PATH,
             "pin.key": parent_pin.KEY_PATH,
             "wyze.env": os.path.join(data_dir, "wyze.env"),
-            "token.json": TOKEN_PATH}
+            "token.json": TOKEN_PATH,
+            "go2rtc.yaml": os.path.join(data_dir, "go2rtc.yaml"),
+            "caldav.json": os.environ["CALDAV_CREDS_PATH"]}
+    if fdb.kv_get(_db(), _ICLOUD_SIGNED_OUT):
+        del out["caldav.json"]
+    return out
 
 
 def _backup_why_off(c) -> str | None:
@@ -3295,6 +3308,7 @@ def backups_adopt(request: Request):
     a deliberate move. Needs the parent PIN when one is set."""
     if DEMO:
         raise HTTPException(409, _BACKUP_WHY["demo"])
+    require_known_host(request)
     c = _db()
     require_parent(request)
     why = fbackups.folder_problem(BACKUPS_PATH, must_be_mount=not _BACKUPS_PATH_SET)
@@ -3325,6 +3339,7 @@ def backups_set_password(body: BackupPassword, request: Request):
     key made from it). Needs the parent PIN when one is set."""
     if DEMO:
         raise HTTPException(409, _BACKUP_WHY["demo"])
+    require_known_host(request)
     c = _db()
     require_parent(request)
     try:
@@ -3402,6 +3417,18 @@ _CALDAV_ENV_CREDS_MSG = ("iCloud is set by the ICLOUD_CALDAV_USER and "
                          "the server; change or remove them there")
 
 
+def require_known_host(request: Request) -> None:
+    """For routes that set or drop a password, a PIN or a private link: the hub
+    must have been opened by an address or name that is its own
+    (request_guard). Everyday taps are left out on purpose: a hub behind a
+    proxy whose name isn't listed yet keeps working."""
+    host = request.headers.get("host")
+    if not request_guard.known_host(host):
+        request_guard.warn(request.url.path, f"Host {host!r} is not in HUB_HOSTS")
+        raise HTTPException(403, "Open the hub by its address on your home network "
+                                 "to do this, or add this name to HUB_HOSTS in .env.")
+
+
 class CalDavCreds(BaseModel):
     user: str
     app_password: str
@@ -3412,6 +3439,7 @@ def caldav_set_credentials(body: CalDavCreds, request: Request):
     """Store the iCloud bot credentials the operator types in settings. The
     app-specific password is written to a server-side file (mode 0600) and is
     NEVER returned by any endpoint; only its presence is ever reported."""
+    require_known_host(request)
     user = (body.user or "").strip()
     pw = (body.app_password or "").strip()
     if not (user and pw):
@@ -3423,6 +3451,7 @@ def caldav_set_credentials(body: CalDavCreds, request: Request):
     if caldav_service.caldav_credentials(os.environ)[0]:
         require_parent(request)      # replacing the account signs the family out of the old one
     caldav_service.store_credentials(user, pw)
+    fdb.kv_set(_db(), _ICLOUD_SIGNED_OUT, False)
     global _caldav_client_built
     _caldav_client_built = False          # next sync/test rebuilds with new creds
     fdb.seed_integration(_db(), "icloud_caldav", "caldav")
@@ -3431,6 +3460,7 @@ def caldav_set_credentials(body: CalDavCreds, request: Request):
 
 @app.delete("/api/integrations/icloud_caldav/credentials")
 def caldav_clear_credentials(request: Request):
+    require_known_host(request)
     c = _db()
     require_parent(request)      # signing out drops every iCloud card and list
     # Disconnect only removes the settings file; with env credentials set the
@@ -3438,6 +3468,7 @@ def caldav_clear_credentials(request: Request):
     if caldav_service.env_credentials_set(os.environ):
         raise HTTPException(409, _CALDAV_ENV_CREDS_MSG)
     caldav_service.clear_credentials()
+    fdb.kv_set(c, _ICLOUD_SIGNED_OUT, True)
     global _caldav_client_built
     _caldav_client_built = False
     # iCloud is gone, so the source picker disappears with it: if the To-Do
@@ -5689,6 +5720,19 @@ if _sync_enabled():
 # The weather card's sky pictures under /sky/ are the same case: their paths
 # are built in hub.js and a picture can be redone under the same name.
 _REVALIDATE_SUFFIXES = (".js", ".css", ".webmanifest")
+
+
+@app.middleware("http")
+async def refuse_cross_site_changes(request, call_next):
+    """A page from anywhere else cannot change anything here (request_guard)."""
+    why = request_guard.cross_site(request.method, request.headers)
+    if why:
+        request_guard.warn(request.url.path, why)
+        return JSONResponse({"detail": "The hub doesn’t know the address this page was "
+                                       "opened by, so nothing changed. Open it by its "
+                                       "home address, or add this name to HUB_HOSTS in "
+                                       ".env."}, status_code=403)
+    return await call_next(request)
 
 
 @app.middleware("http")

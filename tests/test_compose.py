@@ -171,6 +171,11 @@ def test_hub_reaches_go2rtc_over_the_compose_network():
     assert "GO2RTC_FETCH_BASE=http://go2rtc:1984" in env
 
 
+def test_the_listed_names_reach_the_hub():
+    """request_guard reads HUB_HOSTS inside the container."""
+    assert "HUB_HOSTS=${HUB_HOSTS:-}" in _services()["web"]["environment"]
+
+
 def test_web_service_is_hardened():
     """The hub needs no Linux capabilities and never escalates: it runs as
     a fixed non-root uid, serves an unprivileged port and writes only /data.
