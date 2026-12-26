@@ -6,6 +6,7 @@ import logging
 import os
 import stat
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -49,6 +50,10 @@ def hub(tmp_path, monkeypatch):
             return got
         raise sl.LinkError(got or sl.REFUSED)
     monkeypatch.setattr(sl, "fetch", fetch)
+
+    def no_internet(*a, **k):           # the setup file's own link
+        raise httpx.ConnectError("offline in test")
+    monkeypatch.setattr(httpx, "get", no_internet)
     with TestClient(appmod.app) as c:
         c.mod, c.sites, c.tmp, c.today = appmod, sites, tmp_path, today
         yield c
@@ -392,3 +397,134 @@ def test_the_sync_loop_wakes_for_a_change(hub, monkeypatch):
     with pytest.raises(Stop):
         app.sync_loop()
     assert seen == [2, 3]
+
+
+GOOD = {"id": "ui-0123456789ab", "label": "A", "color": "#C39BEA", "url": "https://cal.example.com/a"}
+
+
+@pytest.mark.parametrize("field, bad", [
+    ("id", "ui-1"), ("id", "team"), ("color", "red;}"), ("url", None), ("label", 5)])
+def test_one_bad_field_makes_the_file_broken(tmp_path, field, bad):
+    p = tmp_path / "c.json"
+    p.write_text(json.dumps({"calendars": [{**GOOD, field: bad}]}))
+    with pytest.raises(cn.Broken):
+        cn.load(str(p))
+
+
+def test_extra_entry_fields_are_dropped_and_an_unreadable_file_is_broken(tmp_path):
+    p = tmp_path / "c.json"
+    p.write_text(json.dumps({"calendars": [{**GOOD, "kind": "google", "typed": False}]}))
+    assert cn.load(str(p)) == {"calendars": [GOOD]}
+    with pytest.raises(cn.Broken):
+        cn.load(str(tmp_path))          # a folder: there, and can't be read
+
+
+def test_next_is_the_earliest_still_ahead_and_past_ones_are_not_counted(monkeypatch):
+    now = dt.datetime(2026, 12, 26, 12, tzinfo=dt.timezone.utc)
+
+    def ev(uid, title, a, b):
+        return ["BEGIN:VEVENT", f"UID:{uid}", f"SUMMARY:{title}", a, b, "END:VEVENT"]
+    data = "\r\n".join([
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//t//t", "X-WR-CALNAME:" + "n" * 60,
+        *ev("l", "Later", "DTSTART:20261229T100000Z", "DTEND:20261229T110000Z"),
+        *ev("s", "S" * 200, "DTSTART:20261227T100000Z", "DTEND:20261227T110000Z"),
+        *ev("d", "Done this morning", "DTSTART:20261226T080000Z", "DTEND:20261226T090000Z"),
+        *ev("y", "Ended at midnight", "DTSTART;VALUE=DATE:20261225", "DTEND;VALUE=DATE:20261226"),
+        "END:VCALENDAR", ""]).encode()
+    got = _check(data, monkeypatch, now=now)
+    assert got["count"] == 2
+    assert got["next"]["title"] == "S" * 120
+    assert got["name"] == "n" * cn.MAX_NAME
+
+
+@pytest.mark.parametrize("link", ["https://calendar.google.com/calendar/u/0/r",
+                                  "https://calendar.google.com/calendar/u/0?cid=abc"])
+def test_any_google_page_is_called_a_page(monkeypatch, link):
+    with pytest.raises(sl.LinkError) as e:
+        _check(b"", monkeypatch, link=link)
+    assert str(e.value) == cn.GOOGLE_PAGE
+
+
+def test_a_change_is_held_to_the_same_rules_as_an_add(hub):
+    other = "https://b.example.com/b"
+    hub.sites[other] = _ics()
+    _add(hub)
+    cid = _add(hub, link=other).json()["id"]
+    for body, why in (({"link": LINK}, cn.TAKEN), ({"color": "red"}, "Pick a color.")):
+        r = hub.patch(f"{BASE}/{cid}", json=body)
+        assert r.status_code == 422 and r.json()["detail"] == why
+    assert hub.mod.cfg.calendars[-1]["url"] == other
+
+
+def test_one_failing_among_working_ones_is_marked_and_its_link_stays_private(hub, caplog):
+    from family_hub import calendar_sync
+    cid = _add(hub).json()["id"]
+    other = "https://b.example.com/b"
+    hub.sites[other] = _ics(("Play", hub.today + dt.timedelta(days=1)))
+    _add(hub, link=other)
+    hub.sites[LINK] = sl.NO_ANSWER
+    caplog.set_level(logging.DEBUG)
+
+    class NoGoogle:
+        def configured(self):
+            return False
+    status = calendar_sync.sync_once(NoGoogle(), hub.mod._db(), hub.mod.cfg, hub.mod._now_local())
+    assert status["events"] == 1 and cid in status["failing"]      # the other one still loaded
+    assert [c.get("failing") for c in _shown(hub)] == [None, None, True, None]
+    seen = caplog.text + json.dumps(status) + hub.get("/api/hub").text + hub.get("/health/full").text
+    assert "private-TOKEN" not in seen
+
+
+def test_the_saved_links_are_backed_up(hub):
+    from family_hub import backups
+    assert hub.mod._backup_sources()["connections.json"] == str(hub.tmp / "connections.json")
+    assert "connections.json" in backups.SETTINGS_FILES and "connections.json" in backups.OPTIONAL_FILES
+
+
+def test_adding_the_first_link_shows_even_with_no_card_yet(hub):
+    with hub.mod._db() as c:
+        c.execute("DELETE FROM integrations WHERE id = 'ics_calendar'")
+    assert _add(hub).status_code == 200
+    assert c.execute("SELECT enabled FROM integrations WHERE id = 'ics_calendar'").fetchone()[0] == 1
+
+
+def test_a_change_during_a_sync_leaves_the_loop_awake(hub, monkeypatch):
+    app, woke = hub.mod, []
+
+    class Stop(BaseException):
+        pass
+
+    def tick(client, conn, cfg):
+        if not woke:
+            _add(hub)
+        return conn
+
+    def wait(timeout=None):
+        woke.append(app._sync_wake.is_set())
+        raise Stop
+    monkeypatch.setattr(app, "_open_sync_conn", lambda: None)
+    monkeypatch.setattr(app, "_sync_tick", tick)
+    monkeypatch.setattr(app._sync_wake, "wait", wait)
+    with pytest.raises(Stop):
+        app.sync_loop()
+    assert woke == [True]
+
+
+def test_two_adds_at_once_both_stay(hub, monkeypatch):
+    import threading
+    import time
+    other = "https://b.example.com/b"
+    hub.sites[other] = _ics()
+    real = cn.load
+
+    def slow(path):
+        got = real(path)
+        time.sleep(0.2)
+        return got
+    monkeypatch.setattr(cn, "load", slow)
+    ts = [threading.Thread(target=_add, args=(hub,), kwargs={"link": u}) for u in (LINK, other)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert len(json.loads((hub.tmp / "connections.json").read_text())["calendars"]) == 2
