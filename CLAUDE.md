@@ -33,7 +33,8 @@ findings:
 Also do a per-change review, and a whole-branch review for multi-task work.
 Verify tests genuinely RUN (not silently skipped). This is the default gate; it
 should happen without being asked. Docs-only changes (`*.md`, comments) are
-exempt.
+exempt, except rules files (this file, `.github/`, a hook, a service or timer
+unit).
 
 ## Weather feed (`wx.json`): read the contract before touching the card
 
