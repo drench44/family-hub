@@ -1,0 +1,18 @@
+version: 2
+
+updates:
+  # Only the shared checks from drench44/ci-shared, once a week, so a fix there
+  # reaches this repo without a hand edit. The two callers (pr-policy.yml and
+  # main-watch.yml) must pin one commit, so they move in one grouped PR. That
+  # PR does not merge itself.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    allow:
+      - dependency-name: "drench44/ci-shared*"
+    groups:
+      ci-shared:
+        patterns: ["drench44/ci-shared*"]
+    commit-message:
+      prefix: "chore"

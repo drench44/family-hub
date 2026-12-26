@@ -21,10 +21,9 @@ permissions:
 jobs:
   watch:
     # Pinned to a commit, not @main, so a change to ci-shared reaches this repo
-    # only through a PR here. ci-policy-ref must name the same commit: it picks
-    # the watch code and the allowlist the job checks out.
-    uses: drench44/ci-shared/.github/workflows/main-watch.yml@dcaa8bd208ec44614eac90700cbe14a10052301c # main @ dcaa8bd
+    # only through a PR here. The job runs the code of this same commit.
+    # Dependabot moves both callers' pins in one weekly PR (.github/dependabot.yml).
+    uses: drench44/ci-shared/.github/workflows/main-watch.yml@11add11b62b2f7b47dabeec24fb5ba8fdd154609
     with:
-      ci-policy-ref: dcaa8bd208ec44614eac90700cbe14a10052301c
       # Public repo: GitHub-hosted runner (free for public repos).
       runs-on: '"ubuntu-latest"'
