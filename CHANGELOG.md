@@ -12,6 +12,19 @@ fragments, and anything under `## [Unreleased]`, into a dated version via
 
 ## [Unreleased]
 
+## [1.78.0] — 2026-12-26
+
+### Added
+
+- Cameras can be added, renamed and removed in Settings, on the wall or a phone. Pick the brand (UniFi Protect, Reolink, Tapo, Amcrest, Dahua, Hikvision, or any camera with an RTSP link) and see its picture before it goes on the wall.
+- A new hub starts from `config.starter.json` and `go2rtc.yaml.example` as they are. The server's address and time zone in `.env` are the only things left to type in a file.
+- If the sharper link for full screen doesn't work, the form says so, and why, before the camera is added.
+- A camera removed while the camera server is down is taken off it as soon as it is back, even if the hub restarted in between.
+
+### Fixed
+
+- The list of calendars that failed to load never holds an email address, only the hub's own id for each.
+
 ## [1.77.0] — 2026-12-26
 
 ### Added

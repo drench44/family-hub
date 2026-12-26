@@ -16,7 +16,7 @@ COPY VERSION ./
 # the operator's real ./config.json over this at runtime; baking their private
 # config instead would both couple the build to a gitignored file and leave real
 # calendar IDs / LAN IPs sitting in an image layer.
-COPY config.example.json config.json
+COPY config.starter.json config.json
 ENV PYTHONPATH=/app/src CONFIG_PATH=/app/config.json DB_PATH=/data/hub.db TOKEN_PATH=/data/token.json
 # Run as a fixed non-root uid:gid, the same default docker-compose.yml's
 # `user:` uses (compose's HUB_UID/HUB_GID still override it). Everything the

@@ -1390,3 +1390,26 @@ def test_migration_adds_ledger_chores_n_and_keeps_old_payouts(tmp_path):
     fdb.ensure_schema(c)                      # second boot: no-op, no crash
     assert fdb.ledger_for(c, 7) == rows
     c.close()
+
+
+def test_a_brand_new_file_opened_by_several_threads_at_once(tmp_path):
+    """A new hub's first requests arrive together. Without the lock about one
+    round in fifty failed with "database is locked"."""
+    import threading
+    from family_hub import db as fdb
+    failed = []
+
+    def go(path, gate):
+        gate.wait()
+        try:
+            fdb.connect(path).close()
+        except Exception as e:      # noqa: BLE001 - whatever it is, it is the failure
+            failed.append(repr(e))
+    for n in range(300):
+        gate = threading.Barrier(4)
+        ts = [threading.Thread(target=go, args=(str(tmp_path / f"{n}.db"), gate)) for _ in range(4)]
+        for th in ts:
+            th.start()
+        for th in ts:
+            th.join()
+    assert failed == []

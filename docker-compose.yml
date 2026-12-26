@@ -157,6 +157,8 @@ services:
     environment:
       - TZ=${TZ:-America/Los_Angeles}
       - GOMEMLIMIT=512MiB
+      # The address browsers get the video from (webrtc.candidates).
+      - HUB_BIND=${HUB_BIND:-}
     # The image has curl. /api is go2rtc's cheapest answer (its version info).
     # Like wyze-bridge's, this check only REPORTS: docker's restart policy
     # ignores health, so an unhealthy container keeps running until a watcher
