@@ -3674,7 +3674,9 @@ _looked: tuple[float, tuple[str, str], dict] | None = None
 _camera_trying: set[str] = set()       # streams being looked at right now
 _camera_keep_lock = asyncio.Lock()
 _camera_wake = asyncio.Event()
-_cameras_owed = False                  # the camera server has not heard the last change
+# The camera server may not have heard the last change. True at the start too when
+# something was ever added here: a removal can have been cut short by a restart.
+_cameras_owed = bool(_fetch_cfg.go2rtc_base) and os.path.exists(CONNECTIONS_PATH)
 CAMERA_KEEP_S = 30
 
 
