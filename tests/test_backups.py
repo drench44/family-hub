@@ -38,7 +38,8 @@ def _make_db(path: Path, rows=3, wal=False):
 def _sources(tmp_path, **present):
     """Settings sources in a temp folder; the named ones get content."""
     names = {"config.json": "config.json", "env": ".env", "pin.key": "pin.key",
-             "wyze.env": "wyze.env", "token.json": "token.json"}
+             "wyze.env": "wyze.env", "token.json": "token.json",
+             "go2rtc.yaml": "go2rtc.yaml", "caldav.json": "caldav.json"}
     out = {}
     for short, fname in names.items():
         p = tmp_path / "src" / fname
@@ -325,6 +326,62 @@ def test_an_unchanged_bundle_is_not_written_again(tmp_path):
     c = _run(tmp_path, db, sources=src, now=NOW.replace(hour=3))
     assert c["settings_file"] == "settings-20260818-0330.fhb"
     assert len(list((tmp_path / "out" / "settings").glob("settings-*.fhb"))) == 2
+
+
+def test_the_camera_links_and_the_icloud_login_are_saved_too(tmp_path):
+    """Neither was in the bundle until 2026-12-26, so a lost box meant pairing
+    every camera again by hand."""
+    db = tmp_path / "hub.db"
+    _make_db(db).close()
+    key = str(tmp_path / "backup.key")
+    fb.set_password(key, "a password")
+    src = _sources(tmp_path, **{"config.json": b"{}", "go2rtc.yaml": b"streams: {}",
+                                "caldav.json": b'{"user": "x"}'})
+    r = _run(tmp_path, db, sources=src, now=NOW.replace(hour=1))
+    assert r["settings_names"] == ["caldav.json", "config.json", "go2rtc.yaml"]
+    out = tmp_path / "back"
+    assert fb._restore(str(tmp_path / "out/settings" / r["settings_file"]), str(out),
+                       lambda _: "a password") == 0
+    assert (out / "go2rtc.yaml").read_bytes() == b"streams: {}"
+    assert (out / "caldav.json").read_bytes() == b'{"user": "x"}'
+
+    # a login that vanished is reported...
+    (tmp_path / "src/caldav.json").unlink()
+    r = _run(tmp_path, db, sources=src, now=NOW.replace(hour=2))
+    assert r["settings_file"] is None and "caldav.json" in r["settings_error"]
+    # ...and one signed out on purpose (off the list) is not
+    del src["caldav.json"]
+    r = _run(tmp_path, db, sources=src, now=NOW.replace(hour=2))
+    assert r["settings_error"] is None
+    assert r["settings_names"] == ["config.json", "go2rtc.yaml"]
+    # nothing in the hub ever deletes the camera links
+    (tmp_path / "src/go2rtc.yaml").unlink()
+    r = _run(tmp_path, db, sources=src, now=NOW.replace(hour=3))
+    assert r["settings_file"] is None and "go2rtc.yaml" in r["settings_error"]
+
+
+def test_camera_links_that_cannot_be_read_do_not_stop_the_rest(tmp_path):
+    db = tmp_path / "hub.db"
+    _make_db(db).close()
+    key = str(tmp_path / "backup.key")
+    fb.set_password(key, "a password")
+    src = _sources(tmp_path, **{"config.json": b"{}", "go2rtc.yaml": b"streams: {}"})
+    links = Path(src["go2rtc.yaml"])
+    links.chmod(0)
+    if os.access(links, os.R_OK):
+        pytest.skip("running as root: every file can be read")
+    for hour in (1, 2):     # a new copy, then an unchanged one
+        r = _run(tmp_path, db, sources=src, now=NOW.replace(hour=hour))
+        assert r["settings_names"] == ["config.json"] and r["settings_file"]
+        assert "go2rtc.yaml" in r["settings_error"]
+    links.chmod(0o600)
+    r = _run(tmp_path, db, sources=src, now=NOW.replace(hour=3))
+    assert r["settings_names"] == ["config.json", "go2rtc.yaml"] and r["settings_error"] is None
+    # once a copy has them, a smaller one is never written over it
+    links.chmod(0)
+    r = _run(tmp_path, db, sources=src, now=NOW.replace(hour=4))
+    assert r["settings_file"] is None and "no new copy was saved" in r["settings_error"]
+    links.chmod(0o600)
 
 
 def test_a_new_password_writes_a_new_bundle(tmp_path):

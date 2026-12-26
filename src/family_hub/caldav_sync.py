@@ -20,6 +20,7 @@ import time
 from . import db as fdb
 from .caldav_service import CalDavConflict, CalDavRejected
 from .calendar_sync import cached_ids_in_window, ics_events
+from .redact import plain, trace
 
 log = logging.getLogger("family_hub.caldav")
 
@@ -355,15 +356,15 @@ def _record_push_failure(conn, row, what: str, exc, now_iso: str,
     the error carries, never its text, so a URL like familyhub-chore-403-...
     can't make a network error look like either."""
     refused = _is_refusal(exc)
-    parked = fdb.record_cal_object_error(conn, row["id"], f"{what}{exc}", now_iso,
+    parked = fdb.record_cal_object_error(conn, row["id"], f"{what}{plain(exc)}", now_iso,
                                          permanent=refused)
     if parked:
         errors.append(f"{row['id']}: iCloud refused this change; it is kept on "
-                      f"the wall and not retried: {exc}")
+                      f"the wall and not retried: {plain(exc)}")
         log.warning("caldav %s parked after %d refusals (kept on the wall, not "
-                    "retried): %s", row["id"], fdb.CAL_PARK_ATTEMPTS, exc)
+                    "retried): %s", row["id"], fdb.CAL_PARK_ATTEMPTS, plain(exc))
     else:
-        errors.append(f"{row['id']}: {what}{exc}")
+        errors.append(f"{row['id']}: {what}{plain(exc)}")
     return not refused and _http_status(exc) == 401
 
 
@@ -456,13 +457,13 @@ def flush_pending(client, conn, collections, now_iso: str,
                                   conflict_href=e.args[0] if e.args else None)
                 conflicts += 1
             except Exception as e:
-                log.warning("caldav conflict-resolve failed for %s", row["id"],
-                            exc_info=True)
+                log.warning("caldav conflict-resolve failed for %s: %s", row["id"],
+                            trace(e))
                 if _record_push_failure(conn, row, "conflict-resolve failed: ",
                                         e, now_iso, errors):
                     needs_auth = True
         except Exception as e:
-            log.warning("caldav push failed for %s", row["id"], exc_info=True)
+            log.warning("caldav push failed for %s: %s", row["id"], trace(e))
             if _record_push_failure(conn, row, "", e, now_iso, errors):
                 needs_auth = True
     return {"pushed": pushed, "conflicts": conflicts, "errors": errors,
@@ -671,7 +672,7 @@ def sync_once(client, conn, cfg, now: dt.datetime) -> dict:
                     # calendar and silently blanking it after the empty-guard TTL.
                     raise RuntimeError(f"parsed 0 of {n_objs} objects")
             except Exception as e:  # isolate one bad collection
-                errors.append(f"{col.get('name') or cal_id}: {e}")
+                errors.append(f"{col.get('name') or cal_id}: {plain(e)}")
                 failed.append(cal_id)
                 needs_auth = needs_auth or _is_auth_error(e)
 
@@ -706,7 +707,7 @@ def sync_once(client, conn, cfg, now: dt.datetime) -> dict:
                 if seen_todos:
                     fdb.prune_cal_objects(conn, list_id, seen_todos)
             except Exception as e:
-                errors.append(f"{col.get('name') or list_id}: {e}")
+                errors.append(f"{col.get('name') or list_id}: {plain(e)}")
                 vtodo_failed.append(list_id)
                 needs_auth = needs_auth or _is_auth_error(e)
             finally:
@@ -863,10 +864,10 @@ def sync_once(client, conn, cfg, now: dt.datetime) -> dict:
         fdb.kv_set(conn, "caldav_status", st)
         return st
     except Exception as e:      # never kill the sync thread; keep the cache
-        log.exception("caldav sync_once failed")
+        log.error("caldav sync_once failed: %s", trace(e))
         # An auth failure (revoked/expired app password) from discovery is a
         # first-class state: flag needs_auth, keep serving the cached view.
-        st = {"ok": False, "error": str(e), "last_sync": prior.get("last_sync"),
+        st = {"ok": False, "error": plain(e), "last_sync": prior.get("last_sync"),
               # carry the outbox depth even on a failed sync — a queued wall edit
               # is most worth surfacing exactly when syncing is broken.
               "pending": len(fdb.caldav_pending(conn)),

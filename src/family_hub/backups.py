@@ -89,11 +89,18 @@ _SCRYPT_MAXMEM = 64 * 1024 * 1024
 
 # The settings files, by the short name each has inside a bundle, and the
 # name it gets back on restore.
-SETTINGS_FILES = ("config.json", "env", "pin.key", "wyze.env", "token.json")
+SETTINGS_FILES = ("config.json", "env", "pin.key", "wyze.env", "token.json", "go2rtc.yaml",
+                  "caldav.json")
 RESTORE_NAMES = {"config.json": "config.json", "env": ".env", "pin.key": "pin.key",
-                 "wyze.env": "wyze.env", "token.json": "token.json"}
+                 "wyze.env": "wyze.env", "token.json": "token.json",
+                 "go2rtc.yaml": "go2rtc.yaml", "caldav.json": "caldav.json"}
 RESTORE_HOME = {"config.json": "the project folder", "env": "the project folder",
-                "pin.key": "data/", "wyze.env": "data/", "token.json": "data/"}
+                "pin.key": "data/", "wyze.env": "data/", "token.json": "data/",
+                "go2rtc.yaml": "data/", "caldav.json": "data/"}
+# Not needed for the rest to restore, and often owned by somebody else (a
+# go2rtc.yaml made with sudo). One that can't be read is reported, and the
+# others are still saved.
+OPTIONAL_FILES = frozenset({"go2rtc.yaml", "caldav.json"})
 
 
 class BundleError(Exception):
@@ -342,8 +349,9 @@ def _display(short: str) -> str:
     return RESTORE_NAMES.get(short, short)
 
 
-def _read_settings(sources: dict) -> dict:
-    files = {}
+def _read_settings(sources: dict) -> tuple[dict, dict]:
+    """({short name: bytes}, {short name: why it can't be read})."""
+    files, unread = {}, {}
     for short in SETTINGS_FILES:
         path = sources.get(short)
         if not path or not os.path.isfile(path):
@@ -352,8 +360,11 @@ def _read_settings(sources: dict) -> dict:
             with open(path, "rb") as f:
                 files[short] = f.read()
         except OSError as e:
-            raise RuntimeError(f"Couldn't read {_display(short)} ({e}).") from e
-    return files
+            why = f"Couldn't read {_display(short)} ({e})."
+            if short not in OPTIONAL_FILES:
+                raise RuntimeError(why) from e
+            unread[short] = why
+    return files, unread
 
 
 # --- backup.key (the salt and the key made from the password) ------------------
@@ -457,7 +468,10 @@ def _save_settings(sources: dict, key_path: str, folder: Path, stamp: str,
         return None, ("The settings files were not saved. Set the backup password "
                       "again in Settings: its key file on the hub can't be used."), None
     salt, key = pair
-    files = _read_settings(sources)
+    files, unread = _read_settings(sources)
+    problem = " ".join(unread.values()) or None
+    if problem:
+        _warn_once(f"unread:{sorted(unread)}", "backups: %s", problem)
     if not files:
         return None, "No settings files were found to save.", None
     folder.mkdir(parents=True, exist_ok=True)
@@ -470,7 +484,11 @@ def _save_settings(sources: dict, key_path: str, folder: Path, stamp: str,
         except (BundleError, OSError):
             last = None                 # an older password, or damaged: write a new one
         if last is not None:
-            gone = sorted(set(last) - set(files))
+            lost = set(last) - set(files)
+            if lost & set(unread):
+                return None, f"{problem} The last copy has it, so no new copy was saved.", None
+            # A source the caller leaves out was taken away on purpose.
+            gone = sorted(lost & set(sources))
             if gone:
                 # A file that was saved before and is gone now (a deleted .env,
                 # a lost pin.key) is a problem to see, not a reason to quietly
@@ -483,7 +501,7 @@ def _save_settings(sources: dict, key_path: str, folder: Path, stamp: str,
                               "from the hub now, so no new copy was saved. Put it back, "
                               "or set the backup password again to start fresh."), None
             if last == files:
-                return have[0], None, sorted(files)   # nothing changed since the newest one
+                return have[0], problem, sorted(files)   # nothing changed since the newest one
     blob = encrypt_bundle(pack_settings(files), key, salt)
     tmp = folder / f".partial-{stamp}.fhb"
     try:
@@ -493,7 +511,7 @@ def _save_settings(sources: dict, key_path: str, folder: Path, stamp: str,
     finally:
         tmp.unlink(missing_ok=True)
     _prune_dir(folder, keep, "settings-", ".fhb")
-    return name, None, sorted(files)
+    return name, problem, sorted(files)
 
 
 # --- one run ----------------------------------------------------------------------
