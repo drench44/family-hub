@@ -48,6 +48,7 @@ from . import rewards
 from . import wallet
 from . import yearreview
 from . import reminders as remlogic
+from . import request_guard
 from . import tiles
 from . import todos as tdlogic
 from . import version as fversion
@@ -3014,7 +3015,9 @@ def _backup_sources() -> dict:
     return {"config.json": CONFIG_PATH, "env": SETTINGS_ENV_PATH,
             "pin.key": parent_pin.KEY_PATH,
             "wyze.env": os.path.join(data_dir, "wyze.env"),
-            "token.json": TOKEN_PATH}
+            "token.json": TOKEN_PATH,
+            "go2rtc.yaml": os.path.join(data_dir, "go2rtc.yaml"),
+            "caldav.json": os.environ["CALDAV_CREDS_PATH"]}
 
 
 def _backup_why_off(c) -> str | None:
@@ -3402,6 +3405,16 @@ _CALDAV_ENV_CREDS_MSG = ("iCloud is set by the ICLOUD_CALDAV_USER and "
                          "the server; change or remove them there")
 
 
+def require_known_host(request: Request) -> None:
+    """For routes that take a password or a private link: the hub must have
+    been opened by an address or name that is its own (request_guard)."""
+    host = request.headers.get("host")
+    if not request_guard.known_host(host):
+        request_guard.warn(request.url.path, f"Host {host!r} is not in HUB_HOSTS")
+        raise HTTPException(403, "Open the hub by its address on your home network "
+                                 "to do this, or add this name to HUB_HOSTS in .env.")
+
+
 class CalDavCreds(BaseModel):
     user: str
     app_password: str
@@ -3412,6 +3425,7 @@ def caldav_set_credentials(body: CalDavCreds, request: Request):
     """Store the iCloud bot credentials the operator types in settings. The
     app-specific password is written to a server-side file (mode 0600) and is
     NEVER returned by any endpoint; only its presence is ever reported."""
+    require_known_host(request)
     user = (body.user or "").strip()
     pw = (body.app_password or "").strip()
     if not (user and pw):
@@ -5689,6 +5703,17 @@ if _sync_enabled():
 # The weather card's sky pictures under /sky/ are the same case: their paths
 # are built in hub.js and a picture can be redone under the same name.
 _REVALIDATE_SUFFIXES = (".js", ".css", ".webmanifest")
+
+
+@app.middleware("http")
+async def refuse_cross_site_changes(request, call_next):
+    """A page from anywhere else cannot change anything here (request_guard)."""
+    why = request_guard.cross_site(request.method, request.headers)
+    if why:
+        request_guard.warn(request.url.path, why)
+        return JSONResponse({"detail": "That change came from another web page, "
+                                       "so the hub didn’t make it."}, status_code=403)
+    return await call_next(request)
 
 
 @app.middleware("http")

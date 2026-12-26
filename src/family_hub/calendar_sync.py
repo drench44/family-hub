@@ -18,6 +18,7 @@ import os
 import tempfile
 
 from . import db as fdb
+from .redact import plain
 
 log = logging.getLogger("family_hub.calendar")
 
@@ -394,7 +395,7 @@ def sync_once(client, conn, cfg, now: dt.datetime, ics_fetch=None) -> dict:
                 except Exception as e:
                     if _is_auth_error(e):
                         needs_auth = True
-                    log.warning("calendar colors fetch failed (non-fatal): %s", e)
+                    log.warning("calendar colors fetch failed (non-fatal): %s", plain(e))
                 lo, hi = _rfc3339(lo_dt), _rfc3339(hi_dt)
                 for cal in google_cals:
                     try:
@@ -416,7 +417,7 @@ def sync_once(client, conn, cfg, now: dt.datetime, ics_fetch=None) -> dict:
                             log.debug("%s: %d events not shown (cancelled, declined, "
                                       "or not an event)", cal.get("label", cal["id"]), intended)
                     except Exception as e:
-                        errors.append(f"{cal.get('label', cal['id'])}: {e}")
+                        errors.append(f"{cal.get('label') or 'A calendar'}: {plain(e)}")
                         failed_ids.append(cal["id"])
                         if _is_auth_error(e):
                             needs_auth = True
@@ -431,7 +432,7 @@ def sync_once(client, conn, cfg, now: dt.datetime, ics_fetch=None) -> dict:
                 if stats.get("raw"):
                     answered_ids.add(cal["id"])
             except Exception as e:
-                errors.append(f"{cal.get('label', cal['id'])}: {e}")
+                errors.append(f"{cal.get('label') or 'A calendar'}: {plain(e)}")
                 failed_ids.append(cal["id"])
 
         # Guard against a valid-but-empty fetch wiping last-good events. An
@@ -492,7 +493,7 @@ def sync_once(client, conn, cfg, now: dt.datetime, ics_fetch=None) -> dict:
                     continue
             suspicious_empty.append(cid)
             errors.append(
-                f"{cal.get('label', cid)}: returned no events (kept last-synced)")
+                f"{cal.get('label') or 'A calendar'}: returned no events (kept last-synced)")
         # Prune clocks for calendars no longer in config (the loop only visits
         # current cfg.calendars, so a removed one would never be popped).
         cfg_ids = {c["id"] for c in cfg.calendars}
@@ -541,7 +542,7 @@ def sync_once(client, conn, cfg, now: dt.datetime, ics_fetch=None) -> dict:
         return status
     except Exception as e:  # never kill the caller / sync thread
         log.exception("sync_once failed")
-        status = {"ok": False, "error": str(e),
+        status = {"ok": False, "error": plain(e),
                   "last_sync": prior.get("last_sync")}
         _mark_error_since(status, prior, now)
         fdb.kv_set(conn, "calendar_status", status)

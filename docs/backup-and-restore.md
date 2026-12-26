@@ -84,7 +84,9 @@ instead of a stale "ok". `/health/full` lists the job under
 **A settings file that disappears.** If a file that was in the last settings
 bundle is gone now (a deleted `.env`, a lost `pin.key`), no smaller bundle is
 written over the good one. The card names the file and the log says so once.
-Put it back, or set the backup password again to start fresh.
+Put it back, or set the backup password again to start fresh. The one
+exception is `caldav.json`: Disconnect in Settings deletes it on purpose, so
+the next bundle is saved without it.
 
 ### The monthly restore test
 
@@ -152,6 +154,8 @@ exist:
 | `pin.key` | `data/pin.key` | `data/` |
 | `wyze.env` | `data/wyze.env` | `data/` |
 | `token.json` | `data/token.json` | `data/` |
+| `go2rtc.yaml` | `data/go2rtc.yaml` (the camera links) | `data/` |
+| `caldav.json` | `data/caldav.json` (an iCloud login typed into Settings) | `data/` |
 
 The files are packed in a tar and encrypted with AES-256-GCM. The key is
 scrypt(password, 16-byte salt, n=2^15, r=8, p=1). A bundle is the bytes `FHB1`,

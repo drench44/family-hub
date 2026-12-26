@@ -28,6 +28,13 @@ Wall / phones ─► http://<your-server>:8138/       family-hub (FastAPI + SQLi
   Tailscale, or your router's built-in VPN all work), then open the same
   phone URL. That keeps the no-auth trust model intact instead of putting
   the hub on the open internet.
+- **Only the hub's own pages can change things.** No login means a web page
+  open in somebody's browser could otherwise send the hub a change behind
+  their back. Any change that comes from another site is refused, and scripts
+  and Home Assistant, which are not web pages, work as before. Passwords can be
+  typed in only when the hub is opened by an address or name from your home
+  network (or one you list in `HUB_HOSTS`). Error messages from a calendar never
+  show its private link, on the wall or in the log.
 - **Fails soft.** The hub renders fine with zero cameras, zero panels, and no
   calendar configured; a dead upstream grays its tile with a quiet "offline";
   a dead calendar feed keeps showing its last-synced events.
