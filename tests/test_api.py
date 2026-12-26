@@ -1949,6 +1949,51 @@ def test_failed_away_overlay_never_freezes_todays_log(client, app_mod,
     assert [r["person_id"] for r in fdb.day_log(c, today)] == [other]
 
 
+def test_a_day_off_is_marked_for_someone_who_has_chores(client, app_mod, monkeypatch):
+    """The wall draws a day off as finished (owner, 2026-12-26), so the hub says
+    which empty cards are one: has chores, none today, home, and the away list
+    could be read."""
+    wed = dt.date(2026, 8, 19)
+    monkeypatch.setattr(app_mod, "_today", lambda: wed)
+    off, busy, new, trip = (_mk_person(client, n) for n in ("Off", "Busy", "New", "Trip"))
+
+    def chore(title, mask, **who):
+        r = client.post("/api/admin/chores", json={
+            "title": title, "schedule_kind": "days", "days_mask": mask, **who})
+        assert r.status_code == 200
+        return r.json()["id"]
+    monday, today_bit = 1, 1 << wed.weekday()
+    trash = chore("Trash", monday, assign_kind="fixed", fixed_person_id=off)
+    chore("Dishes", today_bit, assign_kind="fixed", fixed_person_id=busy)
+    chore("Floors", monday, assign_kind="rotation", rotation_order=[trip, busy])
+    # a one-time item is not "has chores"
+    client.post("/api/admin/chores", json={
+        "title": "Return books", "schedule_kind": "once", "date": "2026-08-25",
+        "assign_kind": "fixed", "fixed_person_id": new})
+
+    def free(path="/api/hub"):
+        body = client.get(path)
+        assert body.status_code == 200
+        return {e["person"]["name"]: e["free_day"] for e in body.json()["people"]}
+    assert free() == {"Off": True, "Busy": False, "New": False, "Trip": True}
+    # only today is ever drawn as finished
+    assert not any(free("/api/chores/day?date=2026-08-20").values())
+    assert not any(free("/api/chores/day?date=2026-08-18").values())
+    # away says Away, never done
+    fdb.add_away_period(app_mod._db(), trip, wed.isoformat())
+    assert free()["Trip"] is False
+    # nobody can be told from away while that list can't be read
+    with monkeypatch.context() as m:
+        def boom(*a, **k):
+            raise RuntimeError("simulated away_map failure")
+        m.setattr(app_mod.fdb, "away_map", boom)
+        assert not any(free().values())
+    assert free()["Off"] is True
+    # the last chore taken away: no longer someone with chores
+    assert client.patch(f"/api/admin/chores/{trash}", json={"active": False}).status_code == 200
+    assert free()["Off"] is False
+
+
 def test_hub_away_ok_by_default(client, app_mod):
     _seed_person_chore(client, title="Dishes")
     assert client.get("/api/hub").json()["away_ok"] is True

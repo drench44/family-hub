@@ -1140,6 +1140,10 @@ function personCardHtml(p, opts = {}) {
       ? `<span class="chip-streak" title="${p.streak} chore days finished in a row (a day with no chores neither counts nor breaks it)">`
         + `🔥 ${p.streak}</span>` : '';
   const row = (ch) => choreRowHtml(ch, first, { readonly, editing, nameById, day });
+  const live = !readonly && !editing;
+  const isToday = live && day === todayISO(eveningNow || Date.now());
+  // has chores, and none fall today: the card is drawn as a finished one
+  const free = isToday && !p.away && !!p.free_day && !p.chores.length;
   let rows;
   if (p.away) {
     // Away: their fixed chores are reassigned to a backup (or paused) and
@@ -1164,7 +1168,7 @@ function personCardHtml(p, opts = {}) {
       ? (eveningNow
         ? eveningChores(p, day, eveningNow, (ch) => choreRowHtml(ch, first, { nameById, day }))
         : p.chores.map(row).join(''))
-      : (editing ? '' : `<div class="cal-empty">nothing this day</div>`);
+      : (editing ? '' : `<div class="cal-empty">${free ? 'nothing to do today' : 'nothing this day'}</div>`);
   }
   // edit mode grows a per-person "+ Add chore" row (wired in Task 5); it's the
   // only way to reach the add editor for a person, so it shows even for someone
@@ -1178,12 +1182,11 @@ function personCardHtml(p, opts = {}) {
     : '';
   // the last week before a bonus glows a little more each day (--near), and
   // the day it lands turns the card gold
-  const live = !readonly && !editing;
   const near = live ? bonusCountdown(p.reward) : null;
   const replay = live ? momentReplayHtml(p.reward, p.person.id) : '';
-  // everything ticked for today: the card wears a ring in the person's color.
-  // Not on a stale answer left up past midnight.
-  const allDone = live && day === todayISO(eveningNow || Date.now()) && !p.away && p.chores.length > 0 && p.chores.every((ch) => ch.done);
+  // everything ticked for today, or a day off: the card wears a ring in the
+  // person's color. Not on a stale answer left up past midnight.
+  const allDone = free || (isToday && !p.away && p.chores.length > 0 && p.chores.every((ch) => ch.done));
   // --pc drives the done check + strike color: completion wears YOUR color,
   // and --pci is the ink that reads on it (inkOn). Without one the card keeps
   // its plain all-done ring and paints no band.
@@ -1198,7 +1201,7 @@ function personCardHtml(p, opts = {}) {
     + (ink ? ' has-ink' : '') + (page ? ' on-page' : walletLine ? '' : ' slim');
   return `<div class="card person-card${editing ? ' is-editing' : ''}${mood}" data-person="${p.person.id}" style="--pc:${safeColor(p.person.color)}${ink ? `;--pci:${ink}` : ''}${near ? `;--near:${8 - near.days}` : ''}">`
     + `<div class="person-head">`
-    + choreRingHtml(doneCount, p.chores.length, p.away)
+    + choreRingHtml(doneCount, p.chores.length, p.away, free)
     + `<div class="ph-lines"><div class="ph-l1">`
     // today's name opens that person big (person.js); in the editor, or on
     // another day, it is only a name
@@ -1212,7 +1215,7 @@ function personCardHtml(p, opts = {}) {
     + (streak || page ? `<div class="ph-l2">${streak}${page ? week : ''}</div>` : '')
     + `</div>`
     // the ring in words; the ring itself is hidden from a screen reader
-    + `<span class="sr-only">${choreCountText(doneCount, p.chores.length, p.away)}</span>`
+    + `<span class="sr-only">${choreCountText(doneCount, p.chores.length, p.away, free)}</span>`
     + `</div>`
     + (page ? walletLine : '')
     + replay

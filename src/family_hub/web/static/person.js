@@ -67,7 +67,9 @@ function personViewHtml(p, opts = {}) {
   const first = (p.person.name || '').split(' ')[0];
   const r = p.reward && !p.reward.error ? p.reward : null;
   const left = p.chores.filter((ch) => !ch.done).length;
+  const free = !!p.free_day && !p.away && !p.chores.length;   // a day off counts as finished
   const said = (p.birthday ? `Happy birthday!${p.birthday.turns ? ` ${Number(p.birthday.turns)} today.` : ''} ` : '') + (p.away ? 'Away ✈️'
+    : free ? 'All done, no chores today'
     : !p.chores.length ? 'No chores today'
       : !left ? 'All done today' : `${left} of ${p.chores.length} left today`);
   const max = r ? Math.max(0, Number(r.shield_max) || 0) : 0;
@@ -75,7 +77,7 @@ function personViewHtml(p, opts = {}) {
   const wallet = walletLineHtml(p.reward, p.person.id);
   return `<div class="solo" data-person="${Number(p.person.id)}" style="--pc:${safeColor(p.person.color)}">`
     + `<header class="solo-head page-glass"><h2 class="pname" style="--pn:${safeColor(p.person.color)}">${escapeHtml(p.person.name)}</h2>`
-    + `<p class="solo-said${p.chores.length && !left && !p.away && !old ? ' is-done' : ''}">${said}</p></header>`
+    + `<p class="solo-said${(free || (p.chores.length && !left && !p.away)) && !old ? ' is-done' : ''}">${said}</p></header>`
     + (old ? `<div class="cal-note" role="status">Can’t reach the hub. This may be out of date.</div>` : '')
     + (awayOk === false ? `<div class="cal-note">away status unavailable</div>` : '')
     + `<div class="solo-cols"><section class="card"><h3>Today</h3>`

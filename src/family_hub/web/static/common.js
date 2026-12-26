@@ -2003,18 +2003,21 @@ function inkOn(color) {
    filled check once all are. It never carries a number (owner, 2026-12-24: two
    sets of numbers by a name read as noise), so the count is said in words for
    screen readers by choreCountText and the ring is hidden from them. A day
-   with nothing to do (no chores, or away) is a dotted circle, which must never
-   look like the finished one. One length for the drawing and its pieces. Pure. */
+   off for someone who has chores (`free`, the hub's free_day) is finished, so
+   it gets the check too (owner, 2026-12-26). Any other day with nothing to do
+   (away, another day, nobody's chores yet) is a dotted circle, which must
+   never look like the finished one. One length for the drawing and its
+   pieces. Pure. */
 const RING_R = 15;
 const RING_LEN = 2 * Math.PI * RING_R;
 const RING_MAX_PIECES = 12;   // past this the gaps would eat the ring: one arc
-function choreRingHtml(done, total, away) {
+function choreRingHtml(done, total, away, free = false) {
   const n = Math.max(0, Math.floor(Number(total)) || 0);
   const d = Math.min(n, Math.max(0, Math.floor(Number(done)) || 0));
   const c = `cx="18" cy="18" r="${RING_R}"`;
   const svg = (cls, inner) => `<span class="pring ${cls}" aria-hidden="true">`
     + `<svg viewBox="0 0 36 36" focusable="false">${inner}</svg></span>`;
-  if (away || !n) return svg('is-idle', `<circle class="pring-track" ${c}/>`);
+  if (away || (!n && !free)) return svg('is-idle', `<circle class="pring-track" ${c}/>`);
   if (d === n) return svg('is-all', `<circle class="pring-disc" cx="18" cy="18" r="17"/><path class="pring-tick" d="M11.5 18.6l4.3 4.3 8.7-9.4"/>`);
   const f = (x) => Number(x.toFixed(2));
   if (n === 1 || n > RING_MAX_PIECES) {
@@ -2027,11 +2030,11 @@ function choreRingHtml(done, total, away) {
 }
 
 /* What the ring shows, in words, for a screen reader. Pure. */
-function choreCountText(done, total, away) {
+function choreCountText(done, total, away, free = false) {
   const n = Math.max(0, Math.floor(Number(total)) || 0);
   const d = Math.min(n, Math.max(0, Math.floor(Number(done)) || 0));
   if (away) return n ? `Away. ${d} of ${n} done` : 'Away';
-  if (!n) return 'No chores this day';
+  if (!n) return free ? 'All done, no chores today' : 'No chores this day';
   return d === n ? `All ${n} done` : `${d} of ${n} done`;
 }
 
@@ -2782,7 +2785,7 @@ function helpTopics(ctx) {
         'Each person has a card in their own color. Tap a chore to check it off. Tap it again to undo.',
         'The 🔥 number is a streak. It counts days in a row where every chore got done. A day with nothing due is skipped, and today does not count against you until it is over.',
         'The little squares show the last seven days, with today outlined. Green means all done, amber means some, red means none, gray means nothing was due, and the accent color means away.',
-        'Finish everything for the day and you get confetti.',
+        'Finish everything for the day and you get confetti. A day with no chores for you shows as all done from the start.',
         'Tap the Chores title (or a name) for the big view. Use ‹ and › there to look at other days. Only today can be checked off.',
       ],
     });
