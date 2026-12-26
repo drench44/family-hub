@@ -24,6 +24,7 @@ import logging
 import os
 
 from .calendar_sync import _write_secret_atomic
+from .redact import plain
 
 log = logging.getLogger("family_hub.caldav")
 
@@ -229,7 +230,7 @@ class CalDavClient:
                 if v:
                     return str(v)[:9]   # iCloud returns '#RRGGBBAA'
         except Exception as e:
-            log.warning("caldav calendar-color fetch failed: %s", e)
+            log.warning("caldav calendar-color fetch failed: %s", plain(e))
             return None
         return None
 

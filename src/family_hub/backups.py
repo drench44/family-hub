@@ -89,11 +89,17 @@ _SCRYPT_MAXMEM = 64 * 1024 * 1024
 
 # The settings files, by the short name each has inside a bundle, and the
 # name it gets back on restore.
-SETTINGS_FILES = ("config.json", "env", "pin.key", "wyze.env", "token.json")
+SETTINGS_FILES = ("config.json", "env", "pin.key", "wyze.env", "token.json", "go2rtc.yaml",
+                  "caldav.json")
 RESTORE_NAMES = {"config.json": "config.json", "env": ".env", "pin.key": "pin.key",
-                 "wyze.env": "wyze.env", "token.json": "token.json"}
+                 "wyze.env": "wyze.env", "token.json": "token.json",
+                 "go2rtc.yaml": "go2rtc.yaml", "caldav.json": "caldav.json"}
 RESTORE_HOME = {"config.json": "the project folder", "env": "the project folder",
-                "pin.key": "data/", "wyze.env": "data/", "token.json": "data/"}
+                "pin.key": "data/", "wyze.env": "data/", "token.json": "data/",
+                "go2rtc.yaml": "data/", "caldav.json": "data/"}
+# Files the hub itself deletes when somebody taps Disconnect: one of these
+# going away is a choice, not a loss.
+OWNER_REMOVES = frozenset({"caldav.json"})
 
 
 class BundleError(Exception):
@@ -470,7 +476,7 @@ def _save_settings(sources: dict, key_path: str, folder: Path, stamp: str,
         except (BundleError, OSError):
             last = None                 # an older password, or damaged: write a new one
         if last is not None:
-            gone = sorted(set(last) - set(files))
+            gone = sorted(set(last) - set(files) - OWNER_REMOVES)
             if gone:
                 # A file that was saved before and is gone now (a deleted .env,
                 # a lost pin.key) is a problem to see, not a reason to quietly

@@ -29,6 +29,9 @@ services:
       # Where the hub reaches go2rtc: over the compose network. Browsers never
       # talk to go2rtc directly; the hub proxies the player at /go2rtc/.
       - GO2RTC_FETCH_BASE=http://go2rtc:1984
+      # Other names the hub is opened by, for example behind your own reverse
+      # proxy (optional; see .env). Only asked for when a password is typed in.
+      - HUB_HOSTS=${HUB_HOSTS:-}
       # iCloud CalDAV bot credentials (optional; see .env). Empty = off.
       - ICLOUD_CALDAV_USER=${ICLOUD_CALDAV_USER:-}
       - ICLOUD_CALDAV_APP_PASSWORD=${ICLOUD_CALDAV_APP_PASSWORD:-}
