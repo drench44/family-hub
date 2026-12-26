@@ -1429,7 +1429,7 @@ test('todoKeyMove: arrows move one place, or to the end of the next list, and st
 test('todoFailMessage: a name the server refuses says so instead of "tap again"', () => {
   assert.match(sandbox.todoFailMessage('title must be 1-120 characters'), /120 characters/);
   assert.match(sandbox.todoFailMessage('unknown todo'), /another device/);
-  assert.match(sandbox.todoFailMessage('Failed to fetch'), /check the hub/);
+  assert.match(sandbox.todoFailMessage('Failed to fetch'), /Check the hub/);
 });
 
 test('todoFailMessage: an item checked off elsewhere mid-move says so', () => {
