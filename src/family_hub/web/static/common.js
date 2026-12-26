@@ -2144,11 +2144,21 @@ function shieldOfferHtml(r, pid, opts = {}) {
     + `</span></div>`;
 }
 
+/* The hub refused because it doesn't know the address this page was opened by
+   (app.py's refuse_cross_site_changes and require_known_host): its own words,
+   since tapping again can't help. '' for any other failure. Pure. */
+function wrongAddressMessage(error) {
+  const s = String(error || '');
+  return s.includes('HUB_HOSTS') ? s : '';
+}
+
 /* The toast for a refused shield answer. A 422 is a day that has ended
    (the wall still showed yesterday's question after midnight); a 409 means
    the card was out of date; a 503 is wallet data the hub can't read;
    anything else is the hub not answering. Pure. */
 function shieldChoiceMessage(err) {
+  const wrong = wrongAddressMessage(err && err.message);
+  if (wrong) return wrong;
   const status = err && err.status;
   if (status === 422) return 'That day has ended, so the shield can’t change now.';
   if (status === 409) return 'That changed already. The card shows where it stands now.';
@@ -2368,7 +2378,7 @@ function choreToggleMessage(error, dayEnded) {
   if (String(error || '').includes('stays done')) {
     return 'That one was already finished, so it stays done.';
   }
-  return todoFailMessage('');   // the shared generic "couldn't save" copy
+  return todoFailMessage(wrongAddressMessage(error));   // else the shared generic "couldn't save" copy
 }
 
 /* Attempt a to-do write (add / move / complete / delete); resolves to
@@ -2409,7 +2419,7 @@ function todoFailMessage(error) {
   if (String(error || '').includes('title must be')) {
     return 'That name is too long. Keep it to 120 characters.';
   }
-  return 'Couldn’t save — check the hub and tap again.';
+  return wrongAddressMessage(error) || 'Couldn’t save. Check the hub and tap again.';
 }
 
 /* Same shape as todoFailMessage, for the iCloud reminder writes. The write
@@ -2436,7 +2446,7 @@ function reminderFailMessage(error) {
   if (s.includes('unknown reminder')) {
     return 'That reminder was already changed on another device.';
   }
-  return 'Couldn’t save — check the hub and tap again.';
+  return wrongAddressMessage(error) || 'Couldn’t save. Check the hub and tap again.';
 }
 
 /* The calendar-status banner message ('' = no banner). Pure so the

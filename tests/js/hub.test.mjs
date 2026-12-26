@@ -965,7 +965,7 @@ test('todoFailMessage: distinguishes a concurrent-edit 404 from a generic failur
   assert.equal(sandbox.todoFailMessage('unknown todo'),
     'That item was already changed on another device.');
   assert.equal(sandbox.todoFailMessage('/api/todos/1 -> HTTP 500'),
-    'Couldn’t save — check the hub and tap again.');
+    'Couldn’t save. Check the hub and tap again.');
 });
 
 test('reminderFailMessage: read-only / not-connected / dead-list / already-changed / generic each get their own copy', () => {
@@ -979,7 +979,7 @@ test('reminderFailMessage: read-only / not-connected / dead-list / already-chang
   assert.equal(sandbox.reminderFailMessage('unknown reminder'),
     'That reminder was already changed on another device.');
   assert.equal(sandbox.reminderFailMessage('/api/reminders/toggle -> HTTP 500'),
-    'Couldn’t save — check the hub and tap again.');
+    'Couldn’t save. Check the hub and tap again.');
 });
 
 test('j: aborts a hung request when the timeout fires, so callers get a rejection', async () => {
@@ -1290,6 +1290,13 @@ test('unassignedChoresHtml: a Reassign button per chore that opens the editor; n
   assert.match(html, /No one to do these/);
   assert.match(html, /data-edit-chore="12"/);
   assert.match(html, /Feed &lt;dog&gt;/);
+});
+
+test('a tap refused for the page address says what to do, never "tap again"', () => {
+  const said = 'The hub doesn’t know the address this page was opened by. Add this name to HUB_HOSTS in .env.';
+  for (const f of ['todoFailMessage', 'reminderFailMessage', 'choreToggleMessage']) assert.equal(sandbox[f](said), said, f);
+  assert.equal(sandbox.shieldChoiceMessage({ status: 403, message: said }), said);
+  assert.match(sandbox.shieldChoiceMessage({ status: 500, message: 'x' }), /didn’t answer/);
 });
 
 test('choreToggleMessage: a locked chore says it stays done, never "tap again"', () => {

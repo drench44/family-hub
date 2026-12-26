@@ -345,15 +345,43 @@ def test_the_camera_links_and_the_icloud_login_are_saved_too(tmp_path):
     assert (out / "go2rtc.yaml").read_bytes() == b"streams: {}"
     assert (out / "caldav.json").read_bytes() == b'{"user": "x"}'
 
-    # Disconnect deletes the login on purpose: backups carry on without it...
+    # a login that vanished is reported...
     (tmp_path / "src/caldav.json").unlink()
+    r = _run(tmp_path, db, sources=src, now=NOW.replace(hour=2))
+    assert r["settings_file"] is None and "caldav.json" in r["settings_error"]
+    # ...and one signed out on purpose (off the list) is not
+    del src["caldav.json"]
     r = _run(tmp_path, db, sources=src, now=NOW.replace(hour=2))
     assert r["settings_error"] is None
     assert r["settings_names"] == ["config.json", "go2rtc.yaml"]
-    # ...but nothing in the hub ever deletes the camera links
+    # nothing in the hub ever deletes the camera links
     (tmp_path / "src/go2rtc.yaml").unlink()
     r = _run(tmp_path, db, sources=src, now=NOW.replace(hour=3))
     assert r["settings_file"] is None and "go2rtc.yaml" in r["settings_error"]
+
+
+def test_camera_links_that_cannot_be_read_do_not_stop_the_rest(tmp_path):
+    db = tmp_path / "hub.db"
+    _make_db(db).close()
+    key = str(tmp_path / "backup.key")
+    fb.set_password(key, "a password")
+    src = _sources(tmp_path, **{"config.json": b"{}", "go2rtc.yaml": b"streams: {}"})
+    links = Path(src["go2rtc.yaml"])
+    links.chmod(0)
+    if os.access(links, os.R_OK):
+        pytest.skip("running as root: every file can be read")
+    for hour in (1, 2):     # a new copy, then an unchanged one
+        r = _run(tmp_path, db, sources=src, now=NOW.replace(hour=hour))
+        assert r["settings_names"] == ["config.json"] and r["settings_file"]
+        assert "go2rtc.yaml" in r["settings_error"]
+    links.chmod(0o600)
+    r = _run(tmp_path, db, sources=src, now=NOW.replace(hour=3))
+    assert r["settings_names"] == ["config.json", "go2rtc.yaml"] and r["settings_error"] is None
+    # once a copy has them, a smaller one is never written over it
+    links.chmod(0)
+    r = _run(tmp_path, db, sources=src, now=NOW.replace(hour=4))
+    assert r["settings_file"] is None and "no new copy was saved" in r["settings_error"]
+    links.chmod(0o600)
 
 
 def test_a_new_password_writes_a_new_bundle(tmp_path):

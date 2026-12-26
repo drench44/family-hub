@@ -8,8 +8,8 @@ calendar. Two checks, both on headers a page cannot forge:
 
 `cross_site`  is every change's check. It follows the usual order (the same as
 Go's CrossOriginProtection): Sec-Fetch-Site when the browser sends it (only
-over https), else Origin against Host. A request with neither did not come
-from a web page (a script, Home Assistant, curl) and is let through.
+over https), else Origin against Host or a name in HUB_HOSTS. A request with
+neither did not come from a web page (a script, Home Assistant, curl) and is let through.
 
 `known_host`  is for the few routes that take a password. Through DNS
 rebinding a page can make its own name point at the hub, and then its requests
@@ -54,7 +54,14 @@ def _same(origin: str, host: str) -> bool:
     return bool(name) and name == h and (hp is None or hp == port)
 
 
-def cross_site(method: str, headers) -> str | None:
+def _origin_name(origin: str) -> str:
+    try:
+        return (urlsplit(origin).hostname or "").lower().rstrip(".")
+    except ValueError:
+        return ""
+
+
+def cross_site(method: str, headers, env=None) -> str | None:
     """Why this request is another page's doing, or None. `headers` is any
     case-insensitive mapping."""
     if method.upper() in SAFE_METHODS:
@@ -70,6 +77,10 @@ def cross_site(method: str, headers) -> str | None:
     # the hub never says yes.
     hosts = [headers.get("host", ""), *headers.get("x-forwarded-host", "").split(",")]
     if any(_same(origin, h) for h in hosts if h.strip()):
+        return None
+    # A proxy that rewrites Host and names it nowhere: the owner's own list
+    # says which names are the hub.
+    if _origin_name(origin) in _listed(os.environ if env is None else env):
         return None
     return f"Origin {origin!r} is not Host {headers.get('host')!r}"
 
