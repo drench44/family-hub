@@ -8,6 +8,6 @@
 !requirements.lock
 !src
 !VERSION
-!config.example.json
+!config.starter.json
 **/__pycache__
 **/*.pyc

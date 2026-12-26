@@ -1,13 +1,15 @@
-# Copy to data/go2rtc.yaml and fill in your real stream URLs.
+# Copy to data/go2rtc.yaml. It works as it is: add your cameras in the hub, under
+# Settings, Cameras. Streams written here by hand work too, beside those.
 #
 # AUDIO POLICY: every stream ends in #media=video so no camera on the hub
 # ever carries a microphone track. Keep the suffix on any stream added here.
 streams:
+  # Each one here also needs an entry under "cameras" in config.json.
   # UniFi Protect: enable RTSP on the camera (Protect > camera > Advanced) and
   # copy the rtsps:// URL — it is a per-camera capability token, TREAT AS A
   # SECRET. Try it verbatim first; if go2rtc logs TLS/SRTP errors, switch the
   # scheme to rtspx:// (go2rtc's skip-SRTP variant) with the same host/alias.
-  porch: rtsps://YOUR-PROTECT-CONSOLE:7441/PASTE_ALIAS_HERE?enableSrtp#media=video
+  # porch: rtsps://YOUR-PROTECT-CONSOLE:7441/PASTE_ALIAS_HERE?enableSrtp#media=video
 
   # ALSO drop this channel's keyframe interval from Protect's 5s default to 1s
   # (docs/configuration.md, Cameras, "Slow first picture?"). Otherwise every viewer joining
@@ -42,8 +44,8 @@ streams:
 # would get a 401 (and with `local_auth: true`, so would the healthcheck).
 
 webrtc:
-  # Your box's LAN IP — browsers connect here for the live WebRTC streams.
-  candidates: [ "192.168.1.50:8555" ]
+  # Your server's address, HUB_BIND in .env. Browsers get the live video here.
+  candidates: [ "${HUB_BIND:127.0.0.1}:8555" ]
 
 # LOCK DOWN THE API. The compose file already keeps go2rtc's API (:1984) off
 # the LAN (loopback only; browsers get the player through the hub's /go2rtc/
@@ -54,7 +56,8 @@ webrtc:
 # /api/ws carries the live stream, the /api/hls/* paths are the player's
 # fallback for phones that can't use the other modes, /api/streams lets the
 # hub's health check see which streams exist, and /api/frame.jpeg is the hub's
-# snapshot probe. /api/config, restart, the log and the rest stop answering.
+# snapshot probe. The hub also hands over the cameras added in
+# Settings through /api/streams. /api/config, restart, the log and the rest stop answering.
 # GET /api/streams still lists each stream's source URL; go2rtc refuses
 # exec:, echo: and expr: sources on PUT there, so it can't run commands.
 api:

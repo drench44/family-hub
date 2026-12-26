@@ -71,8 +71,8 @@ through together with everyone's own numbers.
 - **Use what you already have.** Google Calendar, iCloud, any calendar link,
   Home Assistant, UniFi and Wyze cameras, and your own dashboards.
 - **Change it from the couch.** People, chores, calendars and settings are all
-  edited on the wall or a phone. Paste a calendar's link and it's on the wall. No
-  app to install.
+  edited on the wall or a phone. Paste a calendar's link and it's on the wall. Pick
+  your camera's brand, see its picture, and it's there too. No app to install.
 
 ![The Settings page: a live picture of your own wall that changes as you tap a theme, a color, a column style or a season's photo, and the list of groups on a phone](docs/settings.jpg)
 
@@ -86,7 +86,7 @@ through together with everyone's own numbers.
 | **Chore wallet** | Optional pay per chore, streak bonuses, shields for a missed day, and a payout button |
 | **Calendar** | Google Calendar, iCloud and any ICS feed, by day, week and month, with family birthdays and a small picture on holidays |
 | **To-Dos** | One shared list, sorted into now, soon and later, dragged into any order. Two-way with iCloud Reminders if you like |
-| **Cameras** | Live UniFi, Wyze and other cameras, video only, full screen with a tap, pinch to zoom in |
+| **Cameras** | Live UniFi, Reolink, Tapo, Amcrest, Hikvision, Wyze and other cameras, added in Settings, video only, full screen with a tap, pinch to zoom in |
 | **Laundry** | How long is left, and whether the wash is still waiting |
 | **Weather and climate** | A sky that matches the weather outside, the forecast and air quality, plus every room's temperature and whether it is warming or cooling |
 | **Right now line** | The one thing that matters this minute, readable from the doorway |
@@ -110,8 +110,9 @@ with a web browser. Our wall is a used all-in-one PC that cost $150.
 **Good to know first.** Your chores and cameras stay in your house, and
 the hub only talks out to the calendars and services you connect.
 There is no login, so anyone on your home network can use it, and it should
-never be opened to the internet. Cameras are still connected by editing a
-settings file, so somebody at home should be comfortable with that.
+never be opened to the internet. Putting it on a small computer takes a few typed
+commands. After that, people, chores, calendars and cameras are all added on the
+screen.
 
 ## Try the demo
 
@@ -141,18 +142,20 @@ same `DEMO=1` in the `web` service's environment.)
 
 ```bash
 git clone https://github.com/drench44/family-hub.git && cd family-hub
-cp config.example.json config.json     # edit: your calendars/cameras/panels
+cp config.starter.json config.json     # works as it is
 cp .env.example .env                   # edit: your server's LAN IP + timezone
 mkdir -p data && chmod 700 data
-docker compose up -d --build web       # just the hub; cameras come later
+cp go2rtc.yaml.example data/go2rtc.yaml   # works as it is; for the cameras
+docker compose up -d --build web go2rtc
 curl -s http://<your-server>:8138/health   # {"status":"ok"}
 ```
 
-Open the wall at `http://<your-server>:8138/`, tap the **Chores** title, tap **Edit chores**,
-and add your people and chores. The wall comes alive. Everything
-else is optional, so add the pieces you have:
+Open the wall at `http://<your-server>:8138/` and tap **Add your family**. Then add
+the pieces you have, right on the screen or from your phone:
 
-- **[Calendars, cameras, laundry and dashboards](docs/configuration.md)**, step by step
+- **Calendars.** Settings, **Calendars and lists**, **Add a calendar**, and paste its link.
+- **Cameras.** Settings, **Cameras**, **Add a camera**. You see its picture before you add it.
+- **[Laundry, weather, dashboards and the rest](docs/configuration.md)**, step by step
 - **[Backups](docs/backup-and-restore.md)**. The hub copies its database every hour
   and tests once a month that a copy restores. Point it at a NAS to keep the
   copies off the box.

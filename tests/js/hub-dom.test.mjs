@@ -16131,7 +16131,7 @@ test('calendars: a found link can be swapped for another without starting over',
 });
 
 test('calendars: a list the hub cannot read says so, and offers nothing that would fail', async () => {
-  const s = await mountSettings({ page: 'cal', routes: { 'GET /api/integrations': { not_set_up: [], calendars: [], calendars_problem: 'Can’t read <it>.' } } });
+  const s = await mountSettings({ page: 'cal', routes: { 'GET /api/integrations': { not_set_up: [], calendars: [], connections_problem: 'Can’t read <it>.' } } });
   assert.match(s.html(), /Can’t read &lt;it&gt;\./);
   assert.doesNotMatch(s.html(), /No calendars yet/);
   assert.equal(s.el('[data-st-cal="new"]'), null);
@@ -19213,4 +19213,314 @@ test('calendars: a list that could not refresh says it may be old', async () => 
   await s.sandbox.stLoadSetup();
   s.sandbox.stPaint(true);
   assert.match(s.html(), /This list may be out of date/);
+});
+
+
+const CAM_API = '/api/connections/cameras';
+const CAM_FILED = { name: 'Porch' };
+const CAM_TYPED = { id: 'hub_0123456789ab', name: 'Gate <b>' };
+const LOOKED = { picture: 'data:image/jpeg;base64,AAAA', sharper: true };
+async function camPage(cams = [CAM_FILED, CAM_TYPED], routes = {}, more = {}) {
+  return mountSettings({ page: 'cams', routes: { 'GET /api/integrations': () => ({ not_set_up: [], calendars: [], cameras: cams, camera_server: true, ...more }), ...routes } });
+}
+async function typeCamera(s) {
+  await s.tap('[data-st-cam="new"]');
+  await s.tap('[data-st-cam-kind="tapo"]');
+  typeIn(s, 'st_cam_address', '192.168.1.50');
+  typeIn(s, 'st_cam_user', 'wall');
+  typeIn(s, 'st_cam_password', 'SECRET');
+}
+
+test('cameras: only one added here can be edited, and names are escaped', async () => {
+  const s = await camPage();
+  assert.deepEqual(Array.from(s.all('[data-st-cam]')).map((b) => b.dataset.stCam), [CAM_TYPED.id, 'new']);
+  assert.ok(!s.html().includes('<b>'));
+  assert.match(s.html(), /without an Edit button come from the setup file/);
+  assert.match((await camPage([])).html(), /No cameras yet\./);
+});
+
+test('cameras: pick a maker, see the picture, name it, add it, and the password is gone after', async () => {
+  const cams = [];
+  const s = await camPage(cams, { [`POST ${CAM_API}/test`]: LOOKED,
+    [`POST ${CAM_API}`]: () => { cams.push(CAM_TYPED); return { id: CAM_TYPED.id }; } });
+  await s.tap('[data-st-cam="new"]');
+  assert.equal(s.el('.st-in'), null, 'the maker first');
+  await s.tap('[data-st-cam="none"]');
+  await typeCamera(s);
+  assert.equal(s.need('[name="st_cam_password"]').getAttribute('type'), 'password');
+  assert.match(s.html(), /Camera Account/);
+  await s.press('[data-st-cam-look]');
+  const sign = { brand: 'tapo', address: '192.168.1.50', user: 'wall', password: 'SECRET' };
+  assert.deepEqual(s.sent('POST', `${CAM_API}/test`).map((c) => c.body), [sign]);
+  assert.equal(s.need('.st-campic').getAttribute('src'), LOOKED.picture);
+  assert.match(s.html(), /It works\. Full screen gets a sharper picture\./);
+  assert.ok(!s.html().includes('SECRET'));
+  await s.press('[data-st-cam-save]');
+  assert.match(s.html(), /Give the camera a name\./);
+  assert.equal(s.sent('POST', CAM_API).length, 0);
+  typeIn(s, 'st_cam_name', 'Gate');
+  await s.press('[data-st-cam-save]');
+  assert.deepEqual(s.sent('POST', CAM_API).map((c) => c.body), [{ name: 'Gate', ...sign }]);
+  assert.equal(s.run('stCam'), null);
+  assert.ok(s.need(`[data-st-cam="${CAM_TYPED.id}"]`));
+  assert.match(s.status(), /Gate is added/);
+});
+
+test('cameras: a link kind sends links, and an unknown camera is told what to look for', async () => {
+  const s = await camPage([], { [`POST ${CAM_API}/test`]: { ...LOOKED, sharper: false } });
+  await s.tap('[data-st-cam="new"]');
+  await s.tap('[data-st-cam-kind="other"]');
+  assert.match(s.html(), /Look for an RTSP link/);
+  await s.press('[data-st-cam-look]');
+  assert.match(s.html(), /Paste the camera’s link first\./);
+  typeIn(s, 'st_cam_link', 'rtsp://192.168.1.50/a');
+  await s.press('[data-st-cam-look]');
+  assert.deepEqual(s.sent('POST', `${CAM_API}/test`).map((c) => c.body), [{ link: 'rtsp://192.168.1.50/a', hd: '' }]);
+  assert.doesNotMatch(s.html(), /sharper picture/);
+  await s.press('[data-st-cam-again]');
+  assert.equal(s.need('[name="st_cam_link"]').getAttribute('value'), 'rtsp://192.168.1.50/a', 'nothing typed is lost');
+});
+
+test('cameras: a refused one says why and keeps what was typed, and a second tap sends nothing', async () => {
+  let answer;
+  const s = await camPage([], { [`POST ${CAM_API}/test`]: () => new Promise((r) => { answer = r; }) });
+  await typeCamera(s);
+  const first = s.press('[data-st-cam-look]');
+  await flush();
+  assert.match(s.html(), /Looking…/);
+  await s.sandbox.stCamLook();
+  assert.equal(s.sent('POST', `${CAM_API}/test`).length, 1);
+  answer(refuse(422, 'No <picture>.'));
+  await first;
+  assert.match(s.html(), /No &lt;picture&gt;\./);
+  assert.equal(s.need('[name="st_cam_address"]').getAttribute('value'), '192.168.1.50');
+  assert.equal(s.el('[data-st-cam-save]'), null);
+});
+
+test('cameras: rename, and remove only after a second tap', async () => {
+  const cams = [CAM_TYPED];
+  const s = await camPage(cams, { [`PATCH ${CAM_API}/${CAM_TYPED.id}`]: {}, [`DELETE ${CAM_API}/${CAM_TYPED.id}`]: () => { cams.pop(); return {}; } });
+  await s.tap(`[data-st-cam="${CAM_TYPED.id}"]`);
+  typeIn(s, 'st_cam_name', 'Side gate');
+  s.fire('keydown', { key: 'Enter', target: s.need('[name="st_cam_name"]'), preventDefault() {} });
+  await settleReload();
+  assert.deepEqual(s.sent('PATCH', `${CAM_API}/${CAM_TYPED.id}`).map((c) => c.body), [{ name: 'Side gate' }]);
+  await s.tap(`[data-st-cam="${CAM_TYPED.id}"]`);
+  await s.tap('[data-st-cam-remove]');
+  assert.equal(s.sent('DELETE', `${CAM_API}/${CAM_TYPED.id}`).length, 0);
+  await s.press('[data-st-cam-remove]');
+  assert.equal(s.sent('DELETE', `${CAM_API}/${CAM_TYPED.id}`).length, 1);
+  assert.match(s.html(), /No cameras yet\./);
+});
+
+test('cameras: no camera server, or a list the hub cannot read, offers nothing that would fail', async () => {
+  let s = await camPage([], {}, { camera_server: false });
+  assert.match(s.html(), /started without its camera server/);
+  assert.equal(s.el('[data-st-cam="new"]'), null);
+  s = await camPage([], {}, { connections_problem: 'Can’t read <it>.' });
+  assert.match(s.html(), /Can’t read &lt;it&gt;\./);
+  assert.equal(s.el('[data-st-cam="new"]'), null);
+});
+
+test('cameras: leaving the page forgets what was typed, and the wall cards page leads here', async () => {
+  const s = await camPage([]);
+  await typeCamera(s);
+  s.sandbox.stGo('look');
+  assert.equal(s.run('stCam'), null);
+  const c = await mountSettings({ page: 'cards', routes: { 'GET /api/integrations': { not_set_up: [{ id: 'cameras', name: 'Cameras' }], calendars: [], cameras: [] } }, hub: HUB({ integrations: [INTEG('chores')] }) });
+  assert.match(c.html(), /data-st-go="cams">Add</);
+});
+
+test('cameras: a sharper link that did not play is said, and so is a card that stayed off', async () => {
+  const s = await camPage([], { [`POST ${CAM_API}/test`]: { ...LOOKED, sharper: false, sharper_failed: 'It sent <b>no</b> picture.' },
+    [`POST ${CAM_API}`]: { id: CAM_TYPED.id, shown: false } });
+  await typeCamera(s);
+  await s.press('[data-st-cam-look]');
+  assert.match(s.html(), /The sharper link didn’t work.*It sent &lt;b&gt;no/);
+  const toasts = [];
+  s.sandbox.showToast = (m) => toasts.push(m);
+  typeIn(s, 'st_cam_name', 'Gate');
+  await s.press('[data-st-cam-save]');
+  assert.match(s.run('stFeedback && stFeedback.text') || '', /Added, but Cameras is off/);
+  assert.match(toasts.join(), /Added, but Cameras is off/, 'a phone hides the words beside the check mark');
+  const fine = await camPage([], { [`POST ${CAM_API}/test`]: LOOKED });
+  await typeCamera(fine);
+  await fine.press('[data-st-cam-look]');
+  assert.doesNotMatch(fine.html(), /sharper link didn’t work/);
+});
+
+// ---- cameras added in Settings, the finer points ----
+
+const camOpen = async (s) => { await s.tap(`[data-st-cam="${CAM_TYPED.id}"]`); };
+const camEnter = async (s, name) => {
+  s.fire('keydown', { key: 'Enter', target: s.need(`[name="${name}"]`), preventDefault() {} });
+  await settleReload();
+};
+
+test('cameras: the slow requests are given longer than a normal one', async () => {
+  const s = await camPage([], { [`POST ${CAM_API}/test`]: LOOKED, [`POST ${CAM_API}`]: { id: CAM_TYPED.id } });
+  const timers = captureTimers(s.sandbox);
+  s.sandbox.AbortController = AbortController;
+  const armed = () => timers.filter((t) => t.ms === 40000).length;
+  await typeCamera(s);
+  await s.press('[data-st-cam-look]');
+  assert.equal(armed(), 1, 'looking');
+  typeIn(s, 'st_cam_name', 'Gate');
+  await s.press('[data-st-cam-save]');
+  assert.equal(armed(), 2, 'saving');
+});
+
+test('cameras: a half filled form, or a name of only spaces, sends nothing', async () => {
+  const s = await camPage([], { [`POST ${CAM_API}/test`]: LOOKED });
+  await typeCamera(s);
+  typeIn(s, 'st_cam_password', '');
+  await s.press('[data-st-cam-look]');
+  assert.match(s.html(), /Fill in the address, the user name and the password\./);
+  assert.equal(s.sent('POST', `${CAM_API}/test`).length, 0);
+  typeIn(s, 'st_cam_password', 'SECRET');
+  await s.press('[data-st-cam-look]');
+  typeIn(s, 'st_cam_name', '   ');
+  await s.press('[data-st-cam-save]');
+  assert.match(s.html(), /Give the camera a name\./);
+  assert.equal(s.sent('POST', CAM_API).length, 0);
+});
+
+test('cameras: the sharper link goes along, and Enter looks first and adds second', async () => {
+  const s = await camPage([], { [`POST ${CAM_API}/test`]: LOOKED, [`POST ${CAM_API}`]: { id: CAM_TYPED.id } });
+  await s.tap('[data-st-cam="new"]');
+  await s.tap('[data-st-cam-kind="other"]');
+  typeIn(s, 'st_cam_link', 'rtsp://192.168.1.50/a');
+  typeIn(s, 'st_cam_hd', 'rtsp://192.168.1.50/b');
+  await camEnter(s, 'st_cam_link');
+  const links = { link: 'rtsp://192.168.1.50/a', hd: 'rtsp://192.168.1.50/b' };
+  assert.deepEqual(s.sent('POST', `${CAM_API}/test`).map((c) => c.body), [links]);
+  assert.equal(s.sent('POST', CAM_API).length, 0);
+  typeIn(s, 'st_cam_name', 'Gate');
+  await camEnter(s, 'st_cam_name');
+  assert.deepEqual(s.sent('POST', CAM_API).map((c) => c.body), [{ name: 'Gate', ...links }]);
+});
+
+test('cameras: while one is being saved nothing can be typed, sent or removed again', async () => {
+  let answer;
+  const s = await camPage([CAM_TYPED], { [`PATCH ${CAM_API}/${CAM_TYPED.id}`]: () => new Promise((r) => { answer = r; }) });
+  await camOpen(s);
+  const first = s.press('[data-st-cam-save]');
+  await flush();
+  assert.match(s.html(), /name="st_cam_name"[^>]* disabled/);
+  await s.sandbox.stCamSave();
+  s.sandbox.stCamRemove(true);
+  await flush();
+  assert.equal(s.sent('PATCH', `${CAM_API}/${CAM_TYPED.id}`).length, 1);
+  assert.equal(s.sent('DELETE', `${CAM_API}/${CAM_TYPED.id}`).length, 0);
+  answer({});
+  await first;
+});
+
+test('cameras: a save that fails keeps the form, reads the list again, and can be tried again', async () => {
+  let ok = false;
+  const s = await camPage([], { [`POST ${CAM_API}/test`]: LOOKED,
+    [`POST ${CAM_API}`]: () => (ok ? { id: CAM_TYPED.id } : refuse(503, 'Disk <full>.')) });
+  await typeCamera(s);
+  await s.press('[data-st-cam-look]');
+  typeIn(s, 'st_cam_name', 'Gate');
+  const reads = s.sent('GET', '/api/integrations').length;
+  await s.press('[data-st-cam-save]');
+  await settleReload();
+  assert.match(s.fail().innerHTML, /Disk &lt;full&gt;\./);
+  assert.ok(s.sent('GET', '/api/integrations').length > reads, 'a slow hub may have done it');
+  assert.equal(s.run('stCam.name'), 'Gate');
+  assert.equal(s.run('stCam.password'), 'SECRET');
+  assert.equal(s.run('stCam.busy'), '');
+  ok = true;
+  s.run('globalThis.__cam = stCam');
+  await s.tap('[data-st-retry]');
+  assert.equal(s.sent('POST', CAM_API).length, 2);
+  assert.equal(s.run('stCam'), null);
+  assert.equal(s.run('__cam.password + __cam.link + __cam.hd'), '', 'the password is dropped once the hub has it');
+});
+
+test('cameras: Try again after a failed removal removes, and does nothing once the form is closed', async () => {
+  const s = await camPage([CAM_TYPED], { [`DELETE ${CAM_API}/${CAM_TYPED.id}`]: refuse(503, 'No.') });
+  const gone = () => s.sent('DELETE', `${CAM_API}/${CAM_TYPED.id}`).length;
+  await camOpen(s);
+  await s.tap('[data-st-cam-remove]');
+  await s.press('[data-st-cam-remove]');
+  await s.tap('[data-st-retry]');
+  assert.equal(gone(), 2);
+  assert.equal(s.sent('PATCH', `${CAM_API}/${CAM_TYPED.id}`).length, 0);
+  const again = s.run('stFeedback.retry');
+  await s.tap('[data-st-cam="none"]');
+  await again();
+  assert.equal(gone(), 2);
+});
+
+test('cameras: a look that was cancelled or left does not draw over the page', async () => {
+  let answer;
+  const s = await camPage([], { [`POST ${CAM_API}/test`]: () => new Promise((r) => { answer = r; }) });
+  await typeCamera(s);
+  const first = s.press('[data-st-cam-look]');
+  await flush();
+  s.sandbox.stGo('look');
+  s.run('globalThis.__paints = 0; const real = stPaint; stPaint = (...a) => { __paints += 1; return real(...a); };');
+  answer(LOOKED);
+  await first;
+  assert.equal(s.run('__paints'), 0);
+});
+
+test('cameras: a look that took too long says so, and a parent refusal asks for the PIN', async () => {
+  let s = await camPage([], { [`POST ${CAM_API}/test`]: () => { throw Object.assign(new Error('aborted'), { name: 'AbortError' }); } });
+  await typeCamera(s);
+  await s.press('[data-st-cam-look]');
+  assert.match(s.html(), /That took too long\./);
+  s = await camPage([], { [`POST ${CAM_API}/test`]: (call) => (call.headers['X-Parent-PIN'] || Object.keys(call.headers).some((k) => /pin/i.test(k))
+    ? LOOKED : refuse(403, { pin: 'required' })) });
+  const asked = pinAsks(s);
+  await typeCamera(s);
+  await s.press('[data-st-cam-look]');
+  assert.deepEqual(asked, ['Adding a camera needs a parent.']);
+});
+
+test('cameras: another maker or Go back clears the old complaint', async () => {
+  const s = await camPage([]);
+  await typeCamera(s);
+  typeIn(s, 'st_cam_password', '');
+  await s.press('[data-st-cam-look]');
+  await s.tap('[data-st-cam-kind="reolink"]');
+  assert.doesNotMatch(s.html(), /Fill in the address/);
+});
+
+test('cameras: a camera removed elsewhere closes its form, and opening Settings again starts clean', async () => {
+  const cams = [CAM_TYPED];
+  const s = await camPage(cams);
+  await camOpen(s);
+  cams.pop();
+  await s.sandbox.stLoadSetup();
+  assert.equal(s.run('stCam'), null);
+  await typeCamera(s);
+  s.sandbox.renderSettingsFull('cams');
+  assert.equal(s.run('stCam'), null);
+});
+
+test('cameras: the list counts them, says when it is old, and offers no second form while one is open', async () => {
+  const s = await camPage([CAM_TYPED]);
+  assert.equal(s.sandbox.stCamVal(), '1 camera');
+  await camOpen(s);
+  assert.equal(s.el('[data-st-cam="new"]'), null);
+  s.run('stCam = null; stSetupError = true;');
+  s.sandbox.stPaint(true);
+  assert.match(s.html(), /This list may be out of date/);
+  s.run('stSetup = null;');
+  s.sandbox.stPaint(true);
+  assert.match(s.html(), /Couldn’t load the cameras\./);
+  assert.ok(s.need('[data-st-reload="setup"]'));
+  assert.equal((await camPage([CAM_FILED, CAM_TYPED])).sandbox.stCamVal(), '2 cameras');
+});
+
+test('cameras: what is typed cannot break out of its field', async () => {
+  const s = await camPage([]);
+  await s.tap('[data-st-cam="new"]');
+  await s.tap('[data-st-cam-kind="other"]');
+  typeIn(s, 'st_cam_link', 'a"><i>');
+  await s.tap('[data-st-cam-kind="other"]');
+  assert.ok(!s.html().includes('<i>'));
 });

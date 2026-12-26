@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import sqlite3
+import threading
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
@@ -197,10 +198,16 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+# Turning a brand-new file into a WAL one fails with "database is locked" at once,
+# whatever the busy timeout, when two threads do it together: one at a time.
+_wal_lock = threading.Lock()
+
+
 def connect(path: str) -> sqlite3.Connection:
     conn = sqlite3.connect(path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
+    with _wal_lock:
+        conn.execute("PRAGMA journal_mode=WAL")
     # With per-thread connections (app._db) and the background sync thread, more
     # than one connection writes the same file. Give SQLite a busy timeout so a
     # writer waits for the lock instead of failing "database is locked" at once.
