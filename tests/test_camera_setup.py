@@ -169,7 +169,7 @@ def test_a_unifi_link_that_needs_the_plain_kind_still_works(hub):
 
 @pytest.mark.parametrize("ip,said", [
     ("127.0.0.1", cs.HUBS_OWN), ("::1", cs.HUBS_OWN), ("::ffff:127.0.0.1", cs.HUBS_OWN), ("0.0.0.0", cs.HUBS_OWN),
-    ("fe80::1%en0", cs.NOT_AN_ADDRESS), ("192.168.1.50", None)])
+    ("192.168.1.50", None)])
 def test_a_name_that_leads_to_the_hub_itself_is_refused(monkeypatch, ip, said):
     async def run():
         async def lookup(host, port, **kw):
@@ -183,6 +183,22 @@ def test_a_name_that_leads_to_the_hub_itself_is_refused(monkeypatch, ip, said):
         with pytest.raises(cs.LinkError) as e:
             asyncio.run(run())
         assert str(e.value) == said
+
+
+@pytest.mark.parametrize("ips,kept", [
+    (["fe80::1%en0", "192.168.1.50"], ["192.168.1.50"]), (["fe80::1%en0"], None)])
+def test_a_link_local_address_beside_a_good_one_is_passed_over(monkeypatch, ips, kept):
+    async def run():
+        async def lookup(host, port, **kw):
+            return [(2, 1, 6, "", (ip, port)) for ip in ips]
+        monkeypatch.setattr(asyncio.get_running_loop(), "getaddrinfo", lookup, raising=False)
+        return await cs._where("rtsp://porch.example.com/x")
+    if kept:
+        assert asyncio.run(run()) == kept
+    else:
+        with pytest.raises(cs.LinkError) as e:
+            asyncio.run(run())
+        assert str(e.value) == cs.NOT_AN_ADDRESS
 
 
 def test_a_hash_in_a_pasted_password_is_explained():
@@ -200,14 +216,15 @@ def test_a_sharper_link_that_does_not_play_is_said(hub):
     light, bad = "rtsp://192.168.1.50/low", "rtsp://192.168.1.50/hgih"
     hub.cam.works = {cs.clean(light)}
     r = hub.post(BASE + "/test", json={"link": light, "hd": bad}).json()
-    assert (r["sharper"], r["sharper_failed"]) == (False, True)
-    r = hub.post(BASE + "/test", json={"link": light, "hd": "rtsp://nobody.example.com/x"}).json()
-    assert (r["sharper"], r["sharper_failed"]) == (False, True)
+    assert (r["sharper"], r["sharper_failed"]) == (False, "It sent no picture.")
+    for other, why in (("rtsp://nobody.example.com/x", cs.NO_ANSWER), ("rtsp://192.168.1.50/porch", cs.SAME_NAME)):
+        r = hub.post(BASE + "/test", json={"link": light, "hd": other}).json()
+        assert (r["sharper"], r["sharper_failed"]) == (False, why)
     hub.cam.works.add(cs.clean(bad))
-    assert hub.post(BASE + "/test", json={"link": light}).json()["sharper_failed"] is False
+    assert hub.post(BASE + "/test", json={"link": light}).json()["sharper_failed"] == ""
     # a maker's second stream is the hub's own guess: nothing to say
     hub.cam.works = {_works(hub)[0]}
-    assert hub.post(BASE + "/test", json=SIGN).json()["sharper_failed"] is False
+    assert hub.post(BASE + "/test", json=SIGN).json()["sharper_failed"] == ""
 
 
 # ---- adding ----
@@ -371,7 +388,7 @@ def test_a_removal_the_camera_server_ignores_is_tried_again(hub, monkeypatch):
     assert set(hub.cam.streams) == {"porch"}
 
 
-def test_a_name_that_moved_to_the_hub_itself_is_not_handed_over(hub, monkeypatch):
+def test_a_name_that_moved_to_the_hub_itself_is_not_handed_over(hub, monkeypatch, caplog):
     _works(hub)
     cid = _add(hub).json()["id"]
     hub.cam.streams = {"porch": "rtsp://a"}
@@ -379,7 +396,10 @@ def test_a_name_that_moved_to_the_hub_itself_is_not_handed_over(hub, monkeypatch
     async def moved(link):
         raise cs.LinkError(cs.HUBS_OWN)
     monkeypatch.setattr(cs, "_where", moved)
-    assert hub.portal.call(hub.mod._keep_cameras) == [cid, cid + "_hd"]
+    for _ in range(2):
+        assert hub.portal.call(hub.mod._keep_cameras) == [cid, cid + "_hd"]
+    said = [r.getMessage() for r in caplog.records if f"camera {cid} is off" in r.getMessage()]
+    assert said == [f"camera {cid} is off: {cs.HUBS_OWN}"]         # once, with the reason
     assert set(hub.cam.streams) == {"porch"}
 
 

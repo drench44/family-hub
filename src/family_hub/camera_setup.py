@@ -177,9 +177,17 @@ async def _where(link: str) -> list[str]:
             asyncio.get_running_loop().getaddrinfo(host, port, type=socket.SOCK_STREAM), REACH_S)
     except (OSError, TimeoutError, UnicodeError):
         raise LinkError(NO_ANSWER) from None
-    ips = [f[4][0] for f in found]
-    for ip in ips:
-        _ip_ok(ip)
+    ips, bad = [], None
+    for f in found:
+        try:
+            _ip_ok(f[4][0])
+            ips.append(f[4][0])
+        except LinkError as e:
+            if str(e) == HUBS_OWN:
+                raise
+            bad = e         # a link-local one beside a good one is common
+    if bad and not ips:
+        raise bad
     return ips
 
 
@@ -223,8 +231,8 @@ async def _still(server: Server, link: str, names: set[str], trying: set[str], d
 
 async def check(server: Server, light: str, full: str, trying: set[str]) -> dict:
     """Look through the camera: {url, hd, picture, missed}. `hd` is '' when the
-    full screen stream is the same one or doesn't play; `missed` says it was the
-    second. LinkError in words when there is no picture at all."""
+    full screen stream is the same one or doesn't play; `missed` is then why, in
+    words. LinkError in words when there is no picture at all."""
     deadline = time.monotonic() + PICTURE_S
     names = await server.names()
     await _reach(light)
@@ -244,12 +252,23 @@ async def check(server: Server, light: str, full: str, trying: set[str]) -> dict
         raise got[0]
     tile, shot = got[0]
     hd = got[1][0] if len(got) > 1 and not isinstance(got[1], LinkError) else ""
-    missed = len(got) > 1 and not hd
+    missed = ""
+    if len(got) > 1 and not hd:
+        missed = str(got[1]) if isinstance(got[1], LinkError) else "It sent no picture."
     if not tile and hd:         # only the full one plays: it does for both
         tile, shot, hd = hd, got[1][1], ""
     if not tile:
         raise LinkError(NO_PICTURE)
     return {"url": tile, "hd": hd, "picture": shot, "missed": missed}
+
+
+_refused: dict[str, str] = {}      # why a camera is not handed over, so it is logged once
+
+
+def _refuse(name: str, why: str) -> None:
+    if _refused.get(name) != why:
+        log.error("camera %s is off: %s", name, why)
+    _refused[name] = why
 
 
 async def keep(server: Server, wanted: dict[str, str], trying: set[str]) -> list[str]:
@@ -264,13 +283,15 @@ async def keep(server: Server, wanted: dict[str, str], trying: set[str]) -> list
         if name in names:
             continue
         if aliased(link, names):
-            log.error("camera %s is off: its link ends in the name of another camera in go2rtc.yaml", name)
+            _refuse(name, "its link ends in the name of another camera in go2rtc.yaml")
             failed.append(name)
             continue
         try:
             await _where(link)          # the name may lead somewhere else by now
             await server.put(name, link)
+            _refused.pop(name, None)
             log.info("camera %s handed to the camera server", name)
-        except LinkError:
+        except LinkError as e:
+            _refuse(name, str(e))
             failed.append(name)
     return failed
