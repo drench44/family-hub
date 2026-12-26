@@ -360,6 +360,14 @@ def _cal_name(cfg, cal: dict) -> str:
     return f"Calendar {next((n for n, c in enumerate(cfg.calendars, 1) if c is cal), '?')}"
 
 
+def _typed_only(cfg, ids: list[str]) -> list[str]:
+    """The failed calendars Settings can name: those added there, by their
+    made-up ids. An id from config.json is somebody's email address and stays
+    out of the status."""
+    typed = {c.get("id") for c in cfg.calendars if isinstance(c, dict) and c.get("typed")}
+    return [i for i in ids if i in typed]
+
+
 def sync_once(client, conn, cfg, now: dt.datetime, ics_fetch=None) -> dict:
     """Fetch every configured calendar source (Google and/or ICS) into the
     events table and record a `calendar_status` kv row. Never raises. Failures
@@ -520,7 +528,7 @@ def sync_once(client, conn, cfg, now: dt.datetime, ics_fetch=None) -> dict:
             status = {"ok": False,
                       "error": "; ".join(errors) or "no events from any source",
                       "last_sync": prior.get("last_sync")}
-            status["failing"] = failed_ids
+            status["failing"] = _typed_only(cfg, failed_ids)
             if needs_auth:
                 status["needs_auth"] = True
             _mark_error_since(status, prior, now)
@@ -531,7 +539,7 @@ def sync_once(client, conn, cfg, now: dt.datetime, ics_fetch=None) -> dict:
                   "events": len(events)}
         if errors:
             status["error"] = "; ".join(errors)
-            status["failing"] = failed_ids
+            status["failing"] = _typed_only(cfg, failed_ids)
         # Coverage records how far the EVENT FETCH reached, so only a fetch-scope
         # failure may hold it back: a calendar that errored, or was kept back on a
         # suspicious empty, still holds rows covering just the OLD span, and

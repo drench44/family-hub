@@ -476,7 +476,7 @@ def test_one_failing_among_working_ones_is_marked_and_its_link_stays_private(hub
         def configured(self):
             return False
     status = calendar_sync.sync_once(NoGoogle(), hub.mod._db(), hub.mod.cfg, hub.mod._now_local())
-    assert status["events"] == 1 and cid in status["failing"]      # the other one still loaded
+    assert status["events"] == 1 and status["failing"] == [cid]      # the other one still loaded
     assert [c.get("failing") for c in _shown(hub)] == [None, None, True, None]
     seen = caplog.text + json.dumps(status) + hub.get("/api/hub").text + hub.get("/health/full").text
     assert "private-TOKEN" not in seen
