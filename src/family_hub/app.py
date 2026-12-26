@@ -2498,6 +2498,7 @@ class PinBody(BaseModel):
 
 @app.post("/api/rewards/pin", status_code=204)
 def rewards_set_pin(body: PinBody, request: Request):
+    require_known_host(request)
     c = _db()
     if parent_pin.is_set(c):
         _pin_gate(c, body.current, _pin_source(request))
@@ -3010,14 +3011,22 @@ _BACKUP_WHY = {
 }
 
 
+# Set by Disconnect, cleared by the next sign-in: an iCloud login that is gone
+# on purpose is left out of the backup, and one that vanished is reported.
+_ICLOUD_SIGNED_OUT = "icloud_signed_out"
+
+
 def _backup_sources() -> dict:
     data_dir = os.path.dirname(DB_PATH) or "."
-    return {"config.json": CONFIG_PATH, "env": SETTINGS_ENV_PATH,
+    out = {"config.json": CONFIG_PATH, "env": SETTINGS_ENV_PATH,
             "pin.key": parent_pin.KEY_PATH,
             "wyze.env": os.path.join(data_dir, "wyze.env"),
             "token.json": TOKEN_PATH,
             "go2rtc.yaml": os.path.join(data_dir, "go2rtc.yaml"),
             "caldav.json": os.environ["CALDAV_CREDS_PATH"]}
+    if fdb.kv_get(_db(), _ICLOUD_SIGNED_OUT):
+        del out["caldav.json"]
+    return out
 
 
 def _backup_why_off(c) -> str | None:
@@ -3328,6 +3337,7 @@ def backups_set_password(body: BackupPassword, request: Request):
     key made from it). Needs the parent PIN when one is set."""
     if DEMO:
         raise HTTPException(409, _BACKUP_WHY["demo"])
+    require_known_host(request)
     c = _db()
     require_parent(request)
     try:
@@ -3437,6 +3447,7 @@ def caldav_set_credentials(body: CalDavCreds, request: Request):
     if caldav_service.caldav_credentials(os.environ)[0]:
         require_parent(request)      # replacing the account signs the family out of the old one
     caldav_service.store_credentials(user, pw)
+    fdb.kv_set(_db(), _ICLOUD_SIGNED_OUT, False)
     global _caldav_client_built
     _caldav_client_built = False          # next sync/test rebuilds with new creds
     fdb.seed_integration(_db(), "icloud_caldav", "caldav")
@@ -3452,6 +3463,7 @@ def caldav_clear_credentials(request: Request):
     if caldav_service.env_credentials_set(os.environ):
         raise HTTPException(409, _CALDAV_ENV_CREDS_MSG)
     caldav_service.clear_credentials()
+    fdb.kv_set(c, _ICLOUD_SIGNED_OUT, True)
     global _caldav_client_built
     _caldav_client_built = False
     # iCloud is gone, so the source picker disappears with it: if the To-Do
@@ -5711,8 +5723,10 @@ async def refuse_cross_site_changes(request, call_next):
     why = request_guard.cross_site(request.method, request.headers)
     if why:
         request_guard.warn(request.url.path, why)
-        return JSONResponse({"detail": "That change came from another web page, "
-                                       "so the hub didn’t make it."}, status_code=403)
+        return JSONResponse({"detail": "The hub doesn’t know the address this page was "
+                                       "opened by, so nothing changed. Open it by its "
+                                       "home address, or add this name to HUB_HOSTS in "
+                                       ".env."}, status_code=403)
     return await call_next(request)
 
 

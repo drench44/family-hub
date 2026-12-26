@@ -24,7 +24,7 @@ import logging
 import os
 
 from .calendar_sync import _write_secret_atomic
-from .redact import plain
+from .redact import plain, trace
 
 log = logging.getLogger("family_hub.caldav")
 
@@ -246,9 +246,9 @@ class CalDavClient:
             url = str(getattr(cal, "url", "") or "")
             try:
                 comps = list(cal.get_supported_components())
-            except Exception:
-                log.warning("caldav supported-components read failed for %s; "
-                            "kind unknown this sync", url, exc_info=True)
+            except Exception as e:
+                log.warning("caldav supported-components read failed for one "
+                            "collection; kind unknown this sync: %s", trace(e))
                 comps = None
             # iCloud's real layout: calendars advertise VEVENT-only and reminder
             # lists VTODO-only, so treating a both-kinds collection as VEVENT

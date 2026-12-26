@@ -20,6 +20,8 @@ HUB = "192.168.1.50:8138"
     {"origin": "https://hub.example.com", "host": "hub.example.com"},
     {"origin": "http://hub.example.com:9000", "host": "hub.example.com"},   # a proxy that drops the port
     {"origin": "https://hub.example.com", "x-forwarded-host": "hub.example.com"},
+    {"origin": "https://hub.example.com", "x-forwarded-host": "inner.example, hub.example.com"},
+    {"origin": "https://hub.example.com", "host": "hub.example.com:443"},
     {"origin": "http://[fd00::5]:8138", "host": "[fd00::5]:8138"},
     {"origin": "https://hub.example.com", "sec-fetch-site": "same-origin"},  # a proxy that rewrites Host
     {"sec-fetch-site": "none"},
@@ -45,6 +47,17 @@ def test_any_other_page_is_refused(headers, method):
     assert rg.cross_site(method, Headers({"host": HUB, **headers}))
 
 
+def test_a_listed_name_passes_behind_a_proxy_that_hides_it():
+    env = {"HUB_HOSTS": "hub.example.com"}
+    here = {"host": "127.0.0.1:8138"}
+    assert rg.cross_site("POST", Headers({**here, "origin": "http://Hub.example.com"}), env) is None
+    for origin in ("http://evil.example", "http://hub.example.com.evil.example", "http://[bad", "null", ""):
+        assert rg.cross_site("POST", Headers({**here, "origin": origin}), env)
+    # a browser that says outright it is another site is still believed
+    assert rg.cross_site("POST", Headers({**here, "origin": "https://hub.example.com",
+                                          "sec-fetch-site": "cross-site"}), env)
+
+
 def test_reading_is_never_refused():
     for method in ("GET", "HEAD", "OPTIONS"):
         assert rg.cross_site(method, Headers({"host": HUB, "origin": "https://evil.example"})) is None
@@ -52,7 +65,7 @@ def test_reading_is_never_refused():
 
 @pytest.mark.parametrize("host, ok", [
     (HUB, True), ("[fd00::5]:8138", True), ("localhost:8138", True), ("familyhub", True),
-    ("hub.local:8138", True), ("hub.home.arpa", True), ("Hub.LAN.", True), ("box.tail1.ts.net", True),
+    ("hub.local:8138", True), ("hub.home.arpa", True), ("hub.internal", True), ("hub.localhost", True), ("hub.home", True), ("Hub.LAN.", True), ("box.tail1.ts.net", True),
     ("hub.example.com", False), ("evil.example:8138", False), ("local.evil.example", False),
     ("notlocal", True), ("evil-local.example", False), ("", False), (None, False), ("[bad", False),
 ])
@@ -104,7 +117,7 @@ def test_the_guard_stands_in_front_of_every_route_that_changes_something(client)
                 continue
             path = route.path.replace("{", "").replace("}", "")
             r = client.request(method, path, headers=evil)
-            assert r.status_code == 403 and "another web page" in r.json()["detail"], (method, path)
+            assert r.status_code == 403 and "HUB_HOSTS" in r.json()["detail"], (method, path)
             walked += 1
     assert walked > 40
     assert client.get("/api/hub", headers=evil).status_code == 200
@@ -120,7 +133,7 @@ def test_nothing_was_changed_by_a_refused_request(client):
 
 def test_a_password_is_only_taken_on_a_name_of_the_hubs_own(client, tmp_path, monkeypatch):
     """DNS rebinding: a page's own name pointed at the hub looks same-origin."""
-    path, body = "/api/integrations/icloud_caldav/credentials", {"user": "a@b.example", "app_password": "x"}
+    path, body = "/api/integrations/icloud_caldav/credentials", {"user": "ana@example.com", "app_password": "x"}
     rebound = {"host": "evil.example:8138", "origin": "http://evil.example:8138"}
     r = client.post(path, json=body, headers=rebound)
     assert r.status_code == 403 and "HUB_HOSTS" in r.json()["detail"]
@@ -128,3 +141,38 @@ def test_a_password_is_only_taken_on_a_name_of_the_hubs_own(client, tmp_path, mo
     monkeypatch.setenv("HUB_HOSTS", "evil.example")
     assert client.post(path, json=body, headers=rebound).status_code == 200
     assert (tmp_path / "caldav.json").exists()
+
+
+@pytest.mark.parametrize("path, body", [
+    ("/api/rewards/pin", {"pin": "1234"}),
+    ("/api/backups/password", {"password": "correct horse battery"}),
+])
+def test_a_rebound_page_cannot_set_the_pin_or_the_backup_password(client, path, body):
+    rebound = {"host": "evil.example:8138", "origin": "http://evil.example:8138"}
+    r = client.post(path, json=body, headers=rebound)
+    assert r.status_code == 403 and "HUB_HOSTS" in r.json()["detail"]
+    assert client.get("/api/rewards").json()["pin_set"] is False
+    assert client.get("/api/backups").json()["password_set"] is False
+
+
+def test_signing_out_of_icloud_takes_its_login_off_the_backup_list(client):
+    import family_hub.app as appmod
+    path, body = "/api/integrations/icloud_caldav/credentials", {"user": "ana@example.com", "app_password": "x"}
+    assert "caldav.json" in appmod._backup_sources()      # so a lost one is noticed
+    assert client.post(path, json=body).status_code == 200
+    assert "caldav.json" in appmod._backup_sources()
+    assert client.delete(path).status_code == 200
+    assert "caldav.json" not in appmod._backup_sources()
+    client.post(path, json=body)
+    assert "caldav.json" in appmod._backup_sources()
+
+
+def test_the_backup_saves_every_settings_file_from_where_the_hub_uses_it(client, tmp_path):
+    import family_hub.app as appmod
+    from family_hub import backups
+    src = appmod._backup_sources()
+    assert set(src) == set(backups.SETTINGS_FILES)
+    assert src["go2rtc.yaml"] == str(tmp_path / "go2rtc.yaml")      # data/, beside the database
+    client.post("/api/integrations/icloud_caldav/credentials", json={"user": "ana@example.com", "app_password": "x"})
+    with open(src["caldav.json"], encoding="utf-8") as f:
+        assert "ana@example.com" in f.read()
