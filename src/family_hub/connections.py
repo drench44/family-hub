@@ -1,13 +1,14 @@
-"""Calendars set up in the browser (Settings, Calendars and lists).
+"""Calendars and cameras set up in the browser (Settings).
 
 config.json stays the owner's own file and the hub never writes it. What is
 typed into Settings lives beside the database in `connections.json`, readable
 only by the hub, because a calendar's private link opens that calendar for
-anyone who has it. The two are put together in memory (`merged`): config.json's
+anyone who has it, and a camera's holds its password. The two are put together in memory (`merged`): config.json's
 entries first and untouched, the typed ones after, each marked `typed`.
 
 A link never goes back to a browser. What a page sees of a typed calendar is
-its made-up id, its name and its color (`shown`).
+its made-up id, its name and its color (`shown`); of a camera, its id and name
+(`shown_camera`).
 """
 from __future__ import annotations
 
@@ -30,6 +31,8 @@ MAX_CALENDARS = 20
 MAX_NAME = 40
 _COLOR = re.compile(r"#[0-9a-fA-F]{6}\Z")
 _ID = re.compile(r"ui-[0-9a-f]{12}\Z")
+MAX_CAMERAS = 12
+_CAMERA_ID = re.compile(r"hub_[0-9a-f]{12}\Z")
 
 NOT_A_CALENDAR = "That link opens, but there is no calendar behind it."
 GOOGLE_PAGE = ("That is the calendar’s page, not its link. In Google Calendar’s settings for the "
@@ -38,8 +41,10 @@ GOOGLE_PRIVATE = ("Google says that calendar isn’t public. Copy the Secret add
                   "format instead of the public one.")
 TAKEN = "That calendar is already here."
 FULL = f"The hub can hold {MAX_CALENDARS} calendar links."
-BROKEN = ("The hub can’t read its saved calendar links (data/connections.json), so it can’t change "
-          "them, and the calendars added here may be missing. On the hub’s computer, restore that file from a backup, or delete "
+CAMERAS_FULL = f"The hub can hold {MAX_CAMERAS} cameras added here."
+BROKEN = ("The hub can’t read its saved links (data/connections.json), so it can’t change them, "
+          "and calendars and cameras added in Settings may be missing. On the hub’s computer, "
+          "restore that file from a backup, or delete "
           "it to start over.")
 
 
@@ -48,25 +53,33 @@ class Broken(Exception):
 
 
 def load(path: str) -> dict:
-    """{"calendars": [...]} from the file. Nothing there is an empty one."""
+    """{"calendars": [...], "cameras": [...]} from the file. Nothing there is
+    an empty one."""
     try:
         with open(path, encoding="utf-8") as f:
             raw = json.load(f)
     except FileNotFoundError:
-        return {"calendars": []}
+        return {"calendars": [], "cameras": []}
     except (OSError, ValueError) as e:
         raise Broken(f"{type(e).__name__}") from None
-    if not isinstance(raw, dict) or not isinstance(raw.get("calendars", []), list):
+    if (not isinstance(raw, dict) or not isinstance(raw.get("calendars", []), list)
+            or not isinstance(raw.get("cameras", []), list)):
         raise Broken("not the shape the hub writes")
-    good = []
+    good, cams = [], []
     for c in raw.get("calendars", []):
         if (isinstance(c, dict) and _ID.match(str(c.get("id"))) and isinstance(c.get("url"), str)
                 and isinstance(c.get("label"), str) and _COLOR.match(str(c.get("color")))):
             good.append({k: c[k] for k in ("id", "label", "color", "url")})
         else:
             raise Broken("an entry is not the shape the hub writes")
+    for c in raw.get("cameras", []):
+        if (isinstance(c, dict) and _CAMERA_ID.match(str(c.get("id")))
+                and all(isinstance(c.get(k), str) for k in ("url", "hd", "label"))):
+            cams.append({k: c[k] for k in ("id", "label", "url", "hd")})
+        else:
+            raise Broken("an entry is not the shape the hub writes")
     # anything a newer hub wrote is kept as it is
-    return {**raw, "calendars": good}
+    return {**raw, "calendars": good, "cameras": cams}
 
 
 def save(path: str, data: dict) -> None:
@@ -74,9 +87,37 @@ def save(path: str, data: dict) -> None:
 
 
 def merged(cfg, data: dict):
-    """The config with the typed calendars after its own."""
+    """The config with the typed calendars and cameras after its own. A camera's
+    entry names its stream; its link stays out of the config."""
     typed = [{**c, "kind": "ics", "typed": True} for c in data["calendars"]]
-    return dataclasses.replace(cfg, calendars=[*cfg.calendars, *typed])
+    cams = [{"src": c["id"], "label": c["label"], "typed": True, **({"hd": c["id"] + "_hd"} if c["hd"] else {})}
+            for c in data["cameras"]]
+    return dataclasses.replace(
+        cfg, calendars=[*cfg.calendars, *typed], cameras=[*cfg.cameras, *cams],
+        # an empty one means "the same as cameras"
+        camera_page=[*cfg.camera_page, *cams] if cfg.camera_page else cfg.camera_page)
+
+
+def streams(data: dict) -> dict[str, str]:
+    """The streams the typed cameras need on the camera server, name to link."""
+    out = {}
+    for c in data["cameras"]:
+        out[c["id"]] = c["url"]
+        if c["hd"]:
+            out[c["id"] + "_hd"] = c["hd"]
+    return out
+
+
+def shown_camera(cam: dict) -> dict:
+    """What the Settings page may know about one camera."""
+    out = {"name": str(cam.get("label") or cam.get("src") or "Camera")}
+    if cam.get("typed"):
+        out["id"] = cam["src"]
+    return out
+
+
+def new_camera_id() -> str:
+    return "hub_" + secrets.token_hex(6)
 
 
 def shown(cal: dict) -> dict:
@@ -88,10 +129,10 @@ def shown(cal: dict) -> dict:
     return out
 
 
-def clean_name(name: str) -> str:
+def clean_name(name: str, what: str = "calendar") -> str:
     name = " ".join((name or "").split())
     if not name:
-        raise LinkError("Give the calendar a name.")
+        raise LinkError(f"Give the {what} a name.")
     if len(name) > MAX_NAME:
         raise LinkError(f"That name is too long. Keep it to {MAX_NAME} characters.")
     return name

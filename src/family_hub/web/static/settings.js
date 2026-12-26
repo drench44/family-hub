@@ -112,6 +112,7 @@ let stPerson = null;      // the person whose row is open
 let stBonus = null;       // the bonus being changed, by its days: 'ms:25', 'lv:new', or null
 let stAsk = null;         // a button waiting for its second tap ('reset')
 let stCal = null;         // the calendar being added or changed (see stCalOpen)
+let stCam = null;         // the camera being added or changed (see stCamOpen)
 let stPwOpen = false;     // the change-the-backup-password form is open
 let stFeedback = null;    // {key, ok, text, retry, until}: the last save's word
 let stClock = null;       // ticks while Settings is up (the unlock countdown)
@@ -230,7 +231,7 @@ function stPaintFeedback() {
 
 const ST_BANDS = [
   { name: 'This screen', note: 'only here', pages: ['look', 'screen'] },
-  { name: 'Whole family', note: 'every screen', pages: ['cards', 'people', 'wallet', 'cal', 'dim', 'pin'] },
+  { name: 'Whole family', note: 'every screen', pages: ['cards', 'people', 'wallet', 'cal', 'cams', 'dim', 'pin'] },
   { name: 'The hub', note: '', pages: ['backups', 'help', 'about'] },
 ];
 
@@ -250,6 +251,8 @@ const ST_PAGES = {
     say: 'Each finished house chore adds money to that person’s wallet. You pay them yourself, then tap Paid.' },
   cal: { ic: 'cal', name: 'Calendars and lists', scope: 'family', val: stCalVal, html: stCalHtml,
     say: 'Where events and to-dos come from.' },
+  cams: { ic: 'cam', name: 'Cameras', scope: 'family', val: stCamVal, html: stCamHtml,
+    say: 'The live pictures on the wall and the Cameras tab.' },
   dim: { ic: 'moon', name: 'Dimming', scope: 'family', val: () => dimHoursWords(dimHoursOf(hubData)) || 'Off at night', html: stDimHtml,
     say: 'When the screens go dark. Every screen follows.' },
   pin: { ic: 'lock', name: 'Parent PIN', scope: 'family', lock: true, val: () => (rwState ? (rwState.pin_set ? 'On' : 'Not set') : ''), html: stPinHtml,
@@ -382,7 +385,7 @@ function renderSettingsFull(page) {
   const host = document.getElementById('settings-full');
   if (!host) return;
   stPage = page || (phoneLayoutActive() ? null : 'look');
-  stSeason = null; stLooksOpen = false; stPerson = null; stBonus = null; stAsk = null; stPwOpen = false; stCal = null;
+  stSeason = null; stLooksOpen = false; stPerson = null; stBonus = null; stAsk = null; stPwOpen = false; stCal = null; stCam = null;
   stFeedback = null; stLockWhy = '';
   host.innerHTML = `<div class="st${stPage ? '' : ' is-index'}">`
     + `<header class="st-top"><button class="st-back st-home" type="button" data-st-home="1">${ST_IC.house}Home</button>`
@@ -434,7 +437,7 @@ function stLeftWords() {
 function stGo(page) {
   if (page && !ST_PAGES[page]) return;
   stPage = page;
-  stPerson = null; stBonus = null; stAsk = null; stPwOpen = false; stCal = null; stFeedback = null; stLockWhy = '';
+  stPerson = null; stBonus = null; stAsk = null; stPwOpen = false; stCal = null; stCam = null; stFeedback = null; stLockWhy = '';
   stPaint(true);
   const pane = stPart('pane');
   if (pane) pane.scrollTop = 0;
@@ -483,6 +486,7 @@ async function stLoadSetup() {
     stSetup = await j('/api/integrations');
     // the one being changed was removed, here or on another screen
     if (stCal && stCal.id !== 'new' && !(stSetup.calendars || []).some((c) => c.id === stCal.id)) stCal = null;
+    if (stCam && stCam.id !== 'new' && !(stSetup.cameras || []).some((c) => c.id === stCam.id)) stCam = null;
   } catch (e) {
     stSetupError = true;
     console.warn('settings: the not-set-up list did not load', e);
@@ -725,14 +729,14 @@ const ST_CARDS = {
 };
 const ST_EXTRAS = new Set(['right_now', 'evening', 'year_review', 'calendar_birthdays']);
 const ST_ELSEWHERE = new Set(['rewards', 'backups', 'away_dim']);   // on their own pages
-const ST_MORE = { chores: 'people', calendar_birthdays: 'people', todos: 'cal', google_calendar: 'cal', ics_calendar: 'cal', icloud_caldav: 'cal' };
+const ST_MORE = { chores: 'people', calendar_birthdays: 'people', todos: 'cal', google_calendar: 'cal', ics_calendar: 'cal', icloud_caldav: 'cal', cameras: 'cams' };
 /* What a card that is not set up is waiting for. */
-const ST_SETUP = { icloud_caldav: 'Connect', google_calendar: 'Add', ics_calendar: 'Add' };   // can be done from the Calendars page
+const ST_SETUP = { icloud_caldav: 'Connect', google_calendar: 'Add', ics_calendar: 'Add', cameras: 'Add' };   // can be done from the page ST_MORE names
 const ST_NEEDS = {
   google_calendar: 'Add yours with its private link.',
   ics_calendar: 'A school, a team, or any calendar with a link.',
   icloud_caldav: 'Sign in from here.',
-  cameras: 'Needs a camera server in the hub’s setup file.',
+  cameras: 'Most home cameras work.',
   weather: 'Needs a weather feed in the hub’s setup file.',
   climate: 'Needs a climate feed in the hub’s setup file.',
   laundry: 'Needs Home Assistant in the hub’s setup file.',
@@ -795,7 +799,7 @@ function stCardsHtml() {
       (list.some((i) => ST_EXTRAS.has(i.id)) ? stCard('', list.filter((i) => ST_EXTRAS.has(i.id)).map(stCardRow).join('')) : '')
       + (missing.length ? stCard('Not set up yet', missing.map((m) => stRow({ ic: (ST_CARDS[m.id] || ['moon'])[0], k: escapeHtml(m.name),
         s: escapeHtml(ST_NEEDS[m.id] || 'Set up on the hub’s computer.'),
-        ctl: ST_SETUP[m.id] ? stBtn(ST_SETUP[m.id], 'data-st-go="cal"', 'pri') : '' })).join('')) : '')
+        ctl: ST_SETUP[m.id] ? stBtn(ST_SETUP[m.id], `data-st-go="${ST_MORE[m.id]}"`, 'pri') : '' })).join('')) : '')
       + (!stSetup && stSetupError ? stCard('Not set up yet', stNote('Couldn’t load what is left to set up.') + stBtn('Try again', 'data-st-reload="setup"')) : ''));
 }
 
@@ -1205,7 +1209,7 @@ function stCalListHtml(cals) {
     return stNote(stSetupError ? 'Couldn’t load the calendar list.' : 'Loading.')
       + (stSetupError ? stBtn('Try again', 'data-st-reload="setup"') : '');
   }
-  const broken = stSetup.calendars_problem;
+  const broken = stSetup.connections_problem;
   const adding = stCal && stCal.id === 'new';
   const filed = cals.some((c) => !c.id);
   return (stSetupError ? stNote('This list may be out of date. The hub could not refresh it.', 'warn') : '')
@@ -1237,19 +1241,19 @@ function stCalOpen(id) {
     const was = stCal && stCal.id;
     stCal = null; stFeedback = null;
     stPaint(true);
-    return stCalFocus(`[data-st-cal="${was || 'new'}"]`);
+    return stFocusOn(`[data-st-cal="${was || 'new'}"]`);
   }
   stFeedback = null;
   stCal = { id, link: '', name: cal ? cal.name : '', color: cal ? cal.color : stCalColor(cals), found: null, busy: '', error: '', ask: false };
   stPaint(true);
   // a field would bring up a phone's keyboard unasked
-  stCalFocus(cal || phoneLayoutActive() ? '.st-calform' : '[name="st_cal_link"]');
+  stFocusOn(cal || phoneLayoutActive() ? '.st-calform' : '[name="st_cal_link"]');
   return undefined;
 }
 
 /* The control that was tapped is gone after most steps here: put the keyboard's
    place on what comes next, not back at the top of the page. */
-function stCalFocus(sel) {
+function stFocusOn(sel) {
   const el = stPart('pane') && stPart('pane').querySelector(sel);
   if (el && el.focus) { try { el.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
 }
@@ -1320,7 +1324,7 @@ async function stCalCheck() {
   f.busy = '';
   if (stCal !== f) return;             // closed or left meanwhile: nothing to draw
   stPaint(true);
-  stCalFocus(f.found ? '[data-st-cal-save]' : '[data-st-cal-check]');
+  stFocusOn(f.found ? '[data-st-cal-save]' : '[data-st-cal-check]');
 }
 
 function stCalSave() {
@@ -1338,7 +1342,7 @@ function stCalRemove(sure) {
   const f = stCal;
   if (!f || f.busy) return Promise.resolve(false);
   f.error = '';
-  if (!sure) { f.ask = true; stPaint(true); stCalFocus('[data-st-cal-remove]'); return Promise.resolve(false); }
+  if (!sure) { f.ask = true; stPaint(true); stFocusOn('[data-st-cal-remove]'); return Promise.resolve(false); }
   return stCalWrite(f, 'Removing…', 'DELETE', null, `${f.name.trim() || 'The calendar'} is removed`);
 }
 
@@ -1358,7 +1362,180 @@ async function stCalWrite(f, busy, method, body, words) {
       await stLoadSetup();        // also after a failure: a slow hub may have done it
     }
   }, { words, retry: () => (stCal !== f ? undefined : method === 'DELETE' ? stCalRemove(true) : stCalSave()) });   // what the fields say now
-  if (ok) stCalFocus('[data-st-cal="new"]');
+  if (ok) stFocusOn('[data-st-cal="new"]');
+  return ok;
+}
+
+/* ---- cameras ---- */
+
+/* The kinds of camera the form knows. `sign` ones need only an address and the
+   camera's own sign-in; the others a link. The id is the server's. */
+const ST_CAM_KINDS = [
+  ['unifi', 'UniFi Protect', 'In Protect on a computer, open the camera’s settings and turn on its RTSPS stream (newer versions keep it under Share Livestream). Copy the Medium link for the wall, and the High one for full screen.'],
+  ['reolink', 'Reolink', 'Turn on RTSP in the camera’s network settings first, under Advanced, Port Settings. Battery cameras can’t do this.', true],
+  ['tapo', 'Tapo', 'In the Tapo app, open the camera’s Advanced Settings and make a Camera Account. Use that name and password here, not your Tapo sign-in. Battery cameras can’t do this.', true],
+  ['amcrest', 'Amcrest or Dahua', 'Use the camera’s own user name and password, the ones its web page asks for.', true],
+  ['hikvision', 'Hikvision', 'Use the camera’s own user name and password, the ones its web page asks for.', true],
+  ['other', 'Another camera', 'Look for an RTSP link in the camera’s app or manual. Wyze, Ring, Nest and Blink cameras don’t have one. Wyze can still work, and the setup guide on the project’s GitHub page says how.'],
+];
+
+function stCamVal() {
+  const cams = stSetup && stSetup.cameras;
+  return cams ? (cams.length ? `${cams.length} ${cams.length === 1 ? 'camera' : 'cameras'}` : 'None yet') : '';
+}
+
+function stCamHtml() {
+  if (!stSetup) {
+    return stCard('', stNote(stSetupError ? 'Couldn’t load the cameras.' : 'Loading.')
+      + (stSetupError ? stBtn('Try again', 'data-st-reload="setup"') : ''));
+  }
+  const cams = stSetup.cameras || [];
+  const broken = stSetup.connections_problem;
+  const adding = stCam && stCam.id === 'new';
+  const filed = cams.some((c) => !c.id);
+  const typed = cams.some((c) => c.id);
+  return stCard('', (stSetupError ? stNote('This list may be out of date. The hub could not refresh it.', 'warn') : '')
+    + cams.map((c) => (stCam && c.id && stCam.id === c.id ? stCamFormHtml()
+      : stRow({ cls: 'st-slim', key: c.id ? `cam:${c.id}` : '', k: escapeHtml(c.name),
+        ctl: c.id ? stBtn('Edit', `data-st-cam="${escapeHtml(c.id)}" aria-label="Edit ${escapeHtml(c.name)}"`)
+          : '<span class="st-tag">Setup file</span>' }))).join('')
+    + (broken ? stNote(escapeHtml(broken), 'warn') : cams.length || adding ? '' : stNote('No cameras yet. Add one, and its live picture shows up on every screen.'))
+    + (adding ? stCamFormHtml() : stCam || broken ? ''
+      : stSetup.camera_server === false ? stNote('This hub was started without its camera server, so cameras can’t be added here. The setup guide on the project’s GitHub page says how to turn it on.', 'warn')
+        : `<div class="st-btns">${stBtn('Add a camera', 'data-st-cam="new"', 'pri')}</div>`)
+    + (filed && !stCam ? stNote(typed ? 'The ones without an Edit button come from the setup file on the hub’s computer.'
+      : 'These come from the setup file on the hub’s computer.') : '')
+    + (stCam ? '' : stNote('The hub only shows the picture. It never records, and it never plays sound.')));
+}
+
+/* Open the form: 'new', or the id of one added here. The password lives only
+   in here until the hub has it, and the hub never sends one back. */
+function stCamOpen(id) {
+  const cam = ((stSetup && stSetup.cameras) || []).find((c) => c.id && c.id === id);
+  if (id !== 'new' && !cam) {
+    const was = stCam && stCam.id;
+    stCam = null; stFeedback = null;
+    stPaint(true);
+    return stFocusOn(`[data-st-cam="${was || 'new'}"]`);
+  }
+  stFeedback = null;
+  stCam = { id, kind: '', address: '', user: '', password: '', link: '', hd: '', name: cam ? cam.name : '', found: null, busy: '', error: '', ask: false };
+  stPaint(true);
+  return stFocusOn('[data-st-key="cam_form"]');
+}
+
+function stCamField(label, name, value, more) {
+  const f = stCam;
+  return `<label>${label}<input class="st-in" data-osk="1" name="st_cam_${name}" type="text" value="${escapeHtml(value)}"`
+    + ` autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" ${more || ''}${f.busy ? ' disabled' : ''}></label>`;
+}
+
+function stCamFormHtml() {
+  const f = stCam;
+  const isNew = f.id === 'new';
+  const why = f.error ? `<div class="st-why" role="alert">${escapeHtml(f.error)}</div>` : '';
+  const cancel = stBtn('Cancel', 'data-st-cam="none"', '', f.busy);
+  const open = `<div class="st-form st-calform" data-st-key="cam_form" role="group" tabindex="-1" aria-label="${isNew ? 'Add a camera' : 'Change this camera'}">`;
+  const name = stCamField('Name', 'name', f.name, 'maxlength="40" placeholder="Front door"');
+  if (!isNew) {
+    return `${open}${name}${why}`
+      + `<div class="st-btns">${stBtn(f.busy || 'Save', 'data-st-cam-save="1"', 'pri', f.busy)}${cancel}`
+      + stBtn(f.ask ? 'Yes, remove it' : 'Remove', `data-st-cam-remove="${f.ask ? 'yes' : 'ask'}"`, 'bad', f.busy) + `</div>`
+      + stNote(f.ask ? 'It leaves every screen. Nothing changes on the camera, and you can add it again.'
+        : 'New password or address? Remove the camera here and add it again.') + `</div>`;
+  }
+  if (f.found) {
+    return `${open}<img class="st-campic" src="${escapeHtml(f.found.picture)}" alt="What the camera sees right now">`
+      + `<div class="st-calfound" role="status">${ST_IC.check}<span>It works.${f.found.sharper ? ' Full screen gets a sharper picture.' : ''}</span></div>`
+      + name + why
+      + `<div class="st-btns">${stBtn(f.busy || 'Add camera', 'data-st-cam-save="1"', 'pri', f.busy)}${stBtn('Go back', 'data-st-cam-again="1"', '', f.busy)}${cancel}</div></div>`;
+  }
+  const kind = ST_CAM_KINDS.find(([k]) => k === f.kind);
+  const kinds = `<div class="st-camkinds"><span id="st-cam-kind">What kind of camera is it?</span><div class="st-camgrid" role="group" aria-labelledby="st-cam-kind">`
+    + ST_CAM_KINDS.map(([k, words]) => `<button class="st-go${k === f.kind ? ' pri' : ''}" type="button" data-st-cam-kind="${k}" aria-pressed="${k === f.kind ? 'true' : 'false'}"${f.busy ? ' disabled' : ''}>${words}</button>`).join('') + `</div></div>`;
+  if (!kind) return `${open}${kinds}${why}<div class="st-btns">${cancel}</div></div>`;
+  const fields = kind[3]
+    ? stCamField('Camera’s address', 'address', f.address, 'inputmode="url" placeholder="192.168.1.50"')
+      + stCamField('User name', 'user', f.user)
+      + stCamField('Password', 'password', f.password).replace('type="text"', 'type="password"').replace('autocomplete="off"', 'autocomplete="new-password"')
+    : stCamField('Camera link', 'link', f.link, 'inputmode="url" placeholder="Paste the link here"')
+      + stCamField('Sharper link for full screen, if it has one', 'hd', f.hd, 'inputmode="url"');
+  return `${open}${kinds}${stNote(kind[2])}${fields}${why}`
+    + `<div class="st-btns">${stBtn(f.busy || 'Show me the picture', 'data-st-cam-look="1"', 'pri', f.busy)}${cancel}</div>`
+    + (f.busy ? stNote('A camera that was asleep can take a few seconds.') : stNote(`${kind[3] ? 'The password' : 'The link'} stays on the hub and is never shown again.`)) + `</div>`;
+}
+
+/* What is in the form's fields, kept as it is typed so a redraw puts it back. */
+function stCamKeep(t) {
+  const name = t && t.getAttribute && t.getAttribute('name');
+  const m = stCam && name && /^st_cam_(address|user|password|link|hd|name)$/.exec(name);
+  if (m) stCam[m[1]] = t.value;
+}
+
+/* What the hub needs to reach it: a known maker's sign-in, or the link. */
+function stCamBody(f) {
+  const sign = (ST_CAM_KINDS.find(([k]) => k === f.kind) || [])[3];
+  return sign ? { brand: f.kind, address: f.address, user: f.user, password: f.password } : { link: f.link, hd: f.hd };
+}
+
+async function stCamLook() {
+  const f = stCam;
+  if (!f || f.busy) return;
+  const b = stCamBody(f);
+  f.error = b.brand ? (f.address.trim() && f.user.trim() && f.password ? '' : 'Fill in the address, the user name and the password.')
+    : (f.link.trim() ? '' : 'Paste the camera’s link first.');
+  if (f.error) { stPaint(true); return; }
+  f.busy = 'Looking…';
+  stPaint(true);
+  try {
+    f.found = await jParent('/api/connections/cameras/test', { ...stJson('POST', b), timeout: 40000 }, 'Adding a camera needs a parent.');
+  } catch (e) {
+    console.warn('settings: a camera did not pass', e && e.status);
+    const { slow, said } = stWhy(e);
+    f.error = slow ? 'That took too long. Try again in a minute.' : (said || 'Couldn’t reach the hub. Check that it’s on, then try again.');
+  }
+  f.busy = '';
+  if (stCam !== f) return;             // closed or left meanwhile: nothing to draw
+  stPaint(true);
+  stFocusOn(f.found ? (phoneLayoutActive() ? '[data-st-key="cam_form"]' : '[name="st_cam_name"]') : '[data-st-cam-look]');
+}
+
+function stCamSave() {
+  const f = stCam;
+  if (!f || f.busy) return Promise.resolve(false);
+  f.error = f.name.trim() ? '' : 'Give the camera a name.';
+  f.ask = false;
+  if (f.error) { stPaint(true); return Promise.resolve(false); }
+  const isNew = f.id === 'new';
+  return stCamWrite(f, isNew ? 'Adding…' : 'Saving…', isNew ? 'POST' : 'PATCH',
+    { name: f.name, ...(isNew ? stCamBody(f) : {}) }, isNew ? `${f.name.trim()} is added` : 'Saved for the whole family');
+}
+
+function stCamRemove(sure) {
+  const f = stCam;
+  if (!f || f.busy) return Promise.resolve(false);
+  f.error = '';
+  if (!sure) { f.ask = true; stPaint(true); stFocusOn('[data-st-cam-remove]'); return Promise.resolve(false); }
+  return stCamWrite(f, 'Removing…', 'DELETE', null, `${f.name.trim() || 'The camera'} is removed`);
+}
+
+/* The one way the form writes. A failure keeps the form and everything typed. */
+async function stCamWrite(f, busy, method, body, words) {
+  f.busy = busy;
+  stFeedback = null;
+  stPaint(true);
+  const url = '/api/connections/cameras' + (f.id === 'new' ? '' : `/${encodeURIComponent(f.id)}`);
+  const ok = await stSave('cam_form', async () => {
+    try {
+      await jParent(url, { ...(body ? stJson(method, body) : { method }), timeout: 40000 }, 'Changing the cameras needs a parent.');
+      f.password = f.link = f.hd = '';
+      if (stCam === f) stCam = null;
+    } finally {
+      f.busy = '';
+      await stLoadSetup();        // also after a failure: a slow hub may have done it
+    }
+  }, { words, retry: () => (stCam !== f ? undefined : method === 'DELETE' ? stCamRemove(true) : stCamSave()) });
+  if (ok) stFocusOn('[data-st-cam="new"]');
   return ok;
 }
 
@@ -1765,7 +1942,7 @@ function stAboutHtml() {
     stCard('This hub', `<div class="st-ver" id="settings-version"></div>`
       + stNote('New versions and what changed are listed on the project’s GitHub page.')
       + `<details class="st-fold" data-st-fold="viewport"><summary>Troubleshooting</summary><p class="st-note" id="settings-viewport"></p></details>`)
-    + stCard('Set on the hub’s computer', `<ul class="st-list"><li>Signing in to Google, and any calendars set up there</li><li>Cameras</li><li>Weather, climate and server feeds</li>`
+    + stCard('Set on the hub’s computer', `<ul class="st-list"><li>Signing in to Google, and any calendars or cameras set up there</li><li>Weather, climate and server feeds</li>`
       + `<li>Home Assistant, for laundry and who is home</li><li>The time zone and the backup folder</li></ul>`
       + stNote('These stay in the setup files, because the wall has no login.')));
 }
@@ -1861,11 +2038,25 @@ function stClick(t) {
       stCal.found = null; stCal.error = ''; stFeedback = null;
     }
     stPaint(true);
-    return stCalFocus('[name="st_cal_link"]');
+    return stFocusOn('[name="st_cal_link"]');
   }
   if (hit('[data-st-cal-save]')) return stCalSave();
   if ((el = hit('[data-st-cal-remove]'))) return stCalRemove(el.dataset.stCalRemove === 'yes');
   if ((el = hit('[data-st-cal-color]'))) { if (stCal) stCal.color = el.dataset.stCalColor; return stPaint(true); }
+  // cameras
+  if ((el = hit('[data-st-cam]'))) return stCamOpen(el.dataset.stCam);
+  if ((el = hit('[data-st-cam-kind]'))) {
+    if (stCam) { stCam.kind = el.dataset.stCamKind; stCam.error = ''; }
+    return stPaint(true);
+  }
+  if (hit('[data-st-cam-look]')) return stCamLook();
+  if (hit('[data-st-cam-again]')) {
+    if (stCam) { stCam.found = null; stCam.error = ''; stFeedback = null; }
+    stPaint(true);
+    return stFocusOn('[data-st-key="cam_form"]');
+  }
+  if (hit('[data-st-cam-save]')) return stCamSave();
+  if ((el = hit('[data-st-cam-remove]'))) return stCamRemove(el.dataset.stCamRemove === 'yes');
   if (hit('[data-caldav-connect]')) return connectCaldav();
   if (hit('[data-caldav-disconnect]')) return disconnectCaldav();
   if (hit('[data-caldav-test]')) return testCaldavConnection();
@@ -1923,10 +2114,18 @@ function stChange(t) {
 document.addEventListener('input', (e) => {
   if (e.target && e.target.id === 'caldav-user-input') stKeepAppleId();
   stCalKeep(e.target);
+  stCamKeep(e.target);
 });
-/* Enter in the calendar form does what its main button does. */
+/* Enter in the calendar or camera form does what its main button does. */
 document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Enter' || !stCal || !e.target || !e.target.getAttribute) return;
+  if (e.key !== 'Enter' || !e.target || !e.target.getAttribute) return;
+  if (stCam && String(e.target.getAttribute('name')).startsWith('st_cam_')) {
+    e.preventDefault();
+    stCamKeep(e.target);
+    if (stCam.id === 'new' && !stCam.found) stCamLook(); else stCamSave();
+    return;
+  }
+  if (!stCal) return;
   if (!['st_cal_link', 'st_cal_name'].includes(e.target.getAttribute('name'))) return;
   e.preventDefault();
   stCalKeep(e.target);

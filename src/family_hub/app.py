@@ -11,6 +11,7 @@ on this box.
 from __future__ import annotations
 
 import asyncio
+import base64
 import collections
 import contextlib
 import contextvars
@@ -39,6 +40,7 @@ from . import access_log
 from . import birthdays
 from . import backups as fbackups
 from . import chores as chlogic
+from . import camera_setup
 from . import connections
 from . import db as fdb
 from . import demo as fdemo
@@ -97,7 +99,7 @@ def _to_go2rtc(config):
 
 
 DB_PATH = os.environ.get("DB_PATH", "data/hub.db")
-# Calendars typed into Settings (connections.py): config.json's own come first,
+# Calendars and cameras typed into Settings (connections.py): config.json's own come first,
 # then these. `cfg` is swapped whole when one is added, so a reader mid-request
 # keeps the one it started with.
 CONNECTIONS_PATH = os.path.join(os.path.dirname(DB_PATH) or ".", "connections.json")
@@ -115,12 +117,13 @@ def _load_connections() -> dict:
         return data
     except connections.Broken as e:
         _connections_broken = True
-        log.error("data/connections.json can't be read (%s): the calendars added in "
-                  "Settings are off until it is restored or deleted", e)
-        return {"calendars": []}
+        log.error("data/connections.json can't be read (%s): the calendars and cameras "
+                  "added in Settings are off until it is restored or deleted", e)
+        return {"calendars": [], "cameras": []}
 
 
-cfg = connections.merged(_file_cfg, _load_connections())
+_connected = _load_connections()
+cfg = connections.merged(_file_cfg, _connected)
 _fetch_cfg = _to_go2rtc(cfg)
 TOKEN_PATH = os.environ.get("TOKEN_PATH", "data/token.json")
 # Server-side store for UI-entered iCloud CalDAV credentials (default: next to
@@ -444,9 +447,21 @@ async def _lifespan(_app):
             lambda t: t.cancelled()
             or log.error("backups: the hourly task exited (no more scheduled "
                          "backups until a restart)", exc_info=t.exception()))
+    # Cameras added in Settings, handed to the camera server (camera_setup.py).
+    camera_task = None
+    if _sync_enabled() and _fetch_cfg.go2rtc_base:
+        camera_task = asyncio.create_task(camera_keep_loop())
+        camera_task.add_done_callback(
+            lambda t: t.cancelled()
+            or log.error("cameras: the task that hands them to the camera server exited",
+                         exc_info=t.exception()))
     try:
         yield
     finally:
+        if camera_task is not None:
+            camera_task.cancel()
+            with contextlib.suppress(BaseException):
+                await camera_task
         if backup_task is not None:
             backup_task.cancel()
             with contextlib.suppress(BaseException):
@@ -1199,7 +1214,7 @@ async def health_full():
     typed_err = connections.problem(CONNECTIONS_PATH)
     settings = {
         "connections": deep_health.setting(
-            True, not typed_err, typed_err or "the calendars added in Settings can be read"),
+            True, not typed_err, typed_err or "what was added in Settings can be read"),
         "ha_token": deep_health.setting(
             laundry_configured and not DEMO,
             bool(fintegrations.ha_token(os.environ)),
@@ -3404,7 +3419,10 @@ def integrations_list():
             "not_set_up": [{"id": i["id"], "name": i["name"]}
                            for i in every if i["id"] not in on],
             "calendars": _calendars_shown(_db()),
-            **({"calendars_problem": connections.BROKEN} if _connections_broken else {})}
+            "cameras": ([connections.shown_camera(k) for k in cfg.cameras or [] if isinstance(k, dict)]
+                        if not DEMO else [connections.shown_camera(k) for k in fdemo.demo_cameras()]),
+            "camera_server": DEMO or bool(_fetch_cfg.go2rtc_base),
+            **({"connections_problem": connections.BROKEN} if _connections_broken else {})}
 
 
 def _calendars_shown(c) -> list[dict]:
@@ -3432,10 +3450,14 @@ class CalendarEdit(BaseModel):
 
 
 def _calendar_guard(request: Request) -> None:
-    """Every calendar route: a private link is typed only at an address of the
-    hub's own, and by a parent when there is a PIN."""
+    _connect_guard(request, "calendar")
+
+
+def _connect_guard(request: Request, what: str) -> None:
+    """Every route that takes a private link or a password: only at an address
+    of the hub's own, and by a parent when there is a PIN."""
     if DEMO:
-        raise HTTPException(409, "The demo can’t connect a real calendar.")
+        raise HTTPException(409, f"The demo can’t connect a real {what}.")
     require_known_host(request)
     require_parent(request)
 
@@ -3477,9 +3499,21 @@ def _found(got: dict) -> dict:
     return {k: got[k] for k in ("name", "count", "next")}
 
 
-def _change_calendars(change) -> None:
-    """Load, let `change` edit the list, save, and put it to work at once."""
-    global cfg, _fetch_cfg, _connections_broken
+def _use_connections(data: dict) -> None:
+    """Put what connections.json holds to work. Call with _connections_lock."""
+    global cfg, _fetch_cfg, _connected, BUILD
+    old = cfg
+    _connected = data
+    cfg = connections.merged(_file_cfg, data)
+    _fetch_cfg = _to_go2rtc(cfg)
+    # A page draws its camera tiles once, so a changed set has to reload it.
+    if (cfg.cameras, cfg.camera_page) != (old.cameras, old.camera_page):
+        BUILD = _compute_build(_config_fingerprint(cfg))
+
+
+def _change_connections(kind: str, change) -> None:
+    """Load, let `change` edit the list of that kind, save, and put it to work."""
+    global _connections_broken
     with _connections_lock:
         try:
             data = connections.load(CONNECTIONS_PATH)
@@ -3488,7 +3522,7 @@ def _change_calendars(change) -> None:
             _connections_broken = True
             raise HTTPException(503, connections.BROKEN) from None
         try:
-            change(data["calendars"])
+            change(data[kind])
         except connections.LinkError as e:
             raise HTTPException(422, str(e)) from None
         try:
@@ -3496,20 +3530,21 @@ def _change_calendars(change) -> None:
         except OSError as e:
             log.error("connections: could not save %s (%s)", CONNECTIONS_PATH, e.strerror)
             raise HTTPException(503, "The hub couldn’t save that. Its disk may be full.") from None
-        cfg = connections.merged(_file_cfg, data)
-        _fetch_cfg = _to_go2rtc(cfg)
+        _use_connections(data)
+
+
+def _change_calendars(change) -> None:
+    _change_connections("calendars", change)
     _sync_wake.set()      # the sync loop runs now, not in five minutes
 
 
 def _heal_connections() -> None:
     """Take up connections.json again once somebody has restored or deleted it."""
-    global cfg, _fetch_cfg
     if not _connections_broken or connections.problem(CONNECTIONS_PATH):
         return
     with _connections_lock:
-        cfg = connections.merged(_file_cfg, _load_connections())
-        _fetch_cfg = _to_go2rtc(cfg)
-    log.info("data/connections.json can be read again; its calendars are back")
+        _use_connections(_load_connections())
+    log.info("data/connections.json can be read again; its calendars and cameras are back")
 
 
 def _no_twin(cals: list, url: str, but: str | None = None) -> None:
@@ -3609,6 +3644,168 @@ def _forget_calendar(cid: str) -> None:
         fdb.delete_calendar_events(_db(), cid)
     except sqlite3.Error as e:
         log.warning("a removed calendar's events wait for the next sync: %s", e)
+
+
+# --- cameras added in Settings (camera_setup.py) ----------------------------
+
+class CameraLook(BaseModel):
+    """Either a maker the hub knows, with the camera's address and sign-in, or
+    its link (and a sharper one for full screen)."""
+    brand: str = ""
+    address: str = ""
+    user: str = ""
+    password: str = ""
+    link: str = ""
+    hd: str = ""
+
+
+class CameraAdd(CameraLook):
+    name: str
+
+
+class CameraEdit(BaseModel):
+    name: str
+
+
+# The last camera that passed: adding it must not start it up a second time.
+_looked: tuple[float, tuple[str, str], dict] | None = None
+_camera_trying: set[str] = set()       # streams being looked at right now
+_camera_keep_lock = asyncio.Lock()
+_camera_wake = asyncio.Event()
+CAMERA_KEEP_S = 30
+
+
+def _camera_server() -> camera_setup.Server:
+    return camera_setup.Server(_http, _fetch_cfg.go2rtc_base)
+
+
+async def _look_through(body: CameraLook) -> dict:
+    global _looked
+    try:
+        if body.brand:
+            if body.brand not in camera_setup.BRANDS:
+                raise connections.LinkError("Pick what kind of camera it is.")
+            pair = camera_setup.from_brand(body.brand, body.address, body.user, body.password)
+        else:
+            pair = (camera_setup.clean(body.link), camera_setup.clean(body.hd) if body.hd.strip() else "")
+        last = _looked
+        if last and last[1] == pair and time.monotonic() - last[0] < CHECKED_FOR_S:
+            return last[2]
+        got = await camera_setup.check(_camera_server(), *pair, _camera_trying)
+    except connections.LinkError as e:
+        raise HTTPException(422, str(e)) from None
+    _looked = (time.monotonic(), pair, got)
+    return got
+
+
+async def _keep_cameras() -> list[str]:
+    """Hand the typed cameras to the camera server; the names it didn't take."""
+    async with _camera_keep_lock:
+        return await camera_setup.keep(_camera_server(), connections.streams(_connected), _camera_trying)
+
+
+async def camera_keep_loop():
+    """The camera server forgets the typed cameras when it restarts: look every
+    half minute, and hand back what is missing."""
+    said = ""
+    while True:
+        _camera_wake.clear()
+        why = ""
+        if _connected["cameras"]:
+            try:
+                if await _keep_cameras():
+                    why = "it would not take every camera"
+            except connections.LinkError:
+                why = "it is not answering"
+            except Exception as e:
+                why = f"unexpected {type(e).__name__}"
+                if why != said:
+                    log.exception("cameras: handing them over failed")
+        if why != said:         # once when it starts, once when it ends
+            if why:
+                log.warning("cameras added in Settings are not all on the camera server: %s", why)
+            else:
+                log.info("cameras added in Settings are on the camera server again")
+        said = why
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(_camera_wake.wait(), CAMERA_KEEP_S)
+
+
+async def _change_cameras(change) -> None:
+    await asyncio.to_thread(_change_connections, "cameras", change)
+    try:
+        await _keep_cameras()       # before any screen reloads and asks for it
+    except connections.LinkError as e:
+        log.warning("a camera change reaches the camera server later: %s", e)
+        _camera_wake.set()
+
+
+@app.post("/api/connections/cameras/test")
+async def camera_look(body: CameraLook, request: Request):
+    """Look through a camera and send back one picture. Saves nothing."""
+    await asyncio.to_thread(_connect_guard, request, "camera")
+    got = await _look_through(body)
+    return {"picture": "data:image/jpeg;base64," + base64.b64encode(got["picture"]).decode(),
+            "sharper": bool(got["hd"])}
+
+
+@app.post("/api/connections/cameras")
+async def camera_add(body: CameraAdd, request: Request):
+    global _looked
+    await asyncio.to_thread(_connect_guard, request, "camera")
+    got = await _look_through(body)       # never save one that shows nothing
+    cid = connections.new_camera_id()
+
+    def add(cams):
+        nonlocal cid
+        name = connections.clean_name(body.name, "camera")
+        # the same tap sent again, after an answer that never arrived
+        same = next((k for k in cams if k["url"] == got["url"]), None)
+        if same:
+            if same["label"] != name:
+                raise connections.LinkError("That camera is already here.")
+            cid = same["id"]
+            return
+        if len(cams) >= connections.MAX_CAMERAS:
+            raise connections.LinkError(connections.CAMERAS_FULL)
+        cams.append({"id": cid, "label": name, "url": got["url"], "hd": got["hd"]})
+    await _change_cameras(add)
+    _looked = None              # its password is not kept around
+    await asyncio.to_thread(_show_cameras)
+    return {"id": cid}
+
+
+def _show_cameras() -> None:
+    """Adding one says "show them", whatever the card's switch was left at."""
+    try:
+        c = _db()
+        fdb.seed_integration(c, "cameras", "cameras")
+        fdb.set_integration_enabled(c, "cameras", True)
+    except sqlite3.Error as e:
+        log.error("a camera was added, but the cameras could not be switched on: %s", e)
+
+
+def _the_camera(cams: list, cid: str) -> dict:
+    cam = next((k for k in cams if k["id"] == cid), None)
+    if cam is None:
+        raise HTTPException(404, "That camera was already removed.")
+    return cam
+
+
+@app.patch("/api/connections/cameras/{cid}")
+async def camera_rename(cid: str, body: CameraEdit, request: Request):
+    await asyncio.to_thread(_connect_guard, request, "camera")
+    await _change_cameras(lambda cams: _the_camera(cams, cid).update(
+        label=connections.clean_name(body.name, "camera")))
+    return {"id": cid}
+
+
+@app.delete("/api/connections/cameras/{cid}")
+async def camera_remove(cid: str, request: Request):
+    """Take one off every screen. Nothing changes on the camera itself."""
+    await asyncio.to_thread(_connect_guard, request, "camera")
+    await _change_cameras(lambda cams: cams.remove(_the_camera(cams, cid)))
+    return {"id": cid}
 
 
 @app.patch("/api/integrations/{iid}")

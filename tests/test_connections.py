@@ -318,7 +318,7 @@ def test_a_damaged_file_is_said_and_never_written_over(hub, caplog, text):
         r = c.post(BASE, json={"link": LINK, "name": "A", "color": "#C39BEA"})
         assert r.status_code == 503 and r.json()["detail"] == cn.BROKEN
         assert c.get("/health/full").json()["settings"]["connections"]["ok"] is False
-        assert c.get("/api/integrations").json()["calendars_problem"] == cn.BROKEN
+        assert c.get("/api/integrations").json()["connections_problem"] == cn.BROKEN
         assert path.read_text() == text
         # put right by hand: the next sync takes it up, with no restart
         hub.mod._heal_connections()
@@ -326,7 +326,7 @@ def test_a_damaged_file_is_said_and_never_written_over(hub, caplog, text):
         cn.save(str(path), {"calendars": [{"id": "ui-0123456789ab", "label": "A", "color": "#C39BEA", "url": LINK}]})
         hub.mod._heal_connections()
         assert hub.mod.cfg.calendars[-1]["label"] == "A"
-        assert "calendars_problem" not in c.get("/api/integrations").json()
+        assert "connections_problem" not in c.get("/api/integrations").json()
 
 
 def test_a_save_that_fails_changes_nothing(hub, monkeypatch):
@@ -421,7 +421,7 @@ def test_one_bad_field_makes_the_file_broken(tmp_path, field, bad):
 def test_extra_entry_fields_are_dropped_and_an_unreadable_file_is_broken(tmp_path):
     p = tmp_path / "c.json"
     p.write_text(json.dumps({"calendars": [{**GOOD, "kind": "google", "typed": False}]}))
-    assert cn.load(str(p)) == {"calendars": [GOOD]}
+    assert cn.load(str(p)) == {"calendars": [GOOD], "cameras": []}
     with pytest.raises(cn.Broken):
         cn.load(str(tmp_path))          # a folder: there, and can't be read
 

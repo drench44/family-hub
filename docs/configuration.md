@@ -1,7 +1,10 @@
 # Setting up config.json
 
-Every key, then each source step by step. Start from
-[`config.example.json`](../config.example.json) and add only what you have.
+Every key, then each source step by step. A new hub starts from
+[`config.starter.json`](../config.starter.json), which is nearly empty and works as it
+is. [`config.example.json`](../config.example.json) shows every key filled in, so copy
+only the parts you have. Calendars and cameras don't need this file at all, since
+Settings can add them.
 
 ## Every key
 
@@ -119,23 +122,53 @@ column. Optionally crop to just the part you want:
 | `full` | Full-screen mode: `"native"` (default; embeds the page raw) or `"fit"` (scales a fixed `vw`×`vh` sheet to fill the screen, for kiosk-style pages) |
 | `full_url` | Different URL for full-screen (defaults to `url`) |
 
-## Cameras
+## Cameras: add one from Settings
+
+Open Settings, **Cameras**, tap **Add a camera** and pick what kind it is. The hub
+shows you its picture before anything is saved.
+
+| Camera | What to have ready |
+|---|---|
+| **UniFi Protect** | The camera's RTSPS link. In Protect, open the camera's settings and turn the stream on (newer versions keep it under *Share Livestream*). The Medium link suits the wall, and High is for full screen |
+| **Reolink** | Its address and sign-in, with RTSP turned on under *Network, Advanced, Port Settings*. Not the battery ones |
+| **Tapo** | Its address, and a *Camera Account* made in the Tapo app under *Advanced Settings*. Not the battery ones |
+| **Amcrest, Dahua, Hikvision** | Its address and the sign-in its own web page uses |
+| **Wyze** | Run the bundled bridge (below), pick **Another camera** and paste `rtsp://wyze-bridge:8554/<camera_name>` |
+| **Anything else with an RTSP link** | Pick **Another camera** and paste the link |
+
+Give the camera a fixed address in your router, or it can go gray when the router
+hands out a new one.
+
+The camera's password stays in `data/connections.json` (readable only by the hub,
+and in the settings backup) and never goes back to a screen. With a parent PIN set,
+adding, renaming and removing ask for it. Sound is never carried. The hub hands these
+cameras to go2rtc, its camera server, and hands them over again whenever go2rtc
+restarts, so `go2rtc.yaml` stays as it is.
+
+It needs go2rtc running, which the quick start does. On an older setup, run
+`cp go2rtc.yaml.example data/go2rtc.yaml` if you have no such file yet, then
+`docker compose up -d go2rtc`. The live video comes from the address in `HUB_BIND`
+(`.env`).
+
+## Cameras: by hand
 
 Camera tiles are live sub-second WebRTC streams via
-[go2rtc](https://github.com/AlexxIT/go2rtc):
+[go2rtc](https://github.com/AlexxIT/go2rtc). Streams can also be written in its own
+file, for anything Settings doesn't cover:
 
-1. `cp go2rtc.yaml.example data/go2rtc.yaml` and fill in your streams.
+1. `cp go2rtc.yaml.example data/go2rtc.yaml` and add your streams.
    The example covers UniFi Protect (including the `rtspx://` fallback) and
-   Wyze. Set `webrtc.candidates` to your server's LAN IP.
+   Wyze.
 2. `docker compose up -d go2rtc`
-3. Add each stream to `cameras` in config.json.
+3. Add each stream to `cameras` in config.json. These come first on the wall, and
+   Settings shows them without an Edit button.
 
 **go2rtc's API stays off your LAN.** It has no login, and it hands anyone who
 asks every camera URL it knows (often a password or a per-camera token) and
 lets them rewrite its config. So the compose file publishes only go2rtc's
 WebRTC port (8555, video only) on the LAN. The hub serves the player itself at
 `/go2rtc/` and passes the player's WebSocket through to go2rtc, for the
-streams in your `cameras` / `camera_page` and nothing else. `data/go2rtc.yaml`
+cameras you added and nothing else. `data/go2rtc.yaml`
 is mounted read-only: edit it on the server and `docker compose restart
 go2rtc`. To use go2rtc's own web page for debugging, it is on the server's
 loopback: `ssh -L 1984:127.0.0.1:1984 <server>`, then open
@@ -187,7 +220,8 @@ doesn't take (up to four minutes; after three tries it says "no video").
 them: put your Wyze email/password/API-key in `data/wyze.env`
 (`WYZE_EMAIL=…`, `WYZE_PASSWORD=…`, `API_ID=…`, `API_KEY=…`; get an API key at
 developer-api-console.wyze.com), `docker compose up -d wyze-bridge`, find each
-camera's slug in the bridge WebUI, and reference it from `go2rtc.yaml`. The
+camera's slug in the bridge WebUI, and add it in Settings as
+`rtsp://wyze-bridge:8554/<slug>` (or reference it from `go2rtc.yaml`). The
 WebUI has no login, so it is published on the server's loopback only: from
 your computer, `ssh -L 5050:127.0.0.1:5050 <server>` and open
 `http://127.0.0.1:5050/`. Remove the service from the compose file if you don't need it.
