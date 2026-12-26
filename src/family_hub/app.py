@@ -1438,10 +1438,13 @@ def _people_day(c, d: dt.date, report: dict | None = None) -> tuple[list[dict], 
     away_today = away_view["ids"]
 
     wallet_on = False
+    doers: set[int] = set()
     if d < today:
         rows = fdb.day_log(c, d_str)
     else:
-        rows = chlogic.plan_rows(fdb.list_chores(c), people, d, away_view)
+        chores = fdb.list_chores(c)
+        doers = chlogic.doers(chores)
+        rows = chlogic.plan_rows(chores, people, d, away_view)
         if d == today:
             rows = _keep_done_rows(c, d_str, rows)
         wallet_on = _rewards_on_safe(c) if d == today else False
@@ -1523,6 +1526,11 @@ def _people_day(c, d: dt.date, report: dict | None = None) -> tuple[list[dict], 
         cbd = cbd_by_pid.get(pid, {})
         away_dates = amap.get(pid, {}).get("dates", set())
         entry["away"] = pid in away_today
+        # Has chores, and none of them fall today: the card shows the day as
+        # finished (owner, 2026-12-26). Not while the away list can't be read:
+        # someone who is really away must not look done.
+        entry["free_day"] = (d == today and away_ok and not entry["total"]
+                             and not entry["away"] and pid in doers)
         entry["streak"] = (chlogic.streak(occ, cbd, d, away_dates)
                            if old_streak else 0)
         entry["week"] = chlogic.week_strip(occ, cbd, d, away_dates)

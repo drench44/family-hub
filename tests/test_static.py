@@ -4576,7 +4576,7 @@ def test_the_ring_carries_no_number_and_is_hidden_from_screen_readers():
     assert 'aria-hidden="true"' in ring and "<text" not in ring
     assert ".sr-only { position: absolute; width: 1px; height: 1px;" in CSS
     assert "clip-path: inset(50%)" in _css_rule(".sr-only")
-    assert '`<span class="sr-only">${choreCountText(doneCount, p.chores.length, p.away)}</span>`' in HUB
+    assert '`<span class="sr-only">${choreCountText(doneCount, p.chores.length, p.away, free)}</span>`' in HUB
 
 
 def test_nothing_to_do_is_drawn_apart_from_all_done():
