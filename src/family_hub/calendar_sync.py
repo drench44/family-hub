@@ -18,6 +18,7 @@ import os
 import tempfile
 
 from . import db as fdb
+from . import safe_link
 from .redact import plain, trace
 
 log = logging.getLogger("family_hub.calendar")
@@ -431,8 +432,9 @@ def sync_once(client, conn, cfg, now: dt.datetime, ics_fetch=None) -> dict:
                         if _is_auth_error(e):
                             needs_auth = True
 
-        fetcher = ics_fetch or fetch_ics
         for cal in ics_cals:
+            # a link typed into Settings goes through the careful fetch
+            fetcher = ics_fetch or (safe_link.fetch if cal.get("typed") else fetch_ics)
             try:
                 stats: dict = {}
                 events.extend(ics_events(
@@ -518,6 +520,7 @@ def sync_once(client, conn, cfg, now: dt.datetime, ics_fetch=None) -> dict:
             status = {"ok": False,
                       "error": "; ".join(errors) or "no events from any source",
                       "last_sync": prior.get("last_sync")}
+            status["failing"] = failed_ids
             if needs_auth:
                 status["needs_auth"] = True
             _mark_error_since(status, prior, now)
@@ -528,6 +531,7 @@ def sync_once(client, conn, cfg, now: dt.datetime, ics_fetch=None) -> dict:
                   "events": len(events)}
         if errors:
             status["error"] = "; ".join(errors)
+            status["failing"] = failed_ids
         # Coverage records how far the EVENT FETCH reached, so only a fetch-scope
         # failure may hold it back: a calendar that errored, or was kept back on a
         # suspicious empty, still holds rows covering just the OLD span, and

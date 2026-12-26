@@ -156,6 +156,7 @@ exist:
 | `token.json` | `data/token.json` | `data/` |
 | `go2rtc.yaml` | `data/go2rtc.yaml` (the camera links) | `data/` |
 | `caldav.json` | `data/caldav.json` (an iCloud login typed into Settings) | `data/` |
+| `connections.json` | `data/connections.json` (calendars added in Settings) | `data/` |
 
 The files are packed in a tar and encrypted with AES-256-GCM. The key is
 scrypt(password, 16-byte salt, n=2^15, r=8, p=1). A bundle is the bytes `FHB1`,

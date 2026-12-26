@@ -39,6 +39,7 @@ from . import access_log
 from . import birthdays
 from . import backups as fbackups
 from . import chores as chlogic
+from . import connections
 from . import db as fdb
 from . import demo as fdemo
 from . import go2rtc_proxy
@@ -57,7 +58,7 @@ from . import caldav_sync
 from . import chore_mirror
 from . import deep_health
 from . import dimming
-from .calendar_sync import GoogleCalendarClient, sync_once
+from .calendar_sync import GoogleCalendarClient, _ics_https, sync_once
 from .config import load_config
 
 logging.basicConfig(
@@ -78,7 +79,7 @@ access_log.install()
 # laundry read made after it (the previous container's work proves nothing).
 PROCESS_STARTED_AT = time.time()
 CONFIG_PATH = os.environ.get("CONFIG_PATH", "config.json")
-cfg = load_config(CONFIG_PATH)
+_file_cfg = load_config(CONFIG_PATH)      # config.json alone; `cfg` below is what the hub runs on
 # The bytes this process loaded, fingerprinted right after loading them, and
 # what the deploy recorded when it built the image (deep_health.py).
 CONFIG_LOADED_SHA256 = deep_health.file_sha256(CONFIG_PATH)
@@ -90,9 +91,30 @@ BUILD_INFO = deep_health.read_build_info()
 # (GO2RTC_FETCH_BASE; a container also cannot hairpin its OWN stack's
 # published LAN port, found live 2026-08-12); config's go2rtc_base is the
 # fallback for a hub run outside docker.
-_fetch_cfg = dataclasses.replace(
-    cfg, go2rtc_base=os.environ.get("GO2RTC_FETCH_BASE", cfg.go2rtc_base))
+def _to_go2rtc(config):
+    return dataclasses.replace(
+        config, go2rtc_base=os.environ.get("GO2RTC_FETCH_BASE", config.go2rtc_base))
+
+
 DB_PATH = os.environ.get("DB_PATH", "data/hub.db")
+# Calendars typed into Settings (connections.py): config.json's own come first,
+# then these. `cfg` is swapped whole when one is added, so a reader mid-request
+# keeps the one it started with.
+CONNECTIONS_PATH = os.path.join(os.path.dirname(DB_PATH) or ".", "connections.json")
+_connections_lock = threading.Lock()
+
+
+def _load_connections() -> dict:
+    try:
+        return connections.load(CONNECTIONS_PATH)
+    except connections.Broken as e:
+        log.error("data/connections.json can't be read (%s): the calendars added in "
+                  "Settings are off until it is restored or deleted", e)
+        return {"calendars": []}
+
+
+cfg = connections.merged(_file_cfg, _load_connections())
+_fetch_cfg = _to_go2rtc(cfg)
 TOKEN_PATH = os.environ.get("TOKEN_PATH", "data/token.json")
 # Server-side store for UI-entered iCloud CalDAV credentials (default: next to
 # the DB / Google token, in the git-ignored data dir). caldav_service reads it.
@@ -597,6 +619,8 @@ def _calendar_block(c, today: dt.date, days: int, past_days: int = 0) -> dict:
             color = meta.get("color") if meta else None
             label = meta.get("display_name") if meta else None
         else:
+            if cid.startswith(connections.ID_PREFIX) and cid not in cal_map:
+                continue        # taken off in Settings; the next sync drops its events
             cal = cal_map.get(cid, {})
             cal_kind = cal.get("kind", "google")
             if cal_kind == "google" and not cal_google_on:
@@ -1165,7 +1189,10 @@ async def health_full():
             wanted=_camera_srcs(), streams=streams, error=streams_err),
     }
     config_err = getattr(cfg, "laundry_config_error", None)
+    typed_err = connections.problem(CONNECTIONS_PATH)
     settings = {
+        "connections": deep_health.setting(
+            True, not typed_err, typed_err or "the calendars added in Settings can be read"),
         "ha_token": deep_health.setting(
             laundry_configured and not DEMO,
             bool(fintegrations.ha_token(os.environ)),
@@ -3024,7 +3051,8 @@ def _backup_sources() -> dict:
             "wyze.env": os.path.join(data_dir, "wyze.env"),
             "token.json": TOKEN_PATH,
             "go2rtc.yaml": os.path.join(data_dir, "go2rtc.yaml"),
-            "caldav.json": os.environ["CALDAV_CREDS_PATH"]}
+            "caldav.json": os.environ["CALDAV_CREDS_PATH"],
+            "connections.json": CONNECTIONS_PATH}
     if fdb.kv_get(_db(), _ICLOUD_SIGNED_OUT):
         del out["caldav.json"]
     return out
@@ -3368,10 +3396,142 @@ def integrations_list():
     return {"integrations": _integrations_state(_db())["list"],
             "not_set_up": [{"id": i["id"], "name": i["name"]}
                            for i in every if i["id"] not in on],
-            "calendars": [{"name": str(k.get("label") or "Calendar"),
-                           "color": str(k.get("color") or ""),
-                           "kind": "ics" if k.get("kind") == "ics" else "google"}
-                          for k in cfg.calendars or [] if isinstance(k, dict)]}
+            "calendars": _calendars_shown(_db())}
+
+
+def _calendars_shown(c) -> list[dict]:
+    failing = (fdb.kv_get(c, "calendar_status") or {}).get("failing") or []
+    return [{**connections.shown(k), **({"failing": True} if k.get("typed") and k["id"] in failing else {})}
+            for k in cfg.calendars or [] if isinstance(k, dict)]
+
+
+# --- calendars added in Settings (connections.py) --------------------------
+
+class CalendarLink(BaseModel):
+    link: str
+
+
+class CalendarAdd(BaseModel):
+    link: str
+    name: str
+    color: str
+
+
+class CalendarEdit(BaseModel):
+    link: str | None = None       # a new link, when the old one was reset
+    name: str | None = None
+    color: str | None = None
+
+
+def _calendar_guard(request: Request) -> None:
+    """Every calendar route: a private link is typed only at an address of the
+    hub's own, and by a parent when there is a PIN."""
+    if DEMO:
+        raise HTTPException(409, "The demo can’t connect a real calendar.")
+    require_known_host(request)
+    require_parent(request)
+
+
+def _check_calendar(link: str) -> dict:
+    try:
+        return connections.check(link, _now_local(), cfg.calendar_window_days)
+    except connections.LinkError as e:
+        raise HTTPException(422, str(e)) from None
+
+
+def _found(got: dict) -> dict:
+    return {k: got[k] for k in ("name", "count", "next")}
+
+
+def _change_calendars(change) -> None:
+    """Load, let `change` edit the list, save, and put it to work at once."""
+    global cfg, _fetch_cfg
+    with _connections_lock:
+        try:
+            data = connections.load(CONNECTIONS_PATH)
+        except connections.Broken:
+            raise HTTPException(503, connections.BROKEN) from None
+        try:
+            change(data["calendars"])
+        except connections.LinkError as e:
+            raise HTTPException(422, str(e)) from None
+        try:
+            connections.save(CONNECTIONS_PATH, data)
+        except OSError as e:
+            log.error("connections: could not save %s (%s)", CONNECTIONS_PATH, e.strerror)
+            raise HTTPException(503, "The hub couldn’t save that. Its disk may be full.") from None
+        cfg = connections.merged(_file_cfg, data)
+        _fetch_cfg = _to_go2rtc(cfg)
+    _sync_wake.set()      # the sync loop runs now, not in five minutes
+
+
+def _no_twin(cals: list, url: str, but: str | None = None) -> None:
+    mine = [k for k in cals if k["id"] != but]
+    if any(_ics_https(str(k.get("url") or "")) == url for k in (*_file_cfg.calendars, *mine)
+           if isinstance(k, dict)):
+        raise connections.LinkError(connections.TAKEN)
+
+
+@app.post("/api/connections/calendars/test")
+def calendar_link_test(body: CalendarLink, request: Request):
+    """Read a typed link and say what is in it. Saves nothing."""
+    _calendar_guard(request)
+    return _found(_check_calendar(body.link))
+
+
+@app.post("/api/connections/calendars")
+def calendar_link_add(body: CalendarAdd, request: Request):
+    _calendar_guard(request)
+    got = _check_calendar(body.link)      # never save one that doesn't work
+    cid = connections.new_id()
+
+    def add(cals):
+        name, color = connections.clean_name(body.name), connections.clean_color(body.color)
+        _no_twin(cals, got["url"])
+        if len(cals) >= connections.MAX_CALENDARS:
+            raise connections.LinkError(connections.FULL)
+        cals.append({"id": cid, "label": name, "color": color, "url": got["url"]})
+    _change_calendars(add)
+    # Adding one says "show it", whatever the card's switch was left at.
+    c = _db()
+    fdb.seed_integration(c, "ics_calendar", "calendar")
+    fdb.set_integration_enabled(c, "ics_calendar", True)
+    return {"id": cid, **_found(got)}
+
+
+@app.patch("/api/connections/calendars/{cid}")
+def calendar_link_edit(cid: str, body: CalendarEdit, request: Request):
+    _calendar_guard(request)
+    got = _check_calendar(body.link) if body.link else None
+
+    def edit(cals):
+        cal = next((k for k in cals if k["id"] == cid), None)
+        if cal is None:
+            raise HTTPException(404, "That calendar was already removed.")
+        if body.name is not None:
+            cal["label"] = connections.clean_name(body.name)
+        if body.color is not None:
+            cal["color"] = connections.clean_color(body.color)
+        if got:
+            _no_twin(cals, got["url"], but=cid)
+            cal["url"] = got["url"]
+    _change_calendars(edit)
+    return {"id": cid, **(_found(got) if got else {})}
+
+
+@app.delete("/api/connections/calendars/{cid}")
+def calendar_link_remove(cid: str, request: Request):
+    """Take one off. Its cached events go too; the calendar itself is only
+    ever read, so nothing changes where it came from."""
+    _calendar_guard(request)
+
+    def remove(cals):
+        if not any(k["id"] == cid for k in cals):
+            raise HTTPException(404, "That calendar was already removed.")
+        cals[:] = [k for k in cals if k["id"] != cid]
+    _change_calendars(remove)
+    fdb.delete_calendar_events(_db(), cid)
+    return {"id": cid}
 
 
 @app.patch("/api/integrations/{iid}")
@@ -5689,12 +5849,16 @@ def _open_sync_conn():
             backoff = min(backoff * 2, 300)
 
 
+_sync_wake = threading.Event()      # set when a calendar is added or taken off
+
+
 def sync_loop():
     conn = _open_sync_conn()
     client = GoogleCalendarClient(TOKEN_PATH)
     while True:
+        _sync_wake.clear()      # before the sync reads cfg, so a change during it runs again
         conn = _sync_tick(client, conn, cfg)
-        time.sleep(300)
+        _sync_wake.wait(300)
 
 
 def _sync_enabled() -> bool:

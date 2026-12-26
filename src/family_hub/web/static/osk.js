@@ -86,7 +86,7 @@
   // The inputs the keyboard serves. A `.txt-input` <select> (the chore person
   // picker) also carries the class, so oskTypeable() below excludes non-text
   // controls - the keyboard must only attach to something you can type into.
-  const OSK_SEL = '#todo-add-input, .txt-input';
+  const OSK_SEL = '#todo-add-input, .txt-input, [data-osk]';
   // Only input types whose selection API works: email/number report null
   // selectionStart, which would land every keystroke at index 0 (reversed text).
   const TYPEABLE_TYPES = ['text', 'search', 'url', 'tel', ''];

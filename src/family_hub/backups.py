@@ -90,17 +90,19 @@ _SCRYPT_MAXMEM = 64 * 1024 * 1024
 # The settings files, by the short name each has inside a bundle, and the
 # name it gets back on restore.
 SETTINGS_FILES = ("config.json", "env", "pin.key", "wyze.env", "token.json", "go2rtc.yaml",
-                  "caldav.json")
+                  "caldav.json", "connections.json")
 RESTORE_NAMES = {"config.json": "config.json", "env": ".env", "pin.key": "pin.key",
                  "wyze.env": "wyze.env", "token.json": "token.json",
-                 "go2rtc.yaml": "go2rtc.yaml", "caldav.json": "caldav.json"}
+                 "go2rtc.yaml": "go2rtc.yaml", "caldav.json": "caldav.json",
+                 "connections.json": "connections.json"}
 RESTORE_HOME = {"config.json": "the project folder", "env": "the project folder",
                 "pin.key": "data/", "wyze.env": "data/", "token.json": "data/",
-                "go2rtc.yaml": "data/", "caldav.json": "data/"}
+                "go2rtc.yaml": "data/", "caldav.json": "data/",
+                "connections.json": "data/"}
 # Not needed for the rest to restore, and often owned by somebody else (a
 # go2rtc.yaml made with sudo). One that can't be read is reported, and the
 # others are still saved.
-OPTIONAL_FILES = frozenset({"go2rtc.yaml", "caldav.json"})
+OPTIONAL_FILES = frozenset({"go2rtc.yaml", "caldav.json", "connections.json"})
 
 
 class BundleError(Exception):
