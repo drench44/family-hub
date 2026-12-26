@@ -17,8 +17,9 @@ import ipaddress
 import logging
 import re
 import secrets
+import socket
 import time
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 import httpx
 
@@ -44,6 +45,7 @@ BRANDS = {
 }
 
 NOT_A_LINK = "That doesn’t look like a camera link. It should start with rtsp:// or rtsps://."
+HASH = ("That link has a # in the middle. If the camera’s password has a # in it, write it as %23 in the link.")
 NOT_AN_ADDRESS = "Type the camera’s address, such as 192.168.1.50."
 HUBS_OWN = "That address is the hub’s own computer, not a camera."
 NO_ANSWER = "Nothing answered at that address. Check that the camera is on, and that the address is right."
@@ -64,9 +66,14 @@ def _host_ok(host: str) -> None:
     if host in _OWN or host.endswith(".localhost"):
         raise LinkError(HUBS_OWN)
     try:
-        ip = ipaddress.ip_address(host)
-    except ValueError:
+        ipaddress.ip_address(host.partition("%")[0])
+    except ValueError:      # a name: _where checks what it leads to
         return
+    _ip_ok(host)
+
+
+def _ip_ok(text: str) -> None:
+    ip = ipaddress.ip_address(text.partition("%")[0])
     ip = getattr(ip, "ipv4_mapped", None) or ip
     if ip.is_loopback or ip.is_unspecified or ip.is_multicast or ip.is_link_local:
         raise LinkError(HUBS_OWN if ip.is_loopback or ip.is_unspecified else NOT_AN_ADDRESS)
@@ -74,9 +81,11 @@ def _host_ok(host: str) -> None:
 
 def clean(link: str) -> str:
     """A pasted camera link, checked and video only, or a LinkError."""
-    link = (link or "").strip()
+    link = (link or "").strip().removesuffix(VIDEO_ONLY)
     if not link or len(link) > MAX_LINK or any(c.isspace() or not c.isprintable() for c in link):
         raise LinkError(NOT_A_LINK)
+    if "@" in link.partition("#")[2]:
+        raise LinkError(HASH)
     try:
         parts = urlsplit(link)
         host, _ = parts.hostname, parts.port
@@ -103,8 +112,9 @@ def from_brand(brand: str, address: str, user: str, password: str) -> tuple[str,
 
 def aliased(link: str, names) -> bool:
     """The camera server reads an rtsp link whose path is the name of a stream
-    it has as "use that one", and would show the wrong camera."""
-    return urlsplit(link).path[1:] in names
+    it has as "use that one", and would show the wrong camera. It reads the path
+    with its %-codes undone."""
+    return unquote(urlsplit(link).path)[1:] in names
 
 
 class Server:
@@ -153,16 +163,37 @@ class Server:
         return r.content if r.status_code == 200 and r.content[:2] == b"\xff\xd8" else b""
 
 
+def _place(link: str) -> tuple[str, int]:
+    parts = urlsplit(link)
+    return parts.hostname, parts.port or (554 if parts.scheme == "rtsp" else 322)
+
+
+async def _where(link: str) -> list[str]:
+    """The addresses a link's name leads to right now. A name for the hub's own
+    computer is refused like its address is."""
+    host, port = _place(link)
+    try:
+        found = await asyncio.wait_for(
+            asyncio.get_running_loop().getaddrinfo(host, port, type=socket.SOCK_STREAM), REACH_S)
+    except (OSError, TimeoutError, UnicodeError):
+        raise LinkError(NO_ANSWER) from None
+    ips = [f[4][0] for f in found]
+    for ip in ips:
+        _ip_ok(ip)
+    return ips
+
+
 async def _reach(link: str) -> None:
     """Is anything at the camera's address? Tells "wrong address" from "wrong
     password", which the camera server can't."""
-    parts = urlsplit(link)
-    port = parts.port or (554 if parts.scheme == "rtsp" else 322)
-    try:
-        _, writer = await asyncio.wait_for(asyncio.open_connection(parts.hostname, port), REACH_S)
-    except (OSError, TimeoutError, UnicodeError):
-        raise LinkError(NO_ANSWER) from None
-    writer.close()
+    for ip in await _where(link):
+        try:
+            _, writer = await asyncio.wait_for(asyncio.open_connection(ip, _place(link)[1]), REACH_S)
+        except (OSError, TimeoutError):
+            continue
+        writer.close()
+        return
+    raise LinkError(NO_ANSWER)
 
 
 async def _still(server: Server, link: str, names: set[str], trying: set[str], deadline: float) -> tuple[str, bytes]:
@@ -191,15 +222,20 @@ async def _still(server: Server, link: str, names: set[str], trying: set[str], d
 
 
 async def check(server: Server, light: str, full: str, trying: set[str]) -> dict:
-    """Look through the camera: {url, hd, picture}. `hd` is '' when the full
-    screen stream is the same one or doesn't play. LinkError in words when there
-    is no picture at all."""
+    """Look through the camera: {url, hd, picture, missed}. `hd` is '' when the
+    full screen stream is the same one or doesn't play; `missed` says it was the
+    second. LinkError in words when there is no picture at all."""
     deadline = time.monotonic() + PICTURE_S
     names = await server.names()
     await _reach(light)
+
+    async def sharp():
+        if _place(full) != _place(light):
+            await _reach(full)
+        return await _still(server, full, names, trying, deadline)
     jobs = [_still(server, light, names, trying, deadline)]
     if full and full != light:
-        jobs.append(_still(server, full, names, trying, deadline))
+        jobs.append(sharp())
     got = await asyncio.gather(*jobs, return_exceptions=True)
     for g in got:
         if isinstance(g, BaseException) and not isinstance(g, LinkError):
@@ -208,21 +244,22 @@ async def check(server: Server, light: str, full: str, trying: set[str]) -> dict
         raise got[0]
     tile, shot = got[0]
     hd = got[1][0] if len(got) > 1 and not isinstance(got[1], LinkError) else ""
+    missed = len(got) > 1 and not hd
     if not tile and hd:         # only the full one plays: it does for both
         tile, shot, hd = hd, got[1][1], ""
     if not tile:
         raise LinkError(NO_PICTURE)
-    return {"url": tile, "hd": hd, "picture": shot}
+    return {"url": tile, "hd": hd, "picture": shot, "missed": missed}
 
 
 async def keep(server: Server, wanted: dict[str, str], trying: set[str]) -> list[str]:
     """Make the camera server hold exactly the typed cameras in `wanted` (name
-    to link), beside its own. Returns the names it could not take."""
+    to link), beside its own. Returns the names it could not take, or drop."""
     names = await server.names()
-    for old in names:
-        if OURS.match(old) and old not in wanted and old not in trying:
-            await server.drop(old)
-    failed = []
+    gone = {n for n in names if OURS.match(n) and n not in wanted and n not in trying}
+    for old in gone:
+        await server.drop(old)
+    failed = sorted(gone & await server.names()) if gone else []
     for name, link in wanted.items():
         if name in names:
             continue
@@ -231,6 +268,7 @@ async def keep(server: Server, wanted: dict[str, str], trying: set[str]) -> list
             failed.append(name)
             continue
         try:
+            await _where(link)          # the name may lead somewhere else by now
             await server.put(name, link)
             log.info("camera %s handed to the camera server", name)
         except LinkError:

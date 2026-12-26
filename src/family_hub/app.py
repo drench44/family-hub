@@ -3501,8 +3501,10 @@ def _found(got: dict) -> dict:
 
 def _use_connections(data: dict) -> None:
     """Put what connections.json holds to work. Call with _connections_lock."""
-    global cfg, _fetch_cfg, _connected, BUILD
+    global cfg, _fetch_cfg, _connected, BUILD, _cameras_owed
     old = cfg
+    if data["cameras"] != _connected["cameras"]:
+        _cameras_owed = True
     _connected = data
     cfg = connections.merged(_file_cfg, data)
     _fetch_cfg = _to_go2rtc(cfg)
@@ -3672,6 +3674,7 @@ _looked: tuple[float, tuple[str, str], dict] | None = None
 _camera_trying: set[str] = set()       # streams being looked at right now
 _camera_keep_lock = asyncio.Lock()
 _camera_wake = asyncio.Event()
+_cameras_owed = False                  # the camera server has not heard the last change
 CAMERA_KEEP_S = 30
 
 
@@ -3699,9 +3702,18 @@ async def _look_through(body: CameraLook) -> dict:
 
 
 async def _keep_cameras() -> list[str]:
-    """Hand the typed cameras to the camera server; the names it didn't take."""
+    """Hand the typed cameras to the camera server; the names it didn't take,
+    or let go of. Whatever is left undone is owed, and the loop does it."""
+    global _cameras_owed
     async with _camera_keep_lock:
-        return await camera_setup.keep(_camera_server(), connections.streams(_connected), _camera_trying)
+        _cameras_owed = False       # first: a change made meanwhile sets it again
+        left = None
+        try:
+            left = await camera_setup.keep(_camera_server(), connections.streams(_connected), _camera_trying)
+        finally:
+            if left != []:
+                _cameras_owed = True
+        return left
 
 
 async def camera_keep_loop():
@@ -3711,7 +3723,7 @@ async def camera_keep_loop():
     while True:
         _camera_wake.clear()
         why = ""
-        if _connected["cameras"]:
+        if _connected["cameras"] or _cameras_owed:
             try:
                 if await _keep_cameras():
                     why = "it would not take every camera"
@@ -3734,19 +3746,23 @@ async def camera_keep_loop():
 async def _change_cameras(change) -> None:
     await asyncio.to_thread(_change_connections, "cameras", change)
     try:
-        await _keep_cameras()       # before any screen reloads and asks for it
+        left = await _keep_cameras()       # before any screen reloads and asks for it
+        why = "it did not take all of it"
     except connections.LinkError as e:
-        log.warning("a camera change reaches the camera server later: %s", e)
+        left, why = True, e
+    if left:
+        log.warning("a camera change reaches the camera server later: %s", why)
         _camera_wake.set()
 
 
 @app.post("/api/connections/cameras/test")
 async def camera_look(body: CameraLook, request: Request):
-    """Look through a camera and send back one picture. Saves nothing."""
+    """Look through a camera and send back one picture. Saves nothing. A
+    sharper link somebody typed that doesn't play is said; a guessed one isn't."""
     await asyncio.to_thread(_connect_guard, request, "camera")
     got = await _look_through(body)
     return {"picture": "data:image/jpeg;base64," + base64.b64encode(got["picture"]).decode(),
-            "sharper": bool(got["hd"])}
+            "sharper": bool(got["hd"]), "sharper_failed": got["missed"] and not body.brand}
 
 
 @app.post("/api/connections/cameras")
@@ -3771,18 +3787,19 @@ async def camera_add(body: CameraAdd, request: Request):
         cams.append({"id": cid, "label": name, "url": got["url"], "hd": got["hd"]})
     await _change_cameras(add)
     _looked = None              # its password is not kept around
-    await asyncio.to_thread(_show_cameras)
-    return {"id": cid}
+    return {"id": cid, "shown": await asyncio.to_thread(_show_cameras)}
 
 
-def _show_cameras() -> None:
+def _show_cameras() -> bool:
     """Adding one says "show them", whatever the card's switch was left at."""
     try:
         c = _db()
         fdb.seed_integration(c, "cameras", "cameras")
         fdb.set_integration_enabled(c, "cameras", True)
+        return True
     except sqlite3.Error as e:
         log.error("a camera was added, but the cameras could not be switched on: %s", e)
+        return False
 
 
 def _the_camera(cams: list, cid: str) -> dict:

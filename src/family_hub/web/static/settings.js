@@ -1447,6 +1447,7 @@ function stCamFormHtml() {
   if (f.found) {
     return `${open}<img class="st-campic" src="${escapeHtml(f.found.picture)}" alt="What the camera sees right now">`
       + `<div class="st-calfound" role="status">${ST_IC.check}<span>It works.${f.found.sharper ? ' Full screen gets a sharper picture.' : ''}</span></div>`
+      + (f.found.sharper_failed ? stNote('The sharper link sent no picture, so full screen will use the first one. To fix it, go back and check that link.', 'warn') : '')
       + name + why
       + `<div class="st-btns">${stBtn(f.busy || 'Add camera', 'data-st-cam-save="1"', 'pri', f.busy)}${stBtn('Go back', 'data-st-cam-again="1"', '', f.busy)}${cancel}</div></div>`;
   }
@@ -1525,16 +1526,18 @@ async function stCamWrite(f, busy, method, body, words) {
   stFeedback = null;
   stPaint(true);
   const url = '/api/connections/cameras' + (f.id === 'new' ? '' : `/${encodeURIComponent(f.id)}`);
+  const more = { words, retry: () => (stCam !== f ? undefined : method === 'DELETE' ? stCamRemove(true) : stCamSave()) };
   const ok = await stSave('cam_form', async () => {
     try {
-      await jParent(url, { ...(body ? stJson(method, body) : { method }), timeout: 40000 }, 'Changing the cameras needs a parent.');
+      const done = await jParent(url, { ...(body ? stJson(method, body) : { method }), timeout: 40000 }, 'Changing the cameras needs a parent.');
+      if (done && done.shown === false) more.words = 'Added, but Cameras is off. Turn it on under What’s on the wall';
       f.password = f.link = f.hd = '';
       if (stCam === f) stCam = null;
     } finally {
       f.busy = '';
       await stLoadSetup();        // also after a failure: a slow hub may have done it
     }
-  }, { words, retry: () => (stCam !== f ? undefined : method === 'DELETE' ? stCamRemove(true) : stCamSave()) });
+  }, more);
   if (ok) stFocusOn('[data-st-cam="new"]');
   return ok;
 }

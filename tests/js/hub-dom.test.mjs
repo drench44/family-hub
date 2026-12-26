@@ -19330,3 +19330,18 @@ test('cameras: leaving the page forgets what was typed, and the wall cards page 
   const c = await mountSettings({ page: 'cards', routes: { 'GET /api/integrations': { not_set_up: [{ id: 'cameras', name: 'Cameras' }], calendars: [], cameras: [] } }, hub: HUB({ integrations: [INTEG('chores')] }) });
   assert.match(c.html(), /data-st-go="cams">Add</);
 });
+
+test('cameras: a sharper link that did not play is said, and so is a card that stayed off', async () => {
+  const s = await camPage([], { [`POST ${CAM_API}/test`]: { ...LOOKED, sharper: false, sharper_failed: true },
+    [`POST ${CAM_API}`]: { id: CAM_TYPED.id, shown: false } });
+  await typeCamera(s);
+  await s.press('[data-st-cam-look]');
+  assert.match(s.html(), /The sharper link sent no picture/);
+  typeIn(s, 'st_cam_name', 'Gate');
+  await s.press('[data-st-cam-save]');
+  assert.match(s.run('stFeedback && stFeedback.text') || '', /Added, but Cameras is off/);
+  const fine = await camPage([], { [`POST ${CAM_API}/test`]: LOOKED });
+  await typeCamera(fine);
+  await fine.press('[data-st-cam-look]');
+  assert.doesNotMatch(fine.html(), /sharper link sent no picture/);
+});

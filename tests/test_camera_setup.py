@@ -63,6 +63,10 @@ def hub(tmp_path, monkeypatch):
         if "nobody.example.com" in link:
             raise cs.LinkError(cs.NO_ANSWER)
     monkeypatch.setattr(cs, "_reach", reach)
+
+    async def where(link):
+        return ["192.168.1.50"]
+    monkeypatch.setattr(cs, "_where", where)
     with TestClient(appmod.app) as c:
         c.mod, c.cam, c.tmp = appmod, cam, tmp_path
         yield c
@@ -140,7 +144,8 @@ def test_what_goes_wrong_is_said_in_words(hub, monkeypatch):
     assert why(brand="nope") == "Pick what kind of camera it is."
     assert why(brand="", link="exec:x") == cs.NOT_A_LINK
     # its last part names a stream the server has: it would show that one
-    assert why(brand="", link="rtsp://192.168.1.50/porch") == cs.SAME_NAME
+    for same in ("porch", "%70orch", "p%6Frch"):         # it undoes %-codes first
+        assert why(brand="", link="rtsp://192.168.1.50/" + same) == cs.SAME_NAME
     assert set(hub.cam.streams) == {"porch"}
     hub.cam.down = True
     assert why() == cs.NO_SERVER
@@ -160,6 +165,49 @@ def test_a_unifi_link_that_needs_the_plain_kind_still_works(hub):
     r = hub.post(BASE, json={"link": LINK, "name": "Yard"})
     assert r.status_code == 200
     assert hub.cam.streams[r.json()["id"]] == plain
+
+
+@pytest.mark.parametrize("ip,said", [
+    ("127.0.0.1", cs.HUBS_OWN), ("::1", cs.HUBS_OWN), ("::ffff:127.0.0.1", cs.HUBS_OWN), ("0.0.0.0", cs.HUBS_OWN),
+    ("fe80::1%en0", cs.NOT_AN_ADDRESS), ("192.168.1.50", None)])
+def test_a_name_that_leads_to_the_hub_itself_is_refused(monkeypatch, ip, said):
+    async def run():
+        async def lookup(host, port, **kw):
+            assert (host, port) == ("sneaky.example.com", 554)
+            return [(2, 1, 6, "", ("192.168.1.50", port)), (2, 1, 6, "", (ip, port))]
+        monkeypatch.setattr(asyncio.get_running_loop(), "getaddrinfo", lookup, raising=False)
+        return await cs._where("rtsp://sneaky.example.com/x")
+    if said is None:
+        assert asyncio.run(run()) == ["192.168.1.50", ip]
+    else:
+        with pytest.raises(cs.LinkError) as e:
+            asyncio.run(run())
+        assert str(e.value) == said
+
+
+def test_a_hash_in_a_pasted_password_is_explained():
+    with pytest.raises(cs.LinkError) as e:
+        cs.clean("rtsp://admin:12#34@192.168.1.50/s")
+    assert str(e.value) == cs.HASH
+
+
+def test_cleaning_twice_changes_nothing():
+    once = cs.clean("rtsp://a/" + "x" * (cs.MAX_LINK - 9))
+    assert cs.clean(once) == once
+
+
+def test_a_sharper_link_that_does_not_play_is_said(hub):
+    light, bad = "rtsp://192.168.1.50/low", "rtsp://192.168.1.50/hgih"
+    hub.cam.works = {cs.clean(light)}
+    r = hub.post(BASE + "/test", json={"link": light, "hd": bad}).json()
+    assert (r["sharper"], r["sharper_failed"]) == (False, True)
+    r = hub.post(BASE + "/test", json={"link": light, "hd": "rtsp://nobody.example.com/x"}).json()
+    assert (r["sharper"], r["sharper_failed"]) == (False, True)
+    hub.cam.works.add(cs.clean(bad))
+    assert hub.post(BASE + "/test", json={"link": light}).json()["sharper_failed"] is False
+    # a maker's second stream is the hub's own guess: nothing to say
+    hub.cam.works = {_works(hub)[0]}
+    assert hub.post(BASE + "/test", json=SIGN).json()["sharper_failed"] is False
 
 
 # ---- adding ----
@@ -187,7 +235,7 @@ def test_adding_one_puts_it_on_the_wall_and_keeps_its_password_private(hub, capl
     assert stat.S_IMODE(file.stat().st_mode) == 0o600
     assert hub.mod._looked is None
     everything = r.text + json.dumps(seen) + hub.get("/api/hub").text + hub.get("/health/full").text + "".join(
-        rec.getMessage() for rec in caplog.records if rec.name.startswith("family_hub"))
+        rec.getMessage() for rec in caplog.records)      # every logger: a request's address holds the link
     for secret in ("p@ss", "p%40ss", "192.168.1.50"):
         assert secret not in everything
 
@@ -229,6 +277,16 @@ def test_rename_and_remove(hub):
     for r in (hub.delete(f"{BASE}/{cid}"), hub.patch(f"{BASE}/{cid}", json={"name": "x"})):
         assert r.status_code == 404
     assert hub.delete(f"{BASE}/porch").status_code == 404      # the setup file's own is not ours
+
+
+def test_when_the_cards_switch_cannot_be_turned_on_it_is_said(hub, monkeypatch):
+    _works(hub)
+
+    def locked(*a):
+        raise hub.mod.sqlite3.OperationalError("locked")
+    monkeypatch.setattr(hub.mod.fdb, "set_integration_enabled", locked)
+    r = _add(hub)
+    assert r.status_code == 200 and r.json()["shown"] is False
 
 
 def test_a_camera_page_of_its_own_gets_the_new_one_too(hub):
@@ -279,6 +337,52 @@ def test_a_change_while_the_camera_server_is_down_is_saved_and_arrives_later(hub
     assert sum("camera server again" in s for s in said) == 1
 
 
+def _rounds(hub, monkeypatch, then=None):
+    monkeypatch.setattr(hub.mod, "CAMERA_KEEP_S", 0.01)
+
+    async def run():
+        task = asyncio.create_task(hub.mod.camera_keep_loop())
+        await asyncio.sleep(0.05)
+        if then:
+            then()
+            await asyncio.sleep(0.1)
+        task.cancel()
+    hub.portal.call(run)
+
+
+def test_removing_the_last_one_while_the_camera_server_is_down_still_happens(hub, monkeypatch):
+    _works(hub)
+    cid = _add(hub).json()["id"]
+    hub.cam.down = True
+    assert hub.delete(f"{BASE}/{cid}").status_code == 200
+    assert cid in hub.cam.streams and hub.mod._cameras_owed
+    _rounds(hub, monkeypatch, lambda: setattr(hub.cam, "down", False))
+    assert set(hub.cam.streams) == {"porch"} and not hub.mod._cameras_owed
+
+
+def test_a_removal_the_camera_server_ignores_is_tried_again(hub, monkeypatch):
+    _works(hub)
+    cid = _add(hub).json()["id"]
+    real, hub.cam.streams = hub.cam.streams, type("Stuck", (dict,), {"pop": lambda *a: None})(hub.cam.streams)
+    hub.delete(f"{BASE}/{cid}")
+    assert hub.mod._cameras_owed
+    hub.cam.streams = real
+    _rounds(hub, monkeypatch)
+    assert set(hub.cam.streams) == {"porch"}
+
+
+def test_a_name_that_moved_to_the_hub_itself_is_not_handed_over(hub, monkeypatch):
+    _works(hub)
+    cid = _add(hub).json()["id"]
+    hub.cam.streams = {"porch": "rtsp://a"}
+
+    async def moved(link):
+        raise cs.LinkError(cs.HUBS_OWN)
+    monkeypatch.setattr(cs, "_where", moved)
+    assert hub.portal.call(hub.mod._keep_cameras) == [cid, cid + "_hd"]
+    assert set(hub.cam.streams) == {"porch"}
+
+
 def test_the_loop_leaves_a_hub_with_none_added_alone(hub, monkeypatch):
     monkeypatch.setattr(hub.mod, "CAMERA_KEEP_S", 0.01)
 
@@ -308,9 +412,10 @@ def test_a_parent_a_known_address_and_never_the_demo(hub, monkeypatch):
     assert hub.cam.asked == []
 
 
-def test_a_damaged_entry_is_never_written_over(hub):
+@pytest.mark.parametrize("bad", [{"id": "../x"}, {"url": "exec:x"}, {"url": "rtsp://["}, {"url": ""}, {"hd": "file:///x"}])
+def test_a_damaged_entry_is_never_written_over(hub, bad):
     path = hub.tmp / "connections.json"
-    text = json.dumps({"cameras": [{"id": "../x", "label": "A", "url": "rtsp://a", "hd": ""}]})
+    text = json.dumps({"cameras": [{"id": "hub_0123456789ab", "label": "A", "url": "rtsp://a", "hd": "", **bad}]})
     path.write_text(text)
     _works(hub)
     r = _add(hub)

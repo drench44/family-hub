@@ -20,7 +20,7 @@ import os
 import re
 import secrets
 
-from . import safe_link
+from . import camera_setup, safe_link
 from .calendar_sync import _write_secret_atomic, ics_events
 from .safe_link import LinkError
 
@@ -75,7 +75,13 @@ def load(path: str) -> dict:
     for c in raw.get("cameras", []):
         if (isinstance(c, dict) and _CAMERA_ID.match(str(c.get("id")))
                 and all(isinstance(c.get(k), str) for k in ("url", "hd", "label"))):
-            cams.append({k: c[k] for k in ("id", "label", "url", "hd")})
+            try:        # nothing but a camera link ever reaches the camera server
+                links = {k: camera_setup.clean(c[k]) if c[k] else "" for k in ("url", "hd")}
+            except LinkError:
+                raise Broken("a camera's link is not one") from None
+            if not links["url"]:
+                raise Broken("a camera has no link")
+            cams.append({"id": c["id"], "label": c["label"], **links})
         else:
             raise Broken("an entry is not the shape the hub writes")
     # anything a newer hub wrote is kept as it is
