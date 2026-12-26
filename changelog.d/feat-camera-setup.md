@@ -2,3 +2,4 @@
 
 - Cameras can be added, renamed and removed in Settings, on the wall or a phone. Pick the brand (UniFi Protect, Reolink, Tapo, Amcrest, Dahua, Hikvision, or any camera with an RTSP link) and see its picture before it goes on the wall.
 - A new hub starts from `config.starter.json` and `go2rtc.yaml.example` as they are. The server's address and time zone in `.env` are the only things left to type in a file.
+- If the sharper link for full screen sends no picture, the form says so before the camera is added.
