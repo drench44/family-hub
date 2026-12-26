@@ -189,7 +189,9 @@ gate below. A feature absent from demo is invisible everywhere that matters.*
       deploy runs the suite on a staged tree with no `.git` and the house
       overlay's README, where such checks fail for no real reason. (Two
       backups tests stopped the 2026-11-27 deploy this way, after the gallery
-      test did the same the day before.)
+      test did the same the day before. A camera test did it again
+      2026-12-26, so `test_a_test_that_reads_an_overlaid_file_skips_on_the_staged_tree`
+      now fails until the mark is there.)
 
 ## 7. Visual gates (all of them, on the demo)
 
