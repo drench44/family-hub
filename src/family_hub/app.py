@@ -58,7 +58,7 @@ from . import caldav_sync
 from . import chore_mirror
 from . import deep_health
 from . import dimming
-from .calendar_sync import GoogleCalendarClient, _ics_https, sync_once
+from .calendar_sync import GoogleCalendarClient, _ics_https, ics_events, sync_once
 from .config import load_config
 
 logging.basicConfig(
@@ -104,10 +104,17 @@ CONNECTIONS_PATH = os.path.join(os.path.dirname(DB_PATH) or ".", "connections.js
 _connections_lock = threading.Lock()
 
 
+_connections_broken = False      # the file was there and could not be read
+
+
 def _load_connections() -> dict:
+    global _connections_broken
     try:
-        return connections.load(CONNECTIONS_PATH)
+        data = connections.load(CONNECTIONS_PATH)
+        _connections_broken = False
+        return data
     except connections.Broken as e:
+        _connections_broken = True
         log.error("data/connections.json can't be read (%s): the calendars added in "
                   "Settings are off until it is restored or deleted", e)
         return {"calendars": []}
@@ -3396,7 +3403,8 @@ def integrations_list():
     return {"integrations": _integrations_state(_db())["list"],
             "not_set_up": [{"id": i["id"], "name": i["name"]}
                            for i in every if i["id"] not in on],
-            "calendars": _calendars_shown(_db())}
+            "calendars": _calendars_shown(_db()),
+            **({"calendars_problem": connections.BROKEN} if _connections_broken else {})}
 
 
 def _calendars_shown(c) -> list[dict]:
@@ -3432,11 +3440,37 @@ def _calendar_guard(request: Request) -> None:
     require_parent(request)
 
 
+# The last link that passed, kept a few minutes so that adding it does not make
+# the family wait for the same website twice.
+CHECKED_FOR_S = 600
+_checked: tuple[float, dict] | None = None
+
+
 def _check_calendar(link: str) -> dict:
+    global _checked
+    last = _checked
+    read = last[1] if last and time.monotonic() - last[0] < CHECKED_FOR_S else None
     try:
-        return connections.check(link, _now_local(), cfg.calendar_window_days)
+        got = connections.check(link, _now_local(), cfg.calendar_window_days, read)
     except connections.LinkError as e:
         raise HTTPException(422, str(e)) from None
+    if got is not read:
+        _checked = (time.monotonic(), got)
+    return got
+
+
+def _show_calendar(cid: str, got: dict) -> None:
+    """Put a just-added calendar's events on the wall now, from what was read.
+    Never fails the save: the sync it woke brings them anyway."""
+    global _checked
+    _checked = None
+    now = _now_local()
+    try:
+        fdb.add_calendar_events(_db(), ics_events(
+            got["data"], cid, now.date() - dt.timedelta(days=cfg.calendar_past_days),
+            now.date() + dt.timedelta(days=cfg.calendar_window_days), now.tzinfo))
+    except Exception as e:
+        log.warning("a new calendar's events wait for the next sync: %s", type(e).__name__)
 
 
 def _found(got: dict) -> dict:
@@ -3445,11 +3479,13 @@ def _found(got: dict) -> dict:
 
 def _change_calendars(change) -> None:
     """Load, let `change` edit the list, save, and put it to work at once."""
-    global cfg, _fetch_cfg
+    global cfg, _fetch_cfg, _connections_broken
     with _connections_lock:
         try:
             data = connections.load(CONNECTIONS_PATH)
+            _connections_broken = False
         except connections.Broken:
+            _connections_broken = True
             raise HTTPException(503, connections.BROKEN) from None
         try:
             change(data["calendars"])
@@ -3463,6 +3499,17 @@ def _change_calendars(change) -> None:
         cfg = connections.merged(_file_cfg, data)
         _fetch_cfg = _to_go2rtc(cfg)
     _sync_wake.set()      # the sync loop runs now, not in five minutes
+
+
+def _heal_connections() -> None:
+    """Take up connections.json again once somebody has restored or deleted it."""
+    global cfg, _fetch_cfg
+    if not _connections_broken or connections.problem(CONNECTIONS_PATH):
+        return
+    with _connections_lock:
+        cfg = connections.merged(_file_cfg, _load_connections())
+        _fetch_cfg = _to_go2rtc(cfg)
+    log.info("data/connections.json can be read again; its calendars are back")
 
 
 def _no_twin(cals: list, url: str, but: str | None = None) -> None:
@@ -3486,16 +3533,27 @@ def calendar_link_add(body: CalendarAdd, request: Request):
     cid = connections.new_id()
 
     def add(cals):
+        nonlocal cid
         name, color = connections.clean_name(body.name), connections.clean_color(body.color)
+        # the same tap sent again, after an answer that never arrived
+        same = next((k for k in cals if k["url"] == got["url"] and k["label"] == name), None)
+        if same:
+            cid, same["color"] = same["id"], color
+            return
         _no_twin(cals, got["url"])
         if len(cals) >= connections.MAX_CALENDARS:
             raise connections.LinkError(connections.FULL)
         cals.append({"id": cid, "label": name, "color": color, "url": got["url"]})
     _change_calendars(add)
-    # Adding one says "show it", whatever the card's switch was left at.
-    c = _db()
-    fdb.seed_integration(c, "ics_calendar", "calendar")
-    fdb.set_integration_enabled(c, "ics_calendar", True)
+    # Adding one says "show it", whatever the card's switch was left at. It is
+    # saved by now, so a database that is busy must not say it isn't.
+    try:
+        c = _db()
+        fdb.seed_integration(c, "ics_calendar", "calendar")
+        fdb.set_integration_enabled(c, "ics_calendar", True)
+    except sqlite3.Error as e:
+        log.error("a calendar was added, but its card could not be switched on: %s", e)
+    _show_calendar(cid, got)
     return {"id": cid, **_found(got)}
 
 
@@ -3503,8 +3561,10 @@ def calendar_link_add(body: CalendarAdd, request: Request):
 def calendar_link_edit(cid: str, body: CalendarEdit, request: Request):
     _calendar_guard(request)
     got = _check_calendar(body.link) if body.link else None
+    new = cid
 
     def edit(cals):
+        nonlocal new
         cal = next((k for k in cals if k["id"] == cid), None)
         if cal is None:
             raise HTTPException(404, "That calendar was already removed.")
@@ -3514,9 +3574,16 @@ def calendar_link_edit(cid: str, body: CalendarEdit, request: Request):
             cal["color"] = connections.clean_color(body.color)
         if got:
             _no_twin(cals, got["url"], but=cid)
-            cal["url"] = got["url"]
+            if cal["url"] != got["url"]:
+                # A new link is a new calendar: under a new id nothing of the
+                # old one (its events, a sync still running) can show again.
+                new = connections.new_id()
+                cal.update(id=new, url=got["url"])
     _change_calendars(edit)
-    return {"id": cid, **(_found(got) if got else {})}
+    if new != cid:
+        _show_calendar(new, got)
+        _forget_calendar(cid)
+    return {"id": new, **(_found(got) if got else {})}
 
 
 @app.delete("/api/connections/calendars/{cid}")
@@ -3530,8 +3597,18 @@ def calendar_link_remove(cid: str, request: Request):
             raise HTTPException(404, "That calendar was already removed.")
         cals[:] = [k for k in cals if k["id"] != cid]
     _change_calendars(remove)
-    fdb.delete_calendar_events(_db(), cid)
+    _forget_calendar(cid)
     return {"id": cid}
+
+
+def _forget_calendar(cid: str) -> None:
+    """Drop a gone calendar's cached events. They are already off every screen
+    (_calendar_block skips an id that isn't set up), so a busy database only
+    leaves the tidying to the next sync."""
+    try:
+        fdb.delete_calendar_events(_db(), cid)
+    except sqlite3.Error as e:
+        log.warning("a removed calendar's events wait for the next sync: %s", e)
 
 
 @app.patch("/api/integrations/{iid}")
@@ -5856,6 +5933,7 @@ def sync_loop():
     conn = _open_sync_conn()
     client = GoogleCalendarClient(TOKEN_PATH)
     while True:
+        _heal_connections()
         _sync_wake.clear()      # before the sync reads cfg, so a change during it runs again
         conn = _sync_tick(client, conn, cfg)
         _sync_wake.wait(300)

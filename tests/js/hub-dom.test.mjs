@@ -16024,7 +16024,7 @@ test('calendars: add one, from the link to the wall, and the link is gone from t
   assert.deepEqual(s.sent('POST', CALS).map((c) => c.body), [{ link: SECRET, name: 'Middle school', color: '#FA4352' }]);
   assert.equal(s.el('.st-calform'), null);
   assert.ok(s.need(`[data-st-cal="${TYPED.id}"]`), 'it is on the list');
-  assert.match(s.status(), /Middle school is added\./);
+  assert.match(s.status(), /Middle school is added/);
   assert.equal(s.run('stCal'), null);
 });
 
@@ -16093,6 +16093,43 @@ test('calendars: a save that fails keeps the form, and Try again sends it again'
   await s.tap('[data-st-retry]');
   assert.equal(s.sent('PATCH', `${CALS}/${TYPED.id}`).length, 2);
   assert.equal(s.el('.st-calform'), null);
+});
+
+test('calendars: Try again sends what the fields say now', async () => {
+  const s = await linkPage(undefined, { [`PATCH ${CALS}/${TYPED.id}`]: refuse(422, 'No.') });
+  await s.tap(`[data-st-cal="${TYPED.id}"]`);
+  typeIn(s, 'st_cal_name', 'Wrong');
+  await s.press('[data-st-cal-save]');
+  typeIn(s, 'st_cal_name', 'Right');
+  await s.tap('[data-st-retry]');
+  assert.deepEqual(s.sent('PATCH', `${CALS}/${TYPED.id}`).map((c) => c.body.name), ['Wrong', 'Right']);
+});
+
+test('calendars: one removed on another screen closes its form, and Add is still there', async () => {
+  const cals = [FILED, TYPED];
+  const s = await linkPage(cals, { [`PATCH ${CALS}/${TYPED.id}`]: () => { cals.pop(); return refuse(404, 'That calendar was already removed.'); } });
+  await s.tap(`[data-st-cal="${TYPED.id}"]`);
+  await s.press('[data-st-cal-save]');
+  assert.equal(s.el('.st-calform'), null);
+  assert.ok(s.need('[data-st-cal="new"]'));
+  assert.equal(s.toast(), 'That calendar was already removed.');
+});
+
+test('calendars: a found link can be swapped for another without starting over', async () => {
+  const s = await linkPage([], { [`POST ${CALS}/test`]: FOUND });
+  await s.tap('[data-st-cal="new"]');
+  typeIn(s, 'st_cal_link', SECRET);
+  await s.press('[data-st-cal-check]');
+  await s.press('[data-st-cal-relink]');
+  assert.equal(s.need('[name="st_cal_link"]').getAttribute('value'), SECRET);
+  assert.equal(s.el('[data-st-cal-save]'), null);
+});
+
+test('calendars: a list the hub cannot read says so, and offers nothing that would fail', async () => {
+  const s = await mountSettings({ page: 'cal', routes: { 'GET /api/integrations': { not_set_up: [], calendars: [], calendars_problem: 'Can’t read <it>.' } } });
+  assert.match(s.html(), /Can’t read &lt;it&gt;\./);
+  assert.doesNotMatch(s.html(), /No calendars yet/);
+  assert.equal(s.el('[data-st-cal="new"]'), null);
 });
 
 test('calendars: Remove asks first, and a PIN is asked for', async () => {

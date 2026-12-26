@@ -557,7 +557,8 @@ def sync_once(client, conn, cfg, now: dt.datetime, ics_fetch=None) -> dict:
     except Exception as e:  # never kill the caller / sync thread
         log.error("sync_once failed: %s", trace(e))
         status = {"ok": False, "error": plain(e),
-                  "last_sync": prior.get("last_sync")}
+                  "last_sync": prior.get("last_sync"),
+                  "failing": prior.get("failing") or []}
         _mark_error_since(status, prior, now)
         fdb.kv_set(conn, "calendar_status", status)
         return status

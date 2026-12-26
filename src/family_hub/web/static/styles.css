@@ -3689,6 +3689,7 @@ div.st-btns { display: flex; margin-top: 12px; }
 .st-form .st-in { width: 100%; color: var(--ink); }
 /* a calendar being added or changed */
 .st-calform { max-width: 620px; padding: 16px 0; }
+.st-calform:focus { outline: none; }
 .st-row + .st-calform, .st-calform + .st-row { border-top: 1px solid var(--edge-soft); }
 .st-calform :is(.st-note, div.st-btns) { margin-top: 0; }
 .st-calform .st-fold { padding: 0; }
