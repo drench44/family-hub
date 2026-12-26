@@ -2609,17 +2609,14 @@ test('chores overlay: no footer link to the retired admin page (all management i
   assert.ok(!choresFull.innerHTML.includes('admin.html'), 'no /admin.html reference in edit mode');
 });
 
-test('renderPeople: the empty-people state points at Chores → Edit, not the retired admin page', () => {
+test('renderPeople: a brand-new hub offers the family and a calendar, each one tap away', () => {
   const { document, sandbox } = newHub();
   sandbox.renderPeople({ people: [] });
   const html = document.getElementById('people').innerHTML;
-  // With no household yet, the wall's only on-screen instruction for adding
-  // people must route to the live path (Chores → Edit), never the dead
-  // /admin.html the retirement removed.
-  assert.match(html, /empty-hub/, 'the empty-people tile rendered');
-  assert.match(html, /tap Chores, then Edit/, 'directs the user to the chores overlay');
-  assert.match(html, /<button[^>]*data-overlay="chores"/, 'and the button it names is there');
-  assert.match(html, /Edit/, 'and to its Edit mode, where people are added');
+  assert.match(html, /Welcome to your hub/);
+  assert.match(html, /<button[^>]*data-first-people="1">Add your family</);
+  assert.match(html, /<button[^>]*data-open-settings="cal">Add a calendar</);
+  assert.match(html, /<button[^>]*data-overlay="chores"/, 'the Chores title still opens the page');
   assert.ok(!html.includes('admin.html'), 'no reference to the retired admin page');
 });
 
@@ -15968,6 +15965,233 @@ test('calendars: a list that will not load says so and can be tried again', asyn
   assert.match(s.html(), /Family/);
 });
 
+test('a brand-new hub: its two buttons open the chore editor and the Calendars page', () => {
+  const h = newHub();
+  const { document, sandbox } = h;
+  const went = [];
+  sandbox.openSettings = (page) => went.push(['settings', page]);
+  sandbox.stEditChores = () => went.push(['people']);
+  sandbox.renderPeople({ people: [] });
+  const host = document.getElementById('people');
+  h.fire('click', { target: host.querySelector('[data-first-people]') });
+  h.fire('click', { target: host.querySelector('[data-open-settings]') });
+  assert.deepEqual(went, [['people'], ['settings', 'cal']]);
+  vm.runInContext("hubData = { integrations: [{ id: 'ics_calendar', enabled: true }] };", sandbox);
+  sandbox.renderPeople({ people: [] });
+  assert.equal(host.querySelector('[data-open-settings]'), null, 'a hub that has a calendar is not asked for one');
+});
+
+// ---- calendars added in Settings ----
+
+const CALS = '/api/connections/calendars';
+const FILED = { name: 'Ana', kind: 'google', color: '#5BC9F0' };
+const TYPED = { id: 'ui-0123456789ab', name: 'School', kind: 'ics', color: '#049C6A' };
+const FOUND = { name: 'School', count: 2, next: { title: 'Science <fair>', start_ts: '2026-12-28', all_day: true } };
+const SECRET = 'https://cal.example.com/private-TOKEN/basic.ics';
+async function linkPage(cals = [FILED, TYPED], routes = {}) {
+  return mountSettings({ page: 'cal', routes: { 'GET /api/integrations': () => ({ not_set_up: [], calendars: cals }), ...routes } });
+}
+const typeIn = (s, name, value) => {
+  const el = s.need(`[name="${name}"]`);
+  el.value = value;
+  s.fire('input', { target: el });
+};
+
+test('calendars: only one added here can be edited, and the others say where they come from', async () => {
+  const s = await linkPage();
+  assert.deepEqual(Array.from(s.all('[data-st-cal]')).map((b) => b.dataset.stCal), [TYPED.id, 'new']);
+  assert.match(s.html(), /without an Edit button come from the setup file/);
+  const empty = await linkPage([]);
+  assert.match(empty.html(), /No calendars yet\./);
+  assert.doesNotMatch(empty.html(), /setup file/);
+});
+
+test('calendars: add one, from the link to the wall, and the link is gone from the page after', async () => {
+  const cals = [FILED];
+  const s = await linkPage(cals, {
+    [`POST ${CALS}/test`]: FOUND,
+    [`POST ${CALS}`]: () => { cals.push(TYPED); return { id: TYPED.id, ...FOUND }; } });
+  await s.tap('[data-st-cal="new"]');
+  typeIn(s, 'st_cal_link', SECRET);
+  await s.press('[data-st-cal-check]');
+  assert.match(s.html(), /It works\. 2 events are coming up, starting with Science &lt;fair&gt; on [A-Z][a-z]+, [A-Z][a-z]+ 28\./);
+  assert.equal(s.need('[name="st_cal_name"]').getAttribute('value'), 'School', 'the calendar names itself');
+  assert.equal(s.el('[name="st_cal_link"]'), null);
+  assert.ok(!s.html().includes('TOKEN'));
+  await s.tap('[data-st-cal-color="#FA4352"]');
+  typeIn(s, 'st_cal_name', 'Middle school');
+  await s.press('[data-st-cal-save]');
+  assert.deepEqual(s.sent('POST', CALS).map((c) => c.body), [{ link: SECRET, name: 'Middle school', color: '#FA4352' }]);
+  assert.equal(s.el('.st-calform'), null);
+  assert.ok(s.need(`[data-st-cal="${TYPED.id}"]`), 'it is on the list');
+  assert.match(s.status(), /Middle school is added/);
+  assert.equal(s.run('stCal'), null);
+});
+
+test('calendars: a refused link says why, keeps what was typed, and adds nothing', async () => {
+  const s = await linkPage([], { [`POST ${CALS}/test`]: refuse(422, 'That link points <home>.') });
+  await s.tap('[data-st-cal="new"]');
+  await s.press('[data-st-cal-check]');
+  assert.match(s.html(), /Paste the calendar’s link first\./);
+  assert.equal(s.sent('POST', `${CALS}/test`).length, 0);
+  typeIn(s, 'st_cal_link', 'https://a.example.com/x"y');
+  await s.press('[data-st-cal-check]');
+  assert.match(s.html(), /That link points &lt;home&gt;\./);
+  assert.equal(s.need('[name="st_cal_link"]').getAttribute('value'), 'https://a.example.com/x"y');
+  assert.equal(s.el('[data-st-cal-save]'), null, 'no way to add one that did not pass');
+  s.routes[`POST ${CALS}/test`] = undefined;
+  await s.press('[data-st-cal-check]');
+  assert.match(s.html(), /offline in test|Couldn’t reach the hub/);
+  assert.equal(s.need('[data-st-cal-check]').getAttribute('disabled'), null, 'it can be tried again');
+});
+
+test('calendars: a second tap while it checks sends nothing, and leaving drops the answer', async () => {
+  let answer;
+  const s = await linkPage([], { [`POST ${CALS}/test`]: () => new Promise((r) => { answer = r; }) });
+  await s.tap('[data-st-cal="new"]');
+  typeIn(s, 'st_cal_link', SECRET);
+  const first = s.press('[data-st-cal-check]');
+  await flush();
+  assert.match(s.html(), /Checking…/);
+  await s.sandbox.stCalCheck();
+  assert.equal(s.sent('POST', `${CALS}/test`).length, 1);
+  s.sandbox.stGo('look');
+  answer(FOUND);
+  await first;
+  s.sandbox.stGo('cal');
+  assert.equal(s.el('.st-calform'), null);
+  assert.equal(s.run('stCal'), null, 'the typed link is forgotten');
+});
+
+test('calendars: a change sends the new link only when one was typed', async () => {
+  const s = await linkPage(undefined, { [`PATCH ${CALS}/${TYPED.id}`]: {} });
+  await s.tap(`[data-st-cal="${TYPED.id}"]`);
+  typeIn(s, 'st_cal_name', 'Junior high');
+  await s.press('[data-st-cal-save]');
+  await s.tap(`[data-st-cal="${TYPED.id}"]`);
+  typeIn(s, 'st_cal_link', SECRET);
+  await s.press('[data-st-cal-save]');
+  assert.deepEqual(s.sent('PATCH', `${CALS}/${TYPED.id}`).map((c) => c.body), [
+    { name: 'Junior high', color: TYPED.color }, { name: 'School', color: TYPED.color, link: SECRET }]);
+  await s.tap(`[data-st-cal="${TYPED.id}"]`);
+  typeIn(s, 'st_cal_name', '  ');
+  await s.press('[data-st-cal-save]');
+  assert.match(s.html(), /Give the calendar a name\./);
+  assert.equal(s.sent('PATCH', `${CALS}/${TYPED.id}`).length, 2);
+});
+
+test('calendars: a save that fails keeps the form, and Try again sends it again', async () => {
+  let ok = false;
+  const s = await linkPage(undefined, { [`PATCH ${CALS}/${TYPED.id}`]: () => (ok ? {} : refuse(422, 'That name is too long.')) });
+  await s.tap(`[data-st-cal="${TYPED.id}"]`);
+  typeIn(s, 'st_cal_name', 'Junior high');
+  await s.press('[data-st-cal-save]');
+  assert.match(s.fail().innerHTML, /That name is too long\./);
+  assert.equal(s.need('[name="st_cal_name"]').getAttribute('value'), 'Junior high');
+  assert.equal(s.need('[data-st-cal-save]').getAttribute('disabled'), null);
+  ok = true;
+  await s.tap('[data-st-retry]');
+  assert.equal(s.sent('PATCH', `${CALS}/${TYPED.id}`).length, 2);
+  assert.equal(s.el('.st-calform'), null);
+});
+
+test('calendars: Try again sends what the fields say now', async () => {
+  const s = await linkPage(undefined, { [`PATCH ${CALS}/${TYPED.id}`]: refuse(422, 'No.') });
+  await s.tap(`[data-st-cal="${TYPED.id}"]`);
+  typeIn(s, 'st_cal_name', 'Wrong');
+  await s.press('[data-st-cal-save]');
+  typeIn(s, 'st_cal_name', 'Right');
+  await s.tap('[data-st-retry]');
+  assert.deepEqual(s.sent('PATCH', `${CALS}/${TYPED.id}`).map((c) => c.body.name), ['Wrong', 'Right']);
+});
+
+test('calendars: one removed on another screen closes its form, and Add is still there', async () => {
+  const cals = [FILED, TYPED];
+  const s = await linkPage(cals, { [`PATCH ${CALS}/${TYPED.id}`]: () => { cals.pop(); return refuse(404, 'That calendar was already removed.'); } });
+  await s.tap(`[data-st-cal="${TYPED.id}"]`);
+  await s.press('[data-st-cal-save]');
+  assert.equal(s.el('.st-calform'), null);
+  assert.ok(s.need('[data-st-cal="new"]'));
+  assert.equal(s.toast(), 'That calendar was already removed.');
+});
+
+test('calendars: a found link can be swapped for another without starting over', async () => {
+  const s = await linkPage([], { [`POST ${CALS}/test`]: FOUND });
+  await s.tap('[data-st-cal="new"]');
+  typeIn(s, 'st_cal_link', SECRET);
+  await s.press('[data-st-cal-check]');
+  await s.press('[data-st-cal-relink]');
+  assert.equal(s.need('[name="st_cal_link"]').getAttribute('value'), SECRET);
+  assert.equal(s.el('[data-st-cal-save]'), null);
+  assert.equal(s.run('stCal.name'), '', 'the first one’s own name does not stick');
+  await s.press('[data-st-cal-check]');
+  typeIn(s, 'st_cal_name', 'Mine');
+  await s.press('[data-st-cal-relink]');
+  assert.equal(s.run('stCal.name'), 'Mine', 'a typed one does');
+});
+
+test('calendars: a list the hub cannot read says so, and offers nothing that would fail', async () => {
+  const s = await mountSettings({ page: 'cal', routes: { 'GET /api/integrations': { not_set_up: [], calendars: [], calendars_problem: 'Can’t read <it>.' } } });
+  assert.match(s.html(), /Can’t read &lt;it&gt;\./);
+  assert.doesNotMatch(s.html(), /No calendars yet/);
+  assert.equal(s.el('[data-st-cal="new"]'), null);
+});
+
+test('calendars: Remove asks first, and a PIN is asked for', async () => {
+  const cals = [FILED, TYPED];
+  const s = await linkPage(cals, { [`DELETE ${CALS}/${TYPED.id}`]: (c) => {
+    if (!Object.values(c.headers).includes('2468')) return refuse(403, { pin: 'required' });
+    cals.pop();
+    return { id: TYPED.id };
+  } });
+  const asked = pinAsks(s);
+  await s.tap(`[data-st-cal="${TYPED.id}"]`);
+  await s.press('[data-st-cal-remove="ask"]');
+  assert.equal(s.sent('DELETE', `${CALS}/${TYPED.id}`).length, 0);
+  assert.match(s.html(), /The calendar itself is not touched/);
+  await s.press('[data-st-cal-remove="yes"]');
+  assert.equal(asked.length, 1);
+  assert.equal(s.sent('DELETE', `${CALS}/${TYPED.id}`).length, 2);
+  assert.doesNotMatch(s.html(), /School/);
+  assert.match(s.status(), /School is removed/);
+});
+
+test('calendars: one that stopped loading says so on its row and in the list of groups', async () => {
+  const s = await linkPage([FILED, { ...TYPED, failing: true }]);
+  assert.match(s.html(), /Not loading\. The wall keeps the last events it saw\./);
+  assert.match(s.part('rail').innerHTML, /A calendar needs a look/);
+});
+
+test('calendars: Enter does what the main button does', async () => {
+  const s = await linkPage([], { [`POST ${CALS}/test`]: { ...FOUND, count: 0, next: null } });
+  await s.tap('[data-st-cal="new"]');
+  typeIn(s, 'st_cal_link', SECRET);
+  s.fire('keydown', { key: 'Enter', target: s.need('[name="st_cal_link"]'), preventDefault() {} });
+  await settleReload();
+  assert.match(s.html(), /It works\. Nothing is coming up on it right now\./);
+});
+
+test('calendars: a new one gets a color no other has', async () => {
+  const s = await linkPage([]);
+  const all = s.run('SWATCHES');
+  const got = [];
+  for (let i = 0; i < all.length; i++) got.push(s.sandbox.stCalColor(got.map((color) => ({ color: color.toLowerCase() }))));
+  assert.equal(new Set(got).size, all.length);
+  assert.ok(all.includes(s.sandbox.stCalColor(got.map((color) => ({ color })))), 'and still one of them when all are taken');
+});
+
+test('cards: calendars can be set up from here, and Google is not asked for once one is', async () => {
+  const missing = [{ id: 'google_calendar', name: 'Google calendars' }, { id: 'ics_calendar', name: 'Shared calendars' }, { id: 'weather', name: 'Weather' }];
+  const cals = [];
+  const s = await mountSettings({ page: 'cards', hub: HUB({ integrations: [INTEG('chores')] }),
+    routes: { 'GET /api/integrations': () => ({ not_set_up: missing, calendars: cals }) } });
+  assert.equal(s.html().match(/data-st-go="cal">Add</g).length, 2);
+  assert.match(s.html(), /Google calendars/);
+  cals.push(TYPED);
+  await s.sandbox.stLoadSetup();
+  assert.doesNotMatch(s.html(), /Google calendars/);
+});
+
 test('backups: a repaint while a job runs keeps both buttons off', () => {
   const { sandbox } = newHub();
   const st = { enabled: true, last_ok: { at: '2026-12-01T00:00:00Z' }, keep: {}, password_set: true };
@@ -18886,4 +19110,107 @@ test('printer card: "Last print" and the name are two words to a screen reader',
   const html = sandbox.printerCardHtml(prWith({ state: 'finish', progressPercent: 100 }));
   assert.match(html, /<span>Last print<\/span> \S/);
   assert.doesNotMatch(html, /<span>Last print<\/span>\S/);
+});
+
+
+test('calendars: names from outside are escaped in the list and the form', async () => {
+  const s = await linkPage([{ ...TYPED, name: '<img x> "q"' }]);
+  assert.ok(!s.html().includes('<img x>'));
+  assert.ok(!s.html().includes('aria-label="Edit <img'));
+  await s.tap(`[data-st-cal="${TYPED.id}"]`);
+  assert.ok(!s.html().includes('<img x>'));
+});
+
+test('calendars: Enter saves an edit, and other keys do nothing', async () => {
+  const s = await linkPage(undefined, { [`PATCH ${CALS}/${TYPED.id}`]: {} });
+  await s.tap(`[data-st-cal="${TYPED.id}"]`);
+  const target = s.need('[name="st_cal_name"]');
+  s.fire('keydown', { key: 'a', target, preventDefault() {} });
+  await settleReload();
+  assert.equal(s.sent('PATCH', `${CALS}/${TYPED.id}`).length, 0);
+  s.fire('keydown', { key: 'Enter', target, preventDefault() {} });
+  await settleReload();
+  assert.equal(s.sent('PATCH', `${CALS}/${TYPED.id}`).length, 1);
+});
+
+test('calendars: a second Save while one is going sends nothing, and the form is off', async () => {
+  let answer;
+  const s = await linkPage(undefined, { [`PATCH ${CALS}/${TYPED.id}`]: () => new Promise((r) => { answer = r; }) });
+  await s.tap(`[data-st-cal="${TYPED.id}"]`);
+  const first = s.press('[data-st-cal-save]');
+  await flush();
+  assert.notEqual(s.need('[name="st_cal_name"]').getAttribute('disabled'), null);
+  s.sandbox.stCalSave();
+  s.sandbox.stCalRemove(true);
+  await flush();
+  assert.equal(s.sent('PATCH', `${CALS}/${TYPED.id}`).length, 1);
+  assert.equal(s.sent('DELETE', `${CALS}/${TYPED.id}`).length, 0);
+  answer({});
+  await first;
+});
+
+test('calendars: a failed save still reloads the list, and Try again after Cancel sends nothing', async () => {
+  const s = await linkPage(undefined, { [`PATCH ${CALS}/${TYPED.id}`]: refuse(422, 'No.') });
+  await s.tap(`[data-st-cal="${TYPED.id}"]`);
+  const before = s.sent('GET', '/api/integrations').length;
+  await s.press('[data-st-cal-save]');
+  assert.equal(s.sent('GET', '/api/integrations').length, before + 1);
+  await s.tap('[data-st-cal="none"]');
+  if (s.el('[data-st-retry]')) await s.tap('[data-st-retry]');
+  assert.equal(s.sent('PATCH', `${CALS}/${TYPED.id}`).length, 1);
+});
+
+test('calendars: a typed name is kept, one event is singular, and words for no answer and slow', async () => {
+  const s = await linkPage([], { [`POST ${CALS}/test`]: { ...FOUND, count: 1 } });
+  await s.tap('[data-st-cal="new"]');
+  typeIn(s, 'st_cal_link', '   ');
+  await s.press('[data-st-cal-check]');
+  assert.equal(s.sent('POST', `${CALS}/test`).length, 0);
+  typeIn(s, 'st_cal_link', SECRET);
+  s.run("stCal.name = 'Mine'");
+  await s.press('[data-st-cal-check]');
+  assert.match(s.html(), /1 event is coming up/);
+  assert.equal(s.need('[name="st_cal_name"]').getAttribute('value'), 'Mine');
+  await s.tap('[data-st-cal="none"]');
+  await s.tap('[data-st-cal="new"]');
+  typeIn(s, 'st_cal_link', SECRET);
+  s.routes[`POST ${CALS}/test`] = () => { throw Object.assign(new Error('signal timed out'), { name: 'TimeoutError' }); };
+  await s.press('[data-st-cal-check]');
+  assert.match(s.html(), /That took too long\./);
+  s.routes[`POST ${CALS}/test`] = () => { throw new TypeError('Failed to fetch'); };
+  await s.press('[data-st-cal-check]');
+  assert.match(s.html(), /Couldn’t reach the hub\./);
+  assert.doesNotMatch(s.html(), /Failed to fetch/);
+});
+
+test('calendars: reopening Settings forgets the typed link', async () => {
+  const s = await linkPage([]);
+  await s.tap('[data-st-cal="new"]');
+  typeIn(s, 'st_cal_link', SECRET);
+  s.sandbox.renderSettingsFull('cal');
+  await settleReload();
+  assert.equal(s.run('stCal'), null);
+});
+
+test('a brand-new hub: iCloud counts as a calendar, and the gear names no page', () => {
+  const h = newHub();
+  const { document, sandbox } = h;
+  const went = [];
+  sandbox.openSettings = (page) => went.push(page);
+  vm.runInContext("hubData = { integrations: [{ id: 'icloud_caldav', enabled: true }] };", sandbox);
+  sandbox.renderPeople({ people: [] });
+  assert.equal(document.getElementById('people').querySelector('[data-open-settings]'), null);
+  const gear = document.createElement('button');
+  gear.id = 'wall-gear'; gear._id = 'wall-gear';
+  document.body.appendChild(gear);
+  h.fire('click', { target: gear });
+  assert.deepEqual(went, [undefined]);
+});
+
+test('calendars: a list that could not refresh says it may be old', async () => {
+  const s = await linkPage();
+  s.routes['GET /api/integrations'] = undefined;
+  await s.sandbox.stLoadSetup();
+  s.sandbox.stPaint(true);
+  assert.match(s.html(), /This list may be out of date/);
 });

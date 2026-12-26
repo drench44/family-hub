@@ -70,8 +70,9 @@ through together with everyone's own numbers.
   bonus and how big it is, who earns money, and when the screen dims at night.
 - **Use what you already have.** Google Calendar, iCloud, any calendar link,
   Home Assistant, UniFi and Wyze cameras, and your own dashboards.
-- **Change it from the couch.** People, chores and settings are all edited on
-  the wall or a phone. No app to install.
+- **Change it from the couch.** People, chores, calendars and settings are all
+  edited on the wall or a phone. Paste a calendar's link and it's on the wall. No
+  app to install.
 
 ![The Settings page: a live picture of your own wall that changes as you tap a theme, a color, a column style or a season's photo, and the list of groups on a phone](docs/settings.jpg)
 
@@ -109,8 +110,8 @@ with a web browser. Our wall is a used all-in-one PC that cost $150.
 **Good to know first.** Your chores and cameras stay in your house, and
 the hub only talks out to the calendars and services you connect.
 There is no login, so anyone on your home network can use it, and it should
-never be opened to the internet. Calendars and cameras are connected by editing
-a settings file, so somebody at home should be comfortable with that.
+never be opened to the internet. Cameras are still connected by editing a
+settings file, so somebody at home should be comfortable with that.
 
 ## Try the demo
 

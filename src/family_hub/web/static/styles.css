@@ -1965,6 +1965,16 @@ body.integ-off-right_now .now-line + .spacer { display: block; }
 .now-good .now-text { color: var(--good-text); }
 .now-crit .now-text { color: var(--crit); }
 .empty-hub .btn { margin-top: 10px; min-height: 44px; }
+/* the welcome on a hub with nobody on it yet */
+.first-run { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
+.first-run h3 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.01em; color: var(--ink); }
+.first-run p { margin: 0 0 4px; font-size: 16px; line-height: 1.4; color: var(--dim); }
+.first-go {
+  appearance: none; cursor: pointer; min-height: 52px; padding: 0 18px; border: 0; border-radius: 12px;
+  font: inherit; font-size: 17px; font-weight: 700; background: var(--accent-fill); color: var(--accent-ink);
+}
+.first-go + .first-go { background: var(--accent-soft); color: var(--accent-text); }
+.first-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .hub-down { font-size: 28px; line-height: 1.4; }
 .now-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 1000px) {
@@ -3677,6 +3687,18 @@ div.st-btns { display: flex; margin-top: 12px; }
 .st-fields .st-in { width: 170px; color: var(--ink); }
 .st-form { display: flex; flex-direction: column; gap: 14px; max-width: 460px; }
 .st-form .st-in { width: 100%; color: var(--ink); }
+/* a calendar being added or changed */
+.st-calform { max-width: 620px; padding: 16px 0; }
+.st-calform:focus { outline: none; }
+.st-row + .st-calform, .st-calform + .st-row { border-top: 1px solid var(--edge-soft); }
+.st-calform :is(.st-note, div.st-btns) { margin-top: 0; }
+.st-calform .st-fold { padding: 0; }
+.st-calform .st-fold .st-note { margin: 6px 0; }
+.st-calfound { display: flex; align-items: flex-start; gap: 8px; font-size: 17px; font-weight: 600; color: var(--good-text); overflow-wrap: anywhere; }
+.st-calfound svg { flex: none; margin-top: 3px; }
+.st-calcolor { display: flex; flex-direction: column; gap: 6px; font-size: 16px; font-weight: 600; color: var(--dim); }
+.st-calcolor .swatch { width: 44px; height: 44px; border-radius: 12px; }
+.st-calcolor .swatch.selected { box-shadow: inset 0 0 0 3px var(--surface); }
 
 /* people and wallets */
 .st-person { display: inline-flex; align-items: center; gap: 10px; min-width: 0; font-weight: inherit; }
