@@ -63,11 +63,12 @@ function personBadgesHtml(r) {
 }
 
 function personViewHtml(p, opts = {}) {
-  const { nameById = null, day = '', awayOk = true, old = false } = opts;
+  const { nameById = null, day = '', awayOk = true, old = false, isToday = true } = opts;
   const first = (p.person.name || '').split(' ')[0];
   const r = p.reward && !p.reward.error ? p.reward : null;
   const left = p.chores.filter((ch) => !ch.done).length;
-  const free = !!p.free_day && !p.away && !p.chores.length;   // a day off counts as finished
+  // a day off counts as finished, but only while the answer is today's and fresh
+  const free = !!p.free_day && isToday && !old && !p.away && !p.chores.length;
   const said = (p.birthday ? `Happy birthday!${p.birthday.turns ? ` ${Number(p.birthday.turns)} today.` : ''} ` : '') + (p.away ? 'Away ✈️'
     : free ? 'All done, no chores today'
     : !p.chores.length ? 'No chores today'
@@ -77,7 +78,7 @@ function personViewHtml(p, opts = {}) {
   const wallet = walletLineHtml(p.reward, p.person.id);
   return `<div class="solo" data-person="${Number(p.person.id)}" style="--pc:${safeColor(p.person.color)}">`
     + `<header class="solo-head page-glass"><h2 class="pname" style="--pn:${safeColor(p.person.color)}">${escapeHtml(p.person.name)}</h2>`
-    + `<p class="solo-said${(free || (p.chores.length && !left && !p.away)) && !old ? ' is-done' : ''}">${said}</p></header>`
+    + `<p class="solo-said${free || (p.chores.length && !left && !p.away && !old) ? ' is-done' : ''}">${said}</p></header>`
     + (old ? `<div class="cal-note" role="status">Can’t reach the hub. This may be out of date.</div>` : '')
     + (awayOk === false ? `<div class="cal-note">away status unavailable</div>` : '')
     + `<div class="solo-cols"><section class="card"><h3>Today</h3>`
@@ -110,7 +111,7 @@ function renderPersonFull() {
   const held = at && at.dataset && at.dataset.chore && host.contains(at) ? at.dataset.chore : null;
   host.innerHTML = personViewHtml(p, {
     nameById: new Map(hubData.people.map((x) => [x.person.id, x.person.name])),
-    day: hubData.date, awayOk: hubData.away_ok,
+    day: hubData.date, isToday: hubData.date === todayISO(Date.now()), awayOk: hubData.away_ok,
     old: document.body.dataset.conn === 'down' || Date.now() - hubDataAt > NOW_HUB_STALE_MS,
   });
   const row = held && host.querySelector(`.chore-row[data-chore="${Number(held)}"]`);
