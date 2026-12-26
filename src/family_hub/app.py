@@ -2512,6 +2512,7 @@ def rewards_set_pin(body: PinBody, request: Request):
 @app.delete("/api/rewards/pin", status_code=204)
 def rewards_remove_pin(request: Request):
     """Turn the PIN off (it is optional). Needs the PIN itself."""
+    require_known_host(request)
     c = _db()
     require_parent(request)
     parent_pin.clear(c)
@@ -3307,6 +3308,7 @@ def backups_adopt(request: Request):
     a deliberate move. Needs the parent PIN when one is set."""
     if DEMO:
         raise HTTPException(409, _BACKUP_WHY["demo"])
+    require_known_host(request)
     c = _db()
     require_parent(request)
     why = fbackups.folder_problem(BACKUPS_PATH, must_be_mount=not _BACKUPS_PATH_SET)
@@ -3416,8 +3418,10 @@ _CALDAV_ENV_CREDS_MSG = ("iCloud is set by the ICLOUD_CALDAV_USER and "
 
 
 def require_known_host(request: Request) -> None:
-    """For routes that take a password or a private link: the hub must have
-    been opened by an address or name that is its own (request_guard)."""
+    """For routes that set or drop a password, a PIN or a private link: the hub
+    must have been opened by an address or name that is its own
+    (request_guard). Everyday taps are left out on purpose: a hub behind a
+    proxy whose name isn't listed yet keeps working."""
     host = request.headers.get("host")
     if not request_guard.known_host(host):
         request_guard.warn(request.url.path, f"Host {host!r} is not in HUB_HOSTS")
@@ -3456,6 +3460,7 @@ def caldav_set_credentials(body: CalDavCreds, request: Request):
 
 @app.delete("/api/integrations/icloud_caldav/credentials")
 def caldav_clear_credentials(request: Request):
+    require_known_host(request)
     c = _db()
     require_parent(request)      # signing out drops every iCloud card and list
     # Disconnect only removes the settings file; with env credentials set the
