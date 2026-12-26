@@ -16,11 +16,13 @@ async function j(url, opts) {
   // already handle. Only when the platform has AbortController — the browser
   // always does; the vm test sandbox has no AbortController and stubs fetch with
   // a fast resolver that can't hang, so it needs (and gets) no timeout.
+  // opts.timeout is for the few requests that wait on something slow by nature
+  // (a camera waking up).
   let timer = null;
   let fetchOpts = opts;
   if (typeof AbortController !== 'undefined' && !(opts && opts.signal)) {
     const ac = new AbortController();
-    timer = setTimeout(() => ac.abort(), J_TIMEOUT_MS);
+    timer = setTimeout(() => ac.abort(), (opts && opts.timeout) || J_TIMEOUT_MS);
     fetchOpts = { ...(opts || {}), signal: ac.signal };
   }
   try {

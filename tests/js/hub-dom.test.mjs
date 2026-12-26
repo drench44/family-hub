@@ -16131,7 +16131,7 @@ test('calendars: a found link can be swapped for another without starting over',
 });
 
 test('calendars: a list the hub cannot read says so, and offers nothing that would fail', async () => {
-  const s = await mountSettings({ page: 'cal', routes: { 'GET /api/integrations': { not_set_up: [], calendars: [], calendars_problem: 'Can’t read <it>.' } } });
+  const s = await mountSettings({ page: 'cal', routes: { 'GET /api/integrations': { not_set_up: [], calendars: [], connections_problem: 'Can’t read <it>.' } } });
   assert.match(s.html(), /Can’t read &lt;it&gt;\./);
   assert.doesNotMatch(s.html(), /No calendars yet/);
   assert.equal(s.el('[data-st-cal="new"]'), null);
@@ -19213,4 +19213,120 @@ test('calendars: a list that could not refresh says it may be old', async () => 
   await s.sandbox.stLoadSetup();
   s.sandbox.stPaint(true);
   assert.match(s.html(), /This list may be out of date/);
+});
+
+
+const CAM_API = '/api/connections/cameras';
+const CAM_FILED = { name: 'Porch' };
+const CAM_TYPED = { id: 'hub_0123456789ab', name: 'Gate <b>' };
+const LOOKED = { picture: 'data:image/jpeg;base64,AAAA', sharper: true };
+async function camPage(cams = [CAM_FILED, CAM_TYPED], routes = {}, more = {}) {
+  return mountSettings({ page: 'cams', routes: { 'GET /api/integrations': () => ({ not_set_up: [], calendars: [], cameras: cams, camera_server: true, ...more }), ...routes } });
+}
+async function typeCamera(s) {
+  await s.tap('[data-st-cam="new"]');
+  await s.tap('[data-st-cam-kind="tapo"]');
+  typeIn(s, 'st_cam_address', '192.168.1.50');
+  typeIn(s, 'st_cam_user', 'wall');
+  typeIn(s, 'st_cam_password', 'SECRET');
+}
+
+test('cameras: only one added here can be edited, and names are escaped', async () => {
+  const s = await camPage();
+  assert.deepEqual(Array.from(s.all('[data-st-cam]')).map((b) => b.dataset.stCam), [CAM_TYPED.id, 'new']);
+  assert.ok(!s.html().includes('<b>'));
+  assert.match(s.html(), /without an Edit button come from the setup file/);
+  assert.match((await camPage([])).html(), /No cameras yet\./);
+});
+
+test('cameras: pick a maker, see the picture, name it, add it, and the password is gone after', async () => {
+  const cams = [];
+  const s = await camPage(cams, { [`POST ${CAM_API}/test`]: LOOKED,
+    [`POST ${CAM_API}`]: () => { cams.push(CAM_TYPED); return { id: CAM_TYPED.id }; } });
+  await s.tap('[data-st-cam="new"]');
+  assert.equal(s.el('.st-in'), null, 'the maker first');
+  await s.tap('[data-st-cam="none"]');
+  await typeCamera(s);
+  assert.equal(s.need('[name="st_cam_password"]').getAttribute('type'), 'password');
+  assert.match(s.html(), /Camera Account/);
+  await s.press('[data-st-cam-look]');
+  const sign = { brand: 'tapo', address: '192.168.1.50', user: 'wall', password: 'SECRET' };
+  assert.deepEqual(s.sent('POST', `${CAM_API}/test`).map((c) => c.body), [sign]);
+  assert.equal(s.need('.st-campic').getAttribute('src'), LOOKED.picture);
+  assert.match(s.html(), /It works\. Full screen gets a sharper picture\./);
+  assert.ok(!s.html().includes('SECRET'));
+  await s.press('[data-st-cam-save]');
+  assert.match(s.html(), /Give the camera a name\./);
+  assert.equal(s.sent('POST', CAM_API).length, 0);
+  typeIn(s, 'st_cam_name', 'Gate');
+  await s.press('[data-st-cam-save]');
+  assert.deepEqual(s.sent('POST', CAM_API).map((c) => c.body), [{ name: 'Gate', ...sign }]);
+  assert.equal(s.run('stCam'), null);
+  assert.ok(s.need(`[data-st-cam="${CAM_TYPED.id}"]`));
+  assert.match(s.status(), /Gate is added/);
+});
+
+test('cameras: a link kind sends links, and an unknown camera is told what to look for', async () => {
+  const s = await camPage([], { [`POST ${CAM_API}/test`]: { ...LOOKED, sharper: false } });
+  await s.tap('[data-st-cam="new"]');
+  await s.tap('[data-st-cam-kind="other"]');
+  assert.match(s.html(), /Look for an RTSP link/);
+  await s.press('[data-st-cam-look]');
+  assert.match(s.html(), /Paste the camera’s link first\./);
+  typeIn(s, 'st_cam_link', 'rtsp://192.168.1.50/a');
+  await s.press('[data-st-cam-look]');
+  assert.deepEqual(s.sent('POST', `${CAM_API}/test`).map((c) => c.body), [{ link: 'rtsp://192.168.1.50/a', hd: '' }]);
+  assert.doesNotMatch(s.html(), /sharper picture/);
+  await s.press('[data-st-cam-again]');
+  assert.equal(s.need('[name="st_cam_link"]').getAttribute('value'), 'rtsp://192.168.1.50/a', 'nothing typed is lost');
+});
+
+test('cameras: a refused one says why and keeps what was typed, and a second tap sends nothing', async () => {
+  let answer;
+  const s = await camPage([], { [`POST ${CAM_API}/test`]: () => new Promise((r) => { answer = r; }) });
+  await typeCamera(s);
+  const first = s.press('[data-st-cam-look]');
+  await flush();
+  assert.match(s.html(), /Looking…/);
+  await s.sandbox.stCamLook();
+  assert.equal(s.sent('POST', `${CAM_API}/test`).length, 1);
+  answer(refuse(422, 'No <picture>.'));
+  await first;
+  assert.match(s.html(), /No &lt;picture&gt;\./);
+  assert.equal(s.need('[name="st_cam_address"]').getAttribute('value'), '192.168.1.50');
+  assert.equal(s.el('[data-st-cam-save]'), null);
+});
+
+test('cameras: rename, and remove only after a second tap', async () => {
+  const cams = [CAM_TYPED];
+  const s = await camPage(cams, { [`PATCH ${CAM_API}/${CAM_TYPED.id}`]: {}, [`DELETE ${CAM_API}/${CAM_TYPED.id}`]: () => { cams.pop(); return {}; } });
+  await s.tap(`[data-st-cam="${CAM_TYPED.id}"]`);
+  typeIn(s, 'st_cam_name', 'Side gate');
+  s.fire('keydown', { key: 'Enter', target: s.need('[name="st_cam_name"]'), preventDefault() {} });
+  await settleReload();
+  assert.deepEqual(s.sent('PATCH', `${CAM_API}/${CAM_TYPED.id}`).map((c) => c.body), [{ name: 'Side gate' }]);
+  await s.tap(`[data-st-cam="${CAM_TYPED.id}"]`);
+  await s.tap('[data-st-cam-remove]');
+  assert.equal(s.sent('DELETE', `${CAM_API}/${CAM_TYPED.id}`).length, 0);
+  await s.press('[data-st-cam-remove]');
+  assert.equal(s.sent('DELETE', `${CAM_API}/${CAM_TYPED.id}`).length, 1);
+  assert.match(s.html(), /No cameras yet\./);
+});
+
+test('cameras: no camera server, or a list the hub cannot read, offers nothing that would fail', async () => {
+  let s = await camPage([], {}, { camera_server: false });
+  assert.match(s.html(), /started without its camera server/);
+  assert.equal(s.el('[data-st-cam="new"]'), null);
+  s = await camPage([], {}, { connections_problem: 'Can’t read <it>.' });
+  assert.match(s.html(), /Can’t read &lt;it&gt;\./);
+  assert.equal(s.el('[data-st-cam="new"]'), null);
+});
+
+test('cameras: leaving the page forgets what was typed, and the wall cards page leads here', async () => {
+  const s = await camPage([]);
+  await typeCamera(s);
+  s.sandbox.stGo('look');
+  assert.equal(s.run('stCam'), null);
+  const c = await mountSettings({ page: 'cards', routes: { 'GET /api/integrations': { not_set_up: [{ id: 'cameras', name: 'Cameras' }], calendars: [], cameras: [] } }, hub: HUB({ integrations: [INTEG('chores')] }) });
+  assert.match(c.html(), /data-st-go="cams">Add</);
 });

@@ -422,7 +422,7 @@ def test_calendar_window_chain_stays_consistent():
     # Every shipped config must cover the fetch — below it, the reported window
     # caps to config and days that ARE cached hatch. config.demo.json counts:
     # the demo wall is the README screenshot and every visual gate.
-    for name in ("config.example.json", "config.demo.json"):
+    for name in ("config.example.json", "config.starter.json", "config.demo.json"):
         shipped = json.loads((STATIC.parents[3] / name).read_text())
         assert shipped["calendar_window_days"] >= want_days, \
             f"{name} syncs {shipped['calendar_window_days']} days, under the {want_days} fetched"

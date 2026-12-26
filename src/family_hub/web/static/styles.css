@@ -3697,6 +3697,10 @@ div.st-btns { display: flex; margin-top: 12px; }
 .st-calfound { display: flex; align-items: flex-start; gap: 8px; font-size: 17px; font-weight: 600; color: var(--good-text); overflow-wrap: anywhere; }
 .st-calfound svg { flex: none; margin-top: 3px; }
 .st-calcolor { display: flex; flex-direction: column; gap: 6px; font-size: 16px; font-weight: 600; color: var(--dim); }
+.st-camkinds { display: flex; flex-direction: column; gap: 8px; font-size: 16px; font-weight: 600; color: var(--dim); }
+.st-camgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.st-camgrid .st-go { width: 100%; min-height: 48px; }
+.st-campic { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; border-radius: 12px; background: #000; }
 .st-calcolor .swatch { width: 44px; height: 44px; border-radius: 12px; }
 .st-calcolor .swatch.selected { box-shadow: inset 0 0 0 3px var(--surface); }
 

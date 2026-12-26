@@ -15,6 +15,9 @@ after it sets, by your own sunrise and sunset) **with a pick-your-accent color**
 (green, cyan, violet, orchid, slate or amber), set from the wall itself or any
 phone and remembered per device.
 
+Add one in Settings, **Cameras**. Pick its brand, type its address and sign-in (or
+paste its link), and you see its picture before it goes on the wall.
+
 A camera's picture fills its card edge to edge. The camera's name sits at the
 bottom left and "Live" at the bottom right, so the top of the picture stays
 clear for the time stamp many cameras burn into it. It fades in when it
@@ -483,12 +486,12 @@ first, then the group), and each one says who it changes. **Look** and
 style, seasonal look, going home when idle, the far view, the picture moment, and the big-wall
 layout. The rest are for the whole family: **What's on the wall** (a switch for
 every card), **People and chores**, the **Chore wallet**,
-**Calendars and lists**, **Dimming** and an optional **Parent PIN**. **Backups**,
+**Calendars and lists**, **Cameras**, **Dimming** and an optional **Parent PIN**. **Backups**,
 **How it works** and **About and health** look after the hub itself. Every setting has
 one plain line that says what it does, saves the moment you change it, and says
 so when it could not. **Look** has a live picture of the wall (or your phone),
 so you see a theme, a color or a season's photo on your own cards as you tap. With a parent PIN set, money, turning a card off, deleting
-a person, calendar links and signing out of iCloud ask for it.
+a person, calendar links, cameras and signing out of iCloud ask for it.
 
 ## How it works
 
