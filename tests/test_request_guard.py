@@ -53,6 +53,12 @@ def test_a_listed_name_passes_behind_a_proxy_that_hides_it():
     assert rg.cross_site("POST", Headers({**here, "origin": "http://Hub.example.com"}), env) is None
     for origin in ("http://evil.example", "http://hub.example.com.evil.example", "http://[bad", "null", ""):
         assert rg.cross_site("POST", Headers({**here, "origin": origin}), env)
+    # another app on the same name, on another port, is not the hub
+    assert rg.cross_site("POST", Headers({**here, "origin": "http://hub.example.com:9000"}), env)
+    assert rg.cross_site("POST", Headers({"host": "hub.example.com:8138", "origin": "http://hub.example.com"}), env)
+    ported = {"HUB_HOSTS": "hub.example.com:9000"}
+    assert rg.cross_site("POST", Headers({**here, "origin": "http://hub.example.com:9000"}), ported) is None
+    assert rg.cross_site("POST", Headers({**here, "origin": "http://hub.example.com"}), ported)
     # a browser that says outright it is another site is still believed
     assert rg.cross_site("POST", Headers({**here, "origin": "https://hub.example.com",
                                           "sec-fetch-site": "cross-site"}), env)
@@ -153,6 +159,15 @@ def test_a_rebound_page_cannot_set_the_pin_or_the_backup_password(client, path, 
     assert r.status_code == 403 and "HUB_HOSTS" in r.json()["detail"]
     assert client.get("/api/rewards").json()["pin_set"] is False
     assert client.get("/api/backups").json()["password_set"] is False
+
+
+@pytest.mark.parametrize("method, path", [
+    ("DELETE", "/api/rewards/pin"), ("POST", "/api/backups/adopt"),
+    ("DELETE", "/api/integrations/icloud_caldav/credentials"),
+])
+def test_a_rebound_page_cannot_undo_them_either(client, method, path):
+    r = client.request(method, path, headers={"host": "evil.example", "origin": "http://evil.example"})
+    assert r.status_code == 403 and "home network" in r.json()["detail"]
 
 
 def test_signing_out_of_icloud_takes_its_login_off_the_backup_list(client):

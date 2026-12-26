@@ -45,20 +45,18 @@ def _split(hostport: str) -> tuple[str, int | None]:
 def _same(origin: str, host: str) -> bool:
     """Whether the page at `origin` is the hub at `host`. A Host with no port
     is compared by name alone: a proxy often drops the port it listens on."""
-    try:
-        o = urlsplit(origin)
-        name, port = (o.hostname or "").lower().rstrip("."), o.port or _PORTS.get(o.scheme)
-    except ValueError:
-        return False
+    name, port = _origin(origin)
     h, hp = _split(host)
     return bool(name) and name == h and (hp is None or hp == port)
 
 
-def _origin_name(origin: str) -> str:
+def _origin(origin: str) -> tuple[str, int | None]:
+    """(name, port) of a page's address, the port filled in from its scheme."""
     try:
-        return (urlsplit(origin).hostname or "").lower().rstrip(".")
+        o = urlsplit(origin)
+        return (o.hostname or "").lower().rstrip("."), o.port or _PORTS.get(o.scheme)
     except ValueError:
-        return ""
+        return "", None
 
 
 def cross_site(method: str, headers, env=None) -> str | None:
@@ -79,14 +77,19 @@ def cross_site(method: str, headers, env=None) -> str | None:
     if any(_same(origin, h) for h in hosts if h.strip()):
         return None
     # A proxy that rewrites Host and names it nowhere: the owner's own list
-    # says which names are the hub.
-    if _origin_name(origin) in _listed(os.environ if env is None else env):
+    # says which names are the hub, on the usual ports or the one listed with
+    # it. A Host that already has the name was compared above, port and all.
+    name, port = _origin(origin)
+    listed = _listed(os.environ if env is None else env)
+    if name and name != _split(headers.get("host", ""))[0] and any(
+            name == n and (port == p if p else port in _PORTS.values()) for n, p in listed):
         return None
     return f"Origin {origin!r} is not Host {headers.get('host')!r}"
 
 
-def _listed(env) -> set[str]:
-    return {_split(h)[0] for h in env.get("HUB_HOSTS", "").replace(",", " ").split()} - {""}
+def _listed(env) -> set[tuple[str, int | None]]:
+    """HUB_HOSTS as (name, port or None)."""
+    return {_split(h) for h in env.get("HUB_HOSTS", "").replace(",", " ").split()} - {("", None)}
 
 
 def known_host(host: str | None, env=None) -> bool:
@@ -100,7 +103,7 @@ def known_host(host: str | None, env=None) -> bool:
     except ValueError:
         pass
     return ("." not in name or name.endswith(HOME_SUFFIXES)
-            or name in _listed(os.environ if env is None else env))
+            or name in {n for n, _ in _listed(os.environ if env is None else env)})
 
 
 # Each refusal is logged once in ten minutes: a page that retries, or a proxy
