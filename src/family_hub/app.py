@@ -3446,9 +3446,9 @@ CHECKED_FOR_S = 600
 _checked: tuple[float, dict] | None = None
 
 
-def _check_calendar(link: str) -> dict:
+def _check_calendar(link: str, afresh: bool = False) -> dict:
     global _checked
-    last = _checked
+    last = None if afresh else _checked
     read = last[1] if last and time.monotonic() - last[0] < CHECKED_FOR_S else None
     try:
         got = connections.check(link, _now_local(), cfg.calendar_window_days, read)
@@ -3523,7 +3523,7 @@ def _no_twin(cals: list, url: str, but: str | None = None) -> None:
 def calendar_link_test(body: CalendarLink, request: Request):
     """Read a typed link and say what is in it. Saves nothing."""
     _calendar_guard(request)
-    return _found(_check_calendar(body.link))
+    return _found(_check_calendar(body.link, afresh=True))
 
 
 @app.post("/api/connections/calendars")

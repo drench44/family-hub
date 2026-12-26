@@ -1311,7 +1311,7 @@ async function stCalCheck() {
   stPaint(true);
   try {
     f.found = await jParent('/api/connections/calendars/test', stJson('POST', { link: f.link }), 'Adding a calendar needs a parent.');
-    if (!f.name) f.name = f.found.name || '';
+    if (!f.name) f.name = f.auto = f.found.name || '';
   } catch (e) {
     console.warn('settings: a calendar link did not pass', e && e.status);
     const { slow, said } = stWhy(e);
@@ -1856,7 +1856,10 @@ function stClick(t) {
   if ((el = hit('[data-st-cal]'))) return stCalOpen(el.dataset.stCal);
   if (hit('[data-st-cal-check]')) return stCalCheck();
   if (hit('[data-st-cal-relink]')) {
-    if (stCal) { stCal.found = null; stCal.error = ''; stFeedback = null; }
+    if (stCal) {
+      if (stCal.name === stCal.auto) stCal.name = '';     // the other calendar's own name
+      stCal.found = null; stCal.error = ''; stFeedback = null;
+    }
     stPaint(true);
     return stCalFocus('[name="st_cal_link"]');
   }

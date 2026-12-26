@@ -38,8 +38,8 @@ GOOGLE_PRIVATE = ("Google says that calendar isn’t public. Copy the Secret add
                   "format instead of the public one.")
 TAKEN = "That calendar is already here."
 FULL = f"The hub can hold {MAX_CALENDARS} calendar links."
-BROKEN = ("The hub can’t read its saved calendar links (data/connections.json), so the calendars "
-          "added here are off. On the hub’s computer, restore that file from a backup, or delete "
+BROKEN = ("The hub can’t read its saved calendar links (data/connections.json), so it can’t change "
+          "them, and the calendars added here may be missing. On the hub’s computer, restore that file from a backup, or delete "
           "it to start over.")
 
 

@@ -16123,6 +16123,11 @@ test('calendars: a found link can be swapped for another without starting over',
   await s.press('[data-st-cal-relink]');
   assert.equal(s.need('[name="st_cal_link"]').getAttribute('value'), SECRET);
   assert.equal(s.el('[data-st-cal-save]'), null);
+  assert.equal(s.run('stCal.name'), '', 'the first one’s own name does not stick');
+  await s.press('[data-st-cal-check]');
+  typeIn(s, 'st_cal_name', 'Mine');
+  await s.press('[data-st-cal-relink]');
+  assert.equal(s.run('stCal.name'), 'Mine', 'a typed one does');
 });
 
 test('calendars: a list the hub cannot read says so, and offers nothing that would fail', async () => {
