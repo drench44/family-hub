@@ -41,9 +41,15 @@ Wall / phones ─► http://<your-server>:8138/       family-hub (FastAPI + SQLi
 - **Secrets never live in git.** OAuth tokens, camera URLs (Protect RTSPS
   URLs are per-camera capability tokens!), and Wyze credentials all live in
   the git-ignored `data/` directory on the box.
-- **No microphones.** Every camera stream is video-only, enforced twice
-  (`#media=video` on every go2rtc stream, `ENABLE_AUDIO=False` on the Wyze
-  bridge). A family wall should never be a listening device.
+- **No microphones.** Every camera stream on the hub is video-only.
+  `#media=video` on each go2rtc stream does that. The setup page adds it, so
+  keep it on any stream you write by hand. The Wyze bridge itself does receive
+  its cameras' sound, and the default 4.5.0 has no setting that stops it; the
+  hub does not ask it for the sound. (From 5.4 `AUDIO=false` does stop it for
+  cameras on Wyze's older direct connection. Its docs do not promise that for
+  WebRTC ones such as the v4.) From 5.1 it can also save Wyze's motion and sound clips to
+  disk, and the compose file turns that off (`ALERTS_INTERVAL=0`). A family
+  wall should never be a listening device.
 
 ## Health: `/health` and `/health/full`
 

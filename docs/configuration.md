@@ -253,7 +253,9 @@ them: put your Wyze email/password/API-key in `data/wyze.env`
 (`WYZE_EMAIL=…`, `WYZE_PASSWORD=…`, `API_ID=…`, `API_KEY=…`; get an API key at
 developer-api-console.wyze.com), `docker compose up -d wyze-bridge`, find each
 camera's slug in the bridge WebUI, and add it in Settings as
-`rtsp://wyze-bridge:8554/<slug>` (or reference it from `go2rtc.yaml`). The
+`rtsp://wyze-bridge:8554/<slug>` (or reference it from `go2rtc.yaml` as
+`rtsp://wyze-bridge:8554/<slug>#media=video`; Settings adds that ending itself,
+and it is what keeps the camera's sound off the hub). The
 WebUI has no login, so it is published on the server's loopback only: from
 your computer, `ssh -L 5050:127.0.0.1:5050 <server>` and open
 `http://127.0.0.1:5050/`. Remove the service from the compose file if you don't need it.

@@ -83,6 +83,27 @@ def test_wyze_bridge_image_is_pinned_to_an_exact_release():
     assert re.fullmatch(r"idisposablegithub365/wyze-bridge:\d+\.\d+\.\d+(@sha256:[0-9a-f]{64})?", image), image
 
 
+def test_wyze_bridge_settings_are_ones_it_reads_and_saves_no_clips():
+    """All of them, so a new one is checked against the bridge's source
+    first. ENABLE_AUDIO=False sat here looking like a microphone switch while
+    the bridge ignored it. ALERTS_INTERVAL=0 keeps it from saving clips."""
+    env = dict(e.split("=", 1) for e in _services()["wyze-bridge"]["environment"])
+    assert set(env) == {"TZ", "ALERTS_INTERVAL", "MODEL_OVERRIDES"}
+    assert env["ALERTS_INTERVAL"] == "0"
+
+
+def test_every_sample_camera_link_is_video_only():
+    """#media=video is the only thing that keeps sound off the hub, and people
+    copy these lines by hand, commented out or not."""
+    lines = (COMPOSE.parent / "go2rtc.yaml.example").read_text().splitlines()
+    links = [m.group() for ln in lines for m in re.finditer(r"\brtsp[sx]?://\S+", ln)]
+    assert links
+    assert [u for u in links if u.split("#")[1:] != ["media=video"]] == []
+    # the one link the setup guide says to write by hand
+    guide = (COMPOSE.parent / "docs" / "configuration.md").read_text()
+    assert "`rtsp://wyze-bridge:8554/<slug>#media=video`" in guide
+
+
 def test_camera_image_overrides_are_documented_in_env_example():
     example = (COMPOSE.parent / ".env.example").read_text()
     for var in ("GO2RTC_IMAGE", "WYZE_BRIDGE_IMAGE"):
