@@ -53,8 +53,9 @@ function nowLaundry(machines, now) {
 
 /* The printer card's own bar: a printer it calls unknown says nothing here. On
    a stale answer the minutes are old, so only trouble is still worth saying.
-   A failed print is over and nothing waits on anyone, so it stays on the
-   printer card. An error on any other print can still need hands. */
+   A failed print is over and nothing waits on anyone, so only the printer card
+   says so: not this line, and not the far view, which takes its alerts from
+   here. An error on any other print can still need hands. */
 function nowPrinter(p, stale) {
   if (!p || p.online !== true || !p.state) return [];
   const { phase } = printerState(p), mins = Number(p.remainingMinutes);

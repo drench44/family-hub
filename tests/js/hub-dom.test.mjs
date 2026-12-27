@@ -14146,6 +14146,7 @@ test('right now: the printer speaks up for trouble and the last ten minutes', ()
   assert.equal(p({ state: 'PAUSE', errorCode: 'x' }), 'Printer needs a look [crit]');
   assert.equal(p({ state: 'PAUSE' }), 'Print is paused [warn]');
   assert.equal(p({ state: 'FINISH' }), undefined, 'it stays finished for days');
+  assert.equal(p({ state: 'FINISH', errorCode: 'x' }), 'Printer needs a look [crit]');
   assert.equal(p({ state: 'FAILED', online: false }), undefined);
   assert.equal(p(null), undefined);
   assert.equal(p({ state: 'RUNNING', remainingMinutes: 5, online: null }), undefined, 'the card says unknown');
