@@ -14141,14 +14141,17 @@ test('right now: the printer speaks up for trouble and the last ten minutes', ()
   assert.equal(p({ state: 'RUNNING', remainingMinutes: 480 }), undefined);
   assert.equal(p({ state: 'RUNNING', remainingMinutes: null }), undefined);
   assert.equal(p({ state: 'RUNNING', remainingMinutes: 480, errorCode: 'x' }), 'Printer needs a look [crit]');
-  assert.equal(p({ state: 'FAILED' }), 'Printer needs a look [crit]');
+  assert.equal(p({ state: 'FAILED' }), undefined, 'a failed print stays on its card');
+  assert.equal(p({ state: 'FAILED', errorCode: 'x' }), undefined, 'and so does the error that ended it');
+  assert.equal(p({ state: 'PAUSE', errorCode: 'x' }), 'Printer needs a look [crit]');
   assert.equal(p({ state: 'PAUSE' }), 'Print is paused [warn]');
   assert.equal(p({ state: 'FINISH' }), undefined, 'it stays finished for days');
+  assert.equal(p({ state: 'FINISH', errorCode: 'x' }), 'Printer needs a look [crit]');
   assert.equal(p({ state: 'FAILED', online: false }), undefined);
   assert.equal(p(null), undefined);
   assert.equal(p({ state: 'RUNNING', remainingMinutes: 5, online: null }), undefined, 'the card says unknown');
   assert.equal(p({ state: 'RUNNING', remainingMinutes: 9 }, true), undefined, 'old minutes do not count down');
-  assert.equal(p({ state: 'FAILED' }, true), 'Printer needs a look [crit]');
+  assert.equal(p({ state: 'PAUSE', errorCode: 'x' }, true), 'Printer needs a look [crit]');
 });
 
 test('right now: chores and personal goals left after 4pm, nobody who is away', () => {
@@ -14206,7 +14209,7 @@ test('right now: the chores count is big, with each person in their own color', 
 
 test('right now: offline says since when, ahead of everything', () => {
   const { say, T, who } = nowHub();
-  const src = { hub: { people: [who('Ava', 0, 1)] }, printer: { online: true, state: 'FAILED' } };
+  const src = { hub: { people: [who('Ava', 0, 1)] }, printer: { online: true, state: 'PAUSE', errorCode: 'x' } };
   assert.deepEqual([...say({ ...src, down: T - 3 * 3600e3 - 2 * 60e3 })].slice(0, 2), ['Offline since 1:58pm [crit]', 'Printer needs a look [crit]']);
   assert.equal(say({ down: T - 20 * 3600e3 })[0], 'Offline since Mon 9:00pm [crit]', 'yesterday names the day');
   assert.equal(say({ down: T - 8 * 86400e3 })[0], 'Offline since Dec 14 5:00pm [crit]', 'last week is not this Monday');
@@ -14241,7 +14244,7 @@ test('offline: a lost hub puts the time in the top line, and a first load says s
 test('right now: trouble first, three at most, and a switched-off source is silent', () => {
   const { say, at, who } = nowHub();
   const src = { ...evs({ id: 'e', title: 'Guitar', start_ts: at(20), end_ts: at(50) }),
-    machines: [{ kind: 'dryer', label: 'Dryer', phase: 'done' }], printer: { online: true, state: 'FAILED' } };
+    machines: [{ kind: 'dryer', label: 'Dryer', phase: 'done' }], printer: { online: true, state: 'PAUSE', errorCode: 'x' } };
   src.hub.people = [who('Ava', 0, 1)];
   assert.deepEqual([...say(src)], ['Printer needs a look [crit]', 'Guitar in 20 min', 'Dryer is done [good]']);
   assert.deepEqual([...say({ ...src, on: (id) => id === 'chores' })], ['Guitar in 20 min', '1 chore left Ava']);
@@ -14278,7 +14281,7 @@ test('right now: the page hands it live laundry, printer and chores, and a tap g
   h.sandbox.testHub = { date: h.sandbox.todayISO(), people: [h.who('<b>Ava', 0, 2)] };
   run(`hubData = testHub; hubDataAt = five; fleetFails = 0;
     laundryData = { available: true, machines: [{ kind: 'washer', label: 'Washer', phase: 'done' }] };
-    fleetData = { available: true, printer: { online: true, state: 'FAILED' } }; renderNow(five)`);
+    fleetData = { available: true, printer: { online: true, state: 'PAUSE', errorCode: 'x' } }; renderNow(five)`);
   for (const go of ['printer', 'laundry', 'chores']) assert.match(el.innerHTML, new RegExp(`data-now="${go}"`));
   assert.match(el.innerHTML, /&lt;b&gt;Ava/);
   run('renderNow(five + 6 * 60000)');
