@@ -92,6 +92,7 @@ def test_wyze_bridge_settings_are_ones_it_reads_and_saves_no_clips():
     assert env["ALERTS_INTERVAL"] == "0"
 
 
+@pytest.mark.engine_checkout
 def test_every_sample_camera_link_is_video_only():
     """#media=video is the only thing that keeps sound off the hub, and people
     copy these lines by hand, commented out or not."""
