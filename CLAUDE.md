@@ -148,6 +148,13 @@ above. A real WebKit/Playwright suite was considered and deliberately not added:
 it fights this project's no-build, minimal-dependency design and its flakiness
 would cost more than it catches here.
 
+## Test data: made-up people only
+
+This repo is public. Tests, fixtures, examples, docs and screenshots use made-up
+people only. Never paste a real email, message, signature, calendar entry or
+contact, not even as a sample to parse. Write one that has the same shape. Use
+`example.com` addresses, phone numbers 555-0100 to 555-0199 and "123 Main St".
+
 ## After cloning
 
 After cloning, run `scripts/install-hooks.sh`; it installs the pre-commit
