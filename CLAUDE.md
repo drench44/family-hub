@@ -154,6 +154,10 @@ This repo is public. Tests, fixtures, examples, docs and screenshots use made-up
 people only. Never paste a real email, message, signature, calendar entry or
 contact, not even as a sample to parse. Write one that has the same shape. Use
 `example.com` addresses, phone numbers 555-0100 to 555-0199 and "123 Main St".
+Where the provider's own domain is the point, use a placeholder that
+`tests/test_no_house_data.py` allows, such as `you@gmail.com`. That test catches
+other email addresses and phone numbers. Names, street addresses, message text
+and pictures are on you.
 
 ## After cloning
 
