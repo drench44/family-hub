@@ -52,12 +52,15 @@ function nowLaundry(machines, now) {
 }
 
 /* The printer card's own bar: a printer it calls unknown says nothing here. On
-   a stale answer the minutes are old, so only trouble is still worth saying. */
+   a stale answer the minutes are old, so only trouble is still worth saying.
+   A failed print is over and nothing waits on anyone, so it stays on the
+   printer card. An error on any other print can still need hands. */
 function nowPrinter(p, stale) {
   if (!p || p.online !== true || !p.state) return [];
   const { phase } = printerState(p), mins = Number(p.remainingMinutes);
   const item = { icon: '🖨️', title: 'Print', go: 'printer' };
-  if (p.errorCode || phase === 'failed') return [{ ...item, title: 'Printer', text: 'needs a look', tone: 'crit' }];
+  if (phase === 'failed') return [];
+  if (p.errorCode) return [{ ...item, title: 'Printer', text: 'needs a look', tone: 'crit' }];
   if (phase === 'paused') return [{ ...item, text: 'is paused', tone: 'warn' }];
   if (!stale && phase === 'printing' && p.remainingMinutes != null && mins > 0 && mins <= NOW_ALMOST_MIN) {
     return [{ ...item, text: `done in ${Math.ceil(mins)} min`, tone: '' }];
