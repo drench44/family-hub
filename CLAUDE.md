@@ -148,6 +148,19 @@ above. A real WebKit/Playwright suite was considered and deliberately not added:
 it fights this project's no-build, minimal-dependency design and its flakiness
 would cost more than it catches here.
 
+## Test data: made-up people only
+
+This repo is public. Tests, fixtures, examples, docs and screenshots use made-up
+people only. Never paste a real email, message, signature, calendar entry or
+contact, not even as a sample to parse. Write one that has the same shape. Use
+`example.com` addresses, phone numbers like 212-555-0142 (555-0100 to 555-0199)
+and "123 Main St".
+Where the provider's own domain is the point, use a placeholder that
+`tests/test_no_house_data.py` allows, such as `you@gmail.com`. That test catches
+other email addresses, and US phone numbers written with an area code and
+separators or behind +1, tel: or sms:. Any other phone number, names, street
+addresses, message text and pictures are on you.
+
 ## After cloning
 
 After cloning, run `scripts/install-hooks.sh`; it installs the pre-commit
