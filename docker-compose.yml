@@ -88,6 +88,8 @@ services:
     # Pinned (was :latest) so a re-pull can't silently change behavior. To run
     # a newer release without editing this file, set WYZE_BRIDGE_IMAGE in .env
     # (see .env.example); the tag below is the default.
+    # Still 4.5.0 on purpose (2026-12-26): side by side on one hub's v4 cams,
+    # 5.1.1 failed 9 of 40 stream starts and 5.9.0 6 of 24, 4.5.0 none of 40.
     image: ${WYZE_BRIDGE_IMAGE:-idisposablegithub365/wyze-bridge:4.5.0}
     container_name: family-hub-wyze-bridge
     restart: unless-stopped
@@ -114,10 +116,18 @@ services:
       start_period: 60s
     environment:
       - TZ=${TZ:-America/Los_Angeles}
-      - WB_AUTH=False          # LAN-only WebUI, same trust model as the hub
       # AUDIO POLICY: no camera on the hub ever carries a microphone track.
-      # (Also enforced per-stream in go2rtc.yaml via #media=video.)
-      - ENABLE_AUDIO=False
+      # #media=video on each stream in go2rtc.yaml is what enforces it. The
+      # bridge itself still receives the cameras' sound: its AUDIO setting only
+      # changes a label in 4.5.0 and 5.1.1 (read in the source), so it is not
+      # set here. From 5.4 it works for some cameras, see docs/how-it-works.md.
+      # For a newer bridge (WYZE_BRIDGE_IMAGE): from 5.1 it copies Wyze's motion
+      # and sound clips, from every camera on the account, to /media/alerts by
+      # default. 0 turns that off: the hub does not use them, and a clip can
+      # carry sound. 0 also stops the bridge's own 7-day cleanup, so clips saved
+      # before it was set stay until that folder is deleted. 4.5.0 ignores it.
+      # This line wins over data/wyze.env: to keep clips, change it here.
+      - ALERTS_INTERVAL=0
       - MODEL_OVERRIDES=HL_CAM4:is_webrtc=true
     # required:false so a fresh clone composes cleanly before Wyze is set up
     env_file:
