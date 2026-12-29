@@ -2166,8 +2166,7 @@ function shieldOfferHtml(r, pid, opts = {}) {
 }
 
 /* The hub refused because it doesn't know the address this page was opened by
-   (app.py's refuse_cross_site_changes, require_known_host and
-   require_camera_host): its own words,
+   (app.py's refuse_cross_site_changes and require_known_host): its own words,
    since tapping again can't help. '' for any other failure. Pure. */
 function wrongAddressMessage(error) {
   const s = String(error || '');
