@@ -16662,6 +16662,38 @@ test('payout: the warning is still said when the wallet page cannot load after i
   assert.match(s.toast(), /may already be paid\. Look at the history/);
 });
 
+test('payout: a warning still on the page is not said twice', async () => {
+  const s = await walletPage(WALLET(), { [`POST ${PAY}`]: () => { throw new TypeError('Failed to fetch'); } });
+  await s.press('[data-rw-pay="1"]');
+  await settleReload();
+  assert.match(s.fail().innerHTML, /may already be paid/);
+  assert.doesNotMatch(s.toast() || '', /may already be paid/);
+});
+
+test('payout: the warning is said when they left the page while the hub was asked again', async () => {
+  const s = await walletPage(WALLET(), { [`POST ${PAY}`]: () => { throw new TypeError('Failed to fetch'); } });
+  let answer;
+  s.routes['GET /api/hub'] = () => new Promise((r) => { answer = r; });
+  const paying = s.sandbox.stClick(s.need('[data-rw-pay="1"]'));
+  await flush();
+  assert.ok(answer, 'the hub is being asked');
+  s.sandbox.stGo('look');
+  answer(HUB());
+  await paying;
+  assert.match(s.toast(), /may already be paid\. Look at the history/);
+});
+
+test('wallet: a rule that was not saved says why even when the wallet page cannot load after it', async () => {
+  const s = await walletPage(WALLET(), { 'PUT /api/rewards/settings': refuse(422, 'That rule was refused.') });
+  s.routes['GET /api/rewards'] = refuse(500, 'down');
+  await s.press('[data-rw-step="5"]');
+  s.runTimers((t) => t.ms === 700);
+  await settleReload();
+  await flush();
+  assert.equal(s.el('[data-rw-step="5"]'), null, 'the rules are gone');
+  assert.match(s.toast(), /That rule was refused/);
+});
+
 test('payout: a wallet never paid before sends last=0', async () => {
   const w = WALLET();
   w.people[0].history.ledger = [];

@@ -165,17 +165,18 @@ async function stSave(key, write, more) {
   } catch (e) {
     console.warn(`settings: ${key} was not saved`, e);
     const { slow, said } = stWhy(e);
-    stFeedback = { key, ok: false, text: slow ? 'The hub took too long to answer, so this may or may not have saved. Check before you try again.'
+    const why = { key, ok: false, text: slow ? 'The hub took too long to answer, so this may or may not have saved. Check before you try again.'
       : (said || 'Couldn’t reach the hub, so nothing changed.'),
       retry: o.retry || (() => stSave(key, write, o)) };
+    stFeedback = why;
     if (!o.local) await poll();     // put the control back to what the hub holds
     stPaint(true);
-    const why = stFeedback;
-    const seen = stShowing(key);
+    // they may have gone to another page, or changed something else, meanwhile
+    const seen = stFeedback === why && stShowing(key);
     if (!seen) showToast(why.text);
     if (o.after) await o.after(false);
     // the page it was on may be gone now (the hub is still down): say it anyway
-    if (seen && stFeedback === why && !stShowing(key)) showToast(why.text);
+    if (seen && !stShowing(key)) showToast(why.text);
     return false;
   }
   // saved, but with no fresh answer the control beside it may show the old value
@@ -984,9 +985,9 @@ async function rwSave(key) {
       } finally {
         if (rwDraft === sent) rwDraft = null;   // a refusal shows what is really saved
       }
-    }, { retry: () => { rwDraft = { ...sent, ...(rwDraft || {}) }; return rwSave(key); } });
+    }, { retry: () => { rwDraft = { ...sent, ...(rwDraft || {}) }; return rwSave(key); },
+      after: () => { rwSaving = false; return rwDraft ? null : stLoadRewards(); } });
   } finally { rwSaving = false; }
-  if (!rwDraft) await stLoadRewards();
   return ok;
 }
 
@@ -1769,8 +1770,7 @@ async function stSetPin() {
       if (r && r.pin === 'locked') throw new Error(pinLockMessage(r.wait_s));
       throw e;
     }
-  }, { retry: stSetPin });
-  await stLoadRewards();
+  }, { retry: stSetPin, after: stLoadRewards });
 }
 
 async function stClearPin() {
