@@ -13023,7 +13023,7 @@ test('part payout: a tapped or typed amount is what Paid says and sends', async 
   sandbox.jParent = async (url) => { calls.push(url); return { paid: { cents: 2000, left_cents: 11080 } }; };
   sandbox.poll = async () => {};
   await sandbox.walletPaid(box.paid);
-  assert.deepEqual(calls, ['/api/rewards/payout/7?expect=13080&cents=2000']);
+  assert.deepEqual(calls, ['/api/rewards/payout/7?expect=13080&cents=2000&last=0']);
   assert.match(document.getElementById('toast').textContent, /Paid \$20\.00\. \$110\.80 stays/);
 });
 
@@ -13043,8 +13043,9 @@ test('part payout: a wrong PIN keeps the picked amount, never back to all of it'
 });
 
 test('part payout: a lost reply is found in the history, by a new payout of that amount', async () => {
-  const lost = () => new Error('/api/rewards/payout/7 -> HTTP 502');
-  const changed = () => Object.assign(new Error('409'), { status: 409, detail: { balance_changed: true, balance_cents: 8080 } });
+  const lost = () => Object.assign(new Error('/api/rewards/payout/7 -> HTTP 502'), { status: 502 });
+  const changed = (ledger) => Object.assign(new Error('409'), { status: 409, detail: { balance_changed: true,
+    balance_cents: 8080, paid_since: ledger.filter((l) => l.id > 4).map((l) => l.cents) } });
   const run = async (why, ledger) => {
     const { document, sandbox } = newHub();
     document.getElementById('ev-modal').classList.add('hidden');
@@ -13054,7 +13055,7 @@ test('part payout: a lost reply is found in the history, by a new payout of that
     await sandbox.openWalletPay('7');
     sandbox.walletPart(5000);
     kid = { ...W_KID, balance_cents: 8080, history: { weeks: [], ledger } };
-    sandbox.jParent = async () => { throw why(); };
+    sandbox.jParent = async () => { throw why(ledger); };
     let polled = 0;
     sandbox.poll = async () => { polled++; };
     await sandbox.walletPaid(box.paid);
@@ -13065,6 +13066,9 @@ test('part payout: a lost reply is found in the history, by a new payout of that
     const got = await run(why, [{ id: 5, kind: 'payout', cents: 5000 }]);
     assert.deepEqual([got.shut, got.polled], [true, 1]);
     assert.match(got.toast, /The \$50\.00 is already paid\. \$80\.80 is left/);
+    // found under a newer payout from another screen too
+    const under = await run(why, [{ id: 6, kind: 'payout', cents: 2000 }, { id: 5, kind: 'payout', cents: 5000 }]);
+    assert.match(under.toast, /The \$50\.00 is already paid/);
     // an older payout, or a new one of another amount, is not this one
     for (const ledger of [[{ id: 4, kind: 'payout', cents: 5000 }], [{ id: 5, kind: 'payout', cents: 700 }]]) {
       const no = await run(why, ledger);
@@ -13072,6 +13076,28 @@ test('part payout: a lost reply is found in the history, by a new payout of that
       assert.doesNotMatch(no.toast, /already paid/);
     }
   }
+});
+
+test('part payout: no answer and no way to check never says nothing was paid', async () => {
+  const { document, sandbox } = newHub();
+  const box = payBox(document, 13080, 4);
+  sandbox.j = async () => ({ today: '2026-12-11', people: [{ ...W_KID, balance_cents: 13080 }] });
+  await sandbox.openWalletPay('7');
+  sandbox.walletPart(5000);
+  sandbox.j = async () => { throw new Error('/api/rewards -> HTTP 502'); };
+  const sent = [];
+  const tap = async (err) => {
+    sandbox.jParent = async (url) => { sent.push(url); throw err; };
+    await sandbox.walletPaid(box.paid);
+    return document.getElementById('toast').textContent;
+  };
+  for (const err of [Object.assign(new Error('502'), { status: 502 }), new TypeError('Failed to fetch')]) {
+    assert.match(await tap(err), /\$50\.00 may already be paid\. Tap Paid again\. It won’t be paid twice\./);
+    assert.equal(box.paid.disabled, false);
+  }
+  // every tap from this box says the same last payout, which is what the hub checks
+  assert.deepEqual([...new Set(sent)], ['/api/rewards/payout/7?expect=13080&cents=5000&last=4']);
+  assert.match(await tap(new Error('That PIN didn’t match. Nothing was changed.')), /PIN didn’t match/);
 });
 
 test('person card: today\'s wallet is tappable, a past or future day only looks', () => {

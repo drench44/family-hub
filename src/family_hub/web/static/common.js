@@ -2109,7 +2109,7 @@ function walletLineHtml(r, pid) {
     && Number(r.wallet_cents) > 0;
   const left = pay
     ? `<button type="button" class="wallet-amt wallet-pay" data-wallet-pay="${Number(pid)}"`
-      + ` aria-label="Wallet ${formatCents(r.wallet_cents)}. Tap to mark paid.">${amt}</button>`
+      + ` aria-label="Wallet ${formatCents(r.wallet_cents)}. Tap to pay out.">${amt}</button>`
     : `<span class="wallet-amt">${amt}</span>`;
   return `<div class="wallet-line">${left}${right}</div>`;
 }
@@ -2297,7 +2297,7 @@ function walletSummaryText(s, today) {
   }
   const hasBonus = bonus !== null && bonus > 0;
   const showTotal = total !== null && (part > 0 || hasBonus || bonus === null || chore === null);
-  const head = s.since ? `Since ${rwSinceLabel(s.since, today)}` : 'Since the last payout';
+  const head = s.since ? `Since ${rwSinceLabel(s.since, today)}` : 'Since the last full payout';
   let out;
   if (body === null && !hasBonus) {
     out = total !== null ? `${head}: total ${formatCents(total)}.` : `${head}: summary unavailable.`;

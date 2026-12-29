@@ -1028,11 +1028,12 @@ function walletPartTyped(input) {
 /* Whether this box's payout is already in the history: a payout of the same
    amount, newer than any there was when the box opened. */
 function walletAlreadyPaid(k, btn, cents) {
-  const now = newestPayout(k);
-  return !!now && Number(now.id) > Number(btn.dataset.walletLast || 0) && Number(now.cents) === cents;
+  const seen = Number(btn.dataset.walletLast || 0);
+  return ((k.history && k.history.ledger) || []).some((l) => l.kind === 'payout'
+    && Number(l.id) > seen && Number(l.cents) === cents);
 }
 
-const alreadyPartPaid = (k, part) => `The ${formatCents(part)} is already paid. ${formatCents(k.balance_cents)} is left in the wallet.`;
+const alreadyPartPaid = (part, left) => `The ${formatCents(part)} is already paid. ${formatCents(left)} is left in the wallet.`;
 
 async function walletPaid(btn) {
   const pid = Number(btn.dataset.walletPaid);
@@ -1042,8 +1043,9 @@ async function walletPaid(btn) {
   btn.disabled = true;       // a double tap must not send a second payout
   try {
     // the amount on screen goes along: if the wallet changed since, the
-    // server pays nothing and says what it holds now
-    const r = await jParent(`/api/rewards/payout/${pid}?expect=${shown}${part ? `&cents=${part}` : ''}`, { method: 'POST' },
+    // server pays nothing and says what it holds now. A part goes with the
+    // last payout on screen, so a repeat of one that went through is refused
+    const r = await jParent(`/api/rewards/payout/${pid}?expect=${shown}${part ? `&cents=${part}&last=${Number(btn.dataset.walletLast || 0)}` : ''}`, { method: 'POST' },
       'Marking a wallet paid needs a parent.');
     closeEventDetail();
     showToast(payoutToastText(r && r.paid, data_date));
@@ -1057,13 +1059,16 @@ async function walletPaid(btn) {
         await poll();
         return;
       }
-      if (part) {
-        // the change may be this very payout: an earlier tap whose reply was lost
-        await walletPayFailed(pid, shown, part, btn, new Error(walletChangedWords(now)), seq);
+      if (part && (ex.detail.paid_since || []).includes(part)) {
+        // the change is this very payout: an earlier tap whose reply was lost
+        if (walletPaySeq === seq) closeEventDetail();
+        showToast(alreadyPartPaid(part, now));
+        await poll();
         return;
       }
       // show the amount it holds now; nothing was paid
-      if (walletPaySeq === seq) await openWalletPay(pid);
+      btn.disabled = false;
+      if (walletPaySeq === seq) await openWalletPay(pid, part);
       showToast(walletChangedWords(now));
     } else {
       await walletPayFailed(pid, shown, part, btn, ex, seq);
@@ -1084,7 +1089,9 @@ async function walletPayFailed(pid, shown, part, btn, ex, seq) {
   try {
     const st = await j('/api/rewards');
     k = (st.people || []).find((p) => Number(p.id) === pid) || null;
-  } catch (e) { /* still unreachable: say what the payout said */ }
+  } catch (e) {
+    console.warn('payout: could not check the wallet after a failed Paid', e);
+  }
   if (k && shown > 0 && Math.round(Number(k.balance_cents) || 0) === 0) {
     // paid: this tap's lost reply, or another screen; either way it's $0 now
     if (walletPaySeq === seq) closeEventDetail();
@@ -1094,12 +1101,17 @@ async function walletPayFailed(pid, shown, part, btn, ex, seq) {
   }
   if (k && part && walletAlreadyPaid(k, btn, part)) {
     if (walletPaySeq === seq) closeEventDetail();
-    showToast(alreadyPartPaid(k, part));
+    showToast(alreadyPartPaid(part, k.balance_cents));
     await poll();
     return;
   }
   btn.disabled = false;
-  showToast(ex.message);
+  // no answer (a dropped connection, a 5xx) and no way to check: don't guess.
+  // This box still sends the last payout it saw, so its Paid can't pay twice.
+  const noAnswer = ex.name !== 'Error' || Number(ex.status) >= 500;
+  showToast(!k && part && noAnswer
+    ? `The hub didn’t answer, so the ${formatCents(part)} may already be paid. Tap Paid again. It won’t be paid twice.`
+    : ex.message);
   // still this box: show what the wallet holds now
   if (k && walletPaySeq === seq) await openWalletPay(pid, part);
 }

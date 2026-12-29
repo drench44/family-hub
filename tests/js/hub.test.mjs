@@ -1727,7 +1727,7 @@ test('walletLineHtml: the wallet and what comes next', () => {
 test('walletLineHtml: with a person id, money in the wallet is a button that opens Pay', () => {
   const w = sandbox.walletLineHtml(R, 7);
   assert.match(w, /<button type="button" class="wallet-amt wallet-pay" data-wallet-pay="7"/);
-  assert.match(w, /aria-label="Wallet \$18\.50\. Tap to mark paid\."/);
+  assert.match(w, /aria-label="Wallet \$18\.50\. Tap to pay out\."/);
   assert.equal((w.match(/<button/g) || []).length, (w.match(/<\/button>/g) || []).length);
   // no id (a past or future day), nothing owed, or owing back: a plain line
   assert.doesNotMatch(sandbox.walletLineHtml(R), /data-wallet-pay/);

@@ -1,3 +1,3 @@
 ### Added
 
-- Someone can now cash out part of their chore wallet. Tap the wallet on their card, or **Pay part** in Settings, pick or type an amount, and tap Paid. The rest stays in the wallet, and the history and the summary show what was paid and what is left. The summary counts from the last time the wallet was paid out in full.
+- Someone can now cash out part of their chore wallet. Tap the wallet on their card, or **Pay part** in Settings, pick or type an amount, and tap Paid. The rest stays in the wallet, and the history and the summary show what was paid and what is left. The summary counts from the last time the wallet was paid out in full. If the hub's answer gets lost, tapping Paid again can't pay the same amount twice.

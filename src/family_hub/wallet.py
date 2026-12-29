@@ -563,16 +563,18 @@ def summary(conn, pid: int, launch_day: str, streak) -> dict:
 
 
 class BalanceChanged(Exception):
-    """pay_out was told the balance the parent saw, and it is not the balance
-    now (a chore ticked, or a payout from another screen, in between)."""
+    """pay_out was told what the parent saw, and the wallet has changed since
+    (a chore ticked, or a payout from another screen, in between).
+    ``paid_since`` is the amounts paid after the last payout they saw."""
 
-    def __init__(self, cents: int):
+    def __init__(self, cents: int, paid_since: list | None = None):
         super().__init__(f"the wallet is now {cents} cents")
         self.cents = cents
+        self.paid_since = paid_since or []
 
 
 def pay_out(conn, pid: int, today: dt.date, expect_cents: int | None = None,
-            cents: int | None = None) -> dict | None:
+            cents: int | None = None, last_payout: int | None = None) -> dict | None:
     """Pay out the whole balance, or only ``cents`` of it: the rest stays in
     the wallet (``left_cents``). More than the balance is never paid: that
     raises ValueError. The read and the write are one IMMEDIATE
@@ -581,7 +583,10 @@ def pay_out(conn, pid: int, today: dt.date, expect_cents: int | None = None,
 
     With ``expect_cents`` (the amount the parent was shown), a different
     balance pays nothing and raises BalanceChanged with the balance now, so
-    nobody marks paid money they never handed over.
+    nobody marks paid money they never handed over. With ``last_payout`` (the
+    id of the newest payout they were shown, 0 for none), a newer payout does
+    the same, even when chores since have brought the balance back to the same
+    number: that is what stops a repeated part payout.
 
     The payout row keeps the chore count it paid for (``chores_n``), so the
     summary starts over from it, and the result carries the summary of what
@@ -595,9 +600,12 @@ def pay_out(conn, pid: int, today: dt.date, expect_cents: int | None = None,
     try:
         paid_for = summary(conn, pid, launch["day"], None)
         bal = paid_for["total_cents"]
-        if expect_cents is not None and bal != expect_cents:
+        since = [] if last_payout is None else [int(r["cents"]) for r in conn.execute(
+            "SELECT cents FROM ledger WHERE person_id = ? AND kind = 'payout' AND id > ? ORDER BY id",
+            (pid, last_payout))]
+        if since or (expect_cents is not None and bal != expect_cents):
             conn.rollback()
-            raise BalanceChanged(bal)
+            raise BalanceChanged(bal, since)
         if bal <= 0:
             conn.rollback()
             return None

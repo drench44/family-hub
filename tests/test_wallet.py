@@ -187,6 +187,23 @@ def test_a_part_payout_leaves_the_rest_and_starts_nothing_over(conn):
     assert [r["left_cents"] for r in fdb.ledger_for(conn, pid) if r["kind"] == "payout"] == [390, 400, 0]
 
 
+def test_a_repeated_part_payout_is_refused_even_at_the_same_balance(conn):
+    """A lost reply, then a chore that brings the wallet back to the amount on
+    screen: only the payout since tells the repeat from a first tap."""
+    pid = fdb.add_person(conn, "Ava", "#5BC9F0")
+    _launch(conn, {pid: 0})
+    _serve(conn, pid, 0)
+    _serve(conn, pid, 1, cid=2)
+    first = wallet.pay_out(conn, pid, LAUNCH, expect_cents=60, cents=30, last_payout=0)
+    _serve(conn, pid, 2, cid=3)
+    with pytest.raises(wallet.BalanceChanged) as e:
+        wallet.pay_out(conn, pid, LAUNCH, expect_cents=60, cents=30, last_payout=0)
+    assert (e.value.cents, e.value.paid_since) == (60, [30])
+    assert not conn.in_transaction and len(fdb.ledger_for(conn, pid)) == 1
+    # once the screen shows that payout, a second one of the same amount is meant
+    assert wallet.pay_out(conn, pid, LAUNCH, expect_cents=60, cents=30, last_payout=first["id"])["left_cents"] == 30
+
+
 def test_a_part_that_is_the_whole_wallet_is_a_full_payout(conn):
     pid = fdb.add_person(conn, "Ava", "#5BC9F0")
     _launch(conn, {pid: 0})
