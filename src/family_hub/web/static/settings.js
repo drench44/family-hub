@@ -1111,15 +1111,23 @@ async function stPaid(btn) {
   btn.disabled = true;          // a double tap must not send a second payout
   stRedraw();
   let paid = null;
-  // "expect" is the amount on this page: the hub refuses if it has changed
+  // "expect" is the amount on this page and "last" the newest payout on it:
+  // the hub refuses if either has changed, so a repeat can't pay twice
+  const shown = Math.round(Number(k.balance_cents) || 0);
+  const last = newestPayout(k);
   const ok = await stSave(`pay:${pid}`, async () => {
     try {
-      const r = await jParent(`/api/rewards/payout/${pid}?expect=${Math.round(Number(k.balance_cents) || 0)}`, { method: 'POST' }, 'Marking a wallet paid needs a parent.');
+      const r = await jParent(`/api/rewards/payout/${pid}?expect=${shown}&last=${last ? Number(last.id) || 0 : 0}`, { method: 'POST' }, 'Marking a wallet paid needs a parent.');
       paid = r && r.paid;
     } catch (e) {
+      if (e && e.name === 'TypeError') {   // no answer: it may have gone through
+        throw new Error('The hub didn’t answer, so this may already be paid. Look at the history before paying again.');
+      }
       const d = e && e.status === 409 && e.detail;
       if (!d || !d.balance_changed) throw e;
       const holds = Math.round(Number(d.balance_cents) || 0);
+      const since = d.paid_since || [];
+      if (holds && since.length) throw new Error(since.includes(shown) ? alreadyPaidWords(shown, holds) : paidSinceWords(since, holds));
       throw new Error(holds ? `The wallet holds ${formatCents(holds)} now, so nothing was paid. Check the amount and tap Paid again.`
         : 'This wallet is already paid. It’s back to $0.');
     }

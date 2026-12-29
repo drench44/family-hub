@@ -1017,15 +1017,19 @@ function walletPart(cents, typing) {
     c.setAttribute('aria-pressed', on ? 'true' : 'false');
     chip = chip || on;
   });
+  if (chip && !typing) btn.dataset.walletPicked = String(plan.part);   // see walletPartTyped
   const other = document.getElementById('wpay-other');
   if (other && !typing) other.value = chip ? '' : (cents / 100).toFixed(2);
 }
 
-/* Typing in Other amount. Nothing typed is back to all of it. */
+/* Typing in Other amount. Emptying it (the wall keyboard's ✕ does) is back to
+   the amount that was tapped, or all of it when none was. */
 function walletPartTyped(input) {
   const cents = dollarsToCents(input.value);
+  const btn = document.querySelector('#ev-card [data-wallet-paid]');
+  const picked = Number((btn && btn.dataset.walletPicked) || 0);
   // a typed zero is a mistake, never "all of it"
-  walletPart(input.value.trim() ? (cents || null) : 0, true);
+  walletPart(input.value.trim() ? (cents || null) : picked, true);
 }
 
 /* Whether this box's payout is already in the history: a payout of the same
@@ -1043,8 +1047,6 @@ function walletBusy(btn, on) {
   const other = document.getElementById('wpay-other');
   if (other) other.disabled = on;
 }
-
-const alreadyPaidWords = (sent, left) => `The ${formatCents(sent)} is already paid. ${formatCents(left)} is left in the wallet.`;
 
 async function walletPaid(btn) {
   const pid = Number(btn.dataset.walletPaid);
@@ -1082,7 +1084,7 @@ async function walletPaid(btn) {
       // nothing was paid: say so, and show what it holds now (looking first,
       // as after any failure: an earlier tap may still be landing)
       await walletPayFailed(pid, shown, part, btn, new Error(since.length
-        ? `${since.map(formatCents).join(' and ')} was already paid. ${formatCents(now)} is left. This tap paid nothing.`
+        ? paidSinceWords(since, now)
         : `The wallet changed to ${formatCents(now)}. Nothing was paid. Check the amount, then tap Paid again.`), seq);
     } else {
       await walletPayFailed(pid, shown, part, btn, ex, seq);
