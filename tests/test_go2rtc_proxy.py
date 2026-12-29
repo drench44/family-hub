@@ -364,7 +364,7 @@ def test_ws_clean_close_is_not_logged(tmp_path, monkeypatch, fake, caplog):
 class _IdleBrowser:
     """The browser side of a bridge that just sits on an open stream."""
     client = None
-    headers: dict = {}
+    headers: dict = {"host": "hub.local"}   # a browser always sends one
 
     def __init__(self):
         self.closed = False
