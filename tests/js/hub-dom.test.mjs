@@ -16694,6 +16694,50 @@ test('wallet: a rule that was not saved says why even when the wallet page canno
   assert.match(s.toast(), /That rule was refused/);
 });
 
+test('wallet: rule saves go one at a time, also while an earlier one is reloading the page', async () => {
+  const puts = []; const loads = [];
+  const s = await walletPage(WALLET(), {});
+  s.routes['PUT /api/rewards/settings'] = () => new Promise((r) => { puts.push(r); });
+  s.routes['GET /api/rewards'] = () => new Promise((r) => { loads.push(r); });
+  const change = async () => {
+    await s.press('[data-rw-step="5"]');
+    s.runTimers((t) => t.ms === 700);
+    await settleReload();
+  };
+  await change();
+  puts[0]({});
+  await settleReload();
+  assert.equal(loads.length, 1, 'the first save is reloading the page');
+  await change();
+  assert.equal(puts.length, 2, 'the second is being sent');
+  loads[0](WALLET());
+  await settleReload();
+  await change();
+  assert.equal(puts.length, 2, 'the third waits for the second');
+  puts[1]({});
+  await settleReload();
+  s.runTimers((t) => t.ms === 300);
+  await settleReload();
+  assert.equal(puts.length, 3, 'and then goes');
+});
+
+test('PIN and backups: why a change failed is said even when the page cannot load after it', async () => {
+  const pin = await mountSettings({ page: 'pin', routes: { 'GET /api/rewards': WALLET(), 'POST /api/rewards/pin': refuse(422, 'That PIN was refused.') } });
+  pin.sandbox.askParentPin = async () => '2468';
+  pin.routes['GET /api/rewards'] = refuse(500, 'down');
+  await pin.press('[data-rw-setpin]');
+  await settleReload();
+  assert.equal(pin.el('[data-rw-setpin]'), null, 'the PIN row is gone');
+  assert.match(pin.toast(), /That PIN was refused/);
+  const bk = await backupsPage(BACKUPS(), {});
+  bk.routes['GET /api/backups'] = refuse(500, 'down');
+  bk.routes['POST /api/backups/run'] = refuse(409, 'No room on the drive.');
+  await bk.press('[data-bk-run]');
+  await settleReload();
+  assert.equal(bk.el('[data-bk-run]'), null, 'the backup rows are gone');
+  assert.match(bk.toast(), /No room on the drive/);
+});
+
 test('payout: a wallet never paid before sends last=0', async () => {
   const w = WALLET();
   w.people[0].history.ledger = [];

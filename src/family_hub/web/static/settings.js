@@ -124,7 +124,7 @@ let rwError = '';
 let rwSeq = 0;            // only the newest /api/rewards answer may paint
 let rwDraft = null;       // just the wallet rules changed here and not confirmed yet
 let rwSaveTimer = null;
-let rwSaving = false;
+let rwSaving = null;    // the change being sent, or null
 let rwProj = null;        // {for, data} or {for, error}: what the rules cost
 let rwProjSeq = 0;
 let bkState = null;       // the last /api/backups answer
@@ -971,7 +971,9 @@ async function rwSave(key) {
   if (rwSaving) { rwSaveTimer = setTimeout(() => rwSave(key), 300); return false; }   // one at a time, newest last
   const sent = rwDraft;
   if (!sent) return true;
-  rwSaving = true;
+  rwSaving = sent;
+  // only the save that holds it lets the next one go
+  const done = () => { if (rwSaving === sent) rwSaving = null; };
   let ok = false;
   try {
     ok = await stSave(key, async () => {
@@ -986,8 +988,8 @@ async function rwSave(key) {
         if (rwDraft === sent) rwDraft = null;   // a refusal shows what is really saved
       }
     }, { retry: () => { rwDraft = { ...sent, ...(rwDraft || {}) }; return rwSave(key); },
-      after: () => { rwSaving = false; return rwDraft ? null : stLoadRewards(); } });
-  } finally { rwSaving = false; }
+      after: () => { done(); return rwDraft ? null : stLoadRewards(); } });
+  } finally { done(); }
   return ok;
 }
 
