@@ -12,6 +12,12 @@ fragments, and anything under `## [Unreleased]`, into a dated version via
 
 ## [Unreleased]
 
+## [1.80.2] — 2026-12-29
+
+### Changed
+
+- After a streak bonus, the card stays gold for that day and the whole next day, ending at midnight. It was one day longer. The gold look is the same.
+
 ## [1.80.1] — 2026-12-28
 
 ### Fixed

@@ -7547,7 +7547,7 @@ def test_hub_carries_the_streak_moment(client, app_mod):
     assert (m["at"], m["cents"], m["gold"]) == (100, 10000, True)
     assert _moment(client) == m
     today = dt.date.fromisoformat(m["day"])
-    for back, shown, gold in ((1, True, True), (2, True, True), (3, True, False),
+    for back, shown, gold in ((1, True, True), (2, True, False),
                               (6, True, False), (7, False, None)):
         with c:
             c.execute("UPDATE ledger SET day = ? WHERE kind = 'bonus'",
@@ -7565,7 +7565,7 @@ def test_a_bonus_earned_stays_gold_when_the_streak_breaks_the_next_day(client, a
     _enable(client)
     today = _today()
     fdb.add_ledger(c, person_id=pid, kind="bonus", cents=10000, run_key="r", at_streak=100,
-                   day=(today - dt.timedelta(days=2)).isoformat(), note="100-day streak")
+                   day=(today - dt.timedelta(days=1)).isoformat(), note="100-day streak")
     run = rw.Run(streak=0, shields=0, run_key=None)
     m = app_mod.wallet.moment(c, pid, run, app_mod.reward_settings(c), today, True)
     assert (m["at"], m["gold"]) == (100, True)
@@ -7593,9 +7593,9 @@ def test_moment_for_streak_only_reads_the_run_and_shows_no_money(app_mod):
     assert at(99, ["kept", "kept"]) is None
     m = at(100, ["kept", "kept"])
     assert (m["day"], m["at"], m["cents"], m["gold"]) == (day(0), 100, 0, True)
-    # gold on the day and two more
-    assert at(102, ["kept"] * 4)["gold"] is True
-    assert at(103, ["kept"] * 5)["gold"] is False
+    # gold on the day and the next
+    assert at(101, ["kept"] * 3)["gold"] is True
+    assert at(102, ["kept"] * 4)["gold"] is False
     # today still open, a saved day and an away day between: the day it landed
     late = at(101, ["open", "kept", "saved", "away", "kept", "kept"])
     assert (late["day"], late["at"], late["gold"]) == (day(4), 100, False)

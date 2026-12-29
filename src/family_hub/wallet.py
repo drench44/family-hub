@@ -336,7 +336,7 @@ def _shown_at(row: dict) -> int:
 
 
 MOMENT_DAYS = 7   # how long a screen that hasn't shown a milestone still will
-GOLD_DAYS = 3     # how long the card stays gold: the day itself and two more
+GOLD_DAYS = 2     # how long the card stays gold: the day itself and all of the next
 
 
 def moment(conn, pid: int, run: rw.Run, settings: dict, today: dt.date,

@@ -1847,7 +1847,7 @@ button.person-name:focus-visible { outline: 2px solid var(--accent); outline-off
   border-color: var(--pc, var(--good));
   box-shadow: 0 0 0 1px var(--pc, var(--good)), 0 0 calc(8px + var(--near) * 5px) color-mix(in srgb, var(--warn) calc(25% + var(--near) * 5%), transparent);
 }
-/* the milestone day and the two after (wallet.GOLD_DAYS): a ring of polished
+/* the milestone day and the next (wallet.GOLD_DAYS): a ring of polished
    gold, the name in gold and, once the day is done, a gold band in place of
    the person's color (owner, 2026-12-28: "make it pop a little more"). The
    checks and the folded line keep the person's color. The flat ring here is
