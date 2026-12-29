@@ -8020,13 +8020,44 @@ def test_payout_with_the_amount_shown_refuses_a_changed_wallet(client, app_mod):
     c = app_mod._db()
     r = client.post(f"/api/rewards/payout/{pid}?expect=20", headers=PIN)
     assert r.status_code == 409
-    assert r.json()["detail"] == {"balance_changed": True, "balance_cents": 30}
+    assert r.json()["detail"] == {"balance_changed": True, "balance_cents": 30, "paid_since": []}
     assert not [x for x in fdb.ledger_for(c, pid) if x["kind"] == "payout"]
     r = client.post(f"/api/rewards/payout/{pid}?expect=30", headers=PIN)
     assert r.status_code == 200 and r.json()["paid"]["cents"] == 30
     # a second screen showing the old amount now finds $0: refused, not "paid"
     r = client.post(f"/api/rewards/payout/{pid}?expect=30", headers=PIN)
     assert r.status_code == 409 and r.json()["detail"]["balance_cents"] == 0
+
+
+def test_part_payout_route(client, app_mod):
+    pid, cid, _ = _kid_with_history(client, app_mod)
+    _enable(client)
+    client.get("/api/hub")
+    client.post(f"/api/chores/{cid}/complete")
+    url = f"/api/rewards/payout/{pid}"
+    payouts = lambda: [x["cents"] for x in fdb.ledger_for(app_mod._db(), pid) if x["kind"] == "payout"]  # noqa: E731
+    assert client.post(f"{url}?expect=30&cents=10&last=0").status_code == 403        # still a parent's job
+    # the amount and the last payout shown must come along, and the part has to fit
+    for q in ("cents=10&last=0", "expect=30&cents=10", "expect=30&cents=31&last=0", "expect=30&cents=0&last=0",
+              "expect=30&cents=-5&last=0"):
+        assert client.post(f"{url}?{q}", headers=PIN).status_code == 422, q
+    assert payouts() == []
+    r = client.post(f"{url}?expect=30&cents=10&last=0", headers=PIN)
+    assert r.status_code == 200 and r.json()["balance_cents"] == 20
+    assert (r.json()["paid"]["cents"], r.json()["paid"]["left_cents"]) == (10, 20)
+    # the same request again (a lost reply): the wallet has changed, so it pays nothing
+    r = client.post(f"{url}?expect=30&cents=10&last=0", headers=PIN)
+    assert r.status_code == 409
+    assert r.json()["detail"] == {"balance_changed": True, "balance_cents": 20, "paid_since": [10]}
+    assert payouts() == [10]
+    # paying the rest is held to the last payout shown as well
+    r = client.post(f"{url}?expect=20&last=0", headers=PIN)
+    assert r.status_code == 409 and r.json()["detail"]["paid_since"] == [10]
+    assert payouts() == [10]
+    me = next(k for k in client.get("/api/rewards").json()["people"] if k["id"] == pid)
+    assert me["balance_cents"] == 20 and me["history"]["ledger"][0]["left_cents"] == 20
+    assert (me["summary"]["chores"], me["summary"]["paid_cents"], me["summary"]["total_cents"]) == (1, 10, 20)
+    assert client.get("/api/hub").json()["people"][0]["reward"]["wallet_cents"] == 20
 
 
 def test_rewards_lists_each_wallet_summary_and_payout_starts_it_over(client, app_mod):
@@ -8883,8 +8914,9 @@ def test_retagging_a_done_chore_applies_today_until_it_is_paid_out(
     assert _earned(app_mod, pid) == 30
 
 
+@pytest.mark.parametrize("part", ["", "?expect=30&cents=10&last=0"])
 def test_a_done_chore_paid_out_today_keeps_its_kind_and_pay_when_retagged(
-        client, app_mod, monkeypatch):
+        client, app_mod, monkeypatch, part):
     now = _house_now(12)
     pid, cid = _wallet_on(client, app_mod, monkeypatch, now)
     client.get("/api/hub")
@@ -8892,7 +8924,7 @@ def test_a_done_chore_paid_out_today_keeps_its_kind_and_pay_when_retagged(
     client.get("/api/hub")
     paid = _earned(app_mod, pid)
     assert paid == 30
-    assert client.post(f"/api/rewards/payout/{pid}", headers=PIN).status_code == 200
+    assert client.post(f"/api/rewards/payout/{pid}{part}", headers=PIN).status_code == 200
     assert client.patch(f"/api/admin/chores/{cid}", json={"kind": "personal"},
                         headers=PIN).status_code == 200
     client.get("/api/hub")

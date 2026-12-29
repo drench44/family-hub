@@ -131,7 +131,7 @@ every house chore was done, or when nothing was due; away days and days the
 wall was down neither count nor break a run. Every row the wall serves is
 frozen with what it pays, so changing the amounts never rewrites the past.
 Bonuses and payouts are a ledger, and a bonus is paid once per run. Settings
-sums each wallet since its last payout; its total is the balance itself. With the
+sums each wallet since it was last paid out in full; its total is the balance itself. With the
 wallet on, yesterday can be fixed until a morning cutoff (default 9:00) and
 anything older needs the parent PIN. Turning the wallet on keeps everyone's
 current streak, starts every wallet at $0 and gives each person one free

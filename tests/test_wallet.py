@@ -160,6 +160,107 @@ def test_payout_zeroes_and_records(conn):
     assert wallet.balance_cents(conn, pid, LAUNCH.isoformat()) == 0
 
 
+def test_a_part_payout_leaves_the_rest_and_starts_nothing_over(conn):
+    pid = fdb.add_person(conn, "Ava", "#5BC9F0")
+    custom = {**SET, "milestones": [[3, 500]]}
+    _launch(conn, {pid: 0}, custom)
+    for n in range(3):
+        _serve(conn, pid, n, cid=n + 1)
+    wallet.award(conn, pid, _run(conn, pid, 2, custom), custom, LAUNCH + dt.timedelta(days=2))
+    today = LAUNCH + dt.timedelta(days=2)
+    row = wallet.pay_out(conn, pid, today, expect_cents=590, cents=200)
+    assert (row["cents"], row["left_cents"]) == (200, 390)
+    s = _summary(conn, pid)
+    assert (s["since"], s["paid_before"], s["chores"]) == (LAUNCH.isoformat(), False, 3)
+    assert (s["chore_cents"], s["bonus_cents"], s["paid_cents"], s["total_cents"]) == (90, 500, 200, 390)
+    # more chores, and a second part
+    _serve(conn, pid, 3, cid=4)
+    assert wallet.pay_out(conn, pid, today, expect_cents=420, cents=20)["left_cents"] == 400
+    s = _summary(conn, pid)
+    assert (s["chores"], s["chore_cents"], s["paid_cents"], s["total_cents"]) == (4, 120, 220, 400)
+    # the rest: only now does the summary start over
+    row = wallet.pay_out(conn, pid, today)
+    assert (row["cents"], row["left_cents"], row["summary"]["paid_cents"]) == (400, 0, 220)
+    s = _summary(conn, pid)
+    assert (s["since"], s["paid_before"]) == (today.isoformat(), True)
+    assert (s["chores"], s["chore_cents"], s["bonus_cents"], s["paid_cents"], s["total_cents"]) == (0, 0, 0, 0, 0)
+    assert [r["left_cents"] for r in fdb.ledger_for(conn, pid) if r["kind"] == "payout"] == [390, 400, 0]
+
+
+def test_a_repeated_part_payout_is_refused_even_at_the_same_balance(conn):
+    """A lost reply, then a chore that brings the wallet back to the amount on
+    screen: only the payout since tells the repeat from a first tap."""
+    pid = fdb.add_person(conn, "Ava", "#5BC9F0")
+    _launch(conn, {pid: 0})
+    _serve(conn, pid, 0)
+    _serve(conn, pid, 1, cid=2)
+    first = wallet.pay_out(conn, pid, LAUNCH, expect_cents=60, cents=30, last_payout=0)
+    _serve(conn, pid, 2, cid=3)
+    with pytest.raises(wallet.BalanceChanged) as e:
+        wallet.pay_out(conn, pid, LAUNCH, expect_cents=60, cents=30, last_payout=0)
+    assert (e.value.cents, e.value.paid_since) == (60, [30])
+    assert not conn.in_transaction and len(fdb.ledger_for(conn, pid)) == 1
+    # once the screen shows that payout, a second one of the same amount is meant
+    again = wallet.pay_out(conn, pid, LAUNCH, expect_cents=60, cents=30, last_payout=first["id"])
+    assert again["left_cents"] == 30
+    # the Pay box takes the first payout in the history for the newest
+    assert [r["id"] for r in wallet.history(conn, pid, LAUNCH.isoformat())["ledger"]] == [again["id"], first["id"]]
+
+
+def test_a_repeated_full_payout_is_refused_at_the_same_balance_too(conn):
+    pid = fdb.add_person(conn, "Ava", "#5BC9F0")
+    _launch(conn, {pid: 0})
+    _serve(conn, pid, 0)
+    wallet.pay_out(conn, pid, LAUNCH, expect_cents=30, last_payout=0)
+    _serve(conn, pid, 1, cid=2)
+    with pytest.raises(wallet.BalanceChanged) as e:
+        wallet.pay_out(conn, pid, LAUNCH, expect_cents=30, last_payout=0)
+    assert (e.value.cents, e.value.paid_since) == (30, [30])
+
+
+def test_only_this_persons_payouts_count_as_paid_since(conn):
+    """Not someone else's payout, nor a streak bonus."""
+    ava, milo = fdb.add_person(conn, "Ava", "#5BC9F0"), fdb.add_person(conn, "Milo", "#5BC9F0")
+    _launch(conn, {ava: 0, milo: 0})
+    for pid in (ava, milo):
+        fdb.add_ledger(conn, person_id=pid, kind="bonus", cents=100, day=_day(0), run_key="r", at_streak=1)
+    wallet.pay_out(conn, ava, LAUNCH, expect_cents=100, last_payout=0)
+    assert wallet.pay_out(conn, milo, LAUNCH, expect_cents=100, cents=40, last_payout=0)["left_cents"] == 60
+
+
+def test_a_part_that_is_the_whole_wallet_is_a_full_payout(conn):
+    pid = fdb.add_person(conn, "Ava", "#5BC9F0")
+    _launch(conn, {pid: 0})
+    _serve(conn, pid, 0)
+    assert wallet.pay_out(conn, pid, LAUNCH, expect_cents=30, cents=30)["left_cents"] == 0
+    assert _summary(conn, pid)["paid_before"] is True
+
+
+@pytest.mark.parametrize("cents", [31, 0, -5])
+def test_a_part_payout_never_pays_more_than_the_wallet_or_nothing(conn, cents):
+    pid = fdb.add_person(conn, "Ava", "#5BC9F0")
+    _launch(conn, {pid: 0})
+    _serve(conn, pid, 0)
+    with pytest.raises(ValueError):
+        wallet.pay_out(conn, pid, LAUNCH, cents=cents)
+    assert not conn.in_transaction
+    assert fdb.ledger_for(conn, pid) == []
+
+
+def test_a_part_payout_after_an_old_style_one_still_counts_from_it(conn):
+    """The payout the count starts from is the last one that emptied the
+    wallet, even when it is from before payouts kept their chore count."""
+    pid = fdb.add_person(conn, "Ava", "#5BC9F0")
+    _launch(conn, {pid: 0})
+    _serve(conn, pid, 0)
+    fdb.add_ledger(conn, person_id=pid, kind="payout", cents=30, day=_day(0))
+    _serve(conn, pid, 1, cid=2)
+    _serve(conn, pid, 2, cid=3)
+    wallet.pay_out(conn, pid, LAUNCH + dt.timedelta(days=2), cents=40)
+    s = _summary(conn, pid)
+    assert (s["since"], s["chores"], s["chore_cents"], s["paid_cents"], s["total_cents"]) == (_day(0), 2, 60, 40, 20)
+
+
 def test_balance_can_go_negative_after_edit(conn):
     pid = fdb.add_person(conn, "Ava", "#5BC9F0")
     _launch(conn, {pid: 0})
@@ -340,7 +441,7 @@ def _summary(conn, pid, streak=None):
     """The summary, checked against the balance the card shows."""
     s = wallet.summary(conn, pid, LAUNCH.isoformat(), streak)
     assert s["total_cents"] == wallet.balance_cents(conn, pid, LAUNCH.isoformat())
-    assert s["chore_cents"] + s["bonus_cents"] == s["total_cents"]
+    assert s["chore_cents"] + s["bonus_cents"] - s["paid_cents"] == s["total_cents"]
     return s
 
 

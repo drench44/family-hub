@@ -1727,7 +1727,7 @@ test('walletLineHtml: the wallet and what comes next', () => {
 test('walletLineHtml: with a person id, money in the wallet is a button that opens Pay', () => {
   const w = sandbox.walletLineHtml(R, 7);
   assert.match(w, /<button type="button" class="wallet-amt wallet-pay" data-wallet-pay="7"/);
-  assert.match(w, /aria-label="Wallet \$18\.50\. Tap to mark paid\."/);
+  assert.match(w, /aria-label="Wallet \$18\.50\. Tap to pay out\."/);
   assert.equal((w.match(/<button/g) || []).length, (w.match(/<\/button>/g) || []).length);
   // no id (a past or future day), nothing owed, or owing back: a plain line
   assert.doesNotMatch(sandbox.walletLineHtml(R), /data-wallet-pay/);
@@ -1750,13 +1750,59 @@ test('walletPayCardHtml: the amount, what it is for, and Paid', () => {
   assert.match(h, /data-wallet-paid="7" data-wallet-cents="1850">Paid</);
   assert.match(h, /data-wallet-cancel>Not now</);
   assert.match(h, /class="ev-close"/);
-  assert.equal((h.match(/<button/g) || []).length, 3);
+  // ✕, how much (all, $5, $10), Not now and Paid
+  assert.equal((h.match(/<button/g) || []).length, 6);
   assert.equal((h.match(/<div/g) || []).length, (h.match(/<\/div>/g) || []).length);
   const none = sandbox.walletPayCardHtml({ ...k, balance_cents: 0, summary: null }, '2026-12-11');
   assert.match(none, /data-wallet-paid="7" data-wallet-cents="0" disabled>Paid</);
   assert.match(none, /Nothing to pay right now/);
   const bad = sandbox.walletPayCardHtml({ ...k, color: 'red;background:url(x)' }, '2026-12-11');
   assert.doesNotMatch(bad, /url\(x\)/);
+});
+
+test('walletPayCardHtml: has every part the box looks up by name (hub.js)', () => {
+  const h = sandbox.walletPayCardHtml({ id: 7, name: 'Ava', balance_cents: 1850 }, '2026-12-11');
+  const hub = readFileSync(new URL('../../src/family_hub/web/static/hub.js', import.meta.url), 'utf8');
+  for (const id of ['wpay-note', 'wpay-other']) {
+    assert.ok(h.includes(`id="${id}"`), id);
+    assert.ok(hub.includes(`getElementById('${id}')`), id);
+  }
+  for (const attr of ['data-wpay-part', 'data-wallet-paid', 'data-wallet-cents']) assert.ok(h.includes(`${attr}="`), attr);
+});
+
+test('walletPayCardHtml: Paid carries the newest payout it showed, which is what stops a repeat', () => {
+  const box = (ledger) => sandbox.walletPayCardHtml({ id: 7, name: 'Ava', balance_cents: 1850, history: { weeks: [], ledger } }, '2026-12-11');
+  assert.match(box([{ id: 9, kind: 'bonus' }, { id: 8, kind: 'payout' }, { id: 3, kind: 'payout' }]), /data-wallet-cents="1850" data-wallet-last="8">/);
+  assert.doesNotMatch(box([{ id: 9, kind: 'bonus' }]), /data-wallet-last/);
+});
+
+test('walletPayCardHtml: all of it, or the four biggest bills that fit', () => {
+  const chips = (bal) => [...sandbox.walletPayCardHtml({ id: 7, name: 'Ava', balance_cents: bal }, '2026-12-11')
+    .matchAll(/data-wpay-part="(\d+)" aria-pressed="(true|false)">([^<]*)</g)].map((m) => m.slice(1).join(' '));
+  assert.deepEqual(chips(13080), ['0 true All of it', '1000 false $10', '2000 false $20', '5000 false $50', '10000 false $100']);
+  assert.deepEqual(chips(1000), ['0 true All of it', '500 false $5']);   // $10 is all of it
+  assert.deepEqual(chips(90), ['0 true All of it']);
+  assert.deepEqual(chips(0), []);
+  assert.doesNotMatch(sandbox.walletPayCardHtml({ id: 7, name: 'Ava', balance_cents: 0 }, '2026-12-11'), /wpay-other/);
+});
+
+test('dollarsToCents: plain amounts only', () => {
+  const t = (s) => sandbox.dollarsToCents(s);
+  assert.deepEqual(['20', '7.5', '7.50', '$7,50', ' 0.05 ', '.5', '20.', '$ 3'].map(t), [2000, 750, 750, 750, 5, 50, 2000, 300]);
+  for (const bad of ['', '$', '.', 'ten', '-5', '1.234', '1,000', '1.000,50', '5e3', '20 5', null]) assert.equal(t(bad), null, String(bad));
+});
+
+test('walletPartPlan: what Paid says, sends and leaves', () => {
+  const p = (part, bal) => sandbox.walletPartPlan(part, bal);
+  assert.deepEqual({ ...p(5000, 13080) }, { ok: true, part: 5000, label: 'Paid $50.00',
+    note: 'Pay them $50.00 yourself, then tap Paid. $80.80 stays in their wallet.' });
+  for (const all of [p(0, 13080), p(13080, 13080)]) {
+    assert.deepEqual([all.ok, all.part, all.label], [true, 0, 'Paid']);
+    assert.match(all.note, /goes back to \$0/);
+  }
+  assert.deepEqual([p(13081, 13080).ok, p(null, 13080).ok, p(0, 0).ok], [false, false, false]);
+  assert.match(p(13081, 13080).note, /holds \$130\.80/);
+  assert.match(p(null, 13080).note, /like 20 or 7\.50/);
 });
 
 test('shieldOfferHtml: keep or give back the day after a save, then Undo', () => {
@@ -1905,6 +1951,17 @@ test('walletSummaryText: missing or broken numbers are left out, never shown as 
   assert.equal(h, 'Since Nov 26: summary unavailable. Streak 47 days.');
   assert.doesNotMatch(h, /\$0/);
   assert.doesNotMatch(t({ streak: NaN }), /0 days/);
+});
+
+test('part payouts: the summary and the message say what was paid and what is left', () => {
+  assert.equal(sandbox.walletSummaryText(SUM({ bonus_cents: 10000, paid_cents: 5000, total_cents: 5360 }), '2026-11-27'),
+    'Since Nov 26: 12 chores, $3.60, plus a $100 streak bonus. $50.00 of it already paid. Left $53.60. Streak 47 days.');
+  assert.equal(sandbox.walletSummaryText(SUM({ paid_cents: 100, total_cents: 260 }), '2026-11-27'),
+    'Since Nov 26: 12 chores, $3.60. $1.00 of it already paid. Left $2.60. Streak 47 days.');
+  assert.equal(sandbox.payoutToastText({ cents: 5000, left_cents: 8080, summary: SUM() }, '2026-11-27'),
+    'Paid $50.00. $80.80 stays in the wallet.');
+  assert.equal(sandbox.payoutToastText({ cents: 260, left_cents: 0, summary: SUM({ paid_cents: 100 }) }, '2026-11-27'),
+    'Paid the last $2.60. The wallet is back to $0.');
 });
 
 test('payoutToastText: says what was paid for', () => {

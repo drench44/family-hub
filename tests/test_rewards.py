@@ -224,7 +224,7 @@ def test_since_payout_never_paid_counts_from_launch():
     s = rw.since_payout([], chores_done=12, balance_cents=360,
                         launch_day="2026-11-26", streak=47)
     assert s == {"since": "2026-11-26", "paid_before": False, "chores": 12,
-                 "chore_cents": 360, "bonus_cents": 0, "total_cents": 360,
+                 "chore_cents": 360, "bonus_cents": 0, "paid_cents": 0, "total_cents": 360,
                  "streak": 47}
 
 

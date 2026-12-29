@@ -7,7 +7,7 @@
 - Wallet = all chore earnings + all bonuses - all payouts. An old-day edit
   after a payout (PIN-guarded) moves the wallet, even below zero.
 - The summary (``summary``) splits that same balance into what came in
-  since the last payout. Paid zeroes the wallet, so it starts over by itself.
+  since the last full payout. Paid zeroes the wallet, so it starts over by itself.
 - A bonus is paid once per (child, run, streak length) and never clawed back.
 - "Earns money" off (people.earns 0) is streak only. Their rows are served
   at 0 and frozen ``earning`` 0, so they are left out of the money and the
@@ -548,38 +548,45 @@ def _legacy_count(conn, pid: int, launch_day: str, payout: dict,
 
 
 def summary(conn, pid: int, launch_day: str, streak) -> dict:
-    """What the wallet holds since the last payout (rewards.since_payout).
+    """What the wallet holds since the last full payout (rewards.since_payout).
     The total is ``balance_cents``, the number the card shows."""
     ledger = fdb.ledger_for(conn, pid)
     n, _ = chores_earned(conn, pid, launch_day)
     bal = balance_cents(conn, pid, launch_day)
     out = rw.since_payout(ledger, chores_done=n, balance_cents=bal,
                           launch_day=launch_day, streak=streak)
-    payouts = [r for r in ledger if r["kind"] == "payout"]
-    if payouts and payouts[-1].get("chores_n") is None:
-        out["chores"] = _legacy_count(conn, pid, launch_day, payouts[-1],
+    last = rw.last_full_payout(ledger)
+    if last and last.get("chores_n") is None:
+        out["chores"] = _legacy_count(conn, pid, launch_day, last,
                                       out["chore_cents"])
     return out
 
 
 class BalanceChanged(Exception):
-    """pay_out was told the balance the parent saw, and it is not the balance
-    now (a chore ticked, or a payout from another screen, in between)."""
+    """pay_out was told what the parent saw, and the wallet has changed since
+    (a chore ticked, or a payout from another screen, in between).
+    ``paid_since`` is the amounts paid after the last payout they saw."""
 
-    def __init__(self, cents: int):
+    def __init__(self, cents: int, paid_since: list | None = None):
         super().__init__(f"the wallet is now {cents} cents")
         self.cents = cents
+        self.paid_since = paid_since or []
 
 
-def pay_out(conn, pid: int, today: dt.date,
-            expect_cents: int | None = None) -> dict | None:
-    """Pay out the whole balance. The read and the write are one IMMEDIATE
+def pay_out(conn, pid: int, today: dt.date, expect_cents: int | None = None,
+            cents: int | None = None, last_payout: int | None = None) -> dict | None:
+    """Pay out the whole balance, or only ``cents`` of it: the rest stays in
+    the wallet (``left_cents``). More than the balance is never paid: that
+    raises ValueError. The read and the write are one IMMEDIATE
     transaction, so two taps at once (two requests, two connections) see
     one balance: the second waits, then finds $0 and pays nothing.
 
     With ``expect_cents`` (the amount the parent was shown), a different
     balance pays nothing and raises BalanceChanged with the balance now, so
-    nobody marks paid money they never handed over.
+    nobody marks paid money they never handed over. With ``last_payout`` (the
+    id of the newest payout they were shown, 0 for none), a newer payout does
+    the same, even when chores since have brought the balance back to the same
+    number: that is what stops a repeated part payout.
 
     The payout row keeps the chore count it paid for (``chores_n``), so the
     summary starts over from it, and the result carries the summary of what
@@ -593,24 +600,31 @@ def pay_out(conn, pid: int, today: dt.date,
     try:
         paid_for = summary(conn, pid, launch["day"], None)
         bal = paid_for["total_cents"]
-        if expect_cents is not None and bal != expect_cents:
+        since = [] if last_payout is None else [int(r["cents"]) for r in conn.execute(
+            "SELECT cents FROM ledger WHERE person_id = ? AND kind = 'payout' AND id > ? ORDER BY id",
+            (pid, last_payout))]
+        if since or (expect_cents is not None and bal != expect_cents):
             conn.rollback()
-            raise BalanceChanged(bal)
+            raise BalanceChanged(bal, since)
         if bal <= 0:
             conn.rollback()
             return None
+        pay = bal if cents is None else int(cents)
+        if not 0 < pay <= bal:
+            raise ValueError(f"cannot pay {pay} cents out of {bal}")
+        left = bal - pay
         n, _ = chores_earned(conn, pid, launch["day"])
         cur = conn.execute(
             "INSERT INTO ledger(person_id, kind, cents, run_key, at_streak, day, "
-            "created_at, note, chores_n) "
-            "VALUES(?, 'payout', ?, NULL, NULL, ?, ?, 'Paid', ?)",
-            (pid, bal, today.isoformat(), fdb._now_iso(), n))
+            "created_at, note, chores_n, left_cents) "
+            "VALUES(?, 'payout', ?, NULL, NULL, ?, ?, 'Paid', ?, ?)",
+            (pid, pay, today.isoformat(), fdb._now_iso(), n, left))
         conn.commit()
     except Exception:
         conn.rollback()
         raise
-    return {"id": int(cur.lastrowid), "kind": "payout", "cents": bal,
-            "day": today.isoformat(), "summary": paid_for}
+    return {"id": int(cur.lastrowid), "kind": "payout", "cents": pay,
+            "left_cents": left, "day": today.isoformat(), "summary": paid_for}
 
 
 def launch(conn, today: dt.date, settings: dict, seeds: dict) -> dict:

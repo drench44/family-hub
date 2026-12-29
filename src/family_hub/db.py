@@ -71,6 +71,7 @@ CREATE TABLE IF NOT EXISTS ledger(
   created_at TEXT NOT NULL,
   note TEXT NOT NULL DEFAULT '',
   chores_n INTEGER,        -- payout: done house chores earned since launch, as paid
+  left_cents INTEGER,      -- payout: what it left in the wallet (NULL or 0: it paid everything)
   UNIQUE(person_id, run_key, at_streak));
 CREATE TABLE IF NOT EXISTS events(
   id TEXT NOT NULL, calendar_id TEXT NOT NULL, title TEXT NOT NULL,
@@ -383,6 +384,11 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
     # count the chores since it (NULL on payouts made before this column).
     if "chores_n" not in {r["name"] for r in conn.execute("PRAGMA table_info(ledger)")}:
         conn.execute("ALTER TABLE ledger ADD COLUMN chores_n INTEGER")
+        conn.commit()
+    # What a part payout left in the wallet (NULL on payouts made before part
+    # payouts existed: every one of those paid everything).
+    if "left_cents" not in {r["name"] for r in conn.execute("PRAGMA table_info(ledger)")}:
+        conn.execute("ALTER TABLE ledger ADD COLUMN left_cents INTEGER")
         conn.commit()
     # Seed the local_rev counter once, above any revision already stored.
     conn.execute("INSERT OR IGNORE INTO cal_rev(id, n) "
