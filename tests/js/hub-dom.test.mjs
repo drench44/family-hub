@@ -12645,7 +12645,7 @@ test('personCardHtml: the last week counts down and glows, the milestone card is
   const doneCard = (reward) => sandbox.personCardHtml({ ...WALLET_P, chores, reward: { ...WALLET_P.reward, ...reward } },
     { day: sandbox.todayISO(Date.now()) });
   assert.match(doneCard({ streak: 96 }), /person-card card-done card-near has-ink"/);
-  assert.match(doneCard({ streak: 100, bonus_today_cents: 10000, moment }), /person-card card-done card-gold has-ink"/);
+  assert.match(doneCard({ streak: 100, bonus_today_cents: 10000, moment }), /person-card card-done card-gold has-ink"[^]*<div class="gold-fx"/);
 });
 
 // The celebration through the real poll, timers, clicks and keys.

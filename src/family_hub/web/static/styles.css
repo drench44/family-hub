@@ -1849,7 +1849,7 @@ button.person-name:focus-visible { outline: 2px solid var(--accent); outline-off
 :root:is([data-theme="light"], [data-theme="soft"]) .person-card.card-gold:not(.card-done.has-ink) .person-head .person-name.pname.pname { color: #7A4D00; }
 @supports (background-clip: text) {
   :root .person-card.card-gold:not(.card-done.has-ink) .person-head .person-name.pname.pname { color: transparent; background: var(--gold-name); background-clip: text; }
-  :root:is([data-theme="light"], [data-theme="soft"]) .person-card.card-gold:not(.card-done.has-ink) .person-head .person-name.pname.pname { color: transparent; background-image: linear-gradient(#946000 15%, #6E4400 85%); }
+  :root:is([data-theme="light"], [data-theme="soft"]) .person-card.card-gold:not(.card-done.has-ink) .person-head .person-name.pname.pname { color: transparent; background-image: linear-gradient(#805200 15%, #6E4400 85%); }
 }
 /* on a pale card gold words would be too faint, so they go to deep gold, and
    the sparkles lose their white heart, which a white card would swallow */

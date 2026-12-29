@@ -7558,6 +7558,19 @@ def test_hub_carries_the_streak_moment(client, app_mod):
             assert got["id"] == m["id"] and got["gold"] is gold, back
 
 
+def test_a_bonus_earned_stays_gold_when_the_streak_breaks_the_next_day(client, app_mod):
+    from family_hub import rewards as rw
+    pid, cid, _ = _kid_with_history(client, app_mod)
+    c = app_mod._db()
+    _enable(client)
+    today = _today()
+    fdb.add_ledger(c, person_id=pid, kind="bonus", cents=10000, run_key="r", at_streak=100,
+                   day=(today - dt.timedelta(days=2)).isoformat(), note="100-day streak")
+    run = rw.Run(streak=0, shields=0, run_key=None)
+    m = app_mod.wallet.moment(c, pid, run, app_mod.reward_settings(c), today, True)
+    assert (m["at"], m["gold"]) == (100, True)
+
+
 def test_a_broken_moment_never_takes_the_wallet_down(client, app_mod, monkeypatch):
     _kid_with_history(client, app_mod)
     _enable(client)

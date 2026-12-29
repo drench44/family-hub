@@ -345,9 +345,10 @@ def moment(conn, pid: int, run: rw.Run, settings: dict, today: dt.date,
     the wall's full-screen celebration, or None.
 
     ``id`` is stable for one milestone, so each screen can remember it played.
-    ``gold`` marks the card that day and the GOLD_DAYS - 1 after it. A paid milestone comes from
-    the ledger (two paid the same day are one moment: the higher count, the
-    money together). Someone on streak only has no ledger row, so theirs is
+    ``gold`` marks the card that day and the GOLD_DAYS - 1 after it. A paid
+    milestone comes from the ledger (two paid the same day are one moment: the
+    higher count, the money together), so it stays gold even if the streak
+    breaks in between: the bonus was earned. Someone on streak only has no ledger row, so theirs is
     read back from the run's own kept days, and shows no money."""
     since = (today - dt.timedelta(days=MOMENT_DAYS - 1)).isoformat()
     gold_since = (today - dt.timedelta(days=GOLD_DAYS - 1)).isoformat()

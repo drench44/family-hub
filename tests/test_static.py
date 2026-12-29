@@ -3270,6 +3270,8 @@ def test_colored_words_on_the_opened_pages_read_over_any_photo():
         assert _contrast_ratio(crit, asx(card)) >= 4.5, f"red on {th}"
         for name in swatches:
             assert _contrast_ratio(lean(name, num("--page-name", body)), asx(card)) >= 4.5, f"{name} on {th}"
+        for gold in GOLD_WORDS["pale" if th in ("light", "soft") else "dark"]:
+            assert gold in CSS and _contrast_ratio(gold, asx(card)) >= 4.5, f"the gold card's {gold} on {th}"
 
 
 def test_todays_number_reads_at_night_on_the_opened_pages():
@@ -4118,8 +4120,9 @@ def test_the_gold_cards_sparkles_stay_inside_a_phones_side_padding():
     """The phone page and the chores page scroll in their own boxes, so a
     sparkle past their padding would let the page slide sideways."""
     phone = ':root:not([data-layout="desktop"]) '
-    pads = [int(re.search(r"padding: (?:max\()?\d+px[^;]*? (\d+)px", CSS[CSS.index(phone + ".overlay-panel {"):]).group(1))]
-    assert pads == [12]
+    pad = lambda box: int(re.search(r"padding: \d+(?:px)? (\d+)px", CSS[CSS.index(phone + box + " {"):]).group(1))
+    pads = [pad(".wrap"), pad(".overlay-panel")]
+    assert pads == [14, 12]
     halo = int(re.search(r"inset: -(\d+)%", _css_rule(".gold-fx i::before")).group(1)) / 100
     small = re.search(re.escape(phone) + r"\.gold-fx i:nth-of-type\(-n\+2\) \{ --sz: (\d+)px; \}", CSS)
     sizes = {int(n): int(sz) for n, sz in re.findall(r"\n\.gold-fx i:nth-of-type\((\d)\) \{[^}]*--sz: (\d+)px", CSS)}
@@ -4129,11 +4132,18 @@ def test_the_gold_cards_sparkles_stay_inside_a_phones_side_padding():
         assert sz / 2 + sz * halo <= min(pads), n
 
 
+# the name (top and bottom of its gradient) and the words of the strip
+GOLD_WORDS = {"pale": ("#805200", "#6E4400", "#7A4D00"), "dark": ("#FFEFB5", "#F3BB33", "#F8CC55")}
+
+
 def test_gold_words_can_be_read():
     """Deep gold on a pale card, dark ink on the gold band, and a name drawn
     as a gradient only where that works and only off the band."""
-    for word in ("#7A4D00", "#946000", "#6E4400"):
+    for word in GOLD_WORDS["pale"]:
         assert word in CSS and _contrast_ratio(word, "#FFFFFF") >= 4.5, word
+    pale = ':root:is([data-theme="light"], [data-theme="soft"]) .person-card.card-gold '
+    assert pale + ":is(.moment-replay b, .moment-replay span) { color: #7A4D00; }" in CSS
+    assert "--pci: #382400;" in _css_rule(".person-card.card-gold.card-done.has-ink .person-head")
     band = _css_rule(".person-card.card-gold.card-done.has-ink .person-head::before")
     for gold in ("#F3BA33", "#FFE596", "#F6C648", "#EEB12C"):
         assert gold in band and _contrast_ratio("#382400", gold) >= 4.5, gold
