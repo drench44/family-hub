@@ -2071,14 +2071,15 @@ function momentReplayHtml(r, pid) {
     + `<b class="num">${Number(m.at)}</b> days in a row<span>Play it again</span></button>`;
 }
 
-/* What moves on the gold card: a glow that breathes, a glint that runs along
-   the top and bottom edge, and a few sparkles on the ring. The people column
-   is drawn again on every poll, so every loop starts from the wall clock and a
-   redraw never makes it jump; each loop's length divides GOLD_LOOP_S. Pure. */
+/* The layer over the gold card: its ring of gold, a glow that breathes, a
+   light that runs along the top and bottom edge, and six sparkles on the ring.
+   The people column is drawn again on every poll, so every loop starts from
+   the wall clock and a redraw never makes it jump; each loop's length divides
+   GOLD_LOOP_S. Pure. */
 const GOLD_LOOP_S = 12;
 function goldFxHtml(now) {
   const t = ((Number(now) || 0) / 1000 % GOLD_LOOP_S).toFixed(2);
-  return `<div class="gold-fx" style="--gt:-${t}s" aria-hidden="true"><b></b><b></b>${'<i></i>'.repeat(8)}</div>`;
+  return `<div class="gold-fx" style="--gt:-${t}s" aria-hidden="true"><b></b><b></b>${'<i></i>'.repeat(6)}</div>`;
 }
 
 /* The wallet line under a card's chores. Someone set to streak only

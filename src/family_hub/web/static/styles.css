@@ -1832,55 +1832,95 @@ button.person-name:focus-visible { outline: 2px solid var(--accent); outline-off
   border-color: var(--pc, var(--good));
   box-shadow: 0 0 0 1px var(--pc, var(--good)), 0 0 calc(8px + var(--near) * 5px) color-mix(in srgb, var(--warn) calc(25% + var(--near) * 5%), transparent);
 }
-/* the milestone day and the two after (wallet.GOLD_DAYS): a gold ring, the
-   name in gold and, once the day is done, a gold band in place of the person's
-   color (owner, 2026-12-28: "make it pop a little more"). */
+/* the milestone day and the two after (wallet.GOLD_DAYS): a ring of polished
+   gold, the name in gold and, once the day is done, a gold band in place of
+   the person's color (owner, 2026-12-28: "make it pop a little more"). The
+   checks and the folded line keep the person's color. The flat ring here is
+   what shows if the layer below is missing. */
 .person-card.card-gold {
-  --gold: #F6C643; --gold-deep: #B97F0E;
+  --gold: #F6C643; --gold-deep: #B97F0E; --gold-glow: color-mix(in srgb, #EDB02A 42%, transparent); --gold-wash: linear-gradient(100deg, rgba(160,104,0,.4), rgba(160,104,0,.14));
+  --gold-name: linear-gradient(#FFEFB5 15%, #F3BB33 85%); --gold-word: #F8CC55;
+  --gold-star: radial-gradient(circle, #FFF 0 16%, #FFE9A0 42%, var(--gold) 78%);
   position: relative;
   border-color: var(--gold);
-  box-shadow: 0 0 0 2px var(--gold), 0 0 0 3px var(--gold-deep), 0 0 36px 2px color-mix(in srgb, var(--gold) 50%, transparent);
+  box-shadow: 0 0 0 3px var(--gold), 0 0 0 4px color-mix(in srgb, var(--gold-deep) 60%, transparent), 0 0 24px 1px var(--gold-glow);
 }
-:root .person-card.card-gold .person-head .person-name.pname.pname { color: var(--warn-text); font-weight: 800; }
+:root .person-card.card-gold .person-head .person-name.pname.pname { color: var(--gold-word); font-weight: 800; }
+:root:is([data-theme="light"], [data-theme="soft"]) .person-card.card-gold:not(.card-done.has-ink) .person-head .person-name.pname.pname { color: #7A4D00; }
+@supports (background-clip: text) {
+  :root .person-card.card-gold:not(.card-done.has-ink) .person-head .person-name.pname.pname { color: transparent; background: var(--gold-name); background-clip: text; }
+  :root:is([data-theme="light"], [data-theme="soft"]) .person-card.card-gold:not(.card-done.has-ink) .person-head .person-name.pname.pname { color: transparent; background-image: linear-gradient(#946000 15%, #6E4400 85%); }
+}
+/* on a pale card gold words would be too faint, so they go to deep gold, and
+   the sparkles lose their white heart, which a white card would swallow */
+:root:is([data-theme="light"], [data-theme="soft"]) .person-card.card-gold :is(.moment-replay b, .moment-replay span) { color: #7A4D00; }
+:root:is([data-theme="light"], [data-theme="soft"]) .person-card.card-gold .moment-replay { background: linear-gradient(100deg, rgba(246,198,67,.22), rgba(246,198,67,.08)); }
+:root:is([data-theme="light"], [data-theme="soft"]) .gold-fx i::after { background: radial-gradient(circle, #FFE58A 0 16%, #EDB02A 45%, #B97F0E 80%); }
 .person-card.card-gold.card-done.has-ink .person-head { --pc: var(--gold); --pci: #382400; }
-.person-card.card-gold.card-done.has-ink .person-head::before { background: linear-gradient(100deg, #F0B62E, #FFE59A 48%, #EDB02A); }
-/* What moves on it (goldFxHtml). Only transform and opacity, never a tap
-   target, and every delay starts from the wall clock (--gt). */
+.person-card.card-gold.card-done.has-ink .person-head::before {
+  background: linear-gradient(rgba(255,255,255,.3), transparent 55%, rgba(130,78,0,.08)), linear-gradient(100deg, #F3BA33, #FFE596 46%, #F6C648 72%, #EEB12C);
+}
+/* The layer over the card (goldFxHtml): the ring itself, which holds still,
+   and what moves on it. Only transform and opacity move, nothing here takes a
+   tap or passes over a word, and every delay starts from the wall clock
+   (--gt). The card's own ::before and ::after belong to the holiday looks. */
 .gold-fx { position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; }
-.gold-fx::before {
-  content: ""; position: absolute; inset: 0; border-radius: inherit;
-  box-shadow: 0 0 0 1px #FFE9A6, 0 0 30px 6px color-mix(in srgb, var(--gold) 75%, transparent);
+/* only where the middle can be cut out, or it would cover the card */
+@supports (mask-composite: exclude) or (-webkit-mask-composite: xor) {
+  .gold-fx::before {
+    content: ""; position: absolute; inset: -3px; padding: 4px; border-radius: 17px;
+    background: linear-gradient(125deg, #FFF4C6, #F2BE3A 17%, #B37A0C 36%, #FFEAA2 51%, #EFB52E 67%, #A16A08 86%, #F8D45E);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+}
+/* the glow breathes */
+.gold-fx::after {
+  content: ""; position: absolute; inset: -3px; border-radius: 17px;
+  box-shadow: 0 0 22px 4px var(--gold-glow);
   animation: gold-breathe 6s var(--gt) ease-in-out infinite;
 }
-.gold-fx b { position: absolute; left: 12px; right: 12px; top: -2px; height: 4px; overflow: hidden; }
-.gold-fx b + b { top: auto; bottom: -2px; transform: scaleX(-1); }
+/* a light runs along the top of the ring, then back along the bottom */
+.gold-fx b { position: absolute; left: 15px; right: 15px; top: -3px; height: 4px; }
+.gold-fx b + b { top: auto; bottom: -3px; transform: scaleX(-1); }
 .gold-fx b::before {
-  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 30%;
-  background: linear-gradient(90deg, transparent, #FFFBEA 60%, transparent);
-  animation: gold-run 6s var(--gt) linear infinite;
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 34%; opacity: 0;
+  background: linear-gradient(90deg, transparent, #FFFDF2 50%, transparent);
+  animation: gold-run 12s var(--gt) linear infinite;
 }
+.gold-fx b + b::before { animation: gold-run 12s calc(var(--gt) - 6s) linear infinite; }
+/* six sparkles on the ring, one or two lit at a time: a soft halo under a
+   four-point star. The tall ones sit on the sides, where there is room. */
 .gold-fx i {
-  position: absolute; width: 20px; height: 20px; margin: -10px;
-  background: linear-gradient(135deg, #FFF6D2, var(--gold) 70%);
-  clip-path: polygon(50% 0, 59% 41%, 100% 50%, 59% 59%, 50% 100%, 41% 59%, 0 50%, 41% 41%);
-  animation: gold-twinkle 6s calc(var(--gt) - var(--at)) ease-in-out infinite;
+  position: absolute; width: var(--sz); height: calc(var(--sz) * 1.3); margin: calc(var(--sz) * -.65) calc(var(--sz) * -.5);
+  opacity: 0; animation: gold-twinkle 6s calc(var(--gt) - var(--at)) ease-in-out infinite;
 }
-.gold-fx i:nth-of-type(1) { left: 12%; top: 0; --at: 0s; }
-.gold-fx i:nth-of-type(2) { left: 100%; top: 34%; --at: .75s; }
-.gold-fx i:nth-of-type(3) { left: 38%; top: 100%; --at: 1.5s; }
-.gold-fx i:nth-of-type(4) { left: 0; top: 62%; --at: 2.25s; }
-.gold-fx i:nth-of-type(5) { left: 84%; top: 0; --at: 3s; }
-.gold-fx i:nth-of-type(6) { left: 78%; top: 100%; --at: 3.75s; }
-.gold-fx i:nth-of-type(7) { left: 0; top: 22%; --at: 4.5s; }
-.gold-fx i:nth-of-type(8) { left: 100%; top: 80%; --at: 5.25s; }
-@keyframes gold-breathe { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
-@keyframes gold-run { from { transform: translateX(-100%); } to { transform: translateX(334%); } }
+.gold-fx i::before {
+  content: ""; position: absolute; inset: -25%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--gold) 60%, transparent), transparent);
+}
+.gold-fx i::after {
+  content: ""; position: absolute; inset: 0; background: var(--gold-star);
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+}
+.gold-fx i:nth-of-type(1) { left: 0; top: 30%; --sz: 24px; --at: 0s; }
+.gold-fx i:nth-of-type(2) { left: 100%; top: 72%; --sz: 24px; --at: 1s; }
+.gold-fx i:nth-of-type(3) { left: 14%; top: 0; --sz: 16px; --at: 2s; }
+.gold-fx i:nth-of-type(4) { left: 66%; top: 100%; --sz: 16px; --at: 3s; }
+.gold-fx i:nth-of-type(5) { left: 100%; top: 20%; --sz: 16px; --at: 4s; }
+.gold-fx i:nth-of-type(6) { left: 0; top: 80%; --sz: 14px; --at: 5s; }
+@keyframes gold-breathe { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
+@keyframes gold-run {
+  0% { opacity: 0; transform: translateX(0); }
+  4%, 16% { opacity: 1; }
+  20%, 100% { opacity: 0; transform: translateX(194%); }
+}
 @keyframes gold-twinkle {
-  0%, 45%, 100% { opacity: 0; transform: scale(.2); }
-  20% { opacity: 1; transform: scale(1) rotate(45deg); }
+  0%, 32%, 100% { opacity: 0; transform: scale(.3) rotate(-25deg); }
+  15% { opacity: 1; transform: scale(1) rotate(0deg); }
 }
-/* a dim wall keeps the ring and lets the rest be */
-.is-night .gold-fx { display: none; }
+/* a dim wall keeps the ring and the name and lets the rest be */
+.is-night .gold-fx::after, .is-night .gold-fx > * { display: none; }
 /* the streak badge: one gold seal where the flame was, hanging over the
    chip's edge, so neither the chip nor the card grows. ::after makes the tap
    area 44px, mostly upward so it stays off the first chore. */
@@ -1903,13 +1943,14 @@ button.person-name:focus-visible { outline: 2px solid var(--accent); outline-off
 .badge:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 50%; }
 .moment-replay {
   display: flex; align-items: baseline; gap: 5px; width: 100%;
-  min-height: 44px; margin: 2px 0 4px; padding: 11px 12px;
-  border: 0; border-radius: 10px; cursor: pointer; text-align: left;
-  background: color-mix(in srgb, var(--warn) 18%, transparent);
+  min-height: 44px; margin: 2px 0 4px; padding: 10px 11px;
+  border: 1px solid color-mix(in srgb, var(--gold, var(--warn)) 42%, transparent); border-radius: 10px; cursor: pointer; text-align: left;
+  background: var(--gold-wash, color-mix(in srgb, var(--warn) 18%, transparent));
   font: inherit; font-size: 15px; font-weight: 600; color: var(--ink);
 }
-.moment-replay b { color: var(--warn-text); }
-.moment-replay span { margin-left: auto; font-weight: 500; font-size: 14px; color: var(--dim); }
+.moment-replay b { color: var(--gold-word, var(--warn-text)); }
+.moment-replay span { margin-left: auto; font-size: 14px; color: var(--gold-word, var(--warn-text)); }
+.moment-replay span::before { content: ""; display: inline-block; margin-right: 6px; border: 4px solid transparent; border-left: 7px solid; border-right: 0; vertical-align: 1px; }
 .moment-replay:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* The streak celebration (streak.js draws the bulbs and fireworks). Its own
@@ -4381,7 +4422,7 @@ body.integ-off-todos .todo-slot { display: none; }
   .money-float { display: none; }
   .streak-moment, .landed .sm-words { animation: none; }
   .ny-moment, .ny-happy { animation: none; }
-  .gold-fx { display: none; }
+  .gold-fx::after, .gold-fx > * { display: none; }
   .yr-page.in > * { animation: none; }
 }
 
