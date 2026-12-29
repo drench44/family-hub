@@ -220,7 +220,7 @@ slow, so a playing camera never blanks. A camera that answers but whose
 player gave up, never started, or froze shows "connecting" instead of LIVE
 and is reloaded after a short wait, with the wait doubling each time it
 doesn't take (up to four minutes; after three tries it says "no video").
-"Offline" means the camera itself isn't answering. If every camera
+"Offline" usually means the camera itself isn't answering. If every camera
 is offline at once, check the address you opened the hub by. A public-looking
 name has to be listed in `HUB_HOSTS` in `.env`.
 
