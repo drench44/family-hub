@@ -13028,6 +13028,32 @@ test('part payout: a tapped or typed amount is what Paid says and sends', async 
   assert.match(document.getElementById('toast').textContent, /Paid \$20\.00\. \$110\.80 stays/);
 });
 
+test('part payout: only a tap counts as picked, and it outlives a wrong PIN', async () => {
+  const { document, sandbox, fire } = newHub();
+  const box = payBox(document);
+  const type = (v) => { box.other.value = v; fire('input', { target: box.other }); };
+  sandbox.walletPart(5000);
+  type('10');                                     // the same as a button, but typed
+  type('');
+  assert.equal(box.paid.textContent, 'Paid $50.00');
+  type('7.50');
+  sandbox.j = async () => ({ today: '2026-12-11', people: [{ ...W_KID, balance_cents: 13080 }] });
+  // the failed box is drawn again: a new Paid button that remembers nothing itself
+  const old = { dataset: { ...box.paid.dataset }, disabled: false };
+  delete box.paid.dataset.walletPicked;
+  sandbox.jParent = async () => { throw new Error('That PIN didn’t match. Nothing was changed.'); };
+  document.getElementById('ev-modal').classList.remove('hidden');
+  await sandbox.walletPaid(old);
+  assert.equal(box.paid.textContent, 'Paid $7.50');
+  type('');
+  assert.equal(box.paid.textContent, 'Paid $50.00');
+  // tapping All of it is a pick as well
+  sandbox.walletPart(0);
+  type('20');
+  type('');
+  assert.equal(box.paid.textContent, 'Paid');
+});
+
 test('part payout: an emptied amount is all of it when nothing smaller was tapped', async () => {
   const { document, fire } = newHub();
   const box = payBox(document);
@@ -15745,7 +15771,7 @@ test('wallet: a refused payout says why and the Paid button works again', async 
   const s = await walletPage(WALLET(), {
     'POST /api/rewards/payout/1?expect=1850&last=3': refuse(500, 'The hub could not write.') });
   await s.press('[data-rw-pay="1"]');
-  assert.match(s.fail().innerHTML, /The hub could not write\./);
+  assert.match(s.fail().innerHTML, /The hub had a problem, so this may already be paid\. Look at the history/);
   assert.ok(!s.need('[data-rw-pay="1"]').disabled, 'the button is put back');
 });
 
@@ -16589,21 +16615,25 @@ test('payout: a changed amount says what the wallet holds now, or that it is alr
   }
 });
 
-test('payout: what was paid since is said, and that this tap paid nothing', async () => {
-  for (const [since, words] of [[[1850], /The \$18\.50 is already paid\. 30¢ is left/],
-    [[200, 500], /\$2\.00 and \$5\.00 was already paid\. 30¢ is left\. This tap paid nothing/]]) {
+test('payout: a refusal says what was paid since', async () => {
+  for (const [holds, since, words] of [[30, [1850], /The \$18\.50 is already paid\. 30¢ is left/],
+    [1850, [1850], /The \$18\.50 is already paid\. \$18\.50 is left/],   // new chores brought it back to the same amount
+    [30, [200, 500], /\$2\.00 and \$5\.00 was already paid\. 30¢ is left\. This tap paid nothing/],
+    [0, [1850], /already paid\. It’s back to \$0/]]) {
     const s = await walletPage(WALLET(), {
-      [`POST ${PAY}`]: refuse(409, { balance_changed: true, balance_cents: 30, paid_since: since }) });
+      [`POST ${PAY}`]: refuse(409, { balance_changed: true, balance_cents: holds, paid_since: since }) });
     await s.press('[data-rw-pay="1"]');
     assert.match(s.fail().innerHTML, words);
   }
 });
 
 test('payout: no answer never claims that nothing changed', async () => {
-  const s = await walletPage(WALLET(), { [`POST ${PAY}`]: () => { throw new TypeError('Failed to fetch'); } });
-  await s.press('[data-rw-pay="1"]');
-  assert.match(s.fail().innerHTML, /may already be paid\. Look at the history/);
-  assert.doesNotMatch(s.fail().innerHTML, /nothing changed/);
+  for (const why of [new TypeError('Failed to fetch'), Object.assign(new Error('late'), { name: 'AbortError' })]) {
+    const s = await walletPage(WALLET(), { [`POST ${PAY}`]: () => { throw why; } });
+    await s.press('[data-rw-pay="1"]');
+    assert.match(s.fail().innerHTML, /didn’t answer, so this may already be paid\. Look at the history/, why.name);
+    assert.doesNotMatch(s.fail().innerHTML, /nothing changed/);
+  }
 });
 
 test('payout: a wallet never paid before sends last=0', async () => {

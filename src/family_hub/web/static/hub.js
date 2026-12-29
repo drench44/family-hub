@@ -976,8 +976,9 @@ function closeEventDetail() {
 /* "Pay <name>": a tap on a card's wallet opens it in the event card's
    shell, with the latest balance and summary from /api/rewards. ``part`` is
    an amount already picked (cents), kept when the box is drawn again.
-   ``got`` is an /api/rewards answer to draw instead of asking again. */
-async function openWalletPay(pid, part = 0, got = null) {
+   ``got`` is an /api/rewards answer to draw instead of asking again, and
+   ``picked`` the amount last tapped, for an emptied Other amount. */
+async function openWalletPay(pid, part = 0, got = null, picked = 0) {
   const seq = ++walletPaySeq;
   let st = got;
   try {
@@ -992,9 +993,10 @@ async function openWalletPay(pid, part = 0, got = null) {
   const m = document.getElementById('ev-modal');
   document.getElementById('ev-card').innerHTML = walletPayCardHtml(k, st.today);
   if (part) walletPart(part);
+  const paid = document.querySelector('#ev-card [data-wallet-paid]');
+  if (paid && picked && picked < Number(k.balance_cents)) paid.dataset.walletPicked = String(picked);
   m.setAttribute('aria-label', `Pay ${k.name}`);
   m.classList.remove('hidden');
-  const paid = document.querySelector('#ev-card [data-wallet-paid]');
   dialogOpened('ev-modal', paid && !paid.disabled ? paid : document.querySelector('#ev-card .ev-close'));
   armIdle();
 }
@@ -1141,7 +1143,7 @@ async function walletPayFailed(pid, shown, part, btn, ex, seq) {
     showToast(ex.message);
   }
   // still this box: show what the wallet holds now
-  if (k && open) await openWalletPay(pid, part, st);
+  if (k && open) await openWalletPay(pid, part, st, Number(btn.dataset.walletPicked || 0));
 }
 
 /* --------------------------------------------------------------- people */

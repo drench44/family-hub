@@ -1120,8 +1120,11 @@ async function stPaid(btn) {
       const r = await jParent(`/api/rewards/payout/${pid}?expect=${shown}&last=${last ? Number(last.id) || 0 : 0}`, { method: 'POST' }, 'Marking a wallet paid needs a parent.');
       paid = r && r.paid;
     } catch (e) {
-      if (e && e.name === 'TypeError') {   // no answer: it may have gone through
-        throw new Error('The hub didn’t answer, so this may already be paid. Look at the history before paying again.');
+      console.warn('settings: Paid did not go through', e);   // the page has plain words, not the cause
+      // no answer, or a hub that broke: it may have gone through
+      const broke = e && Number(e.status) >= 500;
+      if (broke || (e && ['TypeError', 'AbortError', 'TimeoutError'].includes(e.name))) {
+        throw new Error(`${broke ? 'The hub had a problem' : 'The hub didn’t answer'}, so this may already be paid. Look at the history before paying again.`);
       }
       const d = e && e.status === 409 && e.detail;
       if (!d || !d.balance_changed) throw e;

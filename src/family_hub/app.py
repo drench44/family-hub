@@ -2874,7 +2874,7 @@ def rewards_payout(pid: int, request: Request, expect: int | None = None,
     """Pay out the whole wallet, or only ``cents`` of it (the rest stays).
     ``expect`` (cents) is the amount the parent was shown; when the wallet
     holds something else now, nothing is paid and the 409 carries the balance
-    now, so the screen can show it. The Pay box sends it, and ``last``,
+    now, so the screen can show it. The Pay box and Settings' Paid send it, and ``last``,
     the id of the newest payout the parent was shown (0 for none): a wallet
     that was part paid still holds money, and chores can bring it back to the
     same amount, so a newer payout is what stops a repeated request from paying

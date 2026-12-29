@@ -637,7 +637,7 @@ wallet, so the summary needs no reset of its own.
 
 A payout can be part of the wallet (2026-12-28). The row keeps what it left
 (`left_cents`; NULL on rows from before, which paid everything), and only a
-payout that left nothing starts the summary over. The Pay box sends the
+payout that left nothing starts the summary over. The Pay box and Settings' Paid send the
 balance (`expect`) and the newest payout it showed (`last`). `pay_out` checks
 both in the transaction that writes, and a newer payout or another balance
 pays nothing: the 409 has the balance now and `paid_since`, the amounts paid
