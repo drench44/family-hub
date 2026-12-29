@@ -2270,7 +2270,7 @@ function rwSinceLabel(since, today) {
 
 const rwPlural = (n, one) => `${n} ${one}${Math.abs(n) === 1 ? '' : 's'}`;
 
-/* One wallet's summary since the last payout (or since the wallet started),
+/* One wallet's summary since the last full payout (or since the wallet started),
    in plain words: "Since Nov 26: 12 chores, $3.60. Streak 47 days." When part
    of that was already paid out, it says how much and what is left. Its
    total is the wallet balance (the server splits the balance itself). A

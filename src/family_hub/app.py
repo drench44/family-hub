@@ -2648,7 +2648,7 @@ def _wallet_people(c, today: dt.date) -> list[dict]:
                 "active": bool(p["active"]), "earns": bool(p["earns"]),
                 "pace": wallet.pace(c, p["id"], today)}
         if launch and item["earns"]:
-            # what came in since the last payout. The balance shown is its
+            # what came in since the last full payout. The balance shown is its
             # total, read once, so the two can never disagree.
             item["summary"] = wallet.summary(
                 c, p["id"], launch["day"],

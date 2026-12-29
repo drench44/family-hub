@@ -93,7 +93,7 @@ or **Give it back** to start over at 0 and save the shield for a longer streak
 (with an Undo until midnight). A shield is never used on a streak of 0. Personal
 goals (reading, vitamins) stay on the card without earning. Settings shows the
 projected cost per week, month and year before you save, and keeps each child's
-payouts. Under each wallet it sums up what came in since the last payout ("Since
+payouts. Under each wallet it sums up what came in since the last full payout ("Since
 Nov 26: 12 chores, $3.60. Streak 47 days."); tapping Paid zeroes the wallet and
 starts that summary over, so there is nothing else to reset. Paid is also one
 tap from the wall: tap the wallet on a card to see what it's for and mark it

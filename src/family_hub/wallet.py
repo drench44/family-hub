@@ -7,7 +7,7 @@
 - Wallet = all chore earnings + all bonuses - all payouts. An old-day edit
   after a payout (PIN-guarded) moves the wallet, even below zero.
 - The summary (``summary``) splits that same balance into what came in
-  since the last payout. Paid zeroes the wallet, so it starts over by itself.
+  since the last full payout. Paid zeroes the wallet, so it starts over by itself.
 - A bonus is paid once per (child, run, streak length) and never clawed back.
 - "Earns money" off (people.earns 0) is streak only. Their rows are served
   at 0 and frozen ``earning`` 0, so they are left out of the money and the
@@ -548,7 +548,7 @@ def _legacy_count(conn, pid: int, launch_day: str, payout: dict,
 
 
 def summary(conn, pid: int, launch_day: str, streak) -> dict:
-    """What the wallet holds since the last payout (rewards.since_payout).
+    """What the wallet holds since the last full payout (rewards.since_payout).
     The total is ``balance_cents``, the number the card shows."""
     ledger = fdb.ledger_for(conn, pid)
     n, _ = chores_earned(conn, pid, launch_day)
