@@ -12,6 +12,12 @@ fragments, and anything under `## [Unreleased]`, into a dated version via
 
 ## [Unreleased]
 
+## [1.80.3] — 2026-12-29
+
+### Changed
+
+- The full-screen streak celebration plays only when the milestone is reached, on the screens that are open right then, or when you tap Play it again on the gold card. Opening the hub or the phone app never starts it.
+
 ## [1.80.2] — 2026-12-29
 
 ### Changed
