@@ -25,7 +25,7 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 from websockets.sync.server import serve
 
-from family_hub import go2rtc_proxy
+from family_hub import go2rtc_proxy, request_guard
 
 
 class FakeGo2rtc:
@@ -364,7 +364,7 @@ def test_ws_clean_close_is_not_logged(tmp_path, monkeypatch, fake, caplog):
 class _IdleBrowser:
     """The browser side of a bridge that just sits on an open stream."""
     client = None
-    headers: dict = {}
+    headers: dict = {"host": "hub.local"}   # a browser always sends one
 
     def __init__(self):
         self.closed = False
@@ -551,3 +551,97 @@ def test_camera_links_point_at_the_hub_not_go2rtc(tmp_path, monkeypatch):
             for u in (cam["tile"], cam["full"])]
     assert urls and all(u.startswith("/go2rtc/stream.html?src=") for u in urls)
     assert not any("1984" in u or "unused-by-the-hub" in u for u in urls)
+
+
+# ---------------------------------------------------------------- the hub's own names
+
+REBOUND = {"host": "evil.example:8138", "origin": "http://evil.example:8138"}
+CAMERA_GETS = ["/api/tiles/camera.jpg?src=cam", "/go2rtc/stream.html?src=cam", "/go2rtc/video-rtc.js",
+               "/go2rtc/api/hls/playlist.m3u8?id=1"]
+
+
+def _answering(tmp_path, monkeypatch, base):
+    """The hub with a go2rtc that has every picture and file; returns the
+    addresses asked of it."""
+    appmod = _app(tmp_path, monkeypatch, base)
+    monkeypatch.delenv("HUB_HOSTS", raising=False)
+    asked = []
+
+    async def get(url, **kw):
+        asked.append(url)
+        return httpx.Response(200, content=b"private", request=httpx.Request("GET", url))
+    monkeypatch.setattr(appmod._http, "get", get)
+    return appmod, asked
+
+
+@pytest.mark.parametrize("path", CAMERA_GETS)
+def test_a_page_that_points_its_own_name_at_the_hub_sees_no_camera(tmp_path, monkeypatch, path):
+    """DNS rebinding: to the browser such a page is the hub's own, so it could
+    read the picture. go2rtc is never asked for one."""
+    appmod, asked = _answering(tmp_path, monkeypatch, "http://127.0.0.1:1")
+    with TestClient(appmod.app) as c:
+        asked.clear()
+        r = c.get(path, headers=REBOUND)
+        assert r.status_code == 403 and "HUB_HOSTS" in r.json()["detail"]
+        assert b"private" not in r.content and asked == []
+
+
+@pytest.mark.parametrize("path", CAMERA_GETS)
+@pytest.mark.parametrize("host", ["192.0.2.10:8138", "localhost:8138", "[fd00::5]:8138", "family-hub",
+                                  "hub.local", "hub.example.com"])
+def test_the_cameras_show_on_every_name_of_the_hubs_own(tmp_path, monkeypatch, path, host):
+    appmod, asked = _answering(tmp_path, monkeypatch, "http://127.0.0.1:1")
+    monkeypatch.setenv("HUB_HOSTS", "hub.example.com")
+    with TestClient(appmod.app) as c:
+        r = c.get(path, headers={"host": host})
+        assert r.status_code == 200 and r.content == b"private"
+
+
+def test_every_camera_address_is_in_the_list_above(tmp_path, monkeypatch):
+    """A new GET or WebSocket with camera or go2rtc in its address has to join
+    CAMERA_GETS, or have its own test as the video socket does."""
+    appmod = _app(tmp_path, monkeypatch, "http://127.0.0.1:1")
+    routes = [r for r in appmod.app.routes if ("camera" in r.path or "go2rtc" in r.path)
+              and "GET" in (getattr(r, "methods", None) or ("GET",))]
+    tried = [p.split("?")[0] for p in CAMERA_GETS] + ["/go2rtc/api/ws"]
+    assert len(routes) == 4
+    for r in routes:
+        assert any(r.path_regex.match(p) for p in tried), r.path
+
+
+def test_ws_refuses_a_page_that_points_its_own_name_at_the_hub(tmp_path, monkeypatch, fake, caplog):
+    g = fake()
+    appmod = _app(tmp_path, monkeypatch, g.base)
+    monkeypatch.delenv("HUB_HOSTS", raising=False)
+    monkeypatch.setattr(request_guard, "_logged", {})
+    caplog.set_level(logging.WARNING, logger="family_hub.guard")
+    with TestClient(appmod.app) as c:
+        with pytest.raises(WebSocketDisconnect) as exc:
+            with c.websocket_connect("/go2rtc/api/ws?src=cam", headers=REBOUND) as ws:
+                ws.receive_text()
+        assert exc.value.code == go2rtc_proxy.CLOSE_POLICY
+        assert g.paths == []
+        assert "'evil.example:8138' is not in HUB_HOSTS" in caplog.text
+        monkeypatch.setenv("HUB_HOSTS", "evil.example")
+        with c.websocket_connect("/go2rtc/api/ws?src=cam", headers=REBOUND) as ws:
+            ws.send_text("hi")
+            ws.receive_text()
+    assert g.paths == ["/api/ws?src=cam"]
+
+
+def test_a_refused_name_is_logged_once_however_many_addresses_it_tries(tmp_path, monkeypatch, caplog):
+    monkeypatch.setattr(request_guard, "_logged", {})
+    appmod, _ = _answering(tmp_path, monkeypatch, "http://127.0.0.1:1")
+    caplog.set_level(logging.WARNING)
+    with TestClient(appmod.app) as c:
+        caplog.clear()
+        for path in CAMERA_GETS + [f"/go2rtc/made-up-{i}" for i in range(5)]:
+            c.get(path, headers=REBOUND)
+        for src in ("cam", "made-up-1", "made-up-2"):
+            with pytest.raises(WebSocketDisconnect):
+                with c.websocket_connect(f"/go2rtc/api/ws?src={src}", headers=REBOUND) as ws:
+                    ws.receive_text()
+        c.get(CAMERA_GETS[0], headers={"host": "hub.example.com"})
+    assert [r.getMessage() for r in caplog.records] == [
+        f"refused a request for the cameras: Host '{h}' is not in HUB_HOSTS"
+        for h in ("evil.example:8138", "hub.example.com")]

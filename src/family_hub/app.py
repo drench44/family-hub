@@ -3882,6 +3882,18 @@ def require_known_host(request: Request) -> None:
                                  "to do this, or add this name to HUB_HOSTS in .env.")
 
 
+def require_camera_host(request: Request) -> None:
+    """The camera pictures and video, for the hub's own names only: a page that
+    pointed its own name at the hub could otherwise watch them from a browser
+    on the home network (request_guard)."""
+    host = request.headers.get("host")
+    if not request_guard.known_host(host):
+        request_guard.warn_camera_host(host)
+        raise HTTPException(403, "Open the hub by its address on your home network "
+                                 "to see the cameras, or add this name to HUB_HOSTS "
+                                 "in .env.")
+
+
 class CalDavCreds(BaseModel):
     user: str
     app_password: str
@@ -5928,7 +5940,8 @@ def _camera_stream_names() -> set[str]:
 
 
 @app.get("/api/tiles/camera.jpg")
-async def tile_camera(src: str = "cam"):
+async def tile_camera(request: Request, src: str = "cam"):
+    require_camera_host(request)
     # Only configured streams may be probed (the src and any "hd" twin, from
     # both the wall column and the camera page), nothing else, and no cameras
     # configured means nothing is probe-able.
@@ -5944,8 +5957,9 @@ async def tile_camera(src: str = "cam"):
 # --- go2rtc, through the hub (go2rtc_proxy.py says why) ---------------------
 
 @app.get("/go2rtc/{name}")
-async def go2rtc_player(name: str):
+async def go2rtc_player(name: str, request: Request):
     """go2rtc's player page and its two scripts, and nothing else of it."""
+    require_camera_host(request)
     media = go2rtc_proxy.PLAYER_FILES.get(name)
     if media is None or DEMO or not _fetch_cfg.go2rtc_base:
         raise HTTPException(404, "not found")
@@ -5956,6 +5970,7 @@ async def go2rtc_player(name: str):
 async def go2rtc_hls(name: str, request: Request):
     """The player's HLS fallback (old iPhones): the files of a session the
     WebSocket below already opened, by its id."""
+    require_camera_host(request)
     if name not in go2rtc_proxy.HLS_FILES or DEMO or not _fetch_cfg.go2rtc_base:
         raise HTTPException(404, "not found")
     params = {k: request.query_params[k] for k in go2rtc_proxy.HLS_PARAMS

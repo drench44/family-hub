@@ -11,9 +11,9 @@ Go's CrossOriginProtection): Sec-Fetch-Site when the browser sends it (only
 over https), else Origin against Host or a name in HUB_HOSTS. A request with
 neither did not come from a web page (a script, Home Assistant, curl) and is let through.
 
-`known_host`  is for the few routes that take a password. Through DNS
-rebinding a page can make its own name point at the hub, and then its requests
-look same-origin. That needs a public name, so an address, a plain name and
+`known_host`  is for the few routes that take a password, and for the cameras.
+Through DNS rebinding a page can make its own name point at the hub, and then
+its requests look same-origin and it can read the answers. That needs a public name, so an address, a plain name and
 the usual home-network endings are fine, and any other name has to be listed in
 HUB_HOSTS.
 """
@@ -113,12 +113,18 @@ _LOG_MAX = 64
 _logged: dict[str, float] = {}
 
 
-def warn(path: str, why: str) -> None:
+def warn(path: str, why: str, what: str = "a change to") -> None:
     now = time.monotonic()
-    key = f"{path} {why}"[:300]
+    key = f"{what} {path} {why}"[:300]
     if now - _logged.get(key, -LOG_EVERY_S) < LOG_EVERY_S:
         return
     if len(_logged) >= _LOG_MAX:
         _logged.clear()
     _logged[key] = now
-    log.warning("refused a change to %s: %s", path[:120], why[:300])
+    log.warning("refused %s %s: %s", what, path[:120], why[:300])
+
+
+def warn_camera_host(host: str | None) -> None:
+    """One line per name, whichever camera address was asked for: a page can
+    make up addresses without end."""
+    warn("the cameras", f"Host {host!r} is not in HUB_HOSTS", what="a request for")

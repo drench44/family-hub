@@ -33,6 +33,8 @@ from urllib.parse import quote, urlsplit
 import websockets
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
+from . import request_guard
+
 log = logging.getLogger("family_hub.go2rtc_proxy")
 
 # go2rtc's stream.html loads ./video-stream.js, which imports ./video-rtc.js.
@@ -128,8 +130,14 @@ async def bridge(client: WebSocket, http_base: str, src: str,
                  allowed: set[str] | frozenset[str]) -> None:
     """Accept `client` and pipe it to go2rtc's /api/ws for stream `src`, both
     ways, until either side closes. Refuses (closes, never contacts go2rtc) a
-    stream that is not in `allowed` or a hub with no go2rtc configured."""
+    stream that is not in `allowed`, a hub with no go2rtc configured, a page on
+    another site, or a hub opened by a name that isn't its own."""
     if not http_base:   # no go2rtc here (DEMO, or cameras not set up): nothing to log
+        await client.close(code=CLOSE_POLICY)
+        return
+    if not request_guard.known_host(client.headers.get("host")):
+        # a page that pointed its own name at the hub passes same_origin
+        request_guard.warn_camera_host(client.headers.get("host"))
         await client.close(code=CLOSE_POLICY)
         return
     if src not in allowed:
