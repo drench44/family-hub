@@ -207,6 +207,27 @@ def test_a_repeated_part_payout_is_refused_even_at_the_same_balance(conn):
     assert [r["id"] for r in wallet.history(conn, pid, LAUNCH.isoformat())["ledger"]] == [again["id"], first["id"]]
 
 
+def test_a_repeated_full_payout_is_refused_at_the_same_balance_too(conn):
+    pid = fdb.add_person(conn, "Ava", "#5BC9F0")
+    _launch(conn, {pid: 0})
+    _serve(conn, pid, 0)
+    wallet.pay_out(conn, pid, LAUNCH, expect_cents=30, last_payout=0)
+    _serve(conn, pid, 1, cid=2)
+    with pytest.raises(wallet.BalanceChanged) as e:
+        wallet.pay_out(conn, pid, LAUNCH, expect_cents=30, last_payout=0)
+    assert (e.value.cents, e.value.paid_since) == (30, [30])
+
+
+def test_only_this_persons_payouts_count_as_paid_since(conn):
+    """Not someone else's payout, nor a streak bonus."""
+    ava, milo = fdb.add_person(conn, "Ava", "#5BC9F0"), fdb.add_person(conn, "Milo", "#5BC9F0")
+    _launch(conn, {ava: 0, milo: 0})
+    for pid in (ava, milo):
+        fdb.add_ledger(conn, person_id=pid, kind="bonus", cents=100, day=_day(0), run_key="r", at_streak=1)
+    wallet.pay_out(conn, ava, LAUNCH, expect_cents=100, last_payout=0)
+    assert wallet.pay_out(conn, milo, LAUNCH, expect_cents=100, cents=40, last_payout=0)["left_cents"] == 60
+
+
 def test_a_part_that_is_the_whole_wallet_is_a_full_payout(conn):
     pid = fdb.add_person(conn, "Ava", "#5BC9F0")
     _launch(conn, {pid: 0})

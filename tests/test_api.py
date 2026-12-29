@@ -8050,6 +8050,10 @@ def test_part_payout_route(client, app_mod):
     assert r.status_code == 409
     assert r.json()["detail"] == {"balance_changed": True, "balance_cents": 20, "paid_since": [10]}
     assert payouts() == [10]
+    # paying the rest is held to the last payout shown as well
+    r = client.post(f"{url}?expect=20&last=0", headers=PIN)
+    assert r.status_code == 409 and r.json()["detail"]["paid_since"] == [10]
+    assert payouts() == [10]
     me = next(k for k in client.get("/api/rewards").json()["people"] if k["id"] == pid)
     assert me["balance_cents"] == 20 and me["history"]["ledger"][0]["left_cents"] == 20
     assert (me["summary"]["chores"], me["summary"]["paid_cents"], me["summary"]["total_cents"]) == (1, 10, 20)

@@ -13138,6 +13138,23 @@ test('part payout: a payout that lands while the box is redrawn is still newer t
   assert.match(document.getElementById('toast').textContent, /didn’t answer, and the payout isn’t in the history/);
 });
 
+test('part payout: an earlier tap that lands just after a refusal is found, not offered again', async () => {
+  const { document, sandbox } = newHub();
+  document.getElementById('ev-modal').classList.add('hidden');
+  let kid = { ...W_KID, balance_cents: 13080 };
+  sandbox.j = async () => ({ today: '2026-12-11', people: [kid] });
+  await sandbox.openWalletPay('7');
+  // refused for a chore ticked meanwhile; the earlier tap's $50 lands before the box looks again
+  sandbox.jParent = async () => {
+    kid = { ...W_KID, balance_cents: 8110, history: { weeks: [], ledger: [{ id: 5, kind: 'payout', cents: 5000 }] } };
+    throw Object.assign(new Error('409'), { status: 409, detail: { balance_changed: true, balance_cents: 13110, paid_since: [] } });
+  };
+  sandbox.poll = async () => {};
+  await sandbox.walletPaid({ dataset: { walletPaid: '7', walletCents: '13080', walletPart: '5000', walletLast: '4' }, disabled: false });
+  assert.match(document.getElementById('toast').textContent, /The \$50\.00 is already paid\. \$81\.10 is left/);
+  assert.ok(document.getElementById('ev-modal').classList.contains('hidden'));
+});
+
 test('part payout: no other amount can be picked while one is being sent', async () => {
   const { document, sandbox } = newHub();
   const box = payBox(document);
@@ -13177,24 +13194,29 @@ test('wallet Paid: a 502 is said in words, not a web address', async () => {
   sandbox.jParent = async () => { throw Object.assign(new Error('/api/rewards/payout/7 -> HTTP 502'), { status: 502 }); };
   await sandbox.walletPaid({ dataset: { walletPaid: '7', walletCents: '1850' }, disabled: false });
   const said = document.getElementById('toast').textContent;
-  assert.match(said, /didn’t answer, and the payout isn’t in the history/);
+  assert.match(said, /The hub had a problem, and the payout isn’t in the history/);
   assert.doesNotMatch(said, /HTTP|api/);
 });
 
 test('part payout: no answer after the box was closed sends the parent to the history', async () => {
-  const { document, sandbox } = newHub();
-  const box = payBox(document);
-  sandbox.walletPart(5000);
-  let fail;
-  sandbox.jParent = () => new Promise((_, rej) => { fail = rej; });
-  sandbox.j = async () => { throw new TypeError('Failed to fetch'); };
-  const paying = sandbox.walletPaid(box.paid);
-  sandbox.closeEventDetail();
-  fail(new TypeError('Failed to fetch'));
-  await paying;
-  const said = document.getElementById('toast').textContent;
-  assert.match(said, /may already be paid\. Look at the history in Settings/);
-  assert.doesNotMatch(said, /twice/);
+  const unreachable = async () => { throw new TypeError('Failed to fetch'); };
+  const notThere = async () => ({ today: '2026-12-11', people: [{ ...W_KID, balance_cents: 13080 }] });
+  for (const look of [unreachable, notThere]) {
+    const { document, sandbox } = newHub();
+    const box = payBox(document);
+    sandbox.walletPart(5000);
+    let fail;
+    sandbox.jParent = () => new Promise((_, rej) => { fail = rej; });
+    sandbox.j = look;
+    const paying = sandbox.walletPaid(box.paid);
+    sandbox.closeEventDetail();
+    fail(new TypeError('Failed to fetch'));
+    await paying;
+    const said = document.getElementById('toast').textContent;
+    assert.match(said, /may already be paid\. Look at the history in Settings/);
+    assert.doesNotMatch(said, /twice|tap Paid again/);
+    assert.ok(document.getElementById('ev-modal').classList.contains('hidden'));
+  }
 });
 
 test('person card: today\'s wallet is tappable, a past or future day only looks', () => {

@@ -5313,3 +5313,13 @@ def test_paused_and_error_marks_on_the_print_drawing_are_styled():
     # the ring is drawn for a resting printer only, and its old warning colors are gone
     for old in (".pr-ring.tone-warn", ".pr-ring.tone-crit", ".pr-ring.tone-good"):
         assert old not in CSS, old
+
+
+def test_the_pay_box_moves_clear_of_the_wall_keyboard_and_stays():
+    """hub.js adds the class while the amount is typed and drops it on close. It
+    must not hang on .osk-open: tapping Paid closes the keyboard, and a box that
+    moved then would lose the tap."""
+    assert ".ev-modal.wpay-top { align-items: flex-start; }" in CSS
+    assert ".osk-open .ev-modal" not in CSS
+    hub = (STATIC / "hub.js").read_text()
+    assert "classList.add('wpay-top')" in hub and hub.count("classList.remove('wpay-top')") == 2
