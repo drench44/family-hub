@@ -34,7 +34,7 @@ ones; each was learned the hard way.
 | Streak badge (1) | `static/badges/seal.webp` | `recipes/streak-badge.json` | `art/finish_trim.py --solid` |
 | Demo camera stills (4) | `static/demo-cams/*.webp` | `recipes/demo-cameras.json` | `art/finish_cameras.py` |
 | Kitchen scenes (10) | `art/kitchen/*.jpg` | `recipes/kitchen-scenes.json` | `art/find_screen.py` |
-| README gallery | `docs/kitchen.webp`, `docs/gallery/`, `docs/hub.png`, `docs/phone.png` | `art/gallery.json` | `art/make_gallery.py` |
+| Pictures for the README and the docs | `docs/kitchen.webp`, `docs/gallery/`, `docs/hub.png`, `docs/phone.png` | `art/gallery.json` | `art/make_gallery.py` |
 
 ## After a change to the app: rebuild the README pictures
 

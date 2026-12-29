@@ -123,7 +123,7 @@ def sections_missing(readme: str, labels):
 def linked_pictures(text: str, folder: str = "") -> set[str]:
     """Pictures a page links, as paths from the repo root. `folder` is where
     the page sits ("docs/" for the pages in docs)."""
-    kinds = r"[\w./-]+\.(?:png|jpe?g)"
+    kinds = r"[\w./-]+\.(?:png|jpe?g|webp)"
     return {folder + p for p in re.findall(rf'(?:src|href)="({kinds})"', text)
             + re.findall(rf"\]\(({kinds})\)", text)}
 
@@ -137,7 +137,7 @@ def shown_pictures(readme: str) -> list[str]:
 
 def produced_pictures(cfg: dict) -> set[str]:
     """What art/make_gallery.py writes for the pages, from gallery.json."""
-    out = {f"docs/{n}" for n in ("hub.png", "phone.png", "seasons.jpg", "streak.jpg", "year.jpg",
+    out = {f"docs/{n}" for n in ("kitchen.webp", "hub.png", "phone.png", "seasons.jpg", "streak.jpg", "year.jpg",
                                  "settings.jpg", "far.jpg", "pages.jpg")}
     for s in cfg["shots"]:
         out |= {f"docs/gallery/{s['name']}.jpg", f"docs/gallery/{s['name']}-thumb.jpg"}
@@ -287,7 +287,7 @@ def test_the_readme_and_the_pages_it_was_split_into_have_no_dead_links():
 def test_the_pictures_exist_and_none_are_orphans():
     cfg = json.loads((ROOT / "art" / "gallery.json").read_text())
     on_disk = {p.relative_to(ROOT).as_posix() for p in (ROOT / "docs").rglob("*")
-               if p.suffix in (".png", ".jpg", ".jpeg")}
+               if p.suffix in (".png", ".jpg", ".jpeg", ".webp")}
     linked = (linked_pictures(README.read_text()) | linked_pictures(FEATURES.read_text(), "docs/")
               | linked_pictures(LOOKS.read_text(), "docs/"))
     problems = picture_problems(linked, cfg, on_disk)
@@ -298,12 +298,12 @@ def test_the_pictures_exist_and_none_are_orphans():
 def test_the_readme_shows_a_few_different_pictures():
     shown = shown_pictures(README.read_text())
     assert len(shown) == len(set(shown)) <= MAX_README_PICTURES, shown
-    assert {"docs/kitchen.webp", "docs/hub.png", "docs/phone.png"} <= set(shown)
+    assert {"docs/kitchen.webp", "docs/hub.png", "docs/phone.png", "docs/streak.jpg"} <= set(shown)
 
 
 # The last commit that made or retook a picture. Taking one away is not
 # retaking the rest, so a commit that only deletes does not count.
-LAST_REBUILD = ("log", "-1", "--format=%H", "--diff-filter=AM", "--", "docs/gallery")
+LAST_REBUILD = ("log", "-1", "--format=%H", "--diff-filter=AM", "--")
 
 
 def _git(*args, cwd=ROOT):
@@ -326,14 +326,15 @@ def test_deleting_a_picture_does_not_count_as_retaking_them(tmp_path):
     made = run("rev-parse", "HEAD")
     (gal / "b.jpg").unlink()
     run("commit", "-qam", "deleted")
-    assert run(*LAST_REBUILD) == made
+    assert run(*LAST_REBUILD, "docs/gallery") == made
     (gal / "a.jpg").write_text("new")
     run("commit", "-qam", "retaken")
-    assert run(*LAST_REBUILD) == run("rev-parse", "HEAD") != made
+    assert run(*LAST_REBUILD, "docs/gallery") == run("rev-parse", "HEAD") != made
 
 
 @pytest.mark.engine_checkout
-def test_readme_pictures_are_not_stale():
+@pytest.mark.parametrize("pictures", ["docs/gallery", "docs/hub.png"])
+def test_readme_pictures_are_not_stale(pictures):
     probe = _git("rev-parse", "--is-shallow-repository")
     if probe.returncode != 0:
         pytest.skip("git history is not available here")
@@ -343,15 +344,15 @@ def test_readme_pictures_are_not_stale():
         if os.environ.get("CI"):
             pytest.fail(why + "; in CI that means the check never ran")
         pytest.skip(why)
-    last = _git(*LAST_REBUILD)
+    last = _git(*LAST_REBUILD, pictures)
     sha = last.stdout.strip()
     if last.returncode != 0 or not sha:
         # The gallery pictures exist (the orphan test requires them), so a
         # history that never touched them means a rename or a broken pathspec,
         # never "nothing to check".
-        if (ROOT / "docs" / "gallery").is_dir():
-            pytest.fail("docs/gallery exists but no commit touches it: was it renamed?")
-        pytest.skip("no commit has touched docs/gallery yet")
+        if (ROOT / pictures).exists():
+            pytest.fail(f"{pictures} exists but no commit touches it: was it renamed?")
+        pytest.skip(f"no commit has touched {pictures} yet")
     n = _git("rev-list", "--count", f"{sha}..HEAD", "--", *UI_FILES)
     assert n.returncode == 0, n.stderr
     msg = staleness_message(int(n.stdout))

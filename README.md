@@ -53,7 +53,7 @@ list, or see who's at the door.
 - There's no app to install. Open the page and add it to your home screen.
 - Parents can add chores, calendars and cameras from here. An optional PIN guards money, cameras and calendar links.
 
-It works on your home Wi-Fi. Nothing is put on the internet.
+It works on your home Wi-Fi, and the hub itself is never put on the internet.
 
 </td></tr></table>
 
