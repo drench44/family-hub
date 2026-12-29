@@ -12632,16 +12632,20 @@ test('personCardHtml: the last week counts down and glows, the milestone card is
   assert.match(gold, /<button type="button" class="moment-replay" data-moment="1">/);
   assert.match(gold, /\+\$100 bonus today/);
   assert.doesNotMatch(gold, /to go for/);
+  assert.equal((gold.match(/<div class="gold-fx"/g) || []).length, 1);
+  // redraws stay in step: the loop is read off the clock, and starts over at 12 s
+  const at = (now) => /--gt:-([\d.]+)s/.exec(card({ streak: 100, moment }, { now }))[1];
+  assert.deepEqual([at(0), at(5250), at(12000), at(17250)], ['0.00', '5.25', '0.00', '5.25']);
   for (const c of [card({ moment: { ...moment, gold: false } }),
     card({ moment }, { readonly: true }), card({ moment }, { editing: true })]) {
-    assert.doesNotMatch(c, /card-gold|data-moment/);
+    assert.doesNotMatch(c, /card-gold|gold-fx|data-moment/);
   }
   // finished as well: the ring joins the glow and the gold, never replaces them
   const chores = WALLET_P.chores.map((c) => ({ ...c, done: true }));
   const doneCard = (reward) => sandbox.personCardHtml({ ...WALLET_P, chores, reward: { ...WALLET_P.reward, ...reward } },
     { day: sandbox.todayISO(Date.now()) });
   assert.match(doneCard({ streak: 96 }), /person-card card-done card-near has-ink"/);
-  assert.match(doneCard({ streak: 100, bonus_today_cents: 10000, moment }), /person-card card-done card-gold has-ink"/);
+  assert.match(doneCard({ streak: 100, bonus_today_cents: 10000, moment }), /person-card card-done card-gold has-ink"[^]*<div class="gold-fx"/);
 });
 
 // The celebration through the real poll, timers, clicks and keys.

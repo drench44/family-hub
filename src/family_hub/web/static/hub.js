@@ -1226,6 +1226,7 @@ function personCardHtml(p, opts = {}) {
     // so a row with no tag never reads as "pays nothing"
     + (p.pay_unknown ? `<div class="wallet-line wallet-down">Pay and goal tags unavailable right now</div>` : '')
     + (page ? '' : walletLine)
+    + (replay ? goldFxHtml(now) : '')
     + `</div>`;
 }
 
