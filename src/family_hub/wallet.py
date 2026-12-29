@@ -336,6 +336,7 @@ def _shown_at(row: dict) -> int:
 
 
 MOMENT_DAYS = 7   # how long a screen that hasn't shown a milestone still will
+GOLD_DAYS = 3     # how long the card stays gold: the day itself and two more
 
 
 def moment(conn, pid: int, run: rw.Run, settings: dict, today: dt.date,
@@ -344,12 +345,12 @@ def moment(conn, pid: int, run: rw.Run, settings: dict, today: dt.date,
     the wall's full-screen celebration, or None.
 
     ``id`` is stable for one milestone, so each screen can remember it played.
-    ``gold`` marks the card that day and the next. A paid milestone comes from
+    ``gold`` marks the card that day and the GOLD_DAYS - 1 after it. A paid milestone comes from
     the ledger (two paid the same day are one moment: the higher count, the
     money together). Someone on streak only has no ledger row, so theirs is
     read back from the run's own kept days, and shows no money."""
     since = (today - dt.timedelta(days=MOMENT_DAYS - 1)).isoformat()
-    yesterday = (today - dt.timedelta(days=1)).isoformat()
+    gold_since = (today - dt.timedelta(days=GOLD_DAYS - 1)).isoformat()
     paid = [r for r in fdb.ledger_for(conn, pid)
             if r["kind"] == "bonus" and since <= r["day"] <= today.isoformat()]
     if paid:
@@ -358,7 +359,7 @@ def moment(conn, pid: int, run: rw.Run, settings: dict, today: dt.date,
         return {"id": f"b{max(r['id'] for r in rows)}", "day": day,
                 "at": _shown_at(max(rows, key=lambda r: int(r["at_streak"]))),
                 "cents": sum(int(r["cents"]) for r in rows) if earning else 0,
-                "gold": day >= yesterday}
+                "gold": day >= gold_since}
     if earning or not settings.get("bonus_on"):
         return None
     n = run.streak
@@ -370,7 +371,7 @@ def moment(conn, pid: int, run: rw.Run, settings: dict, today: dt.date,
         if rw.milestones_crossed(n - 1, n, settings.get("milestones") or []):
             return {"id": f"s{pid}:{run.run_key}:{n}", "day": ds,
                     "at": rw.lap(n, settings),
-                    "cents": 0, "gold": ds >= yesterday}
+                    "cents": 0, "gold": ds >= gold_since}
         n -= 1
     return None
 

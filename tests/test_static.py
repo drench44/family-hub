@@ -4090,6 +4090,22 @@ def test_all_done_ring_yields_to_gold_and_survives_the_celebration():
     assert "100%" not in flash[:flash.index("\n}")] and "none" not in flash[:flash.index("\n}")]
 
 
+def test_the_gold_cards_motion_is_cheap_in_step_and_can_be_stopped():
+    """The wall is modest hardware and redraws the card on every poll: only
+    transform and opacity move, each loop divides the clock it starts from, a
+    tap goes through, and night and reduced motion leave only the still ring."""
+    loop = int(re.search(r"const GOLD_LOOP_S = (\d+);", COMMON).group(1))
+    used = re.findall(r"animation: (gold-[a-z]+) (\d+)s ([^;]*);", CSS)
+    assert {n for n, *_ in used} == {"gold-breathe", "gold-run", "gold-twinkle"}
+    for name, secs, rest in used:
+        assert loop % int(secs) == 0 and "var(--gt)" in rest, name
+        frames = re.sub(r"@keyframes [a-z-]+", "", _block(f"@keyframes {name} "))
+        assert set(re.findall(r"([a-z-]+)\s*:", frames)) <= {"transform", "opacity"}, name
+    assert "pointer-events: none" in _css_rule(".gold-fx")
+    assert ".is-night .gold-fx { display: none; }" in CSS
+    assert "  .gold-fx { display: none; }" in _block("@media (prefers-reduced-motion: reduce) {\n  /* kill every transition")
+
+
 def test_evening_moves_the_highlight_to_tomorrow():
     assert ".cal-day.is-over .cal-dayhead { background: none; border-bottom-color: var(--edge); }" in CSS
     assert ".cal-day.is-over .cal-dayhead .cal-daynum { background: var(--edge); color: var(--ink); }" in CSS

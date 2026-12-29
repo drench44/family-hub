@@ -1832,11 +1832,55 @@ button.person-name:focus-visible { outline: 2px solid var(--accent); outline-off
   border-color: var(--pc, var(--good));
   box-shadow: 0 0 0 1px var(--pc, var(--good)), 0 0 calc(8px + var(--near) * 5px) color-mix(in srgb, var(--warn) calc(25% + var(--near) * 5%), transparent);
 }
-/* the milestone day and the day after */
+/* the milestone day and the two after (wallet.GOLD_DAYS): a gold ring, the
+   name in gold and, once the day is done, a gold band in place of the person's
+   color (owner, 2026-12-28: "make it pop a little more"). */
 .person-card.card-gold {
-  border-color: var(--warn);
-  box-shadow: 0 0 0 1px var(--warn), 0 0 34px color-mix(in srgb, var(--warn) 45%, transparent);
+  --gold: #F6C643; --gold-deep: #B97F0E;
+  position: relative;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px var(--gold), 0 0 0 3px var(--gold-deep), 0 0 36px 2px color-mix(in srgb, var(--gold) 50%, transparent);
 }
+:root .person-card.card-gold .person-head .person-name.pname.pname { color: var(--warn-text); font-weight: 800; }
+.person-card.card-gold.card-done.has-ink .person-head { --pc: var(--gold); --pci: #382400; }
+.person-card.card-gold.card-done.has-ink .person-head::before { background: linear-gradient(100deg, #F0B62E, #FFE59A 48%, #EDB02A); }
+/* What moves on it (goldFxHtml). Only transform and opacity, never a tap
+   target, and every delay starts from the wall clock (--gt). */
+.gold-fx { position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; }
+.gold-fx::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  box-shadow: 0 0 0 1px #FFE9A6, 0 0 30px 6px color-mix(in srgb, var(--gold) 75%, transparent);
+  animation: gold-breathe 6s var(--gt) ease-in-out infinite;
+}
+.gold-fx b { position: absolute; left: 12px; right: 12px; top: -2px; height: 4px; overflow: hidden; }
+.gold-fx b + b { top: auto; bottom: -2px; transform: scaleX(-1); }
+.gold-fx b::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 30%;
+  background: linear-gradient(90deg, transparent, #FFFBEA 60%, transparent);
+  animation: gold-run 6s var(--gt) linear infinite;
+}
+.gold-fx i {
+  position: absolute; width: 20px; height: 20px; margin: -10px;
+  background: linear-gradient(135deg, #FFF6D2, var(--gold) 70%);
+  clip-path: polygon(50% 0, 59% 41%, 100% 50%, 59% 59%, 50% 100%, 41% 59%, 0 50%, 41% 41%);
+  animation: gold-twinkle 6s calc(var(--gt) - var(--at)) ease-in-out infinite;
+}
+.gold-fx i:nth-of-type(1) { left: 12%; top: 0; --at: 0s; }
+.gold-fx i:nth-of-type(2) { left: 100%; top: 34%; --at: .75s; }
+.gold-fx i:nth-of-type(3) { left: 38%; top: 100%; --at: 1.5s; }
+.gold-fx i:nth-of-type(4) { left: 0; top: 62%; --at: 2.25s; }
+.gold-fx i:nth-of-type(5) { left: 84%; top: 0; --at: 3s; }
+.gold-fx i:nth-of-type(6) { left: 78%; top: 100%; --at: 3.75s; }
+.gold-fx i:nth-of-type(7) { left: 0; top: 22%; --at: 4.5s; }
+.gold-fx i:nth-of-type(8) { left: 100%; top: 80%; --at: 5.25s; }
+@keyframes gold-breathe { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@keyframes gold-run { from { transform: translateX(-100%); } to { transform: translateX(334%); } }
+@keyframes gold-twinkle {
+  0%, 45%, 100% { opacity: 0; transform: scale(.2); }
+  20% { opacity: 1; transform: scale(1) rotate(45deg); }
+}
+/* a dim wall keeps the ring and lets the rest be */
+.is-night .gold-fx { display: none; }
 /* the streak badge: one gold seal where the flame was, hanging over the
    chip's edge, so neither the chip nor the card grows. ::after makes the tap
    area 44px, mostly upward so it stays off the first chore. */
@@ -4337,6 +4381,7 @@ body.integ-off-todos .todo-slot { display: none; }
   .money-float { display: none; }
   .streak-moment, .landed .sm-words { animation: none; }
   .ny-moment, .ny-happy { animation: none; }
+  .gold-fx { display: none; }
   .yr-page.in > * { animation: none; }
 }
 
