@@ -13055,7 +13055,10 @@ test('part payout: a lost reply is found in the history, by a new payout of that
     await sandbox.openWalletPay('7');
     sandbox.walletPart(5000);
     kid = { ...W_KID, balance_cents: 8080, history: { weeks: [], ledger } };
-    sandbox.jParent = async () => { throw why(ledger); };
+    sandbox.jParent = async () => {
+      box.paid.textContent = 'Paid'; box.paid.dataset.walletPart = '0';   // the box is drawn again, with everything picked
+      throw why(ledger);
+    };
     let polled = 0;
     sandbox.poll = async () => { polled++; };
     await sandbox.walletPaid(box.paid);
@@ -13144,10 +13147,38 @@ test('part payout: no other amount can be picked while one is being sent', async
   sandbox.poll = async () => {};
   const paying = sandbox.walletPaid(box.paid);
   sandbox.walletPart(1000);
-  assert.deepEqual([box.paid.disabled, box.paid.textContent], [true, 'Paid $50.00']);
+  assert.deepEqual([box.paid.disabled, box.paid.textContent, box.other.disabled], [true, 'Paid $50.00', true]);
   done({ paid: { cents: 5000, left_cents: 8080 } });
   await paying;
   assert.match(document.getElementById('toast').textContent, /Paid \$50\.00/);
+});
+
+test('wallet Paid: a lost reply to a full payout is found even when a chore was ticked since', async () => {
+  for (const err of [new TypeError('Failed to fetch'), Object.assign(new Error('/api/x -> HTTP 502'), { status: 502 }),
+    Object.assign(new Error('409'), { status: 409, detail: { balance_changed: true, balance_cents: 30, paid_since: [1850] } })]) {
+    const { document, sandbox } = newHub();
+    document.getElementById('ev-modal').classList.add('hidden');
+    let kid = W_KID;
+    sandbox.j = async () => ({ today: '2026-12-11', people: [kid] });
+    await sandbox.openWalletPay('7');
+    kid = { ...W_KID, balance_cents: 30, history: { weeks: [], ledger: [{ id: 5, kind: 'payout', cents: 1850 }] } };
+    sandbox.jParent = async () => { throw err; };
+    sandbox.poll = async () => {};
+    await sandbox.walletPaid({ dataset: { walletPaid: '7', walletCents: '1850' }, disabled: false });
+    assert.match(document.getElementById('toast').textContent, /The \$18\.50 is already paid\. 30¢ is left/);
+    assert.ok(document.getElementById('ev-modal').classList.contains('hidden'));
+  }
+});
+
+test('wallet Paid: a 502 is said in words, not a web address', async () => {
+  const { document, sandbox } = newHub();
+  sandbox.j = async () => ({ today: '2026-12-11', people: [W_KID] });
+  await sandbox.openWalletPay('7');
+  sandbox.jParent = async () => { throw Object.assign(new Error('/api/rewards/payout/7 -> HTTP 502'), { status: 502 }); };
+  await sandbox.walletPaid({ dataset: { walletPaid: '7', walletCents: '1850' }, disabled: false });
+  const said = document.getElementById('toast').textContent;
+  assert.match(said, /didn’t answer, and the payout isn’t in the history/);
+  assert.doesNotMatch(said, /HTTP|api/);
 });
 
 test('part payout: no answer after the box was closed sends the parent to the history', async () => {
@@ -15668,7 +15699,7 @@ test('wallet: Paid sends the amount on the page, and a double tap pays once', as
   assert.match(s.toast(), /Paid \$18\.50/);
 });
 
-test('wallet: Pay part opens the Pay box, and the history says what a part payout left', async () => {
+test('wallet: Pay part is there to tap, and the history says what a part payout left', async () => {
   const w = WALLET();
   w.people[0].history.ledger.unshift({ id: 9, kind: 'payout', cents: 300, left_cents: 1850, day: '2026-12-20' });
   const s = await walletPage(w, {});

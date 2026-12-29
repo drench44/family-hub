@@ -1036,15 +1036,23 @@ function walletAlreadyPaid(k, btn, cents) {
     && Number(l.id) > seen && Number(l.cents) === cents);
 }
 
-const alreadyPartPaid = (part, left) => `The ${formatCents(part)} is already paid. ${formatCents(left)} is left in the wallet.`;
+/* A payout is being sent, or it failed: Paid, and picking another amount. */
+function walletBusy(btn, on) {
+  btn.disabled = on;
+  if (on) btn.dataset.busy = '1'; else delete btn.dataset.busy;
+  const other = document.getElementById('wpay-other');
+  if (other) other.disabled = on;
+}
+
+const alreadyPaidWords = (sent, left) => `The ${formatCents(sent)} is already paid. ${formatCents(left)} is left in the wallet.`;
 
 async function walletPaid(btn) {
   const pid = Number(btn.dataset.walletPaid);
   const shown = Number(btn.dataset.walletCents);
   const part = Number(btn.dataset.walletPart || 0);   // 0: all of it
   const seq = walletPaySeq;  // still this box? (any close or other card bumps it)
-  btn.disabled = true;       // a double tap must not send a second payout
-  btn.dataset.busy = '1';    // nor may picking another amount turn Paid back on
+  const sent = part || shown;
+  walletBusy(btn, true);     // a double tap must not send a second payout
   try {
     // the amount on screen goes along, and the last payout on screen: if the
     // wallet changed since, or was paid since, the server pays nothing and
@@ -1064,16 +1072,15 @@ async function walletPaid(btn) {
         return;
       }
       const since = ex.detail.paid_since || [];
-      if (part && since.includes(part)) {
+      if (since.includes(sent)) {
         // the change is this very payout: an earlier tap whose reply was lost
         if (walletPaySeq === seq) closeEventDetail();
-        showToast(alreadyPartPaid(part, now));
+        showToast(alreadyPaidWords(sent, now));
         await poll();
         return;
       }
       // show the amount it holds now; nothing was paid
-      btn.disabled = false;
-      delete btn.dataset.busy;
+      walletBusy(btn, false);
       if (walletPaySeq === seq) await openWalletPay(pid, part);
       showToast(since.length
         ? `${since.map(formatCents).join(' and ')} was already paid. ${formatCents(now)} is left. This tap paid nothing.`
@@ -1088,7 +1095,7 @@ async function walletPaid(btn) {
 
 /* Paid failed with no answer we can trust (a dropped connection can lose the
    reply to a payout that went through). Look at the wallet again: empty now
-   means it was paid, and so does a new payout of the part that was picked;
+   means it was paid, and so does a new payout of the amount that was sent;
    otherwise say what went wrong and show the box afresh, with the same part,
    from the very answer that was looked at: a payout still landing is then
    newer than the box, and the server refuses to repeat it. */
@@ -1108,24 +1115,24 @@ async function walletPayFailed(pid, shown, part, btn, ex, seq) {
     await poll();
     return;
   }
-  if (k && part && walletAlreadyPaid(k, btn, part)) {
+  const sent = part || shown;
+  if (k && walletAlreadyPaid(k, btn, sent)) {
     if (walletPaySeq === seq) closeEventDetail();
-    showToast(alreadyPartPaid(part, k.balance_cents));
+    showToast(alreadyPaidWords(sent, k.balance_cents));
     await poll();
     return;
   }
-  btn.disabled = false;
-  delete btn.dataset.busy;
+  walletBusy(btn, false);
   const open = walletPaySeq === seq;
   // no answer (a dropped connection, a 5xx): don't guess. This box still
   // sends the last payout it saw, so its Paid can't pay twice; one opened
   // later has seen that payout, so then it is up to the parent to look.
   const noAnswer = ex.name !== 'Error' || Number(ex.status) >= 500;
-  if (noAnswer && !k) {
-    showToast(`The hub didn’t answer, so ${part ? `the ${formatCents(part)}` : 'this wallet'} may already be paid. ${
-      open ? 'Tap Paid again. It won’t be paid twice.' : 'Look at the history in Settings before paying again.'}`);
-  } else if (ex.name !== 'Error') {
-    showToast('The hub didn’t answer, and the payout isn’t in the history. Check the amount, then tap Paid again.');
+  if (noAnswer && !open) {
+    showToast(`The hub didn’t answer, so the ${formatCents(sent)} may already be paid. Look at the history in Settings before paying again.`);
+  } else if (noAnswer) {
+    showToast(k ? 'The hub didn’t answer, and the payout isn’t in the history. Check the amount, then tap Paid again.'
+      : `The hub didn’t answer, so the ${formatCents(sent)} may already be paid. Tap Paid again. It won’t be paid twice.`);
   } else {
     showToast(ex.message);
   }

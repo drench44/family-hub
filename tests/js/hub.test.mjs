@@ -1760,6 +1760,16 @@ test('walletPayCardHtml: the amount, what it is for, and Paid', () => {
   assert.doesNotMatch(bad, /url\(x\)/);
 });
 
+test('walletPayCardHtml: has every part the box looks up by name (hub.js)', () => {
+  const h = sandbox.walletPayCardHtml({ id: 7, name: 'Ava', balance_cents: 1850 }, '2026-12-11');
+  const hub = readFileSync(new URL('../../src/family_hub/web/static/hub.js', import.meta.url), 'utf8');
+  for (const id of ['wpay-note', 'wpay-other']) {
+    assert.ok(h.includes(`id="${id}"`), id);
+    assert.ok(hub.includes(`getElementById('${id}')`), id);
+  }
+  for (const attr of ['data-wpay-part', 'data-wallet-paid', 'data-wallet-cents']) assert.ok(h.includes(`${attr}="`), attr);
+});
+
 test('walletPayCardHtml: Paid carries the newest payout it showed, which is what stops a repeat', () => {
   const box = (ledger) => sandbox.walletPayCardHtml({ id: 7, name: 'Ava', balance_cents: 1850, history: { weeks: [], ledger } }, '2026-12-11');
   assert.match(box([{ id: 9, kind: 'bonus' }, { id: 8, kind: 'payout' }, { id: 3, kind: 'payout' }]), /data-wallet-cents="1850" data-wallet-last="8">/);
