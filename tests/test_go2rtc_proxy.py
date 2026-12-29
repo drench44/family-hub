@@ -632,10 +632,15 @@ def test_ws_refuses_a_page_that_points_its_own_name_at_the_hub(tmp_path, monkeyp
 def test_a_refused_name_is_logged_once_however_many_addresses_it_tries(tmp_path, monkeypatch, caplog):
     monkeypatch.setattr(request_guard, "_logged", {})
     appmod, _ = _answering(tmp_path, monkeypatch, "http://127.0.0.1:1")
-    caplog.set_level(logging.WARNING, logger="family_hub.guard")
+    caplog.set_level(logging.WARNING)
     with TestClient(appmod.app) as c:
+        caplog.clear()
         for path in CAMERA_GETS + [f"/go2rtc/made-up-{i}" for i in range(5)]:
             c.get(path, headers=REBOUND)
+        for src in ("cam", "made-up-1", "made-up-2"):
+            with pytest.raises(WebSocketDisconnect):
+                with c.websocket_connect(f"/go2rtc/api/ws?src={src}", headers=REBOUND) as ws:
+                    ws.receive_text()
         c.get(CAMERA_GETS[0], headers={"host": "hub.example.com"})
     assert [r.getMessage() for r in caplog.records] == [
         f"refused a request for the cameras: Host '{h}' is not in HUB_HOSTS"

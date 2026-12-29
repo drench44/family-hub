@@ -135,14 +135,14 @@ async def bridge(client: WebSocket, http_base: str, src: str,
     if not http_base:   # no go2rtc here (DEMO, or cameras not set up): nothing to log
         await client.close(code=CLOSE_POLICY)
         return
-    if src not in allowed:
-        _warn_refused("not a configured stream", src,
-                      "the player asked for a stream config.json does not show")
-        await client.close(code=CLOSE_POLICY)
-        return
     if not request_guard.known_host(client.headers.get("host")):
         # a page that pointed its own name at the hub passes same_origin
         request_guard.warn_camera_host(client.headers.get("host"))
+        await client.close(code=CLOSE_POLICY)
+        return
+    if src not in allowed:
+        _warn_refused("not a configured stream", src,
+                      "the player asked for a stream config.json does not show")
         await client.close(code=CLOSE_POLICY)
         return
     if not same_origin(client):
