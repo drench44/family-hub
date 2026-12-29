@@ -1377,8 +1377,9 @@ def _last_payouts(c) -> dict[int, str]:
 def _paid_out_since_tick(was: dict, done_at, last_paid: dict[int, str]) -> bool:
     """True when a Paid for this frozen done row's earner came after the tick
     while the row held money, so that payout counted it. A row at 0 has
-    nothing a payout could have counted. A missing tick time counts as paid:
-    when unsure, money stays where it is."""
+    nothing a payout could have counted. A payout of only part of the wallet
+    counts too: nobody can say which chores it paid for. A missing tick time
+    counts as paid: when unsure, money stays where it is."""
     if (was.get("earner") is None or (was.get("kind") or "house") != "house"
             or int(was.get("cents") or 0) <= 0):
         return False
@@ -2868,19 +2869,27 @@ def rewards_shield_choice(pid: int, body: ShieldChoiceBody):
 
 
 @app.post("/api/rewards/payout/{pid}")
-def rewards_payout(pid: int, request: Request, expect: int | None = None):
-    """Pay out the whole wallet. ``expect`` (cents) is the amount the parent
-    was shown; when the wallet holds something else now, nothing is paid and
-    the 409 carries the balance now, so the screen can show it."""
+def rewards_payout(pid: int, request: Request, expect: int | None = None,
+                   cents: int | None = None):
+    """Pay out the whole wallet, or only ``cents`` of it (the rest stays).
+    ``expect`` (cents) is the amount the parent was shown; when the wallet
+    holds something else now, nothing is paid and the 409 carries the balance
+    now, so the screen can show it. A part payout must send it: a wallet that
+    was part paid still holds money, so nothing else would stop a repeated
+    request from paying twice."""
     c = _db()
     require_parent(request)
+    if cents is not None and expect is None:
+        raise HTTPException(422, "a part payout needs the amount shown (expect)")
+    if cents is not None and not 0 < cents <= expect:
+        raise HTTPException(422, "Pay an amount above $0, up to what the wallet holds.")
     if not any(p["id"] == pid for p in fdb.list_people(c, include_inactive=True)):
         raise HTTPException(404, "no such person")
     launch = fdb.kv_get(c, wallet.LAUNCH_KEY)
     if not launch:
         raise HTTPException(409, "the chore wallet is not on")
     try:
-        paid = wallet.pay_out(c, pid, _today(), expect_cents=expect)
+        paid = wallet.pay_out(c, pid, _today(), expect_cents=expect, cents=cents)
     except wallet.BalanceChanged as e:
         raise HTTPException(409, {"balance_changed": True,
                                   "balance_cents": e.cents}) from None

@@ -12986,6 +12986,94 @@ test('wallet tap: a slow load never lands over another card or after a close', a
   assert.match(document.getElementById('ev-card').innerHTML, /Pay Milo/);
 });
 
+/* The Pay box as the page would hold it: the few parts walletPart touches. */
+function payBox(document, bal = 13080, last) {
+  const el = (over) => ({ dataset: {}, attrs: {}, textContent: '', value: '', disabled: false,
+    setAttribute(k, v) { this.attrs[k] = v; }, ...over });
+  const paid = el({ dataset: { walletPaid: '7', walletCents: String(bal), ...(last ? { walletLast: String(last) } : {}) } });
+  const chips = [0, 1000, 5000].map((c) => el({ dataset: { wpayPart: String(c) } }));
+  const note = el(); const other = el({ id: 'wpay-other' });
+  const byId = document.getElementById.bind(document);
+  const one = document.querySelector.bind(document); const all = document.querySelectorAll.bind(document);
+  document.getElementById = (id) => (id === 'wpay-note' ? note : id === 'wpay-other' ? other : byId(id));
+  document.querySelector = (s) => (s === '#ev-card [data-wallet-paid]' ? paid : one(s));
+  document.querySelectorAll = (s) => (s === '#ev-card [data-wpay-part]' ? chips : all(s));
+  return { paid, chips, note, other, on: () => chips.filter((c) => c.attrs['aria-pressed'] === 'true').map((c) => c.dataset.wpayPart) };
+}
+
+test('part payout: a tapped or typed amount is what Paid says and sends', async () => {
+  const { document, sandbox, fire } = newHub();
+  const box = payBox(document);
+  const chip = box.chips[2];
+  chip.closest = (s) => (s === '[data-wpay-part]' ? chip : null);
+  fire('click', { target: chip, preventDefault() {} });
+  assert.deepEqual([box.paid.textContent, box.paid.dataset.walletPart, box.on()], ['Paid $50.00', '5000', ['5000']]);
+  assert.match(box.note.textContent, /\$80\.80 stays/);
+  const type = (v) => { box.other.value = v; fire('input', { target: box.other }); };
+  type('7.50');
+  assert.deepEqual([box.paid.textContent, box.paid.dataset.walletPart, box.on(), box.other.value], ['Paid $7.50', '750', [], '7.50']);
+  for (const bad of ['abc', '0', '500']) {
+    type(bad);
+    assert.deepEqual([box.paid.disabled, box.paid.dataset.walletPart, box.on()], [true, '0', []], bad);
+  }
+  type('');
+  assert.deepEqual([box.paid.disabled, box.paid.textContent, box.on()], [false, 'Paid', ['0']]);
+  type('20');
+  const calls = [];
+  sandbox.jParent = async (url) => { calls.push(url); return { paid: { cents: 2000, left_cents: 11080 } }; };
+  sandbox.poll = async () => {};
+  await sandbox.walletPaid(box.paid);
+  assert.deepEqual(calls, ['/api/rewards/payout/7?expect=13080&cents=2000']);
+  assert.match(document.getElementById('toast').textContent, /Paid \$20\.00\. \$110\.80 stays/);
+});
+
+test('part payout: a wrong PIN keeps the picked amount, never back to all of it', async () => {
+  const { document, sandbox } = newHub();
+  const box = payBox(document);
+  sandbox.j = async () => ({ today: '2026-12-11', people: [{ ...W_KID, balance_cents: 13080 }] });
+  await sandbox.openWalletPay('7');
+  sandbox.walletPart(750);
+  sandbox.jParent = async () => {
+    // the box is drawn again on failure, with everything picked
+    box.paid.textContent = 'Paid'; throw new Error('That PIN didn’t match. Nothing was changed.');
+  };
+  await sandbox.walletPaid(box.paid);
+  assert.deepEqual([box.paid.textContent, box.paid.dataset.walletPart, box.other.value], ['Paid $7.50', '750', '7.50']);
+  assert.match(document.getElementById('toast').textContent, /PIN didn’t match/);
+});
+
+test('part payout: a lost reply is found in the history, by a new payout of that amount', async () => {
+  const lost = () => new Error('/api/rewards/payout/7 -> HTTP 502');
+  const changed = () => Object.assign(new Error('409'), { status: 409, detail: { balance_changed: true, balance_cents: 8080 } });
+  const run = async (why, ledger) => {
+    const { document, sandbox } = newHub();
+    document.getElementById('ev-modal').classList.add('hidden');
+    const box = payBox(document, 13080, 4);
+    let kid = { ...W_KID, balance_cents: 13080 };
+    sandbox.j = async () => ({ today: '2026-12-11', people: [kid] });
+    await sandbox.openWalletPay('7');
+    sandbox.walletPart(5000);
+    kid = { ...W_KID, balance_cents: 8080, history: { weeks: [], ledger } };
+    sandbox.jParent = async () => { throw why(); };
+    let polled = 0;
+    sandbox.poll = async () => { polled++; };
+    await sandbox.walletPaid(box.paid);
+    return { shut: document.getElementById('ev-modal').classList.contains('hidden'),
+      toast: document.getElementById('toast').textContent, polled };
+  };
+  for (const why of [lost, changed]) {
+    const got = await run(why, [{ id: 5, kind: 'payout', cents: 5000 }]);
+    assert.deepEqual([got.shut, got.polled], [true, 1]);
+    assert.match(got.toast, /The \$50\.00 is already paid\. \$80\.80 is left/);
+    // an older payout, or a new one of another amount, is not this one
+    for (const ledger of [[{ id: 4, kind: 'payout', cents: 5000 }], [{ id: 5, kind: 'payout', cents: 700 }]]) {
+      const no = await run(why, ledger);
+      assert.equal(no.shut, false);
+      assert.doesNotMatch(no.toast, /already paid/);
+    }
+  }
+});
+
 test('person card: today\'s wallet is tappable, a past or future day only looks', () => {
   const { sandbox } = newHub();
   const p = { person: { id: 3, name: 'Ava', color: '#4a8' }, chores: [], week: [],
@@ -15486,6 +15574,15 @@ test('wallet: Paid sends the amount on the page, and a double tap pays once', as
   release({ paid: { cents: 1850 } });
   await first;
   assert.match(s.toast(), /Paid \$18\.50/);
+});
+
+test('wallet: Pay part opens the Pay box, and the history says what a part payout left', async () => {
+  const w = WALLET();
+  w.people[0].history.ledger.unshift({ id: 9, kind: 'payout', cents: 300, left_cents: 1850, day: '2026-12-20' });
+  const s = await walletPage(w, {});
+  assert.ok(!s.need('[data-wallet-pay="1"]').disabled);
+  assert.match(s.html(), /2026-12-20: paid out \$3\.00, \$18\.50 left/);
+  assert.match(s.html(), /2026-12-02: paid out \$5\.00</);
 });
 
 test('wallet: a refused payout says why and the Paid button works again', async () => {

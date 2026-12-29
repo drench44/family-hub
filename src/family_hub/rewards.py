@@ -272,11 +272,20 @@ def format_cents(c: int) -> str:
     return f"{sign}${c // 100}.{c % 100:02d}"
 
 
+def last_full_payout(ledger: list) -> dict | None:
+    """The latest payout that emptied the wallet. One that paid only part of
+    it (``left_cents``) starts nothing over."""
+    full = [r for r in ledger if r["kind"] == "payout" and not r.get("left_cents")]
+    return max(full, key=lambda r: r["id"]) if full else None
+
+
 def since_payout(ledger: list, *, chores_done: int, balance_cents: int,
                  launch_day: str, streak, legacy_chores: int | None = None) -> dict:
-    """What a wallet holds now, counted from the last payout (or from launch
-    when nobody has been paid yet). Paid takes the wallet to $0, so this
-    starts over by itself: there is nothing else to reset.
+    """What a wallet holds now, counted from the last payout that emptied it
+    (or from launch when none has). Paid takes the wallet to $0, so this
+    starts over by itself: there is nothing else to reset. A payout of only
+    part of the wallet doesn't start it over: the chores and bonuses still
+    count from before it, and what has been paid out since is ``paid_cents``.
 
     ``ledger`` is the person's bonus and payout rows, oldest first.
     ``chores_done`` is every done house chore this person has earned since
@@ -286,14 +295,16 @@ def since_payout(ledger: list, *, chores_done: int, balance_cents: int,
     the count for a payout recorded before the count was kept.
 
     The money comes from the balance itself: the bonuses since the payout
-    are the bonus rows after it, and the chores are the rest. So the total
-    is always the balance the card shows, never a second sum that can drift.
+    are the bonus rows after it, and the chores are the rest (plus what was
+    paid out in part). So the total is always the balance the card shows,
+    never a second sum that can drift.
     """
-    payouts = [r for r in ledger if r["kind"] == "payout"]
-    last = max(payouts, key=lambda r: r["id"]) if payouts else None
+    last = last_full_payout(ledger)
     after = last["id"] if last else 0
     bonus = sum(int(r["cents"]) for r in ledger
                 if r["kind"] == "bonus" and r["id"] > after)
+    paid = sum(int(r["cents"]) for r in ledger
+               if r["kind"] == "payout" and r["id"] > after)
     if last is None:
         chores = int(chores_done)
     elif last.get("chores_n") is not None:
@@ -303,7 +314,8 @@ def since_payout(ledger: list, *, chores_done: int, balance_cents: int,
     return {"since": last["day"] if last else launch_day,
             "paid_before": last is not None,
             "chores": chores,
-            "chore_cents": int(balance_cents) - bonus,
+            "chore_cents": int(balance_cents) + paid - bonus,
             "bonus_cents": bonus,
+            "paid_cents": paid,
             "total_cents": int(balance_cents),
             "streak": streak}

@@ -2114,22 +2114,61 @@ function walletLineHtml(r, pid) {
   return `<div class="wallet-line">${left}${right}</div>`;
 }
 
+/* The quick amounts for paying only part of a wallet: whole bills smaller
+   than what it holds, the four biggest. Pure. */
+const PART_BILLS = [500, 1000, 2000, 5000, 10000];
+const partChoices = (bal) => PART_BILLS.filter((c) => c < bal).slice(-4);
+
+/* Dollars as typed ("20", "7.5", "$7,50") in cents, or null for anything
+   that isn't plainly an amount. Pure. */
+function dollarsToCents(text) {
+  const m = /^\$?\s*(\d{0,6})(?:[.,](\d{1,2})?)?$/.exec(String(text || '').trim());
+  if (!m || (!m[1] && !m[2])) return null;
+  return Number(m[1] || 0) * 100 + Number((m[2] || '').padEnd(2, '0'));
+}
+
+/* What the Pay box says and does for a chosen part of the wallet: ``part`` is
+   cents, 0 for everything, null for typing that isn't an amount. ``part`` in
+   the answer is what to send: 0 pays everything. Pure. */
+function walletPartPlan(part, bal) {
+  if (part === null) return { ok: false, part: 0, label: 'Paid', note: 'Type an amount in dollars, like 20 or 7.50.' };
+  if (part > bal) return { ok: false, part: 0, label: 'Paid', note: `The wallet holds ${formatCents(bal)}. Pick an amount up to that.` };
+  if (part && part < bal) {
+    return { ok: true, part, label: `Paid ${formatCents(part)}`,
+      note: `Pay them ${formatCents(part)} yourself, then tap Paid. ${formatCents(bal - part)} stays in their wallet.` };
+  }
+  return { ok: bal > 0, part: 0, label: 'Paid', note: bal > 0
+    ? 'Pay them yourself, then tap Paid. Their wallet goes back to $0 and the payout is kept in their history.'
+    : 'Nothing to pay right now.' };
+}
+
+/* The newest payout in a person's row from /api/rewards (its history is
+   newest first), or null. Pure. */
+function newestPayout(k) {
+  return ((k && k.history && k.history.ledger) || []).find((l) => l.kind === 'payout') || null;
+}
+
 /* The "Pay <name>" box a tap on a card's wallet opens: the amount, what it
-   is for (walletSummaryText) and Paid, which asks for the parent PIN like
-   Settings' Paid. ``k`` is that person's row from /api/rewards. Pure. */
+   is for (walletSummaryText), how much of it to pay, and Paid, which asks for
+   the parent PIN like Settings' Paid. ``k`` is that person's row from
+   /api/rewards. Pure. */
 function walletPayCardHtml(k, today) {
   const bal = Math.round(Number(k.balance_cents) || 0);
+  const plan = walletPartPlan(0, bal);
+  const last = newestPayout(k);
+  const chip = (cents, words) => `<button class="wpay-chip" type="button" data-wpay-part="${cents}" aria-pressed="${cents ? 'false' : 'true'}">${words}</button>`;
   const sum = k.summary ? walletSummaryText(k.summary, today) : '';
   return `<button class="ev-close" type="button" aria-label="Close">✕</button>`
     + `<div class="ev-title">Pay ${escapeHtml(k.name)}</div>`
     + `<div class="wpay-amt num pname" style="--pn:${safeColor(k.color)}">${formatCents(bal)}</div>`
     + (sum ? `<div class="confirm-sub">${escapeHtml(sum)}</div>` : '')
-    + `<div class="confirm-sub">${bal > 0
-      ? 'Pay them yourself, then tap Paid. Their wallet goes back to $0 and the payout is kept in their history.'
-      : 'Nothing to pay right now.'}</div>`
+    + (bal > 1 ? `<div class="wpay-part" role="group" aria-label="How much to pay">${chip(0, 'All of it')}`
+      + partChoices(bal).map((c) => chip(c, formatBonus(c))).join('')
+      + `<input class="txt-input wpay-other" id="wpay-other" type="text" inputmode="decimal" autocomplete="off" maxlength="10" placeholder="Other amount" aria-label="Another amount, in dollars"></div>` : '')
+    + `<div class="confirm-sub" id="wpay-note" aria-live="polite">${plan.note}</div>`
     + `<div class="confirm-actions">`
     + `<button class="confirm-cancel" type="button" data-wallet-cancel>Not now</button>`
-    + `<button class="pin-ok" type="button" data-wallet-paid="${Number(k.id)}" data-wallet-cents="${bal}"${bal > 0 ? '' : ' disabled'}>Paid</button>`
+    + `<button class="pin-ok" type="button" data-wallet-paid="${Number(k.id)}" data-wallet-cents="${bal}"${last ? ` data-wallet-last="${Number(last.id)}"` : ''}${plan.ok ? '' : ' disabled'}>${plan.label}</button>`
     + `</div>`;
 }
 
@@ -2232,7 +2271,8 @@ function rwSinceLabel(since, today) {
 const rwPlural = (n, one) => `${n} ${one}${Math.abs(n) === 1 ? '' : 's'}`;
 
 /* One wallet's summary since the last payout (or since the wallet started),
-   in plain words: "Since Nov 26: 12 chores, $3.60. Streak 47 days." Its
+   in plain words: "Since Nov 26: 12 chores, $3.60. Streak 47 days." When part
+   of that was already paid out, it says how much and what is left. Its
    total is the wallet balance (the server splits the balance itself). A
    number that is missing or broken is left out, never shown as $0.00, and
    a streak the server could not read (null) says so instead of "0 days".
@@ -2244,6 +2284,7 @@ function walletSummaryText(s, today) {
   const chore = num(s.chore_cents);
   const bonus = num(s.bonus_cents);
   const total = num(s.total_cents);
+  const part = num(s.paid_cents) || 0;
   let body = null;
   if (n !== null && chore !== null) {
     if (n === 0 && chore === 0) body = bonus ? 'no chores' : 'no chores yet';
@@ -2255,7 +2296,7 @@ function walletSummaryText(s, today) {
     body = `${formatCents(chore)} from chores`;
   }
   const hasBonus = bonus !== null && bonus > 0;
-  const showTotal = total !== null && (hasBonus || bonus === null || chore === null);
+  const showTotal = total !== null && (part > 0 || hasBonus || bonus === null || chore === null);
   const head = s.since ? `Since ${rwSinceLabel(s.since, today)}` : 'Since the last payout';
   let out;
   if (body === null && !hasBonus) {
@@ -2263,7 +2304,8 @@ function walletSummaryText(s, today) {
   } else {
     out = `${head}: ${body === null ? `a ${formatBonus(bonus)} streak bonus`
       : body + (hasBonus ? `, plus a ${formatBonus(bonus)} streak bonus` : '')}.`;
-    if (showTotal) out += ` Total ${formatCents(total)}.`;
+    if (part > 0) out += ` ${formatCents(part)} of it already paid.`;
+    if (showTotal) out += ` ${part > 0 ? 'Left' : 'Total'} ${formatCents(total)}.`;
   }
   if ('streak' in s) {
     const st = num(s.streak);
@@ -2272,10 +2314,17 @@ function walletSummaryText(s, today) {
   return out;
 }
 
-/* The message after Paid: what the money was for. Pure. */
+/* The message after Paid: what the money was for, or what is left after
+   paying part. Pure. */
 function payoutToastText(paid, today) {
   if (!paid) return 'Nothing to pay.';
+  if (Number(paid.left_cents) > 0) {
+    return `Paid ${formatCents(paid.cents)}. ${formatCents(paid.left_cents)} stays in the wallet.`;
+  }
   const s = paid.summary;
+  if (s && Number(s.paid_cents) > 0) {
+    return `Paid the last ${formatCents(paid.cents)}. The wallet is back to $0.`;
+  }
   let what = '';
   if (s) {
     const n = Math.round(Number(s.chores) || 0);
@@ -2762,7 +2811,7 @@ const HELP_STATUS_IDS = new Set(['laundry', 'google_calendar', 'icloud_caldav'])
 /* The chore wallet's help, in this wall's own numbers (the hub payload's
    `wallet` rules; the defaults until it loads). Pure. */
 function walletHelpParas(w) {
-  const pay = 'When you pay someone, tap the wallet on their card (or open Settings, find Chore wallet) and tap Paid. Their wallet goes back to $0 and the payout is kept in their history.';
+  const pay = 'When you pay someone, tap the wallet on their card (or open Settings, find Chore wallet) and tap Paid. Their wallet goes back to $0 and the payout is kept in their history. To pay only part, pick or type an amount first; the rest stays in their wallet.';
   const int = (v) => Number.isInteger(v) && v >= 0;
   const steps = (v) => Array.isArray(v) && v.every((x) => Array.isArray(x) && x.length === 2 && int(x[0]) && int(x[1]));
   const ok = w && !w.error && int(w.cents_per_chore) && int(w.shield_every) && int(w.shield_max)

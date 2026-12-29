@@ -1023,9 +1023,10 @@ function stPayRow(k, today, locked) {
   return stRow({ key: `pay:${k.id}`, cls: 'pay', k: `<span class="st-person" style="--pc:${safeColor(k.color)}"><i></i>${escapeHtml(k.name)}</span>`, s: escapeHtml(words),
     ctl: earns || owed !== 0
       ? `<span class="st-money num">${formatCents(k.balance_cents)}</span>${stBtn('Paid', `data-rw-pay="${k.id}" aria-label="Mark ${escapeHtml(k.name)} paid"`, 'pri', locked || !(k.balance_cents > 0))}`
+        + stBtn('Pay part', `data-wallet-pay="${k.id}" aria-label="Pay ${escapeHtml(k.name)} part of the wallet"`, '', locked || !(k.balance_cents > 1))
       : `<span class="st-pinchip">Streak only</span>` })
     + (hist.weeks.length || hist.ledger.length ? `<details class="st-fold" data-st-fold="hist:${k.id}"><summary>${escapeHtml(k.name)}’s history</summary><ul>`
-      + hist.ledger.map((l) => `<li>${escapeHtml(l.day)}: ${l.kind === 'payout' ? 'paid out' : escapeHtml(l.note || 'streak bonus')} ${formatCents(l.cents)}</li>`).join('')
+      + hist.ledger.map((l) => `<li>${escapeHtml(l.day)}: ${l.kind === 'payout' ? 'paid out' : escapeHtml(l.note || 'streak bonus')} ${formatCents(l.cents)}${l.kind === 'payout' && l.left_cents > 0 ? `, ${formatCents(l.left_cents)} left` : ''}</li>`).join('')
       + hist.weeks.map((w) => `<li>Week of ${escapeHtml(w.week_start)}: chores earned ${formatCents(w.earned_cents)}</li>`).join('') + `</ul></details>` : '');
 }
 
@@ -1070,7 +1071,7 @@ function stWalletHtml() {
   return lock + stCols(
     sw + stCard('Pay out', people.filter((k) => k.active).map((k) => stPayRow(k, rwState.today, locked)).join('')
       + (gone.length ? `<div class="st-sub">Not on the wall</div>${gone.map((k) => stPayRow(k, rwState.today, locked)).join('')}` : '')
-      + stNote('Who earns money is under People and chores.'), 'Paid sets a wallet back to $0')
+      + stNote('Who earns money is under People and chores.'), 'Paid sets a wallet back to $0. Pay part leaves the rest.')
     + stCard('', stCostHtml()),
     stCard('Rules',
       stRow({ ic: 'cash', key: 'chore', k: 'Each chore pays', s: 'Personal goals and one-time items don’t earn money.', cls: 'st-tm',

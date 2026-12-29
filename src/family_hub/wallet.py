@@ -555,9 +555,9 @@ def summary(conn, pid: int, launch_day: str, streak) -> dict:
     bal = balance_cents(conn, pid, launch_day)
     out = rw.since_payout(ledger, chores_done=n, balance_cents=bal,
                           launch_day=launch_day, streak=streak)
-    payouts = [r for r in ledger if r["kind"] == "payout"]
-    if payouts and payouts[-1].get("chores_n") is None:
-        out["chores"] = _legacy_count(conn, pid, launch_day, payouts[-1],
+    last = rw.last_full_payout(ledger)
+    if last and last.get("chores_n") is None:
+        out["chores"] = _legacy_count(conn, pid, launch_day, last,
                                       out["chore_cents"])
     return out
 
@@ -571,9 +571,11 @@ class BalanceChanged(Exception):
         self.cents = cents
 
 
-def pay_out(conn, pid: int, today: dt.date,
-            expect_cents: int | None = None) -> dict | None:
-    """Pay out the whole balance. The read and the write are one IMMEDIATE
+def pay_out(conn, pid: int, today: dt.date, expect_cents: int | None = None,
+            cents: int | None = None) -> dict | None:
+    """Pay out the whole balance, or only ``cents`` of it: the rest stays in
+    the wallet (``left_cents``). More than the balance is never paid: that
+    raises ValueError. The read and the write are one IMMEDIATE
     transaction, so two taps at once (two requests, two connections) see
     one balance: the second waits, then finds $0 and pays nothing.
 
@@ -599,18 +601,22 @@ def pay_out(conn, pid: int, today: dt.date,
         if bal <= 0:
             conn.rollback()
             return None
+        pay = bal if cents is None else int(cents)
+        if not 0 < pay <= bal:
+            raise ValueError(f"cannot pay {pay} cents out of {bal}")
+        left = bal - pay
         n, _ = chores_earned(conn, pid, launch["day"])
         cur = conn.execute(
             "INSERT INTO ledger(person_id, kind, cents, run_key, at_streak, day, "
-            "created_at, note, chores_n) "
-            "VALUES(?, 'payout', ?, NULL, NULL, ?, ?, 'Paid', ?)",
-            (pid, bal, today.isoformat(), fdb._now_iso(), n))
+            "created_at, note, chores_n, left_cents) "
+            "VALUES(?, 'payout', ?, NULL, NULL, ?, ?, 'Paid', ?, ?)",
+            (pid, pay, today.isoformat(), fdb._now_iso(), n, left))
         conn.commit()
     except Exception:
         conn.rollback()
         raise
-    return {"id": int(cur.lastrowid), "kind": "payout", "cents": bal,
-            "day": today.isoformat(), "summary": paid_for}
+    return {"id": int(cur.lastrowid), "kind": "payout", "cents": pay,
+            "left_cents": left, "day": today.isoformat(), "summary": paid_for}
 
 
 def launch(conn, today: dt.date, settings: dict, seeds: dict) -> dict:

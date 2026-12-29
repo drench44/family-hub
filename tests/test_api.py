@@ -8029,6 +8029,31 @@ def test_payout_with_the_amount_shown_refuses_a_changed_wallet(client, app_mod):
     assert r.status_code == 409 and r.json()["detail"]["balance_cents"] == 0
 
 
+def test_part_payout_route(client, app_mod):
+    pid, cid, _ = _kid_with_history(client, app_mod)
+    _enable(client)
+    client.get("/api/hub")
+    client.post(f"/api/chores/{cid}/complete")
+    url = f"/api/rewards/payout/{pid}"
+    payouts = lambda: [x["cents"] for x in fdb.ledger_for(app_mod._db(), pid) if x["kind"] == "payout"]  # noqa: E731
+    assert client.post(f"{url}?expect=30&cents=10").status_code == 403        # still a parent's job
+    # the amount shown must come along, and the part has to fit in it
+    for q in ("cents=10", "expect=30&cents=31", "expect=30&cents=0", "expect=30&cents=-5"):
+        assert client.post(f"{url}?{q}", headers=PIN).status_code == 422, q
+    assert payouts() == []
+    r = client.post(f"{url}?expect=30&cents=10", headers=PIN)
+    assert r.status_code == 200 and r.json()["balance_cents"] == 20
+    assert (r.json()["paid"]["cents"], r.json()["paid"]["left_cents"]) == (10, 20)
+    # the same request again (a lost reply): the wallet has changed, so it pays nothing
+    r = client.post(f"{url}?expect=30&cents=10", headers=PIN)
+    assert r.status_code == 409 and r.json()["detail"] == {"balance_changed": True, "balance_cents": 20}
+    assert payouts() == [10]
+    me = next(k for k in client.get("/api/rewards").json()["people"] if k["id"] == pid)
+    assert me["balance_cents"] == 20 and me["history"]["ledger"][0]["left_cents"] == 20
+    assert (me["summary"]["chores"], me["summary"]["paid_cents"], me["summary"]["total_cents"]) == (1, 10, 20)
+    assert client.get("/api/hub").json()["people"][0]["reward"]["wallet_cents"] == 20
+
+
 def test_rewards_lists_each_wallet_summary_and_payout_starts_it_over(client, app_mod):
     pid, cid, _ = _kid_with_history(client, app_mod)
     _enable(client)

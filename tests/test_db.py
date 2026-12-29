@@ -1392,6 +1392,29 @@ def test_migration_adds_ledger_chores_n_and_keeps_old_payouts(tmp_path):
     c.close()
 
 
+def test_migration_adds_ledger_left_cents_and_old_payouts_paid_everything(tmp_path):
+    path = str(tmp_path / "old.db")
+    c = fdb.connect(path)
+    c.executescript("""
+      CREATE TABLE ledger(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, person_id INTEGER NOT NULL,
+        kind TEXT NOT NULL CHECK(kind IN ('bonus','payout')),
+        cents INTEGER NOT NULL, run_key TEXT, at_streak INTEGER,
+        day TEXT NOT NULL, created_at TEXT NOT NULL,
+        note TEXT NOT NULL DEFAULT '', chores_n INTEGER, UNIQUE(person_id, run_key, at_streak));
+      INSERT INTO ledger(person_id, kind, cents, day, created_at, note, chores_n)
+        VALUES(7, 'payout', 360, '2026-12-01', '2026-12-01T20:00:00+00:00', 'Paid', 12);""")
+    c.commit()
+    fdb.ensure_schema(c)
+    rows = fdb.ledger_for(c, 7)
+    assert [(r["cents"], r["chores_n"], r["left_cents"]) for r in rows] == [(360, 12, None)]
+    from family_hub import rewards
+    assert rewards.last_full_payout(rows)["id"] == rows[0]["id"]
+    fdb.ensure_schema(c)                      # second boot: no-op, no crash
+    assert fdb.ledger_for(c, 7) == rows
+    c.close()
+
+
 def test_a_brand_new_file_opened_by_several_threads_at_once(tmp_path):
     """A new hub's first requests arrive together. Without the lock about one
     round in fifty failed with "database is locked"."""

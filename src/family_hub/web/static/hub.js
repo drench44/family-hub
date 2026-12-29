@@ -972,8 +972,9 @@ function closeEventDetail() {
 }
 
 /* "Pay <name>": a tap on a card's wallet opens it in the event card's
-   shell, with the latest balance and summary from /api/rewards. */
-async function openWalletPay(pid) {
+   shell, with the latest balance and summary from /api/rewards. ``part`` is
+   an amount already picked (cents), kept when the box is drawn again. */
+async function openWalletPay(pid, part = 0) {
   const seq = ++walletPaySeq;
   let st;
   try {
@@ -987,6 +988,7 @@ async function openWalletPay(pid) {
   if (!k) { showToast('Couldn’t find that wallet. Try again.'); return; }
   const m = document.getElementById('ev-modal');
   document.getElementById('ev-card').innerHTML = walletPayCardHtml(k, st.today);
+  if (part) walletPart(part);
   m.setAttribute('aria-label', `Pay ${k.name}`);
   m.classList.remove('hidden');
   const paid = document.querySelector('#ev-card [data-wallet-paid]');
@@ -994,15 +996,54 @@ async function openWalletPay(pid) {
   armIdle();
 }
 
+/* How much of the wallet to pay: a tapped amount in cents (0 is all of it), or
+   what is typed in Other amount. Paid then says and sends that amount. */
+function walletPart(cents, typing) {
+  const btn = document.querySelector('#ev-card [data-wallet-paid]');
+  const note = document.getElementById('wpay-note');
+  if (!btn || !note) return;
+  const bal = Number(btn.dataset.walletCents);
+  const plan = walletPartPlan(cents, bal);
+  btn.dataset.walletPart = String(plan.part);
+  btn.textContent = plan.label;
+  btn.disabled = !plan.ok;
+  note.textContent = plan.note;
+  let chip = false;
+  document.querySelectorAll('#ev-card [data-wpay-part]').forEach((c) => {
+    const on = plan.ok && Number(c.dataset.wpayPart) === plan.part;
+    c.setAttribute('aria-pressed', on ? 'true' : 'false');
+    chip = chip || on;
+  });
+  const other = document.getElementById('wpay-other');
+  if (other && !typing) other.value = chip ? '' : (cents / 100).toFixed(2);
+}
+
+/* Typing in Other amount. Nothing typed is back to all of it. */
+function walletPartTyped(input) {
+  const cents = dollarsToCents(input.value);
+  // a typed zero is a mistake, never "all of it"
+  walletPart(input.value.trim() ? (cents || null) : 0, true);
+}
+
+/* Whether this box's payout is already in the history: a payout of the same
+   amount, newer than any there was when the box opened. */
+function walletAlreadyPaid(k, btn, cents) {
+  const now = newestPayout(k);
+  return !!now && Number(now.id) > Number(btn.dataset.walletLast || 0) && Number(now.cents) === cents;
+}
+
+const alreadyPartPaid = (k, part) => `The ${formatCents(part)} is already paid. ${formatCents(k.balance_cents)} is left in the wallet.`;
+
 async function walletPaid(btn) {
   const pid = Number(btn.dataset.walletPaid);
   const shown = Number(btn.dataset.walletCents);
+  const part = Number(btn.dataset.walletPart || 0);   // 0: all of it
   const seq = walletPaySeq;  // still this box? (any close or other card bumps it)
   btn.disabled = true;       // a double tap must not send a second payout
   try {
     // the amount on screen goes along: if the wallet changed since, the
     // server pays nothing and says what it holds now
-    const r = await jParent(`/api/rewards/payout/${pid}?expect=${shown}`, { method: 'POST' },
+    const r = await jParent(`/api/rewards/payout/${pid}?expect=${shown}${part ? `&cents=${part}` : ''}`, { method: 'POST' },
       'Marking a wallet paid needs a parent.');
     closeEventDetail();
     showToast(payoutToastText(r && r.paid, data_date));
@@ -1016,21 +1057,29 @@ async function walletPaid(btn) {
         await poll();
         return;
       }
+      if (part) {
+        // the change may be this very payout: an earlier tap whose reply was lost
+        await walletPayFailed(pid, shown, part, btn, new Error(walletChangedWords(now)), seq);
+        return;
+      }
       // show the amount it holds now; nothing was paid
       if (walletPaySeq === seq) await openWalletPay(pid);
-      showToast(`The wallet changed to ${formatCents(now)}. Nothing was paid. Check the amount, then tap Paid again.`);
+      showToast(walletChangedWords(now));
     } else {
-      await walletPayFailed(pid, shown, btn, ex, seq);
+      await walletPayFailed(pid, shown, part, btn, ex, seq);
     }
     return;
   }
   await poll();
 }
 
+const walletChangedWords = (now) => `The wallet changed to ${formatCents(now)}. Nothing was paid. Check the amount, then tap Paid again.`;
+
 /* Paid failed with no answer we can trust (a dropped connection can lose the
    reply to a payout that went through). Look at the wallet again: empty now
-   means it was paid; otherwise say what went wrong and show the box afresh. */
-async function walletPayFailed(pid, shown, btn, ex, seq) {
+   means it was paid, and so does a new payout of the part that was picked;
+   otherwise say what went wrong and show the box afresh, with the same part. */
+async function walletPayFailed(pid, shown, part, btn, ex, seq) {
   let k = null;
   try {
     const st = await j('/api/rewards');
@@ -1043,10 +1092,16 @@ async function walletPayFailed(pid, shown, btn, ex, seq) {
     await poll();
     return;
   }
+  if (k && part && walletAlreadyPaid(k, btn, part)) {
+    if (walletPaySeq === seq) closeEventDetail();
+    showToast(alreadyPartPaid(k, part));
+    await poll();
+    return;
+  }
   btn.disabled = false;
   showToast(ex.message);
   // still this box: show what the wallet holds now
-  if (k && walletPaySeq === seq) await openWalletPay(pid);
+  if (k && walletPaySeq === seq) await openWalletPay(pid, part);
 }
 
 /* --------------------------------------------------------------- people */
@@ -7321,6 +7376,8 @@ document.addEventListener('click', (e) => {
   }
   const wPaid = e.target.closest('[data-wallet-paid]');
   if (wPaid) { if (!wPaid.disabled) walletPaid(wPaid); return; }
+  const wPart = e.target.closest('[data-wpay-part]');
+  if (wPart) { walletPart(Number(wPart.dataset.wpayPart)); return; }
   // a card's wallet amount: "Pay <name>" (before the card's own tap-through)
   const wPay = e.target.closest('[data-wallet-pay]');
   if (wPay) { openWalletPay(wPay.dataset.walletPay); return; }
@@ -8546,6 +8603,10 @@ document.addEventListener('click', (e) => {
   const toSettings = e.target.closest('[data-open-settings]');
   if (toSettings || e.target.closest('#wall-gear')) openSettings((toSettings && toSettings.dataset.openSettings) || undefined);
   if (e.target.closest('[data-first-people]')) addFirstPerson();
+});
+
+document.addEventListener('input', (e) => {
+  if (e.target && e.target.id === 'wpay-other') walletPartTyped(e.target);
 });
 
 // Escape closes the topmost layer, one per press: the delete
