@@ -1,4 +1,4 @@
-"""The README gallery tool (art/make_gallery.py) and the art it reads.
+"""The picture tool (art/make_gallery.py) and the art it reads.
 
 The geometry is what made the first previews look wrong: a tall page squeezed
 into a wide screen. These pin the rules that fixed it."""
@@ -389,6 +389,23 @@ def test_a_shot_is_kept_only_when_the_check_passes_and_the_page_still_shows_it()
         raise SystemExit("bad")
     with pytest.raises(SystemExit, match="bad"):
         mg.shoot(ctx, page(True), fails)
+
+
+def test_cards_left_off_the_main_picture_are_hidden_and_a_renamed_one_stops_it():
+    styles = []
+    page = SimpleNamespace(locator=lambda sel: SimpleNamespace(count=lambda: int(sel == "#printer-slot")),
+                           add_style_tag=lambda content: styles.append(content))
+    mg.hide_cards(page, ["printer-slot"])
+    assert styles == ["#printer-slot { display: none !important; }"]
+    with pytest.raises(SystemExit, match="old-name"):
+        mg.hide_cards(page, ["old-name"])
+
+
+def test_the_cards_left_off_are_ones_the_hub_draws():
+    hub_js = (ROOT / "src/family_hub/web/static/hub.js").read_text()
+    assert CFG["hub"]["leave_off"]
+    for card in CFG["hub"]["leave_off"]:
+        assert f'id="{card}"' in hub_js, card
 
 
 def test_every_capture_goes_through_the_check():

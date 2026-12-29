@@ -132,7 +132,7 @@ def shown_pictures(readme: str) -> list[str]:
     """The pictures a visitor sees on the page, moving ones too. Badges are
     from other sites, and a link to a picture shows nothing."""
     kinds = r"[\w./-]+\.(?:png|jpe?g|webp|gif)"
-    return re.findall(rf'<img src="({kinds})"', readme) + re.findall(rf"!\[[^\]]*\]\(({kinds})\)", readme)
+    return re.findall(rf'<img\b[^>]*?\ssrc="({kinds})"', readme) + re.findall(rf"!\[[^\]]*\]\(({kinds})\)", readme)
 
 
 def produced_pictures(cfg: dict) -> set[str]:
@@ -195,8 +195,8 @@ def test_broken_pictures_are_caught():
 
 def test_a_picture_is_counted_when_it_shows_and_not_when_it_is_only_linked():
     page = ('[![CI](https://x.test/badge.svg)](https://x.test) ![a](docs/a.png) '
-            '<a href="docs/b.jpg"><img src="docs/c.webp" alt="c"></a>')
-    assert sorted(shown_pictures(page)) == ["docs/a.png", "docs/c.webp"]
+            '<a href="docs/b.jpg"><img src="docs/c.webp" alt="c"></a><img width="50%" src="docs/d.png">')
+    assert sorted(shown_pictures(page)) == ["docs/a.png", "docs/c.webp", "docs/d.png"]
 
 
 def test_staleness_message_is_plain():
@@ -250,7 +250,8 @@ def test_heading_anchors_match_github():
 def broken_links(page: pathlib.Path) -> list[str]:
     """Links to a file that is not there, or to a heading the page lacks."""
     out = []
-    for target in re.findall(r"\]\(([^)\s]+)\)", page.read_text()):
+    text = page.read_text()
+    for target in re.findall(r"\]\(([^)\s]+)\)", text) + re.findall(r'<a\b[^>]*?\shref="([^"]+)"', text):
         if re.match(r"[a-z]+:", target):
             continue
         path, _, anchor = target.partition("#")
@@ -270,6 +271,8 @@ def test_a_broken_link_is_caught(tmp_path):
     assert broken_links(page) == []
     page.write_text("[x](gone.md) [x](b.md#nope) [x](#nope)")
     assert broken_links(page) == ["a.md: gone.md", "a.md: b.md#nope", "a.md: #nope"]
+    page.write_text('<a href="b.md">x</a> <a class="y" href="gone.md">x</a>')
+    assert broken_links(page) == ["a.md: gone.md"]
 
 
 @pytest.mark.engine_checkout
@@ -298,8 +301,35 @@ def test_the_readme_shows_a_few_different_pictures():
     assert {"docs/kitchen.webp", "docs/hub.png", "docs/phone.png"} <= set(shown)
 
 
-def _git(*args):
-    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, timeout=60)
+# The last commit that made or retook a picture. Taking one away is not
+# retaking the rest, so a commit that only deletes does not count.
+LAST_REBUILD = ("log", "-1", "--format=%H", "--diff-filter=AM", "--", "docs/gallery")
+
+
+def _git(*args, cwd=ROOT):
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=60)
+
+
+def test_deleting_a_picture_does_not_count_as_retaking_them(tmp_path):
+    def run(*args):
+        r = _git("-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
+                 "-c", "core.hooksPath=/dev/null", *args, cwd=tmp_path)
+        assert r.returncode == 0, r.stderr
+        return r.stdout.strip()
+    gal = tmp_path / "docs" / "gallery"
+    gal.mkdir(parents=True)
+    for n in ("a.jpg", "b.jpg"):
+        (gal / n).write_text(n)
+    run("init", "-q")
+    run("add", "-A")
+    run("commit", "-qm", "made")
+    made = run("rev-parse", "HEAD")
+    (gal / "b.jpg").unlink()
+    run("commit", "-qam", "deleted")
+    assert run(*LAST_REBUILD) == made
+    (gal / "a.jpg").write_text("new")
+    run("commit", "-qam", "retaken")
+    assert run(*LAST_REBUILD) == run("rev-parse", "HEAD") != made
 
 
 @pytest.mark.engine_checkout
@@ -313,7 +343,7 @@ def test_readme_pictures_are_not_stale():
         if os.environ.get("CI"):
             pytest.fail(why + "; in CI that means the check never ran")
         pytest.skip(why)
-    last = _git("log", "-1", "--format=%H", "--", "docs/gallery")
+    last = _git(*LAST_REBUILD)
     sha = last.stdout.strip()
     if last.returncode != 0 or not sha:
         # The gallery pictures exist (the orphan test requires them), so a

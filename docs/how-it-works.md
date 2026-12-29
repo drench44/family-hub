@@ -6,7 +6,9 @@ health, and the rules behind chores, streaks and the wallet.
 ## Architecture & trust model
 
 **Dumb edge, smart box.** One FastAPI + SQLite container does everything; the
-frontend is dependency-free vanilla JS baked into the image.
+frontend is dependency-free vanilla JS baked into the image, so after changing
+anything under `src/family_hub/web/static`, run `docker compose up -d --build web`. A bare
+restart keeps the old files.
 
 ```
 Wall / phones ─► http://<your-server>:8138/       family-hub (FastAPI + SQLite)

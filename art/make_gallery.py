@@ -404,6 +404,15 @@ def side_by_side(shots, conf, out):
     print(f"docs/{out}")
 
 
+def hide_cards(page, ids):
+    """Leave these cards off the picture. An id the page lacks stops the
+    script: the card was renamed, and would show up in the picture."""
+    for card in ids:
+        if not page.locator(f"#{card}").count():
+            raise SystemExit(f"no card has the id {card!r}, so it can't be left off")
+        page.add_style_tag(content=f"#{card} {{ display: none !important; }}")
+
+
 def capture(browser, url, width, height, theme, look, zone, day, scale=1, leave_off=()):
     """The home page. `leave_off` names cards most homes won't have, by id."""
     ctx = browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=scale,
@@ -415,10 +424,7 @@ def capture(browser, url, width, height, theme, look, zone, day, scale=1, leave_
     page.wait_for_selector(".person-card", timeout=20000)
     # the demo offers the year in review all year; these pictures are an ordinary day
     page.add_style_tag(content=".yr-pill, .yr-row { display: none !important; }")
-    for card in leave_off:
-        if not page.locator(f"#{card}").count():
-            raise SystemExit(f"no card has the id {card!r}, so it can't be left off")
-        page.add_style_tag(content=f"#{card} {{ display: none !important; }}")
+    hide_cards(page, leave_off)
     page.wait_for_timeout(2500)   # cards, camera stills and the look's picture settle
     if look:
         got = page.evaluate("document.documentElement.getAttribute('data-look')")

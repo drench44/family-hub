@@ -51,7 +51,7 @@ list, or see who's at the door.
 
 - A change on a phone shows up on the wall, and the other way around.
 - There's no app to install. Open the page and add it to your home screen.
-- Parents can add chores, calendars and cameras from here, with an optional PIN for the money parts.
+- Parents can add chores, calendars and cameras from here. An optional PIN guards money, cameras and calendar links.
 
 It works on your home Wi-Fi. Nothing is put on the internet.
 
@@ -156,10 +156,6 @@ the pieces you have, right on the screen or from your phone:
   and tests once a month that a copy restores. Point it at a NAS to keep the
   copies off the box.
 
-> The frontend is **baked into the image**: after changing anything under
-> `src/family_hub/web/static`, `docker compose build web`. A bare restart
-> keeps the old files.
-
 ## Put it on a wall
 
 Any always-on browser works. Two setups are written up, start to finish:
@@ -174,6 +170,10 @@ Open the hub on the wall once with **`?kiosk=1`** at the end of the address. Tha
 turns on the [built-in keyboard](docs/on-screen-keyboard.md) for typing by touch.
 
 ## Under the hood
+
+[![CI](https://github.com/drench44/family-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/drench44/family-hub/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/drench44/family-hub?sort=semver)](https://github.com/drench44/family-hub/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 The hub is one small container (FastAPI and SQLite), and cameras add their own. The
 page is plain JavaScript with no build step. When something goes down the wall stays
