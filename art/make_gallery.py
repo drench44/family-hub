@@ -211,9 +211,7 @@ def lead_frames(pics, hold_ms, fade_ms, steps):
 
 def prefs_script(theme, look):
     """Page script that sets this device's look before the hub paints (theme.js reads these keys)."""
-    # the demo's 100-day streak would cover the page with its celebration: say it was seen
-    items = {"fh.theme": theme, "fh.season": "on" if look else "off",
-             "fh.moments": json.dumps([f"b{i}" for i in range(1, 10)])}
+    items = {"fh.theme": theme, "fh.season": "on" if look else "off"}
     if look:
         items["fh.lookPin"] = look
     sets = "".join(f"localStorage.setItem({json.dumps(k)}, {json.dumps(v)});" for k, v in items.items())
@@ -312,13 +310,14 @@ def set_day(ctx, day, zone):
 
 
 def capture_streak(browser, url, width, height, zone, day, scale=1):
-    """The demo's 100-day celebration, caught with its fireworks up. A fresh
-    device has not seen it, so it opens by itself."""
+    """The demo's 100-day celebration, caught with its fireworks up. The gold
+    card's button plays it: it never opens on a load."""
     ctx = browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=scale,
                               timezone_id=zone)
     check = set_day(ctx, day, zone)
     page = ctx.new_page()
     page.goto(url)
+    page.locator("[data-moment]:visible").first.click()
     page.wait_for_selector("#streak-moment.landed", timeout=20000)
     page.wait_for_timeout(2600)
     return shoot(ctx, page, check)

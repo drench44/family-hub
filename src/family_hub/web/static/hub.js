@@ -2831,31 +2831,61 @@ function fireCelebrations(people) {
 }
 
 /* ------------------------------------------------- streak celebration
-   A streak milestone (reward.moment from /api/hub) takes the whole screen
-   once on every device: streak.js draws it, this decides when. */
+   A streak milestone (reward.moment from /api/hub) takes the whole screen when
+   it is reached, on every screen that is open right then (owner, 2026-12-29:
+   "only when the 100 is first achieved. Or when the replay is hit"). Opening
+   the hub never plays it: one already there when the page loads, or when a
+   phone wakes up, only has the gold card's button. streak.js draws it, this
+   decides when. */
 
-const MOMENTS_KEY = 'fh.moments';
-const momentsSeen = new Set();   // this page load's copy: storage can be blocked
+const MOMENT_FRESH_MS = 3 * 60000;   // how long "right then" lasts: three polls
+const momentsKnown = new Set();  // every milestone this page has been told about
+const momentsDue = new Map();    // just reached, not played yet: key -> when it lapses
+const walletRead = new Map();    // person id -> {at, run} from the last good read of their wallet
+let lastTick = null;             // {id, at}: the chore this screen last ticked
 let momentStop = null;           // stops the running scene
 let momentOpenedAt = 0;
-let momentShowing = null;       // the id on screen
 let momentTimer = null;
 let momentDue = 0;               // when that timer fires
-const momentsHeld = new Set();   // held back by a dim wall: these wait for a touch
 
-function momentSeen(id) {
-  if (momentsSeen.has(id)) return true;
-  try { return JSON.parse(localStorage.getItem(MOMENTS_KEY) || '[]').includes(id); } catch (e) { return false; }
+/* Person, day and count, not the server's id: that changes if the person is
+   switched to streak only, and it is still the same milestone. */
+function momentKey(p) {
+  const m = p.reward && !p.reward.error ? p.reward.moment : null;
+  return m ? `${p.person.id}:${m.day}:${m.at}` : null;
 }
 
-function markMomentSeen(id) {
-  momentsSeen.add(id);
-  try {
-    let ids = [];
-    try { ids = JSON.parse(localStorage.getItem(MOMENTS_KEY) || '[]'); } catch (e) { /* unreadable: start over */ }
-    if (!Array.isArray(ids)) ids = [];
-    localStorage.setItem(MOMENTS_KEY, JSON.stringify([...ids.filter((x) => x !== id), id].slice(-30)));
-  } catch (e) { /* storage blocked: once per page load */ }
+/* This screen ticked a house chore on this person's card a moment ago (a
+   personal goal or a one-time item never moves a streak). */
+function tickedFor(p, now) {
+  return !!lastTick && now - lastTick.at <= MOMENT_FRESH_MS
+    && (p.chores || []).some((c) => c.kind === 'house' && String(c.id) === String(lastTick.id));
+}
+
+/* Every fresh hub payload. A milestone was just reached when this person's days
+   in a row went up since this page last read them, and that read was moments
+   ago. So one that only turns up late (a load, a lookup that failed once)
+   doesn't count, and neither does one a sleeping phone missed, unless the
+   chore that earned it was ticked on that phone. */
+function noteMoments(data, now = Date.now()) {
+  (data.people || []).forEach((p) => {
+    const r = p.reward;
+    if (!r || r.error) return;
+    const last = walletRead.get(p.person.id);
+    walletRead.set(p.person.id, { at: now, run: r.run });
+    const key = momentKey(p);
+    if (!key || momentsKnown.has(key)) return;
+    momentsKnown.add(key);
+    if (last && r.run > last.run && r.moment.day === data.date
+      && (now - last.at <= MOMENT_FRESH_MS || tickedFor(p, now))) {
+      momentsDue.set(key, now + MOMENT_FRESH_MS);
+    }
+  });
+}
+
+/* One is about to play: a reload now would lose it. */
+function momentPending(now = Date.now()) {
+  return [...momentsDue.values()].some((until) => now <= until);
 }
 
 /* Something the celebration must not cover. All chores and one person's screen
@@ -2867,25 +2897,16 @@ function momentBlocked() {
     || document.visibilityState === 'hidden';
 }
 
-/* The first unseen milestone this screen may play now, or null. A phone in a
-   hand plays it any time. The wall waits out the dim (night, or nobody home)
-   and then for a touch, so it never plays to an empty room at six in the
-   morning. One from an earlier day waits for a touch too. */
+/* The next milestone this screen may play now, or null. A dim wall (night, or
+   nobody home) plays only for someone touching it or whose own tick there just
+   earned it (saving can take a while), never to an empty room. */
 function nextMoment() {
-  if (!hubData) return null;
-  const waiting = (hubData.people || []).filter((p) => {
-    const m = p.reward && !p.reward.error && p.reward.moment;
-    return m && !momentSeen(m.id);
-  });
-  const wall = !phoneLayoutActive();
-  if (wall && document.body.classList.contains('is-night')) {
-    waiting.forEach((p) => momentsHeld.add(p.reward.moment.id));
-    return null;
-  }
-  if (momentBlocked()) return null;
-  const touched = Date.now() - lastInteraction < INTERACTION_QUIET_MS;
-  return waiting.find(({ reward: { moment: m } }) => !wall || touched
-    || (m.day === data_date && !momentsHeld.has(m.id))) || null;
+  const now = Date.now();
+  for (const [key, until] of momentsDue) { if (now > until) momentsDue.delete(key); }
+  if (!hubData || !momentsDue.size || momentBlocked()) return null;
+  const empty = !phoneLayoutActive() && document.body.classList.contains('is-night')
+    && now - lastInteraction >= INTERACTION_QUIET_MS;
+  return (hubData.people || []).find((p) => momentsDue.has(momentKey(p)) && (!empty || tickedFor(p, now))) || null;
 }
 
 function soonPlayMoment(ms = 600) {
@@ -2918,12 +2939,11 @@ function openMoment(p) {
     + (Number(m.cents) > 0 ? `<div class="sm-prize">${formatBonus(m.cents)} earned</div>` : '');
   root.classList.remove('hidden');
   momentOpenedAt = Date.now();
-  momentShowing = m.id;
+  momentsDue.delete(momentKey(p));   // once, however it ends; the card's button plays it again
   dialogOpened('streak-moment');
   // a full screen layer must never get stuck: any failure, now or mid-scene, closes it
   const failed = (e) => {
     console.error('streak celebration could not play', e);
-    momentsSeen.add(m.id);   // don't retry every poll; the card's button still can
     closeMoment();
   };
   let still = false;
@@ -2932,8 +2952,7 @@ function openMoment(p) {
     momentStop = streakScene(document.getElementById('sm-canvas'), {
       days: Number(m.at), color, still,
       onDay: (n) => { day.textContent = `Day ${n}`; },
-      // seen once the number has landed: a phone locked before that gets it again
-      onLand: () => { root.classList.add('landed'); markMomentSeen(m.id); },
+      onLand: () => root.classList.add('landed'),
       onEnd: closeMoment,
       onError: failed,
     });
@@ -2944,15 +2963,9 @@ function openMoment(p) {
 function closeMoment(byHand) {
   const root = document.getElementById('streak-moment');
   if (!root || root.classList.contains('hidden')) return;
-  if (byHand === true) {
-    // the tap that ticked the last chore may still be bouncing
-    if (Date.now() - momentOpenedAt < 1500) return;
-    // closed before the number landed, maybe by a tap meant for a chore: not
-    // again on this page, but not used up either
-    momentsSeen.add(momentShowing);
-  }
+  // the tap that ticked the last chore may still be bouncing
+  if (byHand === true && Date.now() - momentOpenedAt < 1500) return;
   if (momentStop) { momentStop(); momentStop = null; }
-  momentShowing = null;
   root.classList.add('hidden');
   dialogClosed('streak-moment');
   soonPlayMoment();   // two on one day: the next one follows
@@ -6512,7 +6525,7 @@ setInterval(() => {
 function wallBusy() {
   // surfaceOpen: the overlay and the same MODAL_CLOSERS set the
   // idle return closes, so anything that holds off a reload also drifts home.
-  return surfaceOpen()
+  return surfaceOpen() || momentPending()
     // a direct tap on the bare wall (e.g. a chore toggle) opens no overlay, so
     // defer the reload for a short quiet window after any recent interaction
     || (Date.now() - lastInteraction < INTERACTION_QUIET_MS);
@@ -6539,6 +6552,7 @@ let pollApplied = 0;
    (a badge, the theme, housekeeping), so the header never calls event
    cleanup a "panel". Steps run in this order. */
 const RENDER_STEPS = {
+  noteMoments: { label: 'Streak celebration', panel: false },
   applyHouseTheme: { label: 'House theme', panel: false },
   wirePanels: { label: 'Side panels', panel: true },
   initTiles: { label: 'Cameras', panel: true },
@@ -6619,6 +6633,7 @@ async function poll() {
   }
   if (seq < pollApplied) return true;
   pollApplied = seq;
+  renderStep('noteMoments', () => noteMoments(data));   // before the new-build check: one due holds that reload
   hubData = data;
   hubDataAt = new Date().getTime();
   // Auto-reload when a deploy changes the baked frontend (the server's build
@@ -6887,11 +6902,14 @@ async function toggleChore(id, done, rowDay) {
   // background poll can land between the write and our own poll and see the
   // finish first, and clearing then would lose it for the card in front.
   celebratedNow.length = 0;
+  const tick = done ? null : { id, at: Date.now() };
+  if (tick) lastTick = tick;   // a streak bonus this earns plays here (noteMoments)
   const res = await withParentPin(
     (headers) => attemptToggle(id, done, shown || undefined, headers || undefined),
     () => attemptToggle.lastPin,
     'Changing an older day needs a parent.');
   const ok = res.ok;
+  if (!ok && lastTick === tick) lastTick = null;   // not a newer tap's
   await poll();
   // A refused tap on a day that has since rolled over will never succeed on
   // retry, so don't tell anyone to tap again: say the day has ended.
@@ -7607,7 +7625,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('pointerdown', () => { pointerHeld = true; }, { passive: true });
 ['pointerup', 'pointercancel'].forEach((evt) =>
   document.addEventListener(evt, () => { pointerHeld = false; noteInteraction(); }, { passive: true }));
-// back to a phone tab left open since before the milestone
+// back within a minute or two of one being reached
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') soonPlayMoment(); });
 
 /* Keyboard access: the calendar's event rows, month day cells and "+N more"
@@ -8935,11 +8953,13 @@ function selfhealEvaluate() {
   if (!SELFHEAL_STEADY.has(reason) && reason !== 'reload') selfhealReport(diag, reason);
   if (reason === 'reload') {
     reloadIfHubAnswers('self-heal', {
+      stillOk: () => !momentPending() && !modalShown('streak-moment'),   // a reload would lose it; the next wake checks again
       beforeReload: () => { if (markTried) markTried(); selfhealReport(diag, 'reload'); },
     }).then((outcome) => {
       // Sent to a hub that just failed to answer, so it lands only if the hub
       // is back by then (a known limit of a fire-and-forget diagnostic).
       if (outcome === 'hub-down') selfhealReport(diag, 'hold:hub-down');
+      if (outcome === 'busy') selfhealReport(diag, 'hold:celebration');
     }).catch((e) => console.warn('reload (self-heal) failed', e));
   }
   return reason;

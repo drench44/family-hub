@@ -9006,6 +9006,27 @@ test('self-heal: a stuck-short wake (≈80px gap) reloads exactly once', async (
   assert.equal(last.shortfall, 80);
 });
 
+test('self-heal: a streak celebration about to play, or playing, holds the reload; then it goes ahead', async () => {
+  const { sandbox, document, reloadCalls, beacons } = phone({
+    innerHeight: 700, store: { 'fh-vh-max:portrait': '780' } });
+  const wake = async () => { sandbox.selfhealEvaluate(); await settleReload(); };
+  const layer = document.createElement('div');
+  layer.id = 'streak-moment';
+  layer.classList.add('hidden');
+  document.body.appendChild(layer);
+  vm.runInContext("momentsDue.set('1:d:100', Date.now() + 60000)", sandbox);
+  await wake();
+  assert.equal(reloadCalls.length, 0, 'about to play');
+  assert.equal(JSON.parse(beacons.at(-1).blob.parts[0]).reason, 'hold:celebration');
+  vm.runInContext('momentsDue.clear()', sandbox);
+  layer.classList.remove('hidden');
+  await wake();
+  assert.equal(reloadCalls.length, 0, 'playing');
+  layer.classList.add('hidden');
+  await wake();
+  assert.equal(reloadCalls.length, 1);
+});
+
 test('self-heal: one-shot, a second short wake at the same height does NOT reload again', async () => {
   const { sandbox, reloadCalls, runTimers } = phone({
     innerHeight: 700, store: { 'fh-vh-max:portrait': '780' } });
@@ -12668,8 +12689,13 @@ function momentHub(people) {
     h.scenes.push(s);
     return () => { s.stopped = true; };
   };
+  let shown = people.map((p) => ({ ...p, reward: { ...p.reward, run: 99, moment: null } }));
   h.sandbox.fetch = async () => ({ ok: true, status: 200, json: async () => ({
-    date: '2026-12-28', people, calendar: { events: [] }, integrations: [], todos: null, links: {} }) });
+    date: '2026-12-28', people: shown, calendar: { events: [] }, integrations: [], todos: null, links: {} }) });
+  // the page is open before the milestone, then a plain poll brings it
+  h.reach = async () => { await h.sandbox.poll(); shown = people; await h.sandbox.poll(); };
+  h.land = () => { shown = people; };
+  h.load = async () => { shown = people; await h.sandbox.poll(); };
   h.isOpen = () => !h.root.classList.contains('hidden');
   h.tap = (sel, dataset = {}) => h.fire('click', { target: {
     closest: (s) => (s === sel ? { dataset } : null), dataset } });
@@ -12678,12 +12704,23 @@ function momentHub(people) {
   return h;
 }
 const goldKid = (id) => ({ ...WALLET_P, person: { id, name: `Kid ${id}`, color: '#5BC9F0' },
-  reward: { ...WALLET_P.reward, streak: 100,
+  reward: { ...WALLET_P.reward, streak: 100, run: 100,
     moment: { id: `b${id}`, day: '2026-12-28', at: 100, cents: 10000, gold: true } } });
+
+test('streak celebration: loading the hub never opens it, and the card button does', async () => {
+  const h = momentHub([goldKid(1)]);
+  await h.load();
+  h.soon();
+  await h.sandbox.poll();
+  h.soon();
+  assert.equal(h.isOpen(), false);
+  h.tap('[data-moment]', { moment: '1' });
+  assert.equal(h.isOpen(), true);
+});
 
 test('streak celebration: a plain poll opens it, a tap closes it and stops the scene, the next person follows', async () => {
   const h = momentHub([goldKid(1), goldKid(2)]);
-  await h.sandbox.poll();
+  await h.reach();
   h.soon();
   assert.equal(h.isOpen(), true, 'nobody touched the wall');
   h.scenes[0].o.onLand();
@@ -12698,9 +12735,83 @@ test('streak celebration: a plain poll opens it, a tap closes it and stops the s
   assert.equal(h.root.classList.contains('landed'), false, 'the second starts from the dark');
 });
 
+test('streak celebration: a phone that slept plays the one its own tick earned, and no other', async () => {
+  const kid = { ...goldKid(1), chores: [{ id: 10, title: 'Dishes', kind: 'house', done: true }] };
+  for (const [name, chore, wasDone, saved, plays] of [
+    ['their chore', 10, false, true, true], ['another chore', 999, false, true, false],
+    ['an untick', 10, true, true, false], ['a tick that failed', 10, false, false, false]]) {
+    const h = momentHub([kid]);
+    h.sandbox.attemptToggle = async () => saved;
+    h.sandbox.floatMoney = () => {};   // the fake page can't look up its row
+    h.sandbox.attemptToggle.lastPin = null;
+    h.sandbox.attemptToggle.lastError = '';
+    await h.sandbox.poll();
+    vm.runInContext('for (const r of walletRead.values()) r.at -= 3 * 3600e3', h.sandbox);
+    h.land();
+    await h.sandbox.toggleChore(chore, wasDone);
+    h.soon();
+    assert.equal(h.isOpen(), plays, name);
+  }
+});
+
+test('streak celebration: a background poll that sees the tick before its save returns still plays it', async () => {
+  const h = momentHub([{ ...goldKid(1), chores: [{ id: 10, title: 'Dishes', kind: 'house', done: true }] }]);
+  h.sandbox.attemptToggle = async () => { h.land(); await h.sandbox.poll(); return true; };
+  h.sandbox.attemptToggle.lastPin = null;
+  h.sandbox.floatMoney = () => {};
+  await h.sandbox.poll();
+  vm.runInContext('for (const r of walletRead.values()) r.at -= 3 * 3600e3', h.sandbox);
+  await h.sandbox.toggleChore(10, false);
+  h.soon();
+  assert.equal(h.isOpen(), true);
+});
+
+test('streak celebration: reached while the page was hidden for a moment, it plays on coming back', async () => {
+  const h = momentHub([goldKid(1)]);
+  h.document.visibilityState = 'hidden';
+  await h.reach();
+  h.soon();
+  assert.equal(h.isOpen(), false);
+  h.document.visibilityState = 'visible';
+  h.fire('visibilitychange', {});
+  h.soon();
+  assert.equal(h.isOpen(), true);
+});
+
+test('streak celebration: an older tap that fails does not take a newer one with it', async () => {
+  const h = momentHub([]);
+  let fail;
+  h.sandbox.floatMoney = () => {};
+  h.sandbox.attemptToggle = (id) => (id === 11 ? new Promise((r) => { fail = () => r(false); }) : Promise.resolve(true));
+  h.sandbox.attemptToggle.lastPin = null;
+  h.sandbox.attemptToggle.lastError = '';
+  const older = h.sandbox.toggleChore(11, false);
+  await h.sandbox.toggleChore(10, false);
+  fail();
+  await older;
+  assert.equal(vm.runInContext('lastTick.id', h.sandbox), 10);
+});
+
+test('streak celebration: a dim wall stays dark until someone touches it', async () => {
+  const h = momentHub([goldKid(1)]);
+  h.document.body.classList.add('is-night');
+  await h.reach();
+  h.soon();
+  assert.equal(h.isOpen(), false);
+  h.fire('pointerdown', { target: h.document.body });
+  h.soon();
+  assert.equal(h.isOpen(), true);
+});
+
+test('streak celebration: one about to play holds a new-build reload', async () => {
+  const h = momentHub([goldKid(1)]);
+  await h.reach();
+  assert.equal(h.sandbox.wallBusy(), true);
+});
+
 test('streak celebration: Escape closes it first, and the card button plays it again', async () => {
   const h = momentHub([goldKid(1)]);
-  await h.sandbox.poll();
+  await h.reach();
   h.soon();
   h.document.getElementById('chore-modal').classList.remove('hidden');
   h.scenes[0].o.onLand();
@@ -12716,7 +12827,7 @@ test('streak celebration: Escape closes it first, and the card button plays it a
 test('streak celebration: held behind a full-screen view, it plays when that closes; going idle never cuts it off', async () => {
   const h = momentHub([goldKid(1)]);
   vm.runInContext("openView = 'cameras'", h.sandbox);
-  await h.sandbox.poll();
+  await h.reach();
   h.soon();
   assert.equal(h.isOpen(), false);
   h.sandbox.closeOverlay();
