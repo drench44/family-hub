@@ -170,8 +170,12 @@ async function stSave(key, write, more) {
       retry: o.retry || (() => stSave(key, write, o)) };
     if (!o.local) await poll();     // put the control back to what the hub holds
     stPaint(true);
-    if (!stShowing(key)) showToast(stFeedback.text);
+    const why = stFeedback;
+    const seen = stShowing(key);
+    if (!seen) showToast(why.text);
     if (o.after) await o.after(false);
+    // the page it was on may be gone now (the hub is still down): say it anyway
+    if (seen && stFeedback === why && !stShowing(key)) showToast(why.text);
     return false;
   }
   // saved, but with no fresh answer the control beside it may show the old value
@@ -1121,9 +1125,9 @@ async function stPaid(btn) {
       paid = r && r.paid;
     } catch (e) {
       console.warn('settings: Paid did not go through', e);   // the page has plain words, not the cause
-      // no answer, or a hub that broke: it may have gone through
+      // no answer, one that can't be read, or a hub that broke: it may have gone through
       const broke = e && Number(e.status) >= 500;
-      if (broke || (e && ['TypeError', 'AbortError', 'TimeoutError'].includes(e.name))) {
+      if (broke || (e && e.name !== 'Error')) {   // the same rule as the Pay box
         throw new Error(`${broke ? 'The hub had a problem' : 'The hub didn’t answer'}, so this may already be paid. Look at the history before paying again.`);
       }
       const d = e && e.status === 409 && e.detail;

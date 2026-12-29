@@ -994,7 +994,9 @@ async function openWalletPay(pid, part = 0, got = null, picked = 0) {
   document.getElementById('ev-card').innerHTML = walletPayCardHtml(k, st.today);
   if (part) walletPart(part);
   const paid = document.querySelector('#ev-card [data-wallet-paid]');
+  // walletPart above may have taken a typed amount for a tapped one
   if (paid && picked && picked < Number(k.balance_cents)) paid.dataset.walletPicked = String(picked);
+  else if (paid) delete paid.dataset.walletPicked;
   m.setAttribute('aria-label', `Pay ${k.name}`);
   m.classList.remove('hidden');
   dialogOpened('ev-modal', paid && !paid.disabled ? paid : document.querySelector('#ev-card .ev-close'));

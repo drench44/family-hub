@@ -13054,6 +13054,22 @@ test('part payout: only a tap counts as picked, and it outlives a wrong PIN', as
   assert.equal(box.paid.textContent, 'Paid');
 });
 
+test('part payout: after a failed payment a typed amount is not a pick, nor is one the wallet no longer holds', async () => {
+  for (const [tap, typed, holds] of [[0, '10', 13080], [5000, '7.50', 3000]]) {
+    const { document, sandbox, fire } = newHub();
+    const box = payBox(document);
+    const type = (v) => { box.other.value = v; fire('input', { target: box.other }); };
+    if (tap) sandbox.walletPart(tap);
+    type(typed);
+    sandbox.j = async () => ({ today: '2026-12-11', people: [{ ...W_KID, balance_cents: holds }] });
+    sandbox.jParent = async () => { throw new Error('That PIN didn’t match. Nothing was changed.'); };
+    document.getElementById('ev-modal').classList.remove('hidden');
+    await sandbox.walletPaid(box.paid);
+    type('');
+    assert.equal(box.paid.textContent, 'Paid', `${tap} ${typed}`);
+  }
+});
+
 test('part payout: an emptied amount is all of it when nothing smaller was tapped', async () => {
   const { document, fire } = newHub();
   const box = payBox(document);
@@ -16628,12 +16644,22 @@ test('payout: a refusal says what was paid since', async () => {
 });
 
 test('payout: no answer never claims that nothing changed', async () => {
-  for (const why of [new TypeError('Failed to fetch'), Object.assign(new Error('late'), { name: 'AbortError' })]) {
+  for (const why of [new TypeError('Failed to fetch'), Object.assign(new Error('late'), { name: 'AbortError' }),
+    Object.assign(new Error('late'), { name: 'TimeoutError' }), new SyntaxError('Unexpected end of JSON input')]) {
     const s = await walletPage(WALLET(), { [`POST ${PAY}`]: () => { throw why; } });
     await s.press('[data-rw-pay="1"]');
     assert.match(s.fail().innerHTML, /didn’t answer, so this may already be paid\. Look at the history/, why.name);
     assert.doesNotMatch(s.fail().innerHTML, /nothing changed/);
   }
+});
+
+test('payout: the warning is still said when the wallet page cannot load after it', async () => {
+  const s = await walletPage(WALLET(), { [`POST ${PAY}`]: () => { throw new TypeError('Failed to fetch'); } });
+  s.routes['GET /api/rewards'] = refuse(500, 'down');
+  await s.press('[data-rw-pay="1"]');
+  await settleReload();
+  assert.equal(s.el('[data-rw-pay="1"]'), null, 'the wallet rows are gone');
+  assert.match(s.toast(), /may already be paid\. Look at the history/);
 });
 
 test('payout: a wallet never paid before sends last=0', async () => {
