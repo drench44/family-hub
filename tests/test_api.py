@@ -7534,16 +7534,19 @@ def _moment(client):
 def test_hub_carries_the_streak_moment(client, app_mod):
     """The celebration's payload: nothing at 99, the paid milestone at 100
     with one stable id however often the wall polls, still there next day
-    (a phone opened late plays it), gone after a week."""
+    (the gold card's replay button), gone after a week."""
     pid, cid, _ = _kid_with_history(client, app_mod)
     c = app_mod._db()
     _enable(client)
     rec = fdb.kv_get(c, "rewards.launch")
     rec["seeds"] = {str(pid): 99}
     fdb.kv_set(c, "rewards.launch", rec)
-    assert _moment(client) is None
+    run = lambda: client.get("/api/hub").json()["people"][0]["reward"]["run"]
+    assert _moment(client) is None and run() == 99
     client.post(f"/api/chores/{cid}/complete")
-    m = _moment(client)
+    r = client.get("/api/hub").json()["people"][0]["reward"]   # one payload: the wall needs both
+    m = r["moment"]
+    assert r["run"] == 100
     assert (m["at"], m["cents"], m["gold"]) == (100, 10000, True)
     assert _moment(client) == m
     today = dt.date.fromisoformat(m["day"])

@@ -97,7 +97,7 @@ test('streakScene: counts every day up, lands, ends once and stops asking for fr
   assert.equal(s.queue.length, 0);
 });
 
-test('streakScene: reduced motion shows the finished number, and only counts as seen after a moment', () => {
+test('streakScene: reduced motion shows the finished number, and lands after a moment', () => {
   const s = scene({ still: true });
   s.run(1);
   assert.deepEqual(s.log, [100]);
@@ -123,7 +123,7 @@ test('streakScene: a long gap (a hidden tab) pauses it instead of skipping ahead
 
 // ---- hub.js: just the celebration's own block, against small stand-ins
 const hub = src('hub.js');
-const from = hub.indexOf("const MOMENTS_KEY = 'fh.moments';");
+const from = hub.indexOf('const MOMENT_FRESH_MS = ');
 const block = hub.slice(from, hub.indexOf('function celebrate(card, color) {'));
 assert.ok(from > 0 && block.includes('function replayMoment'));
 
@@ -134,23 +134,22 @@ function el() {
     style: { setProperty() {} }, textContent: '', innerHTML: '',
   };
 }
-const kid = (id, moment) => ({ person: { id, name: `Kid <${id}>`, color: '#5BC9F0' }, reward: { moment } });
+const kid = (id, moment, run = moment ? 100 : 99) => ({ person: { id, name: `Kid <${id}>`, color: '#5BC9F0' },
+  chores: [{ id: id * 10, kind: 'house' }], reward: { run, moment } });
 const M = (id, day = '2026-12-28') => ({ id, day, at: 100, cents: 10000, gold: true });
 
 function stage(people, over = {}) {
   const els = { 'streak-moment': el(), 'sm-words': el(), 'sm-day': el(), 'sm-canvas': el() };
   els['streak-moment'].classList.add('hidden');
-  const store = new Map();
   const scenes = [];
   const timers = [];
   const box = {
-    console: { error() {} }, JSON, Object, Number, String, Set,
+    console: { error() {} }, Array, Object, Number, String, Set, Map,
     now: 1e6, Date: { now: () => box.now },
-    hubData: { people }, data_date: '2026-12-28', openView: null,
+    hubData: null, hubDataAt: null, data_date: '2026-12-28', openView: null,
     choreState: { editing: false }, MODAL_CLOSERS: { 'streak-moment': 1, 'pin-modal': 1 },
     phone: false, night: false, modal: null, typing: false,
     lastInteraction: 0, INTERACTION_QUIET_MS: 4000,
-    localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },
     window: { matchMedia: () => ({ matches: false }) },
     document: {
       getElementById: (id) => els[id] || null, visibilityState: 'visible', activeElement: null,
@@ -170,35 +169,113 @@ function stage(people, over = {}) {
   vm.runInContext(src('person.js'), box);   // personOf: one person's screen lets it play
   vm.runInContext(block, box);
   const go = () => { box.soonPlayMoment(); while (timers.length) timers.shift()(); };
-  return { box, els, scenes, store, go, open: () => box.modalShown('streak-moment') };
+  // what poll() does with a payload
+  const poll = (list, date = '2026-12-28') => {
+    const data = { people: list, date };
+    box.noteMoments(data);
+    box.hubData = data; box.hubDataAt = box.now; box.data_date = date;
+  };
+  // open and watching with nothing reached yet, then everything in `people` lands
+  if (!over.closed) {
+    poll(people.map((p) => ({ ...p, reward: { ...p.reward, run: 99, moment: null } })));
+    box.now += 60000;
+    poll(people);
+  }
+  return { box, els, scenes, go, poll, open: () => box.modalShown('streak-moment') };
 }
 
-test('plays once per device, and is remembered only after the number lands', () => {
+test('plays when it is reached, once; after that only the card button plays it', () => {
   const s = stage([kid(1, M('b1'))]);
   s.go();
   assert.equal(s.scenes.length, 1);
   assert.match(s.els['sm-words'].innerHTML, /Kid &lt;1&gt;/);
   assert.match(s.els['sm-words'].innerHTML, /\$100 earned/);
-  assert.equal(s.store.get('fh.moments'), undefined, 'not seen yet');
   s.scenes[0].onLand();
   s.scenes[0].onEnd();
   assert.equal(s.open(), false);
   s.go();
+  s.poll([kid(1, null)]); s.poll([kid(1, M('b2'))]); s.go();   // unticked and ticked again
   assert.equal(s.scenes.length, 1, 'no second showing');
-  assert.equal(s.store.get('fh.moments'), '["b1"]');
   s.box.replayMoment('1');
   assert.equal(s.scenes.length, 2, 'the card button still plays it');
 });
 
-test('a reload remembers it was seen', () => {
+test('opening the hub never plays it, however often, touched or not, the same day or later', () => {
+  for (const phone of [true, false]) {
+    for (const date of ['2026-12-28', '2026-12-29']) {
+      const s = stage([], { closed: true, phone });
+      s.poll([kid(1, M('b1'))], date);
+      s.go();
+      s.box.lastInteraction = s.box.now;
+      s.poll([kid(1, M('b1'))], date);
+      s.go();
+      assert.equal(s.scenes.length, 0, `${phone} ${date}`);
+      s.box.replayMoment('1');
+      assert.equal(s.scenes.length, 1, 'the button does');
+    }
+  }
+});
+
+test('a phone asleep since before it was reached plays it only if the chore that earned it was ticked there', () => {
+  const wake = (tick) => {
+    const s = stage([], { closed: true, phone: true });
+    s.poll([kid(1, null), kid(2, null)]);
+    if (tick === 'before') vm.runInContext('lastTick = { id: 10, at: Date.now() }', s.box);
+    s.box.now += 3 * 3600e3;
+    if (tick !== 'before' && tick) vm.runInContext(`lastTick = { id: ${tick}, at: Date.now() }`, s.box);
+    s.poll([kid(1, M('b1')), kid(2, null)]);
+    s.go();
+    return s.scenes.length;
+  };
+  assert.equal(wake(null), 0);
+  assert.equal(wake(10), 1, 'their own chore');
+  assert.equal(wake(20), 0, 'someone else\'s chore');
+  assert.equal(wake('before'), 0, 'ticked before the nap');
+});
+
+test('only a house chore counts as the tick that earned it', () => {
+  const s = stage([], { closed: true });
+  vm.runInContext('lastTick = { id: 10, at: Date.now() }', s.box);
+  assert.equal(s.box.tickedFor(kid(1, null), s.box.now), true);
+  for (const kind of ['personal', 'once']) {
+    assert.equal(s.box.tickedFor({ ...kid(1, null), chores: [{ id: 10, kind }] }, s.box.now), false, kind);
+  }
+});
+
+test('just reached: read moments ago, the run went up, and it is from today', () => {
+  const after = (...steps) => {
+    const s = stage([], { closed: true });
+    for (const [people, gap = 60000] of steps) { s.poll(people); s.box.now += gap; }
+    s.go();
+    return s.scenes.length;
+  };
+  const now = [kid(1, M('b1'))];
+  const broke = [{ ...kid(1, null), reward: { error: true } }];
+  assert.equal(after([[kid(1, null)]], [now, 0]), 1);
+  assert.equal(after([[kid(1, null)], 125000], [now, 0]), 1, 'one slow or missed poll');
+  assert.equal(after([[kid(1, null)], 200000], [now, 0]), 0, 'too long ago');
+  assert.equal(after([[kid(1, null)]], [broke], [now, 0]), 1, 'one failed read in between');
+  assert.equal(after([broke], [now, 0]), 0, 'never read');
+  assert.equal(after([[]], [now, 0]), 0, 'the person was not there');
+  assert.equal(after([[kid(1, null, 100)]], [now, 0]), 0, 'only its lookup had failed on the load');
+  assert.equal(after([[kid(1, null)]], [[kid(1, M('b1', '2026-12-27'))], 0]), 0, 'an earlier day');
+  assert.equal(after([now], [[kid(1, M('s1:x:100'), 101)], 0]), 0, 'a new id, the same milestone');
+});
+
+test('a second, higher milestone the same day plays too', () => {
   const s = stage([kid(1, M('b1'))]);
-  s.store.set('fh.moments', '["b1"]');
   s.go();
-  assert.equal(s.scenes.length, 0);
-  s.store.set('fh.moments', '{broken');
+  s.scenes[0].onEnd();
+  s.poll([kid(1, { ...M('b2'), at: 101 }, 101)]);
   s.go();
-  s.scenes[0].onLand();
-  assert.equal(s.store.get('fh.moments'), '["b1"]', 'a corrupt list is replaced');
+  assert.equal(s.scenes.length, 2);
+});
+
+test('one waiting to play holds off a reload, until it lapses', () => {
+  const s = stage([kid(1, M('b1'))], { night: true });
+  assert.equal(s.box.momentPending(), true);
+  s.box.now += 4 * 60000;
+  assert.equal(s.box.momentPending(), false);
 });
 
 test('two people on one day: one after the other', () => {
@@ -206,7 +283,6 @@ test('two people on one day: one after the other', () => {
   s.go();
   s.box.now += 2000;
   s.box.closeMoment(true);   // a tap skips the first, and only the first
-  assert.equal(s.store.get('fh.moments'), undefined, 'closed before it landed: not used up');
   s.go();
   assert.equal(s.scenes.length, 2);
   assert.match(s.els['sm-words'].innerHTML, /Kid &lt;2&gt;/);
@@ -220,27 +296,24 @@ test('the tap that finished the last chore cannot close it', () => {
   assert.equal(s.open(), true);
 });
 
-test('a dim wall waits; after midnight it waits for a touch; a phone never waits', () => {
-  const s = stage([kid(1, M('b1'))]);
-  s.box.night = true; s.go();
-  assert.equal(s.scenes.length, 0, 'dim');
-  s.box.night = false; s.go();
-  assert.equal(s.scenes.length, 0, 'lit again the same day (a rest day pays at midnight): still nobody there');
-  s.box.data_date = '2026-12-29'; s.go();
-  assert.equal(s.scenes.length, 0, 'morning, nobody there');
+test('a dim wall plays it only for a touch, and not hours later; a dim phone plays it', () => {
+  const s = stage([kid(1, M('b1'))], { night: true });
+  s.go();
+  assert.equal(s.scenes.length, 0, 'an empty room');
   s.box.lastInteraction = s.box.now; s.go();
-  assert.equal(s.scenes.length, 1, 'first touch');
-  const p = stage([kid(1, M('b1', '2026-12-25'))], { phone: true, night: true });
+  assert.equal(s.scenes.length, 1, 'someone is there');
+  const own = stage([kid(1, M('b1'))], { night: true });
+  vm.runInContext('lastTick = { id: 10, at: Date.now() }', own.box);
+  own.go();
+  assert.equal(own.scenes.length, 1, 'their own tick, slow to save');
+  const late = stage([kid(1, M('b1'))], { night: true });
+  late.go();
+  late.box.now += 4 * 60000;
+  late.box.night = false; late.box.lastInteraction = late.box.now; late.go();
+  assert.equal(late.scenes.length, 0, 'the morning only has the gold card');
+  const p = stage([kid(1, M('b1'))], { phone: true, night: true });
   p.go();
   assert.equal(p.scenes.length, 1);
-});
-
-test('an earlier day waits for a touch even on a wall that was never dim', () => {
-  const s = stage([kid(1, M('b1', '2026-12-27'))]);
-  s.go();
-  assert.equal(s.scenes.length, 0);
-  s.box.lastInteraction = s.box.now; s.go();
-  assert.equal(s.scenes.length, 1);
 });
 
 test('soonPlayMoment: the later ask wins, so the confetti gets its second', () => {
@@ -271,11 +344,7 @@ test('never covers a prompt, typing, or another view; All chores is fine', () =>
   assert.equal(s.scenes.length, 1);
 });
 
-test('blocked storage or a broken canvas: once per page load, never every poll', () => {
-  const no = () => { throw new Error('blocked'); };
-  const s = stage([kid(1, M('b1'))], { localStorage: { getItem: no, setItem: no } });
-  s.go(); s.scenes[0].onLand(); s.scenes[0].onEnd(); s.go();
-  assert.equal(s.scenes.length, 1);
+test('a broken canvas: tried once, never every poll', () => {
   let tries = 0;
   const b = stage([kid(1, M('b1'))], { streakScene: () => { tries++; throw new Error('no canvas'); } });
   b.go(); b.go();

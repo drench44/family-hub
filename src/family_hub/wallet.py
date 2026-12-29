@@ -335,7 +335,7 @@ def _shown_at(row: dict) -> int:
     return int(m[1]) if m else int(row["at_streak"])
 
 
-MOMENT_DAYS = 7   # how long a screen that hasn't shown a milestone still will
+MOMENT_DAYS = 7   # how long the hub still names a milestone it reached
 GOLD_DAYS = 2     # how long the card stays gold: the day itself and all of the next
 
 
@@ -344,7 +344,8 @@ def moment(conn, pid: int, run: rw.Run, settings: dict, today: dt.date,
     """The newest streak milestone reached in the last MOMENT_DAYS days, for
     the wall's full-screen celebration, or None.
 
-    ``id`` is stable for one milestone, so each screen can remember it played.
+    ``id`` is stable for one milestone. A screen plays it only when it is
+    reached (hub.js noteMoments), never because it is still here on a load.
     ``gold`` marks the card that day and the GOLD_DAYS - 1 after it. A paid
     milestone comes from the ledger (two paid the same day are one moment: the
     higher count, the money together), so it stays gold even if the streak

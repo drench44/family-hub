@@ -109,9 +109,11 @@ optional parent PIN guards the money settings, payouts, the Earns money switch
 and fixes to old days. Off until a parent turns it on in Settings.
 **Hitting a milestone takes over the whole screen.** Bulbs spell the number and light one at
 a time in that person's color, then their name and the money land with
-fireworks. Every phone in the house plays it once too, a dark wall saves it for
-the next touch, and the card stays gold through the next day, with a gold name,
-sparkles on its ring and a button to play it again. The week before, the card counts down the days and glows a little
+fireworks. It plays the moment the milestone is reached, on every screen that is
+open right then (a dim wall only if someone is at it), and never just because you
+opened the hub. The card stays gold
+through the next day, with a gold name, sparkles on its ring and a button to play
+it again. The week before, the card counts down the days and glows a little
 more each one.
 
 ## Calendar

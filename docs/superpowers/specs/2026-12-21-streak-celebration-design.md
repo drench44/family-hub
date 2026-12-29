@@ -2,6 +2,12 @@
 
 Approved by the owner 2026-12-21.
 
+**Changed 2026-12-29 (owner):** it plays "only when the 100 is first achieved. Or
+when the replay is hit". A screen that is open when the milestone is reached plays
+it. Opening the hub later never does, so there is no per-device seen list, no week
+to catch up in, and a dim wall doesn't save it for the morning. Where the text
+below says otherwise, this wins.
+
 ## Why
 
 A streak bonus is weeks of work, and today it gets under two seconds of

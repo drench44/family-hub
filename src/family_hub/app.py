@@ -1788,7 +1788,8 @@ def _reward_block(c, pid: int, today: dt.date, settings: dict, launch: dict,
     return {
         "earns": earns,
         # what the card shows: it may start over after the last bonus step.
-        # "run" is every day in a row, for the badge's tap.
+        # "run" is every day in a row, for the badge's tap; the celebration
+        # plays when it goes up in the same payload as "moment".
         "streak": rewards.lap(run.streak, settings),
         "run": run.streak,
         "goal": rewards.lap_goal(run.streak, goal, settings),
