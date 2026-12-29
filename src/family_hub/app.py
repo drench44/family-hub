@@ -3888,8 +3888,7 @@ def require_camera_host(request: Request) -> None:
     on the home network (request_guard)."""
     host = request.headers.get("host")
     if not request_guard.known_host(host):
-        request_guard.warn(request.url.path, f"Host {host!r} is not in HUB_HOSTS",
-                           what="a camera picture from")
+        request_guard.warn_camera_host(host)
         raise HTTPException(403, "Open the hub by its address on your home network "
                                  "to see the cameras, or add this name to HUB_HOSTS "
                                  "in .env.")

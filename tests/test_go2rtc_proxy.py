@@ -25,7 +25,7 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 from websockets.sync.server import serve
 
-from family_hub import go2rtc_proxy
+from family_hub import go2rtc_proxy, request_guard
 
 
 class FakeGo2rtc:
@@ -598,18 +598,23 @@ def test_the_cameras_show_on_every_name_of_the_hubs_own(tmp_path, monkeypatch, p
 
 
 def test_every_camera_address_is_in_the_list_above(tmp_path, monkeypatch):
-    """A new camera route has to join CAMERA_GETS, so it can't miss the check."""
+    """A new GET or WebSocket with camera or go2rtc in its address has to join
+    CAMERA_GETS, or have its own test as the video socket does."""
     appmod = _app(tmp_path, monkeypatch, "http://127.0.0.1:1")
-    found = {r.path for r in appmod.app.routes
-             if "GET" in (getattr(r, "methods", None) or ()) and ("camera" in r.path or "go2rtc" in r.path)}
-    assert found == {"/api/tiles/camera.jpg", "/go2rtc/{name}", "/go2rtc/api/hls/{name}"}
+    routes = [r for r in appmod.app.routes if ("camera" in r.path or "go2rtc" in r.path)
+              and "GET" in (getattr(r, "methods", None) or ("GET",))]
+    tried = [p.split("?")[0] for p in CAMERA_GETS] + ["/go2rtc/api/ws"]
+    assert len(routes) == 4
+    for r in routes:
+        assert any(r.path_regex.match(p) for p in tried), r.path
 
 
 def test_ws_refuses_a_page_that_points_its_own_name_at_the_hub(tmp_path, monkeypatch, fake, caplog):
     g = fake()
     appmod = _app(tmp_path, monkeypatch, g.base)
     monkeypatch.delenv("HUB_HOSTS", raising=False)
-    caplog.set_level(logging.WARNING, logger="family_hub.go2rtc_proxy")
+    monkeypatch.setattr(request_guard, "_logged", {})
+    caplog.set_level(logging.WARNING, logger="family_hub.guard")
     with TestClient(appmod.app) as c:
         with pytest.raises(WebSocketDisconnect) as exc:
             with c.websocket_connect("/go2rtc/api/ws?src=cam", headers=REBOUND) as ws:
@@ -624,13 +629,14 @@ def test_ws_refuses_a_page_that_points_its_own_name_at_the_hub(tmp_path, monkeyp
     assert g.paths == ["/api/ws?src=cam"]
 
 
-def test_a_refused_camera_is_not_logged_as_a_change(tmp_path, monkeypatch, caplog):
-    from family_hub import request_guard
+def test_a_refused_name_is_logged_once_however_many_addresses_it_tries(tmp_path, monkeypatch, caplog):
     monkeypatch.setattr(request_guard, "_logged", {})
     appmod, _ = _answering(tmp_path, monkeypatch, "http://127.0.0.1:1")
     caplog.set_level(logging.WARNING, logger="family_hub.guard")
     with TestClient(appmod.app) as c:
-        for _ in range(3):
-            c.get("/api/tiles/camera.jpg?src=cam", headers=REBOUND)
+        for path in CAMERA_GETS + [f"/go2rtc/made-up-{i}" for i in range(5)]:
+            c.get(path, headers=REBOUND)
+        c.get(CAMERA_GETS[0], headers={"host": "hub.example.com"})
     assert [r.getMessage() for r in caplog.records] == [
-        "refused a camera picture from /api/tiles/camera.jpg: Host 'evil.example:8138' is not in HUB_HOSTS"]
+        f"refused a request for the cameras: Host '{h}' is not in HUB_HOSTS"
+        for h in ("evil.example:8138", "hub.example.com")]

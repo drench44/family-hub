@@ -122,3 +122,9 @@ def warn(path: str, why: str, what: str = "a change to") -> None:
         _logged.clear()
     _logged[key] = now
     log.warning("refused %s %s: %s", what, path[:120], why[:300])
+
+
+def warn_camera_host(host: str | None) -> None:
+    """One line per name, whichever camera address was asked for: a page can
+    make up addresses without end."""
+    warn("the cameras", f"Host {host!r} is not in HUB_HOSTS", what="a request for")
