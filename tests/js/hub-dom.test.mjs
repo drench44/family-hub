@@ -13017,7 +13017,8 @@ test('part payout: a tapped or typed amount is what Paid says and sends', async 
     assert.deepEqual([box.paid.disabled, box.paid.dataset.walletPart, box.on()], [true, '0', []], bad);
   }
   type('');
-  assert.deepEqual([box.paid.disabled, box.paid.textContent, box.on()], [false, 'Paid', ['0']]);
+  assert.deepEqual([box.paid.disabled, box.paid.textContent, box.on(), box.other.value], [false, 'Paid $50.00', ['5000'], ''],
+    'emptied (the wall keyboard\'s ✕), it is back to the amount that was tapped, never up to all of it');
   type('20');
   const calls = [];
   sandbox.jParent = async (url) => { calls.push(url); return { paid: { cents: 2000, left_cents: 11080 } }; };
@@ -13025,6 +13026,58 @@ test('part payout: a tapped or typed amount is what Paid says and sends', async 
   await sandbox.walletPaid(box.paid);
   assert.deepEqual(calls, ['/api/rewards/payout/7?expect=13080&last=0&cents=2000']);
   assert.match(document.getElementById('toast').textContent, /Paid \$20\.00\. \$110\.80 stays/);
+});
+
+test('part payout: only a tap counts as picked, and it outlives a wrong PIN', async () => {
+  const { document, sandbox, fire } = newHub();
+  const box = payBox(document);
+  const type = (v) => { box.other.value = v; fire('input', { target: box.other }); };
+  sandbox.walletPart(5000);
+  type('10');                                     // the same as a button, but typed
+  type('');
+  assert.equal(box.paid.textContent, 'Paid $50.00');
+  type('7.50');
+  sandbox.j = async () => ({ today: '2026-12-11', people: [{ ...W_KID, balance_cents: 13080 }] });
+  // the failed box is drawn again: a new Paid button that remembers nothing itself
+  const old = { dataset: { ...box.paid.dataset }, disabled: false };
+  delete box.paid.dataset.walletPicked;
+  sandbox.jParent = async () => { throw new Error('That PIN didn’t match. Nothing was changed.'); };
+  document.getElementById('ev-modal').classList.remove('hidden');
+  await sandbox.walletPaid(old);
+  assert.equal(box.paid.textContent, 'Paid $7.50');
+  type('');
+  assert.equal(box.paid.textContent, 'Paid $50.00');
+  // tapping All of it is a pick as well
+  sandbox.walletPart(0);
+  type('20');
+  type('');
+  assert.equal(box.paid.textContent, 'Paid');
+});
+
+test('part payout: after a failed payment a typed amount is not a pick, nor is one the wallet no longer holds', async () => {
+  for (const [tap, typed, holds] of [[0, '10', 13080], [5000, '7.50', 3000]]) {
+    const { document, sandbox, fire } = newHub();
+    const box = payBox(document);
+    const type = (v) => { box.other.value = v; fire('input', { target: box.other }); };
+    if (tap) sandbox.walletPart(tap);
+    type(typed);
+    sandbox.j = async () => ({ today: '2026-12-11', people: [{ ...W_KID, balance_cents: holds }] });
+    sandbox.jParent = async () => { throw new Error('That PIN didn’t match. Nothing was changed.'); };
+    document.getElementById('ev-modal').classList.remove('hidden');
+    await sandbox.walletPaid(box.paid);
+    type('');
+    assert.equal(box.paid.textContent, 'Paid', `${tap} ${typed}`);
+  }
+});
+
+test('part payout: an emptied amount is all of it when nothing smaller was tapped', async () => {
+  const { document, fire } = newHub();
+  const box = payBox(document);
+  const type = (v) => { box.other.value = v; fire('input', { target: box.other }); };
+  type('20');
+  assert.equal(box.paid.textContent, 'Paid $20.00');
+  type('');
+  assert.deepEqual([box.paid.disabled, box.paid.textContent, box.on()], [false, 'Paid', ['0']]);
 });
 
 test('part payout: a wrong PIN keeps the picked amount, never back to all of it', async () => {
@@ -15040,7 +15093,7 @@ const WALLET = (over = {}) => ({
   people: [
     { id: 1, name: 'Ava', color: '#5BC9F0', active: true, earns: true, balance_cents: 1850,
       history: { weeks: [{ week_start: '2026-12-07', earned_cents: 420 }],
-        ledger: [{ kind: 'payout', cents: 500, day: '2026-12-02' }] } },
+        ledger: [{ id: 3, kind: 'payout', cents: 500, day: '2026-12-02' }] } },
     { id: 2, name: 'Milo', color: '#F05B5B', active: false, earns: true, balance_cents: 90,
       history: { weeks: [], ledger: [] } },
   ],
@@ -15709,12 +15762,12 @@ test('wallet: turning it on the first time switches the feature on and starts th
 test('wallet: Paid sends the amount on the page, and a double tap pays once', async () => {
   let release;
   const s = await walletPage(WALLET(), {
-    'POST /api/rewards/payout/1?expect=1850': () => new Promise((r) => { release = r; }) });
+    'POST /api/rewards/payout/1?expect=1850&last=3': () => new Promise((r) => { release = r; }) });
   const btn = s.need('[data-rw-pay="1"]');
   const first = s.sandbox.stClick(btn);
   s.sandbox.stClick(btn);
   await flush();
-  assert.equal(s.sent('POST', '/api/rewards/payout/1?expect=1850').length, 1);
+  assert.equal(s.sent('POST', '/api/rewards/payout/1?expect=1850&last=3').length, 1);
   assert.equal(btn.disabled, true);
   release({ paid: { cents: 1850 } });
   await first;
@@ -15732,15 +15785,15 @@ test('wallet: Pay part is there to tap, and the history says what a part payout 
 
 test('wallet: a refused payout says why and the Paid button works again', async () => {
   const s = await walletPage(WALLET(), {
-    'POST /api/rewards/payout/1?expect=1850': refuse(500, 'The hub could not write.') });
+    'POST /api/rewards/payout/1?expect=1850&last=3': refuse(500, 'The hub could not write.') });
   await s.press('[data-rw-pay="1"]');
-  assert.match(s.fail().innerHTML, /The hub could not write\./);
+  assert.match(s.fail().innerHTML, /The hub had a problem, so this may already be paid\. Look at the history/);
   assert.ok(!s.need('[data-rw-pay="1"]').disabled, 'the button is put back');
 });
 
 test('wallet: a payout refused because the amount changed says so in words, not a web address', async () => {
   const s = await walletPage(WALLET(), {
-    'POST /api/rewards/payout/1?expect=1850': refuse(409, { balance_changed: true, balance_cents: 1880 }) });
+    'POST /api/rewards/payout/1?expect=1850&last=3': refuse(409, { balance_changed: true, balance_cents: 1880 }) });
   await s.press('[data-rw-pay="1"]');
   assert.doesNotMatch(s.fail().innerHTML, /\/api\/|HTTP/);
 });
@@ -16556,7 +16609,7 @@ test('backups: a repaint while a job runs keeps both buttons off', () => {
 
 // ---- payouts that go wrong ----
 
-const PAY = '/api/rewards/payout/1?expect=1850';
+const PAY = '/api/rewards/payout/1?expect=1850&last=3';
 
 test('payout: Try again after a failure only looks at the wallet again, and never pays by itself', async () => {
   const s = await walletPage(WALLET(), { [`POST ${PAY}`]: refuse(500, 'The hub could not write.') });
@@ -16576,6 +16629,134 @@ test('payout: a changed amount says what the wallet holds now, or that it is alr
     await s.press('[data-rw-pay="1"]');
     assert.match(s.fail().innerHTML, words, `${cents} cents`);
   }
+});
+
+test('payout: a refusal says what was paid since', async () => {
+  for (const [holds, since, words] of [[30, [1850], /The \$18\.50 is already paid\. 30¢ is left/],
+    [1850, [1850], /The \$18\.50 is already paid\. \$18\.50 is left/],   // new chores brought it back to the same amount
+    [30, [200, 500], /\$2\.00 and \$5\.00 was already paid\. 30¢ is left\. This tap paid nothing/],
+    [0, [1850], /already paid\. It’s back to \$0/]]) {
+    const s = await walletPage(WALLET(), {
+      [`POST ${PAY}`]: refuse(409, { balance_changed: true, balance_cents: holds, paid_since: since }) });
+    await s.press('[data-rw-pay="1"]');
+    assert.match(s.fail().innerHTML, words);
+  }
+});
+
+test('payout: no answer never claims that nothing changed', async () => {
+  for (const why of [new TypeError('Failed to fetch'), Object.assign(new Error('late'), { name: 'AbortError' }),
+    Object.assign(new Error('late'), { name: 'TimeoutError' }), new SyntaxError('Unexpected end of JSON input')]) {
+    const s = await walletPage(WALLET(), { [`POST ${PAY}`]: () => { throw why; } });
+    await s.press('[data-rw-pay="1"]');
+    assert.match(s.fail().innerHTML, /didn’t answer, so this may already be paid\. Look at the history/, why.name);
+    assert.doesNotMatch(s.fail().innerHTML, /nothing changed/);
+  }
+});
+
+test('payout: the warning is still said when the wallet page cannot load after it', async () => {
+  const s = await walletPage(WALLET(), { [`POST ${PAY}`]: () => { throw new TypeError('Failed to fetch'); } });
+  s.routes['GET /api/rewards'] = refuse(500, 'down');
+  await s.press('[data-rw-pay="1"]');
+  await settleReload();
+  assert.equal(s.el('[data-rw-pay="1"]'), null, 'the wallet rows are gone');
+  assert.match(s.toast(), /may already be paid\. Look at the history/);
+});
+
+test('payout: a warning still on the page is not said twice', async () => {
+  const s = await walletPage(WALLET(), { [`POST ${PAY}`]: () => { throw new TypeError('Failed to fetch'); } });
+  await s.press('[data-rw-pay="1"]');
+  await settleReload();
+  assert.match(s.fail().innerHTML, /may already be paid/);
+  assert.doesNotMatch(s.toast() || '', /may already be paid/);
+});
+
+test('payout: the warning is said when they left the page while the hub was asked again', async () => {
+  const s = await walletPage(WALLET(), { [`POST ${PAY}`]: () => { throw new TypeError('Failed to fetch'); } });
+  let answer;
+  s.routes['GET /api/hub'] = () => new Promise((r) => { answer = r; });
+  const paying = s.sandbox.stClick(s.need('[data-rw-pay="1"]'));
+  await flush();
+  assert.ok(answer, 'the hub is being asked');
+  s.sandbox.stGo('look');
+  answer(HUB());
+  await paying;
+  assert.match(s.toast(), /may already be paid\. Look at the history/);
+});
+
+test('payout: the warning is said when another change took its place on the page', async () => {
+  const s = await walletPage(WALLET(), { [`POST ${PAY}`]: () => { throw new TypeError('Failed to fetch'); } });
+  let answer;
+  s.routes['GET /api/hub'] = () => new Promise((r) => { answer = r; });
+  const paying = s.sandbox.stClick(s.need('[data-rw-pay="1"]'));
+  await flush();
+  s.run("stFeedback = { key: 'rewards', ok: true, text: 'Saved' }");
+  answer(HUB());
+  await paying;
+  assert.match(s.toast(), /may already be paid\. Look at the history/);
+});
+
+test('wallet: a rule that was not saved says why even when the wallet page cannot load after it', async () => {
+  const s = await walletPage(WALLET(), { 'PUT /api/rewards/settings': refuse(422, 'That rule was refused.') });
+  s.routes['GET /api/rewards'] = refuse(500, 'down');
+  await s.press('[data-rw-step="5"]');
+  s.runTimers((t) => t.ms === 700);
+  await settleReload();
+  await flush();
+  assert.equal(s.el('[data-rw-step="5"]'), null, 'the rules are gone');
+  assert.match(s.toast(), /That rule was refused/);
+});
+
+test('wallet: rule saves go one at a time, also while an earlier one is reloading the page', async () => {
+  const puts = []; const loads = [];
+  const s = await walletPage(WALLET(), {});
+  s.routes['PUT /api/rewards/settings'] = () => new Promise((r) => { puts.push(r); });
+  s.routes['GET /api/rewards'] = () => new Promise((r) => { loads.push(r); });
+  const change = async () => {
+    await s.press('[data-rw-step="5"]');
+    s.runTimers((t) => t.ms === 700);
+    await settleReload();
+  };
+  await change();
+  puts[0]({});
+  await settleReload();
+  assert.equal(loads.length, 1, 'the first save is reloading the page');
+  await change();
+  assert.equal(puts.length, 2, 'the second is being sent');
+  loads[0](WALLET());
+  await settleReload();
+  await change();
+  assert.equal(puts.length, 2, 'the third waits for the second');
+  puts[1]({});
+  await settleReload();
+  s.runTimers((t) => t.ms === 300);
+  await settleReload();
+  assert.equal(puts.length, 3, 'and then goes');
+});
+
+test('PIN and backups: why a change failed is said even when the page cannot load after it', async () => {
+  const pin = await mountSettings({ page: 'pin', routes: { 'GET /api/rewards': WALLET(), 'POST /api/rewards/pin': refuse(422, 'That PIN was refused.') } });
+  pin.sandbox.askParentPin = async () => '2468';
+  pin.routes['GET /api/rewards'] = refuse(500, 'down');
+  await pin.press('[data-rw-setpin]');
+  await settleReload();
+  assert.equal(pin.el('[data-rw-setpin]'), null, 'the PIN row is gone');
+  assert.match(pin.toast(), /That PIN was refused/);
+  const bk = await backupsPage(BACKUPS(), {});
+  bk.routes['GET /api/backups'] = refuse(500, 'down');
+  bk.routes['POST /api/backups/run'] = refuse(409, 'No room on the drive.');
+  await bk.press('[data-bk-run]');
+  await settleReload();
+  assert.equal(bk.el('[data-bk-run]'), null, 'the backup rows are gone');
+  assert.match(bk.toast(), /No room on the drive/);
+});
+
+test('payout: a wallet never paid before sends last=0', async () => {
+  const w = WALLET();
+  w.people[0].history.ledger = [];
+  const url = '/api/rewards/payout/1?expect=1850&last=0';
+  const s = await walletPage(w, { [`POST ${url}`]: { paid: { cents: 1850 } } });
+  await s.press('[data-rw-pay="1"]');
+  assert.equal(s.sent('POST', url).length, 1);
 });
 
 // ---- every write the hub may guard with the parent PIN ----

@@ -2148,6 +2148,15 @@ function newestPayout(k) {
   return ((k && k.history && k.history.ledger) || []).find((l) => l.kind === 'payout') || null;
 }
 
+/* What a refused or lost payout turned out to be, for the Pay box and Settings'
+   Paid: this very payout went through already, or other ones did. Pure. */
+function alreadyPaidWords(sent, left) {
+  return `The ${formatCents(sent)} is already paid. ${formatCents(left)} is left in the wallet.`;
+}
+function paidSinceWords(since, left) {
+  return `${since.map(formatCents).join(' and ')} was already paid. ${formatCents(left)} is left. This tap paid nothing.`;
+}
+
 /* The "Pay <name>" box a tap on a card's wallet opens: the amount, what it
    is for (walletSummaryText), how much of it to pay, and Paid, which asks for
    the parent PIN like Settings' Paid. ``k`` is that person's row from

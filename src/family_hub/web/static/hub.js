@@ -976,8 +976,9 @@ function closeEventDetail() {
 /* "Pay <name>": a tap on a card's wallet opens it in the event card's
    shell, with the latest balance and summary from /api/rewards. ``part`` is
    an amount already picked (cents), kept when the box is drawn again.
-   ``got`` is an /api/rewards answer to draw instead of asking again. */
-async function openWalletPay(pid, part = 0, got = null) {
+   ``got`` is an /api/rewards answer to draw instead of asking again, and
+   ``picked`` the amount last tapped, for an emptied Other amount. */
+async function openWalletPay(pid, part = 0, got = null, picked = 0) {
   const seq = ++walletPaySeq;
   let st = got;
   try {
@@ -992,9 +993,12 @@ async function openWalletPay(pid, part = 0, got = null) {
   const m = document.getElementById('ev-modal');
   document.getElementById('ev-card').innerHTML = walletPayCardHtml(k, st.today);
   if (part) walletPart(part);
+  const paid = document.querySelector('#ev-card [data-wallet-paid]');
+  // walletPart above may have taken a typed amount for a tapped one
+  if (paid && picked && picked < Number(k.balance_cents)) paid.dataset.walletPicked = String(picked);
+  else if (paid) delete paid.dataset.walletPicked;
   m.setAttribute('aria-label', `Pay ${k.name}`);
   m.classList.remove('hidden');
-  const paid = document.querySelector('#ev-card [data-wallet-paid]');
   dialogOpened('ev-modal', paid && !paid.disabled ? paid : document.querySelector('#ev-card .ev-close'));
   armIdle();
 }
@@ -1017,15 +1021,19 @@ function walletPart(cents, typing) {
     c.setAttribute('aria-pressed', on ? 'true' : 'false');
     chip = chip || on;
   });
+  if (chip && !typing) btn.dataset.walletPicked = String(plan.part);   // see walletPartTyped
   const other = document.getElementById('wpay-other');
   if (other && !typing) other.value = chip ? '' : (cents / 100).toFixed(2);
 }
 
-/* Typing in Other amount. Nothing typed is back to all of it. */
+/* Typing in Other amount. Emptying it (the wall keyboard's ✕ does) is back to
+   the amount that was tapped, or all of it when none was. */
 function walletPartTyped(input) {
   const cents = dollarsToCents(input.value);
+  const btn = document.querySelector('#ev-card [data-wallet-paid]');
+  const picked = Number((btn && btn.dataset.walletPicked) || 0);
   // a typed zero is a mistake, never "all of it"
-  walletPart(input.value.trim() ? (cents || null) : 0, true);
+  walletPart(input.value.trim() ? (cents || null) : picked, true);
 }
 
 /* Whether this box's payout is already in the history: a payout of the same
@@ -1043,8 +1051,6 @@ function walletBusy(btn, on) {
   const other = document.getElementById('wpay-other');
   if (other) other.disabled = on;
 }
-
-const alreadyPaidWords = (sent, left) => `The ${formatCents(sent)} is already paid. ${formatCents(left)} is left in the wallet.`;
 
 async function walletPaid(btn) {
   const pid = Number(btn.dataset.walletPaid);
@@ -1082,7 +1088,7 @@ async function walletPaid(btn) {
       // nothing was paid: say so, and show what it holds now (looking first,
       // as after any failure: an earlier tap may still be landing)
       await walletPayFailed(pid, shown, part, btn, new Error(since.length
-        ? `${since.map(formatCents).join(' and ')} was already paid. ${formatCents(now)} is left. This tap paid nothing.`
+        ? paidSinceWords(since, now)
         : `The wallet changed to ${formatCents(now)}. Nothing was paid. Check the amount, then tap Paid again.`), seq);
     } else {
       await walletPayFailed(pid, shown, part, btn, ex, seq);
@@ -1139,7 +1145,7 @@ async function walletPayFailed(pid, shown, part, btn, ex, seq) {
     showToast(ex.message);
   }
   // still this box: show what the wallet holds now
-  if (k && open) await openWalletPay(pid, part, st);
+  if (k && open) await openWalletPay(pid, part, st, Number(btn.dataset.walletPicked || 0));
 }
 
 /* --------------------------------------------------------------- people */

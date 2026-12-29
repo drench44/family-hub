@@ -124,7 +124,7 @@ let rwError = '';
 let rwSeq = 0;            // only the newest /api/rewards answer may paint
 let rwDraft = null;       // just the wallet rules changed here and not confirmed yet
 let rwSaveTimer = null;
-let rwSaving = false;
+let rwSaving = null;    // the change being sent, or null
 let rwProj = null;        // {for, data} or {for, error}: what the rules cost
 let rwProjSeq = 0;
 let bkState = null;       // the last /api/backups answer
@@ -165,13 +165,18 @@ async function stSave(key, write, more) {
   } catch (e) {
     console.warn(`settings: ${key} was not saved`, e);
     const { slow, said } = stWhy(e);
-    stFeedback = { key, ok: false, text: slow ? 'The hub took too long to answer, so this may or may not have saved. Check before you try again.'
+    const why = { key, ok: false, text: slow ? 'The hub took too long to answer, so this may or may not have saved. Check before you try again.'
       : (said || 'Couldn’t reach the hub, so nothing changed.'),
       retry: o.retry || (() => stSave(key, write, o)) };
+    stFeedback = why;
     if (!o.local) await poll();     // put the control back to what the hub holds
     stPaint(true);
-    if (!stShowing(key)) showToast(stFeedback.text);
+    // they may have gone to another page, or changed something else, meanwhile
+    const seen = stFeedback === why && stShowing(key);
+    if (!seen) showToast(why.text);
     if (o.after) await o.after(false);
+    // the page it was on may be gone now (the hub is still down): say it anyway
+    if (seen && !stShowing(key)) showToast(why.text);
     return false;
   }
   // saved, but with no fresh answer the control beside it may show the old value
@@ -966,7 +971,9 @@ async function rwSave(key) {
   if (rwSaving) { rwSaveTimer = setTimeout(() => rwSave(key), 300); return false; }   // one at a time, newest last
   const sent = rwDraft;
   if (!sent) return true;
-  rwSaving = true;
+  rwSaving = sent;
+  // only the save that holds it lets the next one go
+  const done = () => { if (rwSaving === sent) rwSaving = null; };
   let ok = false;
   try {
     ok = await stSave(key, async () => {
@@ -980,9 +987,9 @@ async function rwSave(key) {
       } finally {
         if (rwDraft === sent) rwDraft = null;   // a refusal shows what is really saved
       }
-    }, { retry: () => { rwDraft = { ...sent, ...(rwDraft || {}) }; return rwSave(key); } });
-  } finally { rwSaving = false; }
-  if (!rwDraft) await stLoadRewards();
+    }, { retry: () => { rwDraft = { ...sent, ...(rwDraft || {}) }; return rwSave(key); },
+      after: () => { done(); return rwDraft ? null : stLoadRewards(); } });
+  } finally { done(); }
   return ok;
 }
 
@@ -1111,15 +1118,26 @@ async function stPaid(btn) {
   btn.disabled = true;          // a double tap must not send a second payout
   stRedraw();
   let paid = null;
-  // "expect" is the amount on this page: the hub refuses if it has changed
+  // "expect" is the amount on this page and "last" the newest payout on it:
+  // the hub refuses if either has changed, so a repeat can't pay twice
+  const shown = Math.round(Number(k.balance_cents) || 0);
+  const last = newestPayout(k);
   const ok = await stSave(`pay:${pid}`, async () => {
     try {
-      const r = await jParent(`/api/rewards/payout/${pid}?expect=${Math.round(Number(k.balance_cents) || 0)}`, { method: 'POST' }, 'Marking a wallet paid needs a parent.');
+      const r = await jParent(`/api/rewards/payout/${pid}?expect=${shown}&last=${last ? Number(last.id) || 0 : 0}`, { method: 'POST' }, 'Marking a wallet paid needs a parent.');
       paid = r && r.paid;
     } catch (e) {
+      console.warn('settings: Paid did not go through', e);   // the page has plain words, not the cause
+      // no answer, one that can't be read, or a hub that broke: it may have gone through
+      const broke = e && Number(e.status) >= 500;
+      if (broke || (e && e.name !== 'Error')) {   // the same rule as the Pay box
+        throw new Error(`${broke ? 'The hub had a problem' : 'The hub didn’t answer'}, so this may already be paid. Look at the history before paying again.`);
+      }
       const d = e && e.status === 409 && e.detail;
       if (!d || !d.balance_changed) throw e;
       const holds = Math.round(Number(d.balance_cents) || 0);
+      const since = d.paid_since || [];
+      if (holds && since.length) throw new Error(since.includes(shown) ? alreadyPaidWords(shown, holds) : paidSinceWords(since, holds));
       throw new Error(holds ? `The wallet holds ${formatCents(holds)} now, so nothing was paid. Check the amount and tap Paid again.`
         : 'This wallet is already paid. It’s back to $0.');
     }
@@ -1754,8 +1772,7 @@ async function stSetPin() {
       if (r && r.pin === 'locked') throw new Error(pinLockMessage(r.wait_s));
       throw e;
     }
-  }, { retry: stSetPin });
-  await stLoadRewards();
+  }, { retry: stSetPin, after: stLoadRewards });
 }
 
 async function stClearPin() {
