@@ -24,6 +24,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
 # The long version of every feature. The README names each one and links here.
 FEATURES = ROOT / "docs" / "features.md"
+# The seasonal looks, each on its own kitchen screen.
+LOOKS = ROOT / "docs" / "looks.md"
 STATIC = ROOT / "src" / "family_hub" / "web" / "static"
 
 # How many commits to the files that change how the wall looks may pass since
@@ -71,9 +73,10 @@ README_NAMES = {
 # Registry ids that are deliberately not in the README. Say why.
 README_EXEMPT: dict[str, str] = {}
 
-# Pictures the gallery script writes that the README does not show.
-# hub.png is the full-page capture the script makes for its own use.
-UNLINKED_OK = {"docs/hub.png"}
+# The README shows a few pictures, each of something different. The owner, about
+# the strip of looks it once had: "I don't think we need 20 pictures that look
+# nearly identical." More pictures belong in features.md or looks.md.
+MAX_README_PICTURES = 4
 
 
 # ---- pure helpers (tested on broken input below) ----
@@ -117,25 +120,35 @@ def sections_missing(readme: str, labels):
     return [s for s in labels if f"**{s.replace(chr(0x2019), chr(39))}**" not in plain]
 
 
-def linked_pictures(readme: str) -> set[str]:
-    return set(re.findall(r'(?:src|href)="(docs/[\w./-]+\.(?:png|jpe?g))"', readme)
-               + re.findall(r"\]\((docs/[\w./-]+\.(?:png|jpe?g))\)", readme))
+def linked_pictures(text: str, folder: str = "") -> set[str]:
+    """Pictures a page links, as paths from the repo root. `folder` is where
+    the page sits ("docs/" for the pages in docs)."""
+    kinds = r"[\w./-]+\.(?:png|jpe?g|webp)"
+    return {folder + p for p in re.findall(rf'(?:src|href)="({kinds})"', text)
+            + re.findall(rf"\]\(({kinds})\)", text)}
+
+
+def shown_pictures(readme: str) -> list[str]:
+    """The pictures a visitor sees on the page, moving ones too. Badges are
+    from other sites, and a link to a picture shows nothing."""
+    kinds = r"[\w./-]+\.(?:png|jpe?g|webp|gif)"
+    return re.findall(rf'<img\b[^>]*?\ssrc="({kinds})"', readme) + re.findall(rf"!\[[^\]]*\]\(({kinds})\)", readme)
 
 
 def produced_pictures(cfg: dict) -> set[str]:
-    """What art/make_gallery.py writes for the README, from gallery.json."""
-    out = {"docs/hub.png", "docs/seasons.jpg", "docs/phone.png"}
+    """What art/make_gallery.py writes for the pages, from gallery.json."""
+    out = {f"docs/{n}" for n in ("kitchen.webp", "hub.png", "phone.png", "seasons.jpg", "streak.jpg", "year.jpg",
+                                 "settings.jpg", "far.jpg", "pages.jpg")}
     for s in cfg["shots"]:
         out |= {f"docs/gallery/{s['name']}.jpg", f"docs/gallery/{s['name']}-thumb.jpg"}
-    out.add(f"docs/gallery/{cfg['phone']['name']}-thumb.jpg")
     return out
 
 
-def picture_problems(readme: str, cfg: dict, on_disk: set[str]):
-    linked, produced = linked_pictures(readme), produced_pictures(cfg)
-    problems = [f"README links {p}, which does not exist" for p in sorted(linked - on_disk)]
-    problems += [f"{p} is built by make_gallery.py but the README never shows it"
-                 for p in sorted(produced - linked - UNLINKED_OK)]
+def picture_problems(linked: set[str], cfg: dict, on_disk: set[str]):
+    produced = produced_pictures(cfg)
+    problems = [f"a page links {p}, which does not exist" for p in sorted(linked - on_disk)]
+    problems += [f"{p} is built by make_gallery.py but no page shows it"
+                 for p in sorted(produced - linked)]
     problems += [f"{p} is in docs/gallery but gallery.json does not make it"
                  for p in sorted(p for p in on_disk
                                  if p.startswith("docs/gallery/") and p not in produced)]
@@ -170,13 +183,20 @@ def test_heuristics_is_not_ics():
 
 
 def test_broken_pictures_are_caught():
-    cfg = {"shots": [{"name": "dark"}], "phone": {"name": "phone"}}
-    readme = '<img src="docs/gallery/dark.jpg"><img src="docs/gallery/gone.jpg">'
+    cfg = {"shots": [{"name": "dark"}]}
+    linked = linked_pictures('<img src="gallery/dark.jpg"> ![x](gallery/gone.jpg)', "docs/")
+    assert linked == {"docs/gallery/dark.jpg", "docs/gallery/gone.jpg"}
     on_disk = {"docs/gallery/dark.jpg", "docs/gallery/stray.jpg"}
-    text = "\n".join(picture_problems(readme, cfg, on_disk))
+    text = "\n".join(picture_problems(linked, cfg, on_disk))
     assert "gone.jpg, which does not exist" in text          # dead link
     assert "dark-thumb.jpg is built" in text                 # orphan produced
     assert "stray.jpg is in docs/gallery" in text            # orphan on disk
+
+
+def test_a_picture_is_counted_when_it_shows_and_not_when_it_is_only_linked():
+    page = ('[![CI](https://x.test/badge.svg)](https://x.test) ![a](docs/a.png) '
+            '<a href="docs/b.jpg"><img src="docs/c.webp" alt="c"></a><img width="50%" src="docs/d.png">')
+    assert sorted(shown_pictures(page)) == ["docs/a.png", "docs/c.webp", "docs/d.png"]
 
 
 def test_staleness_message_is_plain():
@@ -230,7 +250,8 @@ def test_heading_anchors_match_github():
 def broken_links(page: pathlib.Path) -> list[str]:
     """Links to a file that is not there, or to a heading the page lacks."""
     out = []
-    for target in re.findall(r"\]\(([^)\s]+)\)", page.read_text()):
+    text = page.read_text()
+    for target in re.findall(r"\]\(([^)\s]+)\)", text) + re.findall(r'<a\b[^>]*?\shref="([^"]+)"', text):
         if re.match(r"[a-z]+:", target):
             continue
         path, _, anchor = target.partition("#")
@@ -250,31 +271,70 @@ def test_a_broken_link_is_caught(tmp_path):
     assert broken_links(page) == []
     page.write_text("[x](gone.md) [x](b.md#nope) [x](#nope)")
     assert broken_links(page) == ["a.md: gone.md", "a.md: b.md#nope", "a.md: #nope"]
+    page.write_text('<a href="b.md">x</a> <a class="y" href="gone.md">x</a>')
+    assert broken_links(page) == ["a.md: gone.md"]
 
 
 @pytest.mark.engine_checkout
 def test_the_readme_and_the_pages_it_was_split_into_have_no_dead_links():
-    pages = [README, ROOT / "CONTRIBUTING.md", FEATURES,
+    pages = [README, ROOT / "CONTRIBUTING.md", FEATURES, LOOKS,
              ROOT / "docs" / "configuration.md", ROOT / "docs" / "how-it-works.md",
              ROOT / "docs" / "adding-a-feature.md"]
     assert [b for p in pages for b in broken_links(p)] == []
 
 
 @pytest.mark.engine_checkout
-def test_readme_pictures_exist_and_none_are_orphans():
+def test_the_pictures_exist_and_none_are_orphans():
     cfg = json.loads((ROOT / "art" / "gallery.json").read_text())
     on_disk = {p.relative_to(ROOT).as_posix() for p in (ROOT / "docs").rglob("*")
-               if p.suffix in (".png", ".jpg", ".jpeg")}
-    problems = picture_problems(README.read_text(), cfg, on_disk)
+               if p.suffix in (".png", ".jpg", ".jpeg", ".webp")}
+    linked = (linked_pictures(README.read_text()) | linked_pictures(FEATURES.read_text(), "docs/")
+              | linked_pictures(LOOKS.read_text(), "docs/"))
+    problems = picture_problems(linked, cfg, on_disk)
     assert not problems, "\n".join(problems)
 
 
-def _git(*args):
-    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, timeout=60)
+@pytest.mark.engine_checkout
+def test_the_readme_shows_a_few_different_pictures():
+    shown = shown_pictures(README.read_text())
+    assert len(shown) == len(set(shown)) <= MAX_README_PICTURES, shown
+    assert {"docs/kitchen.webp", "docs/hub.png", "docs/phone.png", "docs/streak.jpg"} <= set(shown)
+
+
+# The last commit that made or retook a picture. Taking one away is not
+# retaking the rest, so a commit that only deletes does not count.
+LAST_REBUILD = ("log", "-1", "--format=%H", "--diff-filter=AM", "--")
+
+
+def _git(*args, cwd=ROOT):
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=60)
+
+
+def test_deleting_a_picture_does_not_count_as_retaking_them(tmp_path):
+    def run(*args):
+        r = _git("-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
+                 "-c", "core.hooksPath=/dev/null", *args, cwd=tmp_path)
+        assert r.returncode == 0, r.stderr
+        return r.stdout.strip()
+    gal = tmp_path / "docs" / "gallery"
+    gal.mkdir(parents=True)
+    for n in ("a.jpg", "b.jpg"):
+        (gal / n).write_text(n)
+    run("init", "-q")
+    run("add", "-A")
+    run("commit", "-qm", "made")
+    made = run("rev-parse", "HEAD")
+    (gal / "b.jpg").unlink()
+    run("commit", "-qam", "deleted")
+    assert run(*LAST_REBUILD, "docs/gallery") == made
+    (gal / "a.jpg").write_text("new")
+    run("commit", "-qam", "retaken")
+    assert run(*LAST_REBUILD, "docs/gallery") == run("rev-parse", "HEAD") != made
 
 
 @pytest.mark.engine_checkout
-def test_readme_pictures_are_not_stale():
+@pytest.mark.parametrize("pictures", ["docs/gallery", "docs/hub.png"])
+def test_readme_pictures_are_not_stale(pictures):
     probe = _git("rev-parse", "--is-shallow-repository")
     if probe.returncode != 0:
         pytest.skip("git history is not available here")
@@ -284,15 +344,15 @@ def test_readme_pictures_are_not_stale():
         if os.environ.get("CI"):
             pytest.fail(why + "; in CI that means the check never ran")
         pytest.skip(why)
-    last = _git("log", "-1", "--format=%H", "--", "docs/gallery")
+    last = _git(*LAST_REBUILD, pictures)
     sha = last.stdout.strip()
     if last.returncode != 0 or not sha:
         # The gallery pictures exist (the orphan test requires them), so a
         # history that never touched them means a rename or a broken pathspec,
         # never "nothing to check".
-        if (ROOT / "docs" / "gallery").is_dir():
-            pytest.fail("docs/gallery exists but no commit touches it: was it renamed?")
-        pytest.skip("no commit has touched docs/gallery yet")
+        if (ROOT / pictures).exists():
+            pytest.fail(f"{pictures} exists but no commit touches it: was it renamed?")
+        pytest.skip(f"no commit has touched {pictures} yet")
     n = _git("rev-list", "--count", f"{sha}..HEAD", "--", *UI_FILES)
     assert n.returncode == 0, n.stderr
     msg = staleness_message(int(n.stdout))

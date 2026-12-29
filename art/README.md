@@ -34,7 +34,7 @@ ones; each was learned the hard way.
 | Streak badge (1) | `static/badges/seal.webp` | `recipes/streak-badge.json` | `art/finish_trim.py --solid` |
 | Demo camera stills (4) | `static/demo-cams/*.webp` | `recipes/demo-cameras.json` | `art/finish_cameras.py` |
 | Kitchen scenes (10) | `art/kitchen/*.jpg` | `recipes/kitchen-scenes.json` | `art/find_screen.py` |
-| README gallery | `docs/kitchen.webp`, `docs/gallery/`, `docs/hub.png`, `docs/phone.png` | `art/gallery.json` | `art/make_gallery.py` |
+| Pictures for the README and the docs | `docs/kitchen.webp`, `docs/gallery/`, `docs/hub.png`, `docs/phone.png` | `art/gallery.json` | `art/make_gallery.py` |
 
 ## After a change to the app: rebuild the README pictures
 
@@ -46,10 +46,15 @@ plus Playwright (`pip install playwright`, then `python -m playwright install ch
 It starts the demo itself, photographs it in each look of `art/gallery.json`,
 pastes each shot onto its kitchen screen and writes `docs/hub.png`,
 `docs/phone.png` and `docs/gallery/`. `--only christmas phone` redoes just
-those. To show a different look, theme or scene, edit `art/gallery.json`; the
-README strip lists the shots by name, and `tests/test_art_gallery.py` checks
-that every shot names a scene and a look that exist and that the README shows
+those. To show a different look, theme or scene, edit `art/gallery.json`;
+`docs/looks.md` lists the shots by name, and `tests/test_art_gallery.py` checks
+that every shot names a scene and a look that exist and that the page shows
 each one.
+
+**The README keeps four pictures, each showing something different**: the hub on a
+kitchen screen, the screen itself big enough to read, the phone, and the 100-day
+celebration. The owner: "I don't think we need 20 pictures that look nearly
+identical." A new picture goes in `docs/features.md`, beside what it shows.
 
 What the script holds to, and why:
 

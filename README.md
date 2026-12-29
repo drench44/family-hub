@@ -1,39 +1,34 @@
 # family-hub
 
-**One screen in the kitchen that answers "what's today?", "whose turn is it?" and "is the laundry done?"**
+**One screen in the kitchen that shows your whole family's day.** Who has practice,
+whose turn it is to do the dishes, what's left to do, and whether the laundry is done.
 
-family-hub turns a cheap touchscreen into your family's wall display. Everyone's
-calendars, chores, to-dos, cameras, weather and laundry sit on one page, and the
-same page works on every phone in the house. It is free, it runs on your own
-computer, and there is no account, no subscription and no tracking.
-
-[![CI](https://github.com/drench44/family-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/drench44/family-hub/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/drench44/family-hub?sort=semver)](https://github.com/drench44/family-hub/releases)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+It takes the place of the paper calendar, the chore chart and the list on the
+fridge. Everyone sees it as they walk by, and the same page works on every phone in
+the house. It's free and it runs on your own computer, with no account, no
+subscription, no ads and no tracking.
 
 <p align="center"><a href="docs/gallery/christmas.jpg"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/gallery/christmas.jpg"><img src="docs/kitchen.webp" alt="family-hub on a touchscreen PC on a kitchen counter, dressed for Christmas, Halloween, summer, Thanksgiving, New Year's and an ordinary day" width="100%"></picture></a></p>
 
-<p align="center"><b>It dresses up for the holidays.</b> Ours runs on a used all-in-one PC that cost $150. Set one on the counter, or hang it on a wall.</p>
+<p align="center">Any screen with a web browser works. Ours is a used all-in-one PC that cost $150.<br>The look can follow the calendar, from Halloween to Christmas to summer. <a href="docs/looks.md"><b>See the looks up close</b></a></p>
 
-<p align="center">
-<a href="docs/gallery/christmas.jpg"><img src="docs/gallery/christmas-thumb.jpg" alt="Christmas look" width="15.5%"></a>
-<a href="docs/gallery/newyear.jpg"><img src="docs/gallery/newyear-thumb.jpg" alt="New Year's look" width="15.5%"></a>
-<a href="docs/gallery/winter.jpg"><img src="docs/gallery/winter-thumb.jpg" alt="Winter look" width="15.5%"></a>
-<a href="docs/gallery/spring.jpg"><img src="docs/gallery/spring-thumb.jpg" alt="Spring look" width="15.5%"></a>
-<a href="docs/gallery/summer.jpg"><img src="docs/gallery/summer-thumb.jpg" alt="Summer look" width="15.5%"></a>
-<a href="docs/gallery/july.jpg"><img src="docs/gallery/july-thumb.jpg" alt="Fourth of July look" width="15.5%"></a>
-<br>
-<a href="docs/gallery/halloween.jpg"><img src="docs/gallery/halloween-thumb.jpg" alt="Halloween look" width="15.5%"></a>
-<a href="docs/gallery/thanksgiving.jpg"><img src="docs/gallery/thanksgiving-thumb.jpg" alt="Thanksgiving look" width="15.5%"></a>
-<a href="docs/gallery/dark.jpg"><img src="docs/gallery/dark-thumb.jpg" alt="Blue theme" width="15.5%"></a>
-<a href="docs/gallery/light.jpg"><img src="docs/gallery/light-thumb.jpg" alt="Light theme" width="15.5%"></a>
-<a href="docs/phone.png"><img src="docs/gallery/phone-thumb.jpg" alt="On a phone" width="15.5%"></a>
-<br><sub><b>Christmas</b> · <b>New Year's</b> · <b>Winter</b> · <b>Spring</b> · <b>Summer</b> · <b>Fourth of July</b> · <b>Halloween</b> · <b>Thanksgiving</b> · <b>Blue</b> · <b>Light</b> · <b>Phone</b>. Tap one to see it full size.</sub>
-</p>
+**[What's on the screen](#whats-on-the-screen)** · **[Why have one](#why-have-one)** · **[Try the demo](#try-the-demo)** · **[Set it up](#quick-start)**
 
-**[Try it with a sample family](#try-the-demo)** · **[Set it up](#quick-start)** · **[Put it on a wall](#put-it-on-a-wall)** · **[Everything it does](#everything-it-does)**
+## What's on the screen
 
-## What it changes at home
+![The whole screen on an ordinary day: a chore card for each person, the week's calendar and a to-do list, two live cameras, the weather, the washer and dryer, and each room's temperature](docs/hub.png)
+
+From left to right:
+
+- **Chores.** A card for each person. Tap a circle to check one off. Turns rotate by themselves, and streaks count up.
+- **Calendar and to-dos.** Everyone's calendars in one list, and one shared to-do list.
+- **Cameras.** The driveway and the back yard, live. Tap one to fill the screen.
+- **Weather, laundry and rooms.** The forecast, how long the washer has left, and which room is too warm or too damp.
+- **Across the top.** The few things that matter right now, big enough to read from the doorway.
+
+Use only the parts you want. A calendar and chores are enough to start.
+
+## Why have one
 
 | At home | With the hub |
 |---|---|
@@ -45,40 +40,39 @@ computer, and there is no account, no subscription and no tracking.
 | "Who's at the door?" | Live cameras on the wall and on phones, picture only, never sound |
 | "We're away next week" | Tap Trip. Chores pause, and nobody loses a streak |
 
-Tap a title and that part fills the screen. The holiday comes along.
+## On every phone too
 
-![The chores page in a Halloween look and the to-do page in a Christmas look, each filling the screen](docs/pages.jpg)
+<table><tr>
+<td width="34%"><img src="docs/phone.png" alt="The hub on a phone: what's next at the top, then the chore cards, with tabs along the bottom" width="100%"></td>
+<td>
 
-Hit 100 days of chores in a row and the whole wall celebrates.
+**The same hub, in your pocket.** Check off a chore from the couch, add milk to the
+list, or see who's at the door.
 
-![The 100-day streak celebration on the wall and on a phone](docs/streak.jpg)
+- A change on a phone shows up on the wall, and the other way around.
+- There's no app to install. Open the page and add it to your home screen.
+- Parents can add chores, calendars and cameras from here. An optional PIN guards money, cameras and calendar links.
 
-In December the hub looks back with a **year in review**, a few pages to tap
-through together with everyone's own numbers.
+It works on your home Wi-Fi, and the hub itself is never put on the internet.
 
-![Year in review pages on the wall and on a phone](docs/year.jpg)
+</td></tr></table>
 
-## Make it yours
+## Chores worth finishing
 
-- **Show only what you use.** Every card has its own switch. Start with just
-  chores and a calendar, and add the rest whenever you like.
-- **Pick the look.** Six themes, six accent colors, six column
-  styles and 113 seasonal looks,
-  from falling leaves to northern lights. Each screen keeps its own,
-  and Settings shows your own wall changing as you tap.
-- **Set your own rules.** Choose what a chore pays, how long a streak earns a
-  bonus and how big it is, who earns money, and when the screen dims at night.
-- **Use what you already have.** Google Calendar, iCloud, any calendar link,
-  Home Assistant, UniFi and Wyze cameras, and your own dashboards.
-- **Change it from the couch.** People, chores, calendars and settings are all
-  edited on the wall or a phone. Paste a calendar's link and it's on the wall. Pick
-  your camera's brand, see its picture, and it's there too. No app to install.
+Every finished day adds to a streak. A shield can save a missed day, and a trip
+pauses chores without breaking anyone's streak. If you like, chores earn money, with a wallet for each child and a bonus for a long streak. At 100 days
+in a row, the whole screen celebrates.
 
-![The Settings page: a live picture of your own wall that changes as you tap a theme, a color, a column style or a season's photo, and the list of groups on a phone](docs/settings.jpg)
-
-![Seasonal looks: Christmas (Santa and the Moon, Snow Globe) and Halloween (Haunted Mansion, Pumpkin Path)](docs/seasons.jpg)
+![The 100-day celebration: a big 100 in lights with fireworks, the child's name and the bonus they earned, on the wall and on a phone](docs/streak.jpg)
 
 ## Everything it does
+
+Every card has its own switch, so the wall shows only what you use. There are six
+themes, six accent colors and 113 seasonal looks, and all of it is changed on the
+screen or from a phone.
+
+<details>
+<summary><b>The full list</b></summary>
 
 | | |
 |---|---|
@@ -98,21 +92,20 @@ through together with everyone's own numbers.
 | **Home lab** | A Fleet Console health line for your servers, and a 3D printer card that fills in as it prints |
 | **Backups** | A copy every hour, to wherever you choose, with a monthly test that it restores |
 
-**[Read about each one in detail](docs/features.md)**
+</details>
 
-![The far view: chores on the left, a big clock, next event, weather and laundry, and two large cameras, in a Christmas look](docs/far.jpg)
+**[Read about each one, with pictures](docs/features.md)**
 
 ## Is it a good fit?
 
 **Yes, if** you have a computer that stays on and can run Docker, and a screen
-with a web browser. Our wall is a used all-in-one PC that cost $150.
+with a web browser.
 
-**Good to know first.** Your chores and cameras stay in your house, and
-the hub only talks out to the calendars and services you connect.
-There is no login, so anyone on your home network can use it, and it should
-never be opened to the internet. Putting it on a small computer takes a few typed
-commands. After that, people, chores, calendars and cameras are all added on the
-screen.
+**Good to know first.** Setting it up takes a few typed commands. After that,
+people, chores, calendars and cameras are all added on the screen. Your chores and
+cameras stay in your house, and the hub only talks out to the calendars and services
+you connect. There is no login, so anyone on your home network can use it, and it
+should never be opened to the internet.
 
 ## Try the demo
 
@@ -163,36 +156,24 @@ the pieces you have, right on the screen or from your phone:
   and tests once a month that a copy restores. Point it at a NAS to keep the
   copies off the box.
 
-> The frontend is **baked into the image**: after changing anything under
-> `src/family_hub/web/static`, `docker compose build web`. A bare restart
-> keeps the old files.
-
 ## Put it on a wall
 
-Any always-on browser works. Two setups are written up:
+Any always-on browser works. Two setups are written up, start to finish:
 
-- **A used all-in-one touchscreen PC (what we run).** One box, with the
-  screen, touch, speakers and power built in, and nothing to wire up. Ours is
-  a used HP All-in-One 24 (23.8", 1920×1080, 10-point touch, Intel i3,
-  16 GB), bought for $150. A used all-in-one is often cheaper than a
-  Raspberry Pi plus a touchscreen, and faster. See
-  **[docs/all-in-one-wall.md](docs/all-in-one-wall.md)** for what to look for
-  and the setup tips we learned the hard way (sleep, overnight dimming,
-  full screen at login, power-on after an outage).
-- **A Raspberry Pi kiosk.** It boots straight into the dashboard, full screen,
-  with no browser chrome or cursor, and never sleeps. See
-  **[docs/raspberry-pi-kiosk.md](docs/raspberry-pi-kiosk.md)**, with
-  copy-paste files in [`docs/kiosk/`](docs/kiosk/).
+- **[A used all-in-one touchscreen PC](docs/all-in-one-wall.md)**, which is what we
+  run. The screen, touch, speakers and power are one box. Ours is a used HP
+  All-in-One 24, bought for $150.
+- **[A Raspberry Pi and a screen](docs/raspberry-pi-kiosk.md)**. It boots straight
+  into the hub, full screen, and never sleeps.
 
-**Typing on the wall.** A wall has no keyboard, so tapping a text field pops up
-a built-in on-screen keyboard (letters, symbols, and emoji). It's for the wall
-only (phones and laptops keep their own keyboard), so open the hub on the wall
-once with **`?kiosk=1`** to turn it on (the setting is then remembered;
-`?kiosk=0` clears it). The same setting hides the mouse pointer after a finger tap
-and brings it back when someone uses a mouse. See
-**[docs/on-screen-keyboard.md](docs/on-screen-keyboard.md)**.
+Open the hub on the wall once with **`?kiosk=1`** at the end of the address. That
+turns on the [built-in keyboard](docs/on-screen-keyboard.md) for typing by touch.
 
 ## Under the hood
+
+[![CI](https://github.com/drench44/family-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/drench44/family-hub/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/drench44/family-hub?sort=semver)](https://github.com/drench44/family-hub/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 The hub is one small container (FastAPI and SQLite), and cameras add their own. The
 page is plain JavaScript with no build step. When something goes down the wall stays
