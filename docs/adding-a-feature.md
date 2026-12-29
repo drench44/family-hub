@@ -249,8 +249,9 @@ gate below. A feature absent from demo is invisible everywhere that matters.*
       in [`features.md`](features.md), and any new config key in
       [`configuration.md`](configuration.md).
 - [ ] **Regenerate the README pictures** with `python art/make_gallery.py`
-      (it starts the demo itself): `docs/hub.png` (full page, 1920 wide),
-      `docs/phone.png` and the kitchen gallery in `docs/gallery/`. Make the
+      (it starts the demo itself): `docs/hub.png` (the wall, straight on),
+      `docs/phone.png` and the kitchen gallery in `docs/gallery/`. A picture of
+      one feature goes in `features.md`; the README keeps its four. Make the
       demo show the feature in its best state first. A README picture of the
       previous design is documentation rot. [`art/README.md`](../art/README.md)
       has the setup and the rules the pictures follow.

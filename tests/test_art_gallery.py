@@ -162,16 +162,12 @@ def test_every_kept_picture_has_a_recipe_that_can_remake_it():
         assert (ROOT / "src/family_hub/web/static/demo-cams" / f"{p['output']}.webp").exists(), p["output"]
 
 
-def test_the_readme_shows_every_gallery_picture_and_each_file_exists():
-    readme = (ROOT / "README.md").read_text()
-    if not readme.startswith("# family-hub\n"):
-        # a staged deploy tree: the house overlay's README replaces the
-        # engine's (the first deploy after the gallery failed on exactly this)
-        pytest.skip("not the engine's README (a staged deploy tree)")
+def test_the_looks_page_shows_every_gallery_picture_and_each_file_exists():
+    page = (ROOT / "docs" / "looks.md").read_text()
     cfg = json.loads((ART / "gallery.json").read_text())
     for s in cfg["shots"]:
-        assert f"docs/gallery/{s['name']}-thumb.jpg" in readme, s["name"]
-        assert f"docs/gallery/{s['name']}.jpg" in readme, s["name"]
+        assert f"gallery/{s['name']}-thumb.jpg" in page, s["name"]
+        assert f"gallery/{s['name']}.jpg" in page, s["name"]
         assert (ROOT / "docs/gallery" / f"{s['name']}.jpg").exists(), s["name"]
         assert (ROOT / "docs/gallery" / f"{s['name']}-thumb.jpg").exists(), s["name"]
 
@@ -383,7 +379,7 @@ def test_a_shot_is_kept_only_when_the_check_passes_and_the_page_still_shows_it()
     ctx = SimpleNamespace(close=lambda: order.append("close"))
 
     def page(up):
-        return SimpleNamespace(screenshot=lambda full_page: order.append("shot") or png.getvalue(), evaluate=lambda js: up)
+        return SimpleNamespace(screenshot=lambda: order.append("shot") or png.getvalue(), evaluate=lambda js: up)
     assert mg.shoot(ctx, page(True), lambda: order.append("check")).size == (4, 3)
     assert order == ["shot", "check", "close"]
     with pytest.raises(SystemExit):

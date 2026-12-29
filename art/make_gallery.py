@@ -8,7 +8,7 @@ starts the demo itself on 127.0.0.1:8141 (--port to change) and stops it after.
 
 It writes, all from the same demo:
   docs/kitchen.webp                the moving picture at the top of the README, one kitchen after another
-  docs/hub.png                     the full page at 1920 px wide
+  docs/hub.png                     the wall on an ordinary day, straight on: the README's picture to read
   docs/phone.png                   the phone home screen in a phone frame
   docs/seasons.jpg                 the seasonal-looks sheet (Christmas and Halloween)
   docs/streak.jpg                  the 100-day streak celebration, wall and phone
@@ -17,7 +17,7 @@ It writes, all from the same demo:
   docs/far.jpg                     the far view on the wall
   docs/pages.jpg                   the chores and to-do pages opened full screen, each in a holiday look
   docs/gallery/<name>.jpg          each shot of art/gallery.json on its kitchen screen
-  docs/gallery/<name>-thumb.jpg    the small copy the README strip shows
+  docs/gallery/<name>-thumb.jpg    the small copy docs/looks.md shows
 
 Rules it keeps (art/README.md has the why): the page is captured at exactly
 the screen's shape, so it is never stretched; the picture is cropped around
@@ -253,10 +253,10 @@ def watch(ctx):
     return bad
 
 
-def shoot(ctx, page, check, showing="true", full_page=False):
+def shoot(ctx, page, check, showing="true"):
     """The picture, or a stop: `check` runs after it, so nothing slips in
     between, and `showing` is what the page must still say is up."""
-    png = page.screenshot(full_page=full_page)
+    png = page.screenshot()
     check()
     if not page.evaluate(showing):
         raise SystemExit(f"this picture would be wrong: not showing {showing}")
@@ -404,7 +404,8 @@ def side_by_side(shots, conf, out):
     print(f"docs/{out}")
 
 
-def capture(browser, url, width, height, theme, look, zone, day, full_page=False, scale=1):
+def capture(browser, url, width, height, theme, look, zone, day, scale=1, leave_off=()):
+    """The home page. `leave_off` names cards most homes won't have, by id."""
     ctx = browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=scale,
                               timezone_id=zone)
     check = set_day(ctx, day, zone)
@@ -414,6 +415,10 @@ def capture(browser, url, width, height, theme, look, zone, day, full_page=False
     page.wait_for_selector(".person-card", timeout=20000)
     # the demo offers the year in review all year; these pictures are an ordinary day
     page.add_style_tag(content=".yr-pill, .yr-row { display: none !important; }")
+    for card in leave_off:
+        if not page.locator(f"#{card}").count():
+            raise SystemExit(f"no card has the id {card!r}, so it can't be left off")
+        page.add_style_tag(content=f"#{card} {{ display: none !important; }}")
     page.wait_for_timeout(2500)   # cards, camera stills and the look's picture settle
     if look:
         got = page.evaluate("document.documentElement.getAttribute('data-look')")
@@ -421,7 +426,7 @@ def capture(browser, url, width, height, theme, look, zone, day, full_page=False
             raise SystemExit(f"the page shows look {got!r}, not {look!r}: is the look id right?")
     if page.evaluate("document.body.classList.contains('is-night')"):
         raise SystemExit(f"the hub is in its night dimming in {zone}: check gallery.json hour")
-    return shoot(ctx, page, check, full_page=full_page)
+    return shoot(ctx, page, check)
 
 
 def serve_demo(port, zone):
@@ -511,8 +516,9 @@ def main():
         with sync_playwright() as p:
             browser = p.chromium.launch()
             if want("hub"):
-                capture(browser, url, cfg["page_width"], 1080, "grey", None, zone,
-                        days["everyday"], full_page=True).save(DOCS / "hub.png")
+                hc = cfg["hub"]
+                capture(browser, url, *hc["wall"], hc["theme"], None, zone, days["everyday"],
+                        leave_off=hc["leave_off"]).save(DOCS / "hub.png", optimize=True)
                 print("docs/hub.png")
             se = cfg["seasons"]
             if want("seasons"):
@@ -553,14 +559,7 @@ def main():
             if want(ph["name"]):
                 shot = capture(browser, url, ph["width"], ph["height"], ph["theme"], ph["look"], zone,
                                days["everyday"], scale=ph["scale"])
-                framed = phone_frame(shot)
-                framed.save(DOCS / "phone.png")
-                thumb_h = round(cfg["thumb_width"] * 9 / 16)
-                t = framed.copy()
-                t.thumbnail((cfg["thumb_width"], thumb_h))
-                canvas = Image.new("RGB", (cfg["thumb_width"], thumb_h), (24, 26, 30))
-                canvas.paste(t, ((canvas.width - t.width) // 2, (canvas.height - t.height) // 2), t)
-                canvas.save(gal / f"{ph['name']}-thumb.jpg", quality=85)
+                phone_frame(shot).save(DOCS / "phone.png")
                 print("docs/phone.png")
             for s in cfg["shots"]:
                 if not want(s["name"]):

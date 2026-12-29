@@ -24,6 +24,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
 # The long version of every feature. The README names each one and links here.
 FEATURES = ROOT / "docs" / "features.md"
+# The seasonal looks, each on its own kitchen screen.
+LOOKS = ROOT / "docs" / "looks.md"
 STATIC = ROOT / "src" / "family_hub" / "web" / "static"
 
 # How many commits to the files that change how the wall looks may pass since
@@ -71,9 +73,10 @@ README_NAMES = {
 # Registry ids that are deliberately not in the README. Say why.
 README_EXEMPT: dict[str, str] = {}
 
-# Pictures the gallery script writes that the README does not show.
-# hub.png is the full-page capture the script makes for its own use.
-UNLINKED_OK = {"docs/hub.png"}
+# The README shows a few pictures, each of something different. The owner, about
+# the strip of looks it once had: "I don't think we need 20 pictures that look
+# nearly identical." More pictures belong in features.md or looks.md.
+MAX_README_PICTURES = 4
 
 
 # ---- pure helpers (tested on broken input below) ----
@@ -117,25 +120,35 @@ def sections_missing(readme: str, labels):
     return [s for s in labels if f"**{s.replace(chr(0x2019), chr(39))}**" not in plain]
 
 
-def linked_pictures(readme: str) -> set[str]:
-    return set(re.findall(r'(?:src|href)="(docs/[\w./-]+\.(?:png|jpe?g))"', readme)
-               + re.findall(r"\]\((docs/[\w./-]+\.(?:png|jpe?g))\)", readme))
+def linked_pictures(text: str, folder: str = "") -> set[str]:
+    """Pictures a page links, as paths from the repo root. `folder` is where
+    the page sits ("docs/" for the pages in docs)."""
+    kinds = r"[\w./-]+\.(?:png|jpe?g)"
+    return {folder + p for p in re.findall(rf'(?:src|href)="({kinds})"', text)
+            + re.findall(rf"\]\(({kinds})\)", text)}
+
+
+def shown_pictures(readme: str) -> list[str]:
+    """The pictures a visitor sees on the page, moving ones too. Badges are
+    from other sites, and a link to a picture shows nothing."""
+    kinds = r"[\w./-]+\.(?:png|jpe?g|webp|gif)"
+    return re.findall(rf'<img src="({kinds})"', readme) + re.findall(rf"!\[[^\]]*\]\(({kinds})\)", readme)
 
 
 def produced_pictures(cfg: dict) -> set[str]:
-    """What art/make_gallery.py writes for the README, from gallery.json."""
-    out = {"docs/hub.png", "docs/seasons.jpg", "docs/phone.png"}
+    """What art/make_gallery.py writes for the pages, from gallery.json."""
+    out = {f"docs/{n}" for n in ("hub.png", "phone.png", "seasons.jpg", "streak.jpg", "year.jpg",
+                                 "settings.jpg", "far.jpg", "pages.jpg")}
     for s in cfg["shots"]:
         out |= {f"docs/gallery/{s['name']}.jpg", f"docs/gallery/{s['name']}-thumb.jpg"}
-    out.add(f"docs/gallery/{cfg['phone']['name']}-thumb.jpg")
     return out
 
 
-def picture_problems(readme: str, cfg: dict, on_disk: set[str]):
-    linked, produced = linked_pictures(readme), produced_pictures(cfg)
-    problems = [f"README links {p}, which does not exist" for p in sorted(linked - on_disk)]
-    problems += [f"{p} is built by make_gallery.py but the README never shows it"
-                 for p in sorted(produced - linked - UNLINKED_OK)]
+def picture_problems(linked: set[str], cfg: dict, on_disk: set[str]):
+    produced = produced_pictures(cfg)
+    problems = [f"a page links {p}, which does not exist" for p in sorted(linked - on_disk)]
+    problems += [f"{p} is built by make_gallery.py but no page shows it"
+                 for p in sorted(produced - linked)]
     problems += [f"{p} is in docs/gallery but gallery.json does not make it"
                  for p in sorted(p for p in on_disk
                                  if p.startswith("docs/gallery/") and p not in produced)]
@@ -170,13 +183,20 @@ def test_heuristics_is_not_ics():
 
 
 def test_broken_pictures_are_caught():
-    cfg = {"shots": [{"name": "dark"}], "phone": {"name": "phone"}}
-    readme = '<img src="docs/gallery/dark.jpg"><img src="docs/gallery/gone.jpg">'
+    cfg = {"shots": [{"name": "dark"}]}
+    linked = linked_pictures('<img src="gallery/dark.jpg"> ![x](gallery/gone.jpg)', "docs/")
+    assert linked == {"docs/gallery/dark.jpg", "docs/gallery/gone.jpg"}
     on_disk = {"docs/gallery/dark.jpg", "docs/gallery/stray.jpg"}
-    text = "\n".join(picture_problems(readme, cfg, on_disk))
+    text = "\n".join(picture_problems(linked, cfg, on_disk))
     assert "gone.jpg, which does not exist" in text          # dead link
     assert "dark-thumb.jpg is built" in text                 # orphan produced
     assert "stray.jpg is in docs/gallery" in text            # orphan on disk
+
+
+def test_a_picture_is_counted_when_it_shows_and_not_when_it_is_only_linked():
+    page = ('[![CI](https://x.test/badge.svg)](https://x.test) ![a](docs/a.png) '
+            '<a href="docs/b.jpg"><img src="docs/c.webp" alt="c"></a>')
+    assert sorted(shown_pictures(page)) == ["docs/a.png", "docs/c.webp"]
 
 
 def test_staleness_message_is_plain():
@@ -254,19 +274,28 @@ def test_a_broken_link_is_caught(tmp_path):
 
 @pytest.mark.engine_checkout
 def test_the_readme_and_the_pages_it_was_split_into_have_no_dead_links():
-    pages = [README, ROOT / "CONTRIBUTING.md", FEATURES,
+    pages = [README, ROOT / "CONTRIBUTING.md", FEATURES, LOOKS,
              ROOT / "docs" / "configuration.md", ROOT / "docs" / "how-it-works.md",
              ROOT / "docs" / "adding-a-feature.md"]
     assert [b for p in pages for b in broken_links(p)] == []
 
 
 @pytest.mark.engine_checkout
-def test_readme_pictures_exist_and_none_are_orphans():
+def test_the_pictures_exist_and_none_are_orphans():
     cfg = json.loads((ROOT / "art" / "gallery.json").read_text())
     on_disk = {p.relative_to(ROOT).as_posix() for p in (ROOT / "docs").rglob("*")
                if p.suffix in (".png", ".jpg", ".jpeg")}
-    problems = picture_problems(README.read_text(), cfg, on_disk)
+    linked = (linked_pictures(README.read_text()) | linked_pictures(FEATURES.read_text(), "docs/")
+              | linked_pictures(LOOKS.read_text(), "docs/"))
+    problems = picture_problems(linked, cfg, on_disk)
     assert not problems, "\n".join(problems)
+
+
+@pytest.mark.engine_checkout
+def test_the_readme_shows_a_few_different_pictures():
+    shown = shown_pictures(README.read_text())
+    assert len(shown) == len(set(shown)) <= MAX_README_PICTURES, shown
+    assert {"docs/kitchen.webp", "docs/hub.png", "docs/phone.png"} <= set(shown)
 
 
 def _git(*args):

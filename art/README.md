@@ -46,10 +46,15 @@ plus Playwright (`pip install playwright`, then `python -m playwright install ch
 It starts the demo itself, photographs it in each look of `art/gallery.json`,
 pastes each shot onto its kitchen screen and writes `docs/hub.png`,
 `docs/phone.png` and `docs/gallery/`. `--only christmas phone` redoes just
-those. To show a different look, theme or scene, edit `art/gallery.json`; the
-README strip lists the shots by name, and `tests/test_art_gallery.py` checks
-that every shot names a scene and a look that exist and that the README shows
+those. To show a different look, theme or scene, edit `art/gallery.json`;
+`docs/looks.md` lists the shots by name, and `tests/test_art_gallery.py` checks
+that every shot names a scene and a look that exist and that the page shows
 each one.
+
+**The README keeps four pictures, each showing something different**: the hub on a
+kitchen screen, the screen itself big enough to read, the phone, and the 100-day
+celebration. The owner: "I don't think we need 20 pictures that look nearly
+identical." A new picture goes in `docs/features.md`, beside what it shows.
 
 What the script holds to, and why:
 

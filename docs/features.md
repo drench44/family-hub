@@ -77,6 +77,8 @@ cannot be ticked.
 Tap **Chores** for everyone's full list. On a wall or laptop each person gets a column,
 side by side; a phone keeps one long list.
 
+![The chores page in a Halloween look and the to-do page in a Christmas look, each filling the screen](pages.jpg)
+
 ## Chore wallet (optional)
 
 *Pay for chores, bonuses for long streaks, badges to collect.*
@@ -319,7 +321,7 @@ Phones never use it.
 
 ## Seasonal looks
 
-*113 looks from fall leaves to cherry blossom.*
+*113 looks from fall leaves to cherry blossom. [See ten up close](looks.md).*
 
 Tap the gear, open **Look** and pick **Follow the calendar**: a photograph, a painting or a picture made for the season fills the screen and the dashboard floats on it as frosted glass in your theme's
 colors, leaves fall at two depths (over the cards and softly behind them), and a
@@ -404,6 +406,8 @@ dusk. Nothing moves at night or for reduced motion, and the art (public domain,
 CC0, CC-BY and MIT) ships inside the app. Adding a season or holiday follows
 [`docs/seasonal-looks.md`](seasonal-looks.md).
 
+![Seasonal looks: Christmas (Santa and the Moon, Snow Globe) and Halloween (Haunted Mansion, Pumpkin Path)](seasons.jpg)
+
 ## Year in review
 
 *The family's year in a few pages, every December.*
@@ -415,6 +419,8 @@ with their own total, best streak and top three chores, in the hub's usual order
 and never ranked. It never opens by itself, reads only history the hub already
 has, and waits until there are 25 finished chores to look back on. Its switch is
 in Settings.
+
+![Year in review pages on the wall and on a phone](year.jpg)
 
 ## Dimming
 
@@ -494,6 +500,8 @@ one plain line that says what it does, saves the moment you change it, and says
 so when it could not. **Look** has a live picture of the wall (or your phone),
 so you see a theme, a color or a season's photo on your own cards as you tap. With a parent PIN set, money, turning a card off, deleting
 a person, calendar links, cameras and signing out of iCloud ask for it.
+
+![The Settings page: a live picture of your own wall that changes as you tap a theme, a color, a column style or a season's photo, and the list of groups on a phone](settings.jpg)
 
 ## How it works
 
