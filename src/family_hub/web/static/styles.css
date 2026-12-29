@@ -1909,6 +1909,11 @@ button.person-name:focus-visible { outline: 2px solid var(--accent); outline-off
 .gold-fx i:nth-of-type(4) { left: 66%; top: 100%; --sz: 16px; --at: 3s; }
 .gold-fx i:nth-of-type(5) { left: 100%; top: 20%; --sz: 16px; --at: 4s; }
 .gold-fx i:nth-of-type(6) { left: 0; top: 80%; --sz: 14px; --at: 5s; }
+/* a phone's card sits 12px from the edge: a sparkle and its halo that reach
+   further would let the page slide sideways */
+@media (max-width: 1000px) {
+  :root:not([data-layout="desktop"]) .gold-fx i:nth-of-type(-n+2) { --sz: 16px; }
+}
 @keyframes gold-breathe { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
 @keyframes gold-run {
   0% { opacity: 0; transform: translateX(0); }

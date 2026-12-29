@@ -12633,7 +12633,7 @@ test('personCardHtml: the last week counts down and glows, the milestone card is
   assert.match(gold, /\+\$100 bonus today/);
   assert.doesNotMatch(gold, /to go for/);
   assert.equal((gold.match(/<div class="gold-fx"/g) || []).length, 1);
-  // two redraws a second apart stay in step: the loop is read off the clock
+  // redraws stay in step: the loop is read off the clock, and starts over at 12 s
   const at = (now) => /--gt:-([\d.]+)s/.exec(card({ streak: 100, moment }, { now }))[1];
   assert.deepEqual([at(0), at(5250), at(12000), at(17250)], ['0.00', '5.25', '0.00', '5.25']);
   for (const c of [card({ moment: { ...moment, gold: false } }),

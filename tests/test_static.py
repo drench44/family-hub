@@ -4106,10 +4106,42 @@ def test_the_gold_cards_motion_is_cheap_in_step_and_can_be_stopped():
     assert "pointer-events: none" in _css_rule(".gold-fx")
     ring = _css_rule(".gold-fx::before")
     assert "mask:" in ring and "animation" not in ring
+    # unguarded, a browser that can't cut the middle out would paint gold over the card
+    assert ".gold-fx::before" in _block("@supports (mask-composite: exclude) or (-webkit-mask-composite: xor)")
     assert not re.search(r"\.card-gold[^{,]*::(before|after)\s*[{,]", CSS.replace(".person-head::before", ""))
     moving = ".gold-fx::after, .gold-fx > * { display: none; }"
     assert f".is-night {moving.replace(', ', ', .is-night ')}" in CSS
     assert f"  {moving}" in _block("@media (prefers-reduced-motion: reduce) {\n  /* kill every transition")
+
+
+def test_the_gold_cards_sparkles_stay_inside_a_phones_side_padding():
+    """The phone page and the chores page scroll in their own boxes, so a
+    sparkle past their padding would let the page slide sideways."""
+    phone = ':root:not([data-layout="desktop"]) '
+    pads = [int(re.search(r"padding: (?:max\()?\d+px[^;]*? (\d+)px", CSS[CSS.index(phone + ".overlay-panel {"):]).group(1))]
+    assert pads == [12]
+    halo = int(re.search(r"inset: -(\d+)%", _css_rule(".gold-fx i::before")).group(1)) / 100
+    small = re.search(re.escape(phone) + r"\.gold-fx i:nth-of-type\(-n\+2\) \{ --sz: (\d+)px; \}", CSS)
+    sizes = {int(n): int(sz) for n, sz in re.findall(r"\n\.gold-fx i:nth-of-type\((\d)\) \{[^}]*--sz: (\d+)px", CSS)}
+    assert sorted(sizes) == [1, 2, 3, 4, 5, 6]
+    sizes[1] = sizes[2] = int(small.group(1))
+    for n, sz in sizes.items():
+        assert sz / 2 + sz * halo <= min(pads), n
+
+
+def test_gold_words_can_be_read():
+    """Deep gold on a pale card, dark ink on the gold band, and a name drawn
+    as a gradient only where that works and only off the band."""
+    for word in ("#7A4D00", "#946000", "#6E4400"):
+        assert word in CSS and _contrast_ratio(word, "#FFFFFF") >= 4.5, word
+    band = _css_rule(".person-card.card-gold.card-done.has-ink .person-head::before")
+    for gold in ("#F3BA33", "#FFE596", "#F6C648", "#EEB12C"):
+        assert gold in band and _contrast_ratio("#382400", gold) >= 4.5, gold
+    clear = [m.group(1) for m in re.finditer(r"([^{}]+)\{[^{}]*color: transparent; background[^{}]*\}", CSS) if ".card-gold" in m.group(1)]
+    guarded = _block("@supports (background-clip: text) {\n  :root .person-card.card-gold")
+    assert len(clear) == 2
+    for sel in clear:
+        assert ":not(.card-done.has-ink)" in sel and sel.strip().split("{")[-1].strip() in guarded
 
 
 def test_evening_moves_the_highlight_to_tomorrow():
