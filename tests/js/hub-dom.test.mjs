@@ -16683,6 +16683,18 @@ test('payout: the warning is said when they left the page while the hub was aske
   assert.match(s.toast(), /may already be paid\. Look at the history/);
 });
 
+test('payout: the warning is said when another change took its place on the page', async () => {
+  const s = await walletPage(WALLET(), { [`POST ${PAY}`]: () => { throw new TypeError('Failed to fetch'); } });
+  let answer;
+  s.routes['GET /api/hub'] = () => new Promise((r) => { answer = r; });
+  const paying = s.sandbox.stClick(s.need('[data-rw-pay="1"]'));
+  await flush();
+  s.run("stFeedback = { key: 'rewards', ok: true, text: 'Saved' }");
+  answer(HUB());
+  await paying;
+  assert.match(s.toast(), /may already be paid\. Look at the history/);
+});
+
 test('wallet: a rule that was not saved says why even when the wallet page cannot load after it', async () => {
   const s = await walletPage(WALLET(), { 'PUT /api/rewards/settings': refuse(422, 'That rule was refused.') });
   s.routes['GET /api/rewards'] = refuse(500, 'down');
