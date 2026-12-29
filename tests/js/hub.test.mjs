@@ -1760,6 +1760,12 @@ test('walletPayCardHtml: the amount, what it is for, and Paid', () => {
   assert.doesNotMatch(bad, /url\(x\)/);
 });
 
+test('walletPayCardHtml: Paid carries the newest payout it showed, which is what stops a repeat', () => {
+  const box = (ledger) => sandbox.walletPayCardHtml({ id: 7, name: 'Ava', balance_cents: 1850, history: { weeks: [], ledger } }, '2026-12-11');
+  assert.match(box([{ id: 9, kind: 'bonus' }, { id: 8, kind: 'payout' }, { id: 3, kind: 'payout' }]), /data-wallet-cents="1850" data-wallet-last="8">/);
+  assert.doesNotMatch(box([{ id: 9, kind: 'bonus' }]), /data-wallet-last/);
+});
+
 test('walletPayCardHtml: all of it, or the four biggest bills that fit', () => {
   const chips = (bal) => [...sandbox.walletPayCardHtml({ id: 7, name: 'Ava', balance_cents: bal }, '2026-12-11')
     .matchAll(/data-wpay-part="(\d+)" aria-pressed="(true|false)">([^<]*)</g)].map((m) => m.slice(1).join(' '));

@@ -618,22 +618,33 @@ child's card `pay_unknown`, which says "Pay and goal tags unavailable
 right now", so a row with no tag never reads as paying nothing. One
 child's failure leaves the others tagged.
 
-Settings shows each wallet's summary since its last payout (owner,
+Settings shows each wallet's summary since its last full payout (owner,
 2026-11-27): chores, their money, streak bonuses, the total and the current
 streak. `rewards.since_payout` is pure. A payout row keeps `chores_n`, the
 done house chores the person had earned since launch when it was paid, so
 the chores since are today's count minus it, and an old-day fix after a
 payout moves both the count and the money. The money is split from
 `balance_cents` itself (bonus rows after the payout, and the rest is
-chores), so the total is the balance by construction, and `/api/rewards`
+chores, with what was paid out in part added back), so the total is the balance by construction, and `/api/rewards`
 reads the balance from the summary. A payout made before `chores_n` existed
 counts the chores ticked after it (`done_at`, compared as instants), then
 lets the money correct that count at the person's chore price, since an
 untick of a paid chore leaves no row and a re-tick looks new; if the two
 still disagree it logs once. A streak that could not be read is `null` and
 the card says "Streak unavailable". Paid answers with the summary
-it paid for, which the Paid message shows. Paid zeroes the wallet, so the
-summary needs no reset of its own.
+it paid for, which the Paid message shows. Paying all of it zeroes the
+wallet, so the summary needs no reset of its own.
+
+A payout can be part of the wallet (2026-12-28). The row keeps what it left
+(`left_cents`; NULL on rows from before, which paid everything), and only a
+payout that left nothing starts the summary over. The Pay box sends the
+balance (`expect`) and the newest payout it showed (`last`). `pay_out` checks
+both in the transaction that writes, and a newer payout or another balance
+pays nothing: the 409 has the balance now and `paid_since`, the amounts paid
+after `last`. The balance alone would not do, since a chore can bring a part
+paid wallet back to the same number. When a reply is lost, the box is drawn
+again from the same answer it was checked against, so a payout still landing
+is always newer than the box.
 
 ### 8.2 Backups (as built, 2026-11)
 Designed in `docs/superpowers/specs/2026-11-27-backups-design.md`; operator

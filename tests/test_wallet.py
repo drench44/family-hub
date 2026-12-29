@@ -201,7 +201,10 @@ def test_a_repeated_part_payout_is_refused_even_at_the_same_balance(conn):
     assert (e.value.cents, e.value.paid_since) == (60, [30])
     assert not conn.in_transaction and len(fdb.ledger_for(conn, pid)) == 1
     # once the screen shows that payout, a second one of the same amount is meant
-    assert wallet.pay_out(conn, pid, LAUNCH, expect_cents=60, cents=30, last_payout=first["id"])["left_cents"] == 30
+    again = wallet.pay_out(conn, pid, LAUNCH, expect_cents=60, cents=30, last_payout=first["id"])
+    assert again["left_cents"] == 30
+    # the Pay box takes the first payout in the history for the newest
+    assert [r["id"] for r in wallet.history(conn, pid, LAUNCH.isoformat())["ledger"]] == [again["id"], first["id"]]
 
 
 def test_a_part_that_is_the_whole_wallet_is_a_full_payout(conn):

@@ -8910,8 +8910,9 @@ def test_retagging_a_done_chore_applies_today_until_it_is_paid_out(
     assert _earned(app_mod, pid) == 30
 
 
+@pytest.mark.parametrize("part", ["", "?expect=30&cents=10&last=0"])
 def test_a_done_chore_paid_out_today_keeps_its_kind_and_pay_when_retagged(
-        client, app_mod, monkeypatch):
+        client, app_mod, monkeypatch, part):
     now = _house_now(12)
     pid, cid = _wallet_on(client, app_mod, monkeypatch, now)
     client.get("/api/hub")
@@ -8919,7 +8920,7 @@ def test_a_done_chore_paid_out_today_keeps_its_kind_and_pay_when_retagged(
     client.get("/api/hub")
     paid = _earned(app_mod, pid)
     assert paid == 30
-    assert client.post(f"/api/rewards/payout/{pid}", headers=PIN).status_code == 200
+    assert client.post(f"/api/rewards/payout/{pid}{part}", headers=PIN).status_code == 200
     assert client.patch(f"/api/admin/chores/{cid}", json={"kind": "personal"},
                         headers=PIN).status_code == 200
     client.get("/api/hub")

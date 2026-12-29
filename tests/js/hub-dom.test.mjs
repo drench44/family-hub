@@ -12903,7 +12903,7 @@ test('wallet Paid: asks through the parent PIN, posts the payout, closes and ref
   sandbox.poll = async () => { polled++; };
   const btn = { dataset: { walletPaid: '7', walletCents: '1850' }, disabled: false };
   await sandbox.walletPaid(btn);
-  assert.deepEqual(calls[0].slice(0, 2), ['/api/rewards/payout/7?expect=1850', 'POST']);
+  assert.deepEqual(calls[0].slice(0, 2), ['/api/rewards/payout/7?expect=1850&last=0', 'POST']);
   assert.match(calls[0][2], /needs a parent/);
   assert.ok(document.getElementById('ev-modal').classList.contains('hidden'));
   assert.match(document.getElementById('toast').textContent, /Paid \$18\.50/);
@@ -13023,7 +13023,7 @@ test('part payout: a tapped or typed amount is what Paid says and sends', async 
   sandbox.jParent = async (url) => { calls.push(url); return { paid: { cents: 2000, left_cents: 11080 } }; };
   sandbox.poll = async () => {};
   await sandbox.walletPaid(box.paid);
-  assert.deepEqual(calls, ['/api/rewards/payout/7?expect=13080&cents=2000&last=0']);
+  assert.deepEqual(calls, ['/api/rewards/payout/7?expect=13080&last=0&cents=2000']);
   assert.match(document.getElementById('toast').textContent, /Paid \$20\.00\. \$110\.80 stays/);
 });
 
@@ -13060,8 +13060,11 @@ test('part payout: a lost reply is found in the history, by a new payout of that
     sandbox.poll = async () => { polled++; };
     await sandbox.walletPaid(box.paid);
     return { shut: document.getElementById('ev-modal').classList.contains('hidden'),
-      toast: document.getElementById('toast').textContent, polled };
+      toast: document.getElementById('toast').textContent, polled, label: box.paid.textContent, part: box.paid.dataset.walletPart };
   };
+  // paid since, but another amount: say so, not that nothing was paid
+  assert.match((await run(changed, [{ id: 5, kind: 'payout', cents: 700 }])).toast,
+    /\$7\.00 was already paid\. \$80\.80 is left\. This tap paid nothing/);
   for (const why of [lost, changed]) {
     const got = await run(why, [{ id: 5, kind: 'payout', cents: 5000 }]);
     assert.deepEqual([got.shut, got.polled], [true, 1]);
@@ -13073,9 +13076,26 @@ test('part payout: a lost reply is found in the history, by a new payout of that
     for (const ledger of [[{ id: 4, kind: 'payout', cents: 5000 }], [{ id: 5, kind: 'payout', cents: 700 }]]) {
       const no = await run(why, ledger);
       assert.equal(no.shut, false);
-      assert.doesNotMatch(no.toast, /already paid/);
+      assert.doesNotMatch(no.toast, /The \$50\.00 is already paid/);
+      assert.deepEqual([no.label, no.part], ['Paid $50.00', '5000'], 'never back to all of it');
     }
   }
+});
+
+test('part payout: the box stays where it is when the wall keyboard closes, and only the wall moves it', async () => {
+  const { document, sandbox, fire } = newHub();
+  payBox(document);
+  const m = document.getElementById('ev-modal');
+  const one = document.querySelector;
+  const field = { id: 'wpay-other' };
+  fire('focusin', { target: field });
+  assert.equal(m.classList.contains('wpay-top'), false, 'a phone has its own keyboard');
+  document.querySelector = (q) => (q === '.osk' ? {} : one(q));
+  fire('focusin', { target: field });
+  fire('focusout', { target: field });
+  assert.equal(m.classList.contains('wpay-top'), true);
+  sandbox.closeEventDetail();
+  assert.equal(m.classList.contains('wpay-top'), false);
 });
 
 test('part payout: no answer and no way to check never says nothing was paid', async () => {
@@ -13096,8 +13116,54 @@ test('part payout: no answer and no way to check never says nothing was paid', a
     assert.equal(box.paid.disabled, false);
   }
   // every tap from this box says the same last payout, which is what the hub checks
-  assert.deepEqual([...new Set(sent)], ['/api/rewards/payout/7?expect=13080&cents=5000&last=4']);
+  assert.deepEqual([...new Set(sent)], ['/api/rewards/payout/7?expect=13080&last=4&cents=5000']);
   assert.match(await tap(new Error('That PIN didn’t match. Nothing was changed.')), /PIN didn’t match/);
+});
+
+test('part payout: a payout that lands while the box is redrawn is still newer than the box', async () => {
+  const { document, sandbox } = newHub();
+  document.getElementById('ev-modal').classList.add('hidden');
+  const at = (balance_cents, ledger) => ({ today: '2026-12-11', people: [{ ...W_KID, balance_cents, history: { weeks: [], ledger } }] });
+  const before = at(13080, [{ id: 4, kind: 'payout', cents: 900 }]);
+  const after = at(8080, [{ id: 5, kind: 'payout', cents: 5000 }, { id: 4, kind: 'payout', cents: 900 }]);
+  const answers = [before, before, after];             // opened, looked at, and only then it landed
+  sandbox.j = async () => answers.shift();
+  await sandbox.openWalletPay('7');
+  sandbox.jParent = async () => { throw new TypeError('Failed to fetch'); };
+  await sandbox.walletPaid({ dataset: { walletPaid: '7', walletCents: '13080', walletPart: '5000', walletLast: '4' }, disabled: false });
+  assert.match(document.getElementById('ev-card').innerHTML, /data-wallet-cents="13080" data-wallet-last="4"/);
+  assert.match(document.getElementById('toast').textContent, /didn’t answer, and the payout isn’t in the history/);
+});
+
+test('part payout: no other amount can be picked while one is being sent', async () => {
+  const { document, sandbox } = newHub();
+  const box = payBox(document);
+  sandbox.walletPart(5000);
+  let done;
+  sandbox.jParent = () => new Promise((r) => { done = r; });
+  sandbox.poll = async () => {};
+  const paying = sandbox.walletPaid(box.paid);
+  sandbox.walletPart(1000);
+  assert.deepEqual([box.paid.disabled, box.paid.textContent], [true, 'Paid $50.00']);
+  done({ paid: { cents: 5000, left_cents: 8080 } });
+  await paying;
+  assert.match(document.getElementById('toast').textContent, /Paid \$50\.00/);
+});
+
+test('part payout: no answer after the box was closed sends the parent to the history', async () => {
+  const { document, sandbox } = newHub();
+  const box = payBox(document);
+  sandbox.walletPart(5000);
+  let fail;
+  sandbox.jParent = () => new Promise((_, rej) => { fail = rej; });
+  sandbox.j = async () => { throw new TypeError('Failed to fetch'); };
+  const paying = sandbox.walletPaid(box.paid);
+  sandbox.closeEventDetail();
+  fail(new TypeError('Failed to fetch'));
+  await paying;
+  const said = document.getElementById('toast').textContent;
+  assert.match(said, /may already be paid\. Look at the history in Settings/);
+  assert.doesNotMatch(said, /twice/);
 });
 
 test('person card: today\'s wallet is tappable, a past or future day only looks', () => {
@@ -15512,7 +15578,7 @@ test('About: a health report that does not load says so, and Check again asks ag
 
 const walletPage = (state, routes = {}) => mountSettings({ page: 'wallet',
   routes: { 'GET /api/rewards': state, ...routes } });
-const CONTROLS = '[data-rw-pay],[data-rw-step],[data-st-wallet],[data-rw-toggle],[data-st-step],[name="cents_per_chore"],[name="fix_cutoff"]';
+const CONTROLS = '[data-rw-pay],[data-wallet-pay],[data-rw-step],[data-st-wallet],[data-rw-toggle],[data-st-step],[name="cents_per_chore"],[name="fix_cutoff"]';
 
 test('wallet: a locked page disables the money controls; Unlock checks the PIN and enables them', async () => {
   let right = false;
