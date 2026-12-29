@@ -33,6 +33,8 @@ from urllib.parse import quote, urlsplit
 import websockets
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
+from . import request_guard
+
 log = logging.getLogger("family_hub.go2rtc_proxy")
 
 # go2rtc's stream.html loads ./video-stream.js, which imports ./video-rtc.js.
@@ -135,6 +137,12 @@ async def bridge(client: WebSocket, http_base: str, src: str,
     if src not in allowed:
         _warn_refused("not a configured stream", src,
                       "the player asked for a stream config.json does not show")
+        await client.close(code=CLOSE_POLICY)
+        return
+    if not request_guard.known_host(client.headers.get("host")):
+        # a page that pointed its own name at the hub passes same_origin
+        _warn_refused("unknown name", src, "Host %r is not in HUB_HOSTS"
+                      % client.headers.get("host"))
         await client.close(code=CLOSE_POLICY)
         return
     if not same_origin(client):

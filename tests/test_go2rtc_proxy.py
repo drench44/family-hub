@@ -551,3 +551,86 @@ def test_camera_links_point_at_the_hub_not_go2rtc(tmp_path, monkeypatch):
             for u in (cam["tile"], cam["full"])]
     assert urls and all(u.startswith("/go2rtc/stream.html?src=") for u in urls)
     assert not any("1984" in u or "unused-by-the-hub" in u for u in urls)
+
+
+# ---------------------------------------------------------------- the hub's own names
+
+REBOUND = {"host": "evil.example:8138", "origin": "http://evil.example:8138"}
+CAMERA_GETS = ["/api/tiles/camera.jpg?src=cam", "/go2rtc/stream.html?src=cam", "/go2rtc/video-rtc.js",
+               "/go2rtc/api/hls/playlist.m3u8?id=1"]
+
+
+def _answering(tmp_path, monkeypatch, base):
+    """The hub with a go2rtc that has every picture and file; returns the
+    addresses asked of it."""
+    appmod = _app(tmp_path, monkeypatch, base)
+    monkeypatch.delenv("HUB_HOSTS", raising=False)
+    asked = []
+
+    async def get(url, **kw):
+        asked.append(url)
+        return httpx.Response(200, content=b"private", request=httpx.Request("GET", url))
+    monkeypatch.setattr(appmod._http, "get", get)
+    return appmod, asked
+
+
+@pytest.mark.parametrize("path", CAMERA_GETS)
+def test_a_page_that_points_its_own_name_at_the_hub_sees_no_camera(tmp_path, monkeypatch, path):
+    """DNS rebinding: to the browser such a page is the hub's own, so it could
+    read the picture. go2rtc is never asked for one."""
+    appmod, asked = _answering(tmp_path, monkeypatch, "http://127.0.0.1:1")
+    with TestClient(appmod.app) as c:
+        asked.clear()
+        r = c.get(path, headers=REBOUND)
+        assert r.status_code == 403 and "HUB_HOSTS" in r.json()["detail"]
+        assert b"private" not in r.content and asked == []
+
+
+@pytest.mark.parametrize("path", CAMERA_GETS)
+@pytest.mark.parametrize("host", ["192.0.2.10:8138", "localhost:8138", "[fd00::5]:8138", "family-hub",
+                                  "hub.local", "hub.example.com"])
+def test_the_cameras_show_on_every_name_of_the_hubs_own(tmp_path, monkeypatch, path, host):
+    appmod, asked = _answering(tmp_path, monkeypatch, "http://127.0.0.1:1")
+    monkeypatch.setenv("HUB_HOSTS", "hub.example.com")
+    with TestClient(appmod.app) as c:
+        r = c.get(path, headers={"host": host})
+        assert r.status_code == 200 and r.content == b"private"
+
+
+def test_every_camera_address_is_in_the_list_above(tmp_path, monkeypatch):
+    """A new camera route has to join CAMERA_GETS, so it can't miss the check."""
+    appmod = _app(tmp_path, monkeypatch, "http://127.0.0.1:1")
+    found = {r.path for r in appmod.app.routes
+             if "GET" in (getattr(r, "methods", None) or ()) and ("camera" in r.path or "go2rtc" in r.path)}
+    assert found == {"/api/tiles/camera.jpg", "/go2rtc/{name}", "/go2rtc/api/hls/{name}"}
+
+
+def test_ws_refuses_a_page_that_points_its_own_name_at_the_hub(tmp_path, monkeypatch, fake, caplog):
+    g = fake()
+    appmod = _app(tmp_path, monkeypatch, g.base)
+    monkeypatch.delenv("HUB_HOSTS", raising=False)
+    caplog.set_level(logging.WARNING, logger="family_hub.go2rtc_proxy")
+    with TestClient(appmod.app) as c:
+        with pytest.raises(WebSocketDisconnect) as exc:
+            with c.websocket_connect("/go2rtc/api/ws?src=cam", headers=REBOUND) as ws:
+                ws.receive_text()
+        assert exc.value.code == go2rtc_proxy.CLOSE_POLICY
+        assert g.paths == []
+        assert "'evil.example:8138' is not in HUB_HOSTS" in caplog.text
+        monkeypatch.setenv("HUB_HOSTS", "evil.example")
+        with c.websocket_connect("/go2rtc/api/ws?src=cam", headers=REBOUND) as ws:
+            ws.send_text("hi")
+            ws.receive_text()
+    assert g.paths == ["/api/ws?src=cam"]
+
+
+def test_a_refused_camera_is_not_logged_as_a_change(tmp_path, monkeypatch, caplog):
+    from family_hub import request_guard
+    monkeypatch.setattr(request_guard, "_logged", {})
+    appmod, _ = _answering(tmp_path, monkeypatch, "http://127.0.0.1:1")
+    caplog.set_level(logging.WARNING, logger="family_hub.guard")
+    with TestClient(appmod.app) as c:
+        for _ in range(3):
+            c.get("/api/tiles/camera.jpg?src=cam", headers=REBOUND)
+    assert [r.getMessage() for r in caplog.records] == [
+        "refused a camera picture from /api/tiles/camera.jpg: Host 'evil.example:8138' is not in HUB_HOSTS"]
