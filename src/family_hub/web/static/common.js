@@ -2893,8 +2893,9 @@ function helpTopics(ctx) {
     topics.push({
       id: 'editing', title: 'Changing chores and people',
       paras: [
-        'Tap the Chores title, then Edit chores. This only works on today.',
+        'Tap the Chores title, then Edit chores. This only works on today. To change just one person’s, tap their name, then Edit chores.',
         'Tap + New chore to add one, the pencil to change one, or the trash can to delete one. The form asks how often and who does it, and shows who has it on the next few days before you save.',
+        'When the chore wallet is on and there is a parent PIN, adding or deleting a house chore asks for it, and so does changing how often it comes up or who does it. A personal goal, a one-time item or a new name never asks.',
         'Changes only affect today and later. Past days stay the way they were, so nobody’s streak changes.',
         'People are in Settings, under People and chores, and at the foot of that page. Add someone, rename or recolor them, or set them away. Turn off On the wall (the chores page calls it Deactivate) to take someone off but keep them. Delete removes them for good.',
       ],

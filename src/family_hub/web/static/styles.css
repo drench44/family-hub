@@ -1671,6 +1671,9 @@ button.person-name:focus-visible { outline: 2px solid var(--accent); outline-off
 .solo > .cal-note { margin-bottom: 14px; }
 .solo .card { padding: 18px 24px; }
 .solo h3 { margin: 0 0 10px; font-size: 16px; font-weight: 600; color: var(--dim); }
+.solo-today { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.solo-today h3 { margin: 0; }
+.solo-edit-note { margin: 12px 0 0; font-size: 15px; color: var(--dim); }
 .solo .chore-row { min-height: 64px; font-size: 24px; }
 .solo .chore-title { font-size: 24px; }
 .solo .chore-check { width: 36px; height: 36px; font-size: 19px; }
@@ -2931,14 +2934,14 @@ body.overlay-open { overflow: hidden; }
 /* A column is narrow, so the small words go under the chore instead of squeezing
    it: "covering for Milo" always, whose week and "personal goal" while editing,
    when a pencil and a bin take their share. */
-#chores-full :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0; }
-#chores-full :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) > .chore-icon { margin-right: 8px; }   /* not a gap: a chore without one stays in line */
-#chores-full :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) > * { grid-column: 1; grid-row: 1 / span 4; }
-#chores-full :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) > .chore-money { grid-column: 3; }
-#chores-full :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) > .chore-title { grid-column: 2; grid-row: 1; }
-#chores-full :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) > .chore-covering { grid-column: 2; grid-row: 2; }
-#chores-full :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) > .chore-rot { grid-column: 2; grid-row: 3; }
-#chores-full .is-editing > .chore-body > .chore-goal { grid-column: 2; grid-row: 4; justify-self: start; margin-left: 0; padding-left: 0; font-size: 13px; }
+:is(#chores-full, #person-full) :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0; }
+:is(#chores-full, #person-full) :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) > .chore-icon { margin-right: 8px; }   /* not a gap: a chore without one stays in line */
+:is(#chores-full, #person-full) :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) > * { grid-column: 1; grid-row: 1 / span 4; }
+:is(#chores-full, #person-full) :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) > .chore-money { grid-column: 3; }
+:is(#chores-full, #person-full) :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) > .chore-title { grid-column: 2; grid-row: 1; }
+:is(#chores-full, #person-full) :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) > .chore-covering { grid-column: 2; grid-row: 2; }
+:is(#chores-full, #person-full) :where(.chore-body:has(> .chore-covering), .is-editing > .chore-body:has(> .chore-rot, > .chore-goal)) > .chore-rot { grid-column: 2; grid-row: 3; }
+:is(#chores-full, #person-full) .is-editing > .chore-body > .chore-goal { grid-column: 2; grid-row: 4; justify-self: start; margin-left: 0; padding-left: 0; font-size: 13px; }
 .overlay-home {
   position: absolute; top: 16px; left: 16px; z-index: 10;
   font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;

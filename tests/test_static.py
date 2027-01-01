@@ -3636,14 +3636,14 @@ def test_all_chores_gives_each_person_a_column_on_a_wide_screen_only():
 
 def test_all_chores_puts_the_small_words_under_the_chore():
     """Beside it they squeezed a title until it broke mid-word."""
-    row = ("#chores-full :where(.chore-body:has(> .chore-covering), "
+    row = (":is(#chores-full, #person-full) :where(.chore-body:has(> .chore-covering), "
            ".is-editing > .chore-body:has(> .chore-rot, > .chore-goal))")
     assert row + " { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0; }" in CSS
     for part, place in (("*", "grid-column: 1; grid-row: 1 / span 4;"), (".chore-icon", "margin-right: 8px;"),
                         (".chore-money", "grid-column: 3;"), (".chore-title", "grid-column: 2; grid-row: 1;"),
                         (".chore-covering", "grid-column: 2; grid-row: 2;"), (".chore-rot", "grid-column: 2; grid-row: 3;")):
         assert f"{row} > {part} {{ {place} }}" in CSS, part
-    assert "#chores-full .is-editing > .chore-body > .chore-goal { grid-column: 2; grid-row: 4;" in CSS
+    assert ":is(#chores-full, #person-full) .is-editing > .chore-body > .chore-goal { grid-column: 2; grid-row: 4;" in CSS
 
 
 def test_wall_refresh_spin_stands_still_for_reduced_motion():

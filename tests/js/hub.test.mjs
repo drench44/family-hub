@@ -1648,7 +1648,7 @@ test('help text: no em or en dashes, and no names, in every string the help can 
     'Calendar', 'Camera', 'Cameras', 'Changes', 'Changing', 'Check', 'Chores', 'D', 'Deactivate', 'Delete',
     'Each', 'Edit', 'Everyone', 'Everyone’s', 'Features', 'Finish', 'Fix', 'Fleet', 'From', 'Full', 'Going',
     'Green', 'Home', 'House', 'How', 'If', 'In', 'Items', 'It', 'Last', 'Later', 'Laundry', 'Loading', 'Month',
-    'New', 'No', 'Now', 'On', 'Once', 'One', 'Only', 'Open', 'Past', 'People', 'Pick', 'Reminders', 'Right', 'Safari',
+    'New', 'No', 'Now', 'On', 'Once', 'One', 'Only', 'Open', 'PIN', 'Past', 'People', 'Pick', 'Reminders', 'Right', 'Safari',
     'Screen', 'Scroll', 'Servers', 'Settings', 'Share', 'Soon', 'Sync', 'Tap', 'Test', 'That', 'The', 'This',
     'To', 'To-Do', 'To-dos', 'Trip', 'UV', 'Untick', 'Use', 'Waiting', 'Weather', 'When', 'While', 'You', 'iCloud',
     'iPhone']);

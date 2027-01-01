@@ -66,7 +66,8 @@ away/pause mode so a trip never breaks a streak, and a one-shot confetti
 celebration when someone clears their day.
 
 Tap a name to open that person big: today's chores, their streak and week,
-shields, wallet and every badge. Chores tick with one tap there too.
+shields, wallet and every badge. Chores tick with one tap there too, and
+**Edit chores** there adds, changes or deletes that person's.
 
 On the opened chores page, what is left leads in bigger rows and done chores
 sink to the bottom. A row just ticked holds its place for two seconds (and for
@@ -105,8 +106,9 @@ stays in the wallet, and the summary says how much was already paid. Each person
 (on by default): off is streak only, for someone who keeps a streak but isn't
 paid. Their card shows the streak and shields with no wallet, their chores add
 nothing, no streak bonus pays, and they drop out of the projected cost. An
-optional parent PIN guards the money settings, payouts, the Earns money switch
-and fixes to old days. Off until a parent turns it on in Settings.
+optional parent PIN guards the money settings, payouts, the Earns money switch,
+fixes to old days, and adding, changing or deleting a house chore (a personal goal,
+a one-time item or a new name never asks). Off until a parent turns it on in Settings.
 **Hitting a milestone takes over the whole screen.** Bulbs spell the number and light one at
 a time in that person's color, then their name and the money land with
 fireworks. It plays the moment the milestone is reached, on every screen that is
@@ -500,7 +502,7 @@ every card), **People and chores**, the **Chore wallet**,
 **How it works** and **About and health** look after the hub itself. Every setting has
 one plain line that says what it does, saves the moment you change it, and says
 so when it could not. **Look** has a live picture of the wall (or your phone),
-so you see a theme, a color or a season's photo on your own cards as you tap. With a parent PIN set, money, turning a card off, deleting
+so you see a theme, a color or a season's photo on your own cards as you tap. With a parent PIN set, money, house chores (with the wallet on), turning a card off, deleting
 a person, calendar links, cameras and signing out of iCloud ask for it.
 
 ![The Settings page: a live picture of your own wall that changes as you tap a theme, a color, a column style or a season's photo, and the list of groups on a phone](settings.jpg)
