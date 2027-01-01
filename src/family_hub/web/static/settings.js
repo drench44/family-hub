@@ -1732,7 +1732,7 @@ async function saveDimHours(patch) {
 
 /* ---- Whole family > Parent PIN ---- */
 
-const ST_GUARDS = ['Paying out, and changing what chores pay', 'Changing older days', 'Changing who earns money', 'Turning a card off for everyone',
+const ST_GUARDS = ['Paying out, and changing what chores pay', 'Adding, changing or deleting a house chore, with the wallet on', 'Changing older days', 'Changing who earns money', 'Turning a card off for everyone',
   'Deleting a person', 'Signing out of iCloud', 'The backup password and folder'];
 
 function stPinHtml() {

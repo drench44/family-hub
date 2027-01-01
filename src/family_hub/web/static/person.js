@@ -63,7 +63,7 @@ function personBadgesHtml(r) {
 }
 
 function personViewHtml(p, opts = {}) {
-  const { nameById = null, day = '', awayOk = true, old = false, isToday = true } = opts;
+  const { nameById = null, day = '', awayOk = true, old = false, isToday = true, editing = false } = opts;
   const first = (p.person.name || '').split(' ')[0];
   const r = p.reward && !p.reward.error ? p.reward : null;
   const left = p.chores.filter((ch) => !ch.done).length;
@@ -81,12 +81,16 @@ function personViewHtml(p, opts = {}) {
     + `<p class="solo-said${free || (p.chores.length && !left && !p.away && !old) ? ' is-done' : ''}">${said}</p></header>`
     + (old ? `<div class="cal-note" role="status">Can’t reach the hub. This may be out of date.</div>` : '')
     + (awayOk === false ? `<div class="cal-note">away status unavailable</div>` : '')
-    + `<div class="solo-cols"><section class="card"><h3>Today</h3>`
+    + `<div class="solo-cols"><section class="card"><div class="solo-today"><h3>Today</h3>`
+    + `<button class="cal-nav-btn ch-edit-toggle${editing ? ' active' : ''}" type="button" data-solo-edit="1">${editing ? 'Done' : 'Edit chores'}</button></div>`
     + momentReplayHtml(p.reward, p.person.id)
     + shieldOfferHtml(p.reward, p.person.id)
     + (p.chores.length
-      ? p.chores.map((ch) => choreRowHtml(ch, first, { nameById, day })).join('')
-      : `<div class="cal-empty">${p.away ? 'Nothing to do while away' : 'Nothing today'}</div>`)
+      ? p.chores.map((ch) => choreRowHtml(ch, first, { nameById, day, editing })).join('')
+      : editing ? '' : `<div class="cal-empty">${p.away ? 'Nothing to do while away' : 'Nothing today'}</div>`)
+    + (editing ? `<button class="chore-row chore-add" type="button" data-add-chore="${Number(p.person.id)}">`
+      + `<span class="chore-check chore-add-plus">+</span><span class="chore-body"><span class="chore-title">Add chore</span></span></button>`
+      + `<p class="solo-edit-note">Only today’s chores are here. To change one for another day, tap the Chores title on the home screen, then Edit chores.</p>` : '')
     + `</section><div class="solo-side"><section class="card solo-streak"><h3>Streak</h3>${personRingHtml(p)}${personWeekHtml(p, day)}`
     + (max ? `<p class="solo-shields">${Array.from({ length: max }, (_, i) => SHIELD_SVG(i < held)).join('')} ${held} of ${max} saves</p>` : '')
     + `</section>`
@@ -94,6 +98,10 @@ function personViewHtml(p, opts = {}) {
     + personBadgesHtml(p.reward)
     + `</div></div></div>`;
 }
+
+/* Their rows open the chore editor instead of ticking. Opening anyone's screen
+   starts it off (openOverlay). */
+let personEditing = false;
 
 const personOf = (view) => (String(view || '').startsWith('person:') ? view.slice(7) : null);
 
@@ -108,12 +116,15 @@ function renderPersonFull() {
   if (!p || !featureEnabled('chores')) { closeOverlay(); return; }
   // a repaint must not lose a keyboard's place in the list
   const at = document.activeElement;
-  const held = at && at.dataset && at.dataset.chore && host.contains(at) ? at.dataset.chore : null;
+  const attr = personEditing ? 'edit-chore' : 'chore';
+  const heldId = at && at.dataset && at.dataset[personEditing ? 'editChore' : 'chore'];
+  const held = heldId && host.contains(at) ? heldId : null;
   host.innerHTML = personViewHtml(p, {
     nameById: new Map(hubData.people.map((x) => [x.person.id, x.person.name])),
     day: hubData.date, isToday: hubData.date === todayISO(Date.now()), awayOk: hubData.away_ok,
     old: document.body.dataset.conn === 'down' || Date.now() - hubDataAt > NOW_HUB_STALE_MS,
+    editing: personEditing,
   });
-  const row = held && host.querySelector(`.chore-row[data-chore="${Number(held)}"]`);
+  const row = held && host.querySelector(`.chore-row[data-${attr}="${Number(held)}"]`);
   if (row) row.focus({ preventScroll: true });
 }

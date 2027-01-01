@@ -1,5 +1,5 @@
 """The parent PIN: guards the chore wallet's money actions (old-day edits,
-Paid, reward settings, house/personal on a chore).
+Paid, reward settings, adding, changing or deleting a house chore).
 
 The hub's trust model stays LAN-only with no logins; the PIN only keeps a
 child from quietly changing money on the shared wall. It is 4 to 6 digits

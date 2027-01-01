@@ -21,7 +21,7 @@ function hub() {
   vm.runInContext(`var hubData = null, openView = null, hubDataAt = Date.now(), NOW_HUB_STALE_MS = 300000;
     function featureEnabled() { return on; }
     function closeOverlay() { closed += 1; openView = null; }
-    function choreRowHtml(ch, first, opts) { rows.push([ch.id, first, opts.day]); return '<button class="chore-row" data-chore="' + ch.id + '"></button>'; }`, box);
+    function choreRowHtml(ch, first, opts) { rows.push([ch.id, first, opts.day]); if (opts.editing) return '<button class="chore-row" data-edit-chore="' + ch.id + '"></button>'; return '<button class="chore-row" data-chore="' + ch.id + '"></button>'; }`, box);
   return box;
 }
 
@@ -191,4 +191,30 @@ test('a keyboard keeps its place through a repaint', () => {
   h.document.activeElement = { dataset: {} };
   h.renderPersonFull();
   assert.equal(asked.length, 1, 'nothing was focused, nothing is');
+});
+
+test('Edit chores turns the rows into edit rows, with a way to add one', () => {
+  const { personViewHtml } = hub();
+  const plain = personViewHtml(person(), { day: DAY });
+  assert.match(plain, /data-solo-edit="1">Edit chores</);
+  assert.doesNotMatch(plain, /data-edit-chore|data-add-chore|Only today/);
+  const out = personViewHtml(person(), { day: DAY, editing: true });
+  assert.match(out, /data-solo-edit="1">Done</);
+  assert.equal([...out.matchAll(/data-edit-chore=/g)].length, 2);
+  assert.doesNotMatch(out, /data-chore=/, 'a tap never ticks while editing');
+  assert.match(out, /data-add-chore="1"/, 'a new one starts on this person');
+  assert.match(personViewHtml(person({ chores: [] }), { day: DAY, editing: true }), /data-add-chore="1"/);
+});
+
+test('a keyboard keeps its place while editing too', () => {
+  const h = hub();
+  const asked = [];
+  h.hubData = { date: DAY, people: [person()] };
+  h.openView = 'person:1';
+  vm.runInContext('personEditing = true', h);
+  h.document.activeElement = { dataset: { editChore: '8' } };
+  h.host.querySelector = (s) => ({ focus: () => asked.push(s) });
+  h.renderPersonFull();
+  assert.match(h.host.innerHTML, /data-edit-chore="8"/);
+  assert.deepEqual(asked, ['.chore-row[data-edit-chore="8"]']);
 });

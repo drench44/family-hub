@@ -8673,6 +8673,144 @@ def test_reassigning_a_paid_chore_done_today_needs_the_pin(client, app_mod):
     assert wallet.earned_cents(c, pid, launch) > 0
 
 
+def _new_chore(pid, **over):
+    return {"title": "Clean Bedroom", "schedule_kind": "days", "days_mask": 16,
+            "assign_kind": "fixed", "fixed_person_id": pid, **over}
+
+
+def _chore_titles(client):
+    return [ch["title"] for ch in client.get("/api/admin/state").json()["chores"]]
+
+
+def test_adding_a_house_chore_needs_the_pin(client, app_mod):
+    """Owner, 2027-01-01: adding, changing and deleting a house chore all ask
+    for the parent PIN. A new one used to go straight in, so a personal goal
+    could be deleted and added back as a paid chore."""
+    pid, _, _ = _kid_with_history(client, app_mod)
+    _enable(client)
+    r = client.post("/api/admin/chores", json=_new_chore(pid))
+    assert r.status_code == 403 and r.json()["detail"] == {"pin": "required"}
+    assert "Clean Bedroom" not in _chore_titles(client)            # refused, not half saved
+    r = client.post("/api/admin/chores", json=_new_chore(pid),
+                    headers={"X-Parent-Pin": "0000"})
+    assert r.status_code == 403 and r.json()["detail"] == {"pin": "wrong"}
+    assert client.post("/api/admin/chores", json=_new_chore(pid),
+                       headers=PIN).status_code == 200
+    # neither of these ever earns
+    for free in ({"kind": "personal"},
+                 {"schedule_kind": "once", "date": _today().isoformat()}):
+        assert client.post("/api/admin/chores", json=_new_chore(pid, **free)
+                           ).status_code == 200, free
+
+
+@pytest.mark.parametrize("change", [
+    {"kind": "personal"}, {"active": 0}, {"schedule_kind": "daily"},
+    {"days_mask": 1}, {"week_interval": 2},
+    {"schedule_kind": "interval", "interval_days": 3},
+    {"schedule_kind": "once", "date": "2099-01-01"},
+    {"fixed_person_id": "other"},
+    {"assign_kind": "rotation", "rotation_order": ["pid", "other"]},
+])
+def test_changing_what_a_house_chore_pays_needs_the_pin(client, app_mod, change):
+    """Not yet done today, so only the change itself is what asks."""
+    pid, _, _ = _kid_with_history(client, app_mod)
+    other = _mk_person(client, "Ben")
+    who = {"pid": pid, "other": other}
+    change = {k: [who.get(x, x) for x in v] if isinstance(v, list)
+              else who.get(v, v) for k, v in change.items()}
+    _enable(client)
+    made = client.post("/api/admin/chores", json=_new_chore(pid), headers=PIN).json()
+    url = f"/api/admin/chores/{made['id']}"
+    r = client.patch(url, json=change)
+    assert r.status_code == 403 and r.json()["detail"] == {"pin": "required"}
+    now = [ch for ch in client.get("/api/admin/state").json()["chores"]
+           if ch["id"] == made["id"]]
+    assert all(now[0][k] == made[k] for k in app_mod._PAY_FIELDS)
+    assert client.patch(url, json=change, headers=PIN).status_code == 200
+
+
+def test_changing_who_takes_turns_needs_the_pin(client, app_mod):
+    pid, _, _ = _kid_with_history(client, app_mod)
+    other = _mk_person(client, "Ben")
+    _enable(client)
+    cid = client.post("/api/admin/chores", headers=PIN, json=_new_chore(
+        pid, assign_kind="rotation", fixed_person_id=None,
+        rotation_order=[pid, other])).json()["id"]
+    url = f"/api/admin/chores/{cid}"
+    for change in ({"rotation_order": [other, pid]}, {"rotate_every": "week"}):
+        assert client.patch(url, json=change).status_code == 403, change
+        assert client.patch(url, json=change, headers=PIN).status_code == 200, change
+
+
+@pytest.mark.parametrize("start, change", [
+    ({"kind": "personal"}, {"kind": "house"}),
+    ({"schedule_kind": "once", "date": "2099-01-01"}, {"schedule_kind": "daily"}),
+])
+def test_turning_something_unpaid_into_a_house_chore_needs_the_pin(
+        client, app_mod, start, change):
+    pid, _, _ = _kid_with_history(client, app_mod)
+    _enable(client)
+    cid = client.post("/api/admin/chores", json=_new_chore(pid, **start)).json()["id"]
+    assert client.patch(f"/api/admin/chores/{cid}", json=change).status_code == 403
+    assert client.patch(f"/api/admin/chores/{cid}", json=change,
+                        headers=PIN).status_code == 200
+
+
+def test_switching_a_house_chore_back_on_needs_the_pin(client, app_mod):
+    pid, cid, _ = _kid_with_history(client, app_mod)
+    _enable(client)
+    url = f"/api/admin/chores/{cid}"
+    assert client.patch(url, json={"active": 0}, headers=PIN).status_code == 200
+    assert client.patch(url, json={"active": 1}).status_code == 403
+    assert client.patch(url, json={"active": 1}, headers=PIN).status_code == 200
+
+
+def test_edits_that_change_no_pay_need_no_pin(client, app_mod):
+    """The form sends every field back, so a rename must not ask just because
+    the schedule came along unchanged. A personal goal is free to change."""
+    pid, _, goal = _kid_with_history(client, app_mod)
+    other = _mk_person(client, "Ben")
+    _enable(client)
+    cid = client.post("/api/admin/chores", headers=PIN, json=_new_chore(
+        pid, assign_kind="rotation", fixed_person_id=None,
+        rotation_order=[pid, other])).json()["id"]
+    whole = _new_chore(pid, title="Tidy room", icon="x", due_times=["17:00"],
+                       assign_kind="rotation", fixed_person_id=None,
+                       rotation_order=[pid, other], rotate_every="turn",
+                       kind="house", week_interval=1, interval_days=None,
+                       keep_turn=True)
+    r = client.patch(f"/api/admin/chores/{cid}", json=whole)
+    assert r.status_code == 200 and r.json()["title"] == "Tidy room"
+    for change in ({"schedule_kind": "days", "days_mask": 3},
+                   {"fixed_person_id": other}, {"active": 0}):
+        assert client.patch(f"/api/admin/chores/{goal}", json=change
+                            ).status_code == 200, change
+    assert client.delete(f"/api/admin/chores/{goal}").status_code == 200
+
+
+def test_deleting_a_house_chore_needs_the_pin(client, app_mod):
+    pid, cid, _ = _kid_with_history(client, app_mod)     # not done today
+    _enable(client)
+    r = client.delete(f"/api/admin/chores/{cid}")
+    assert r.status_code == 403 and r.json()["detail"] == {"pin": "required"}
+    assert "Dishes" in _chore_titles(client)
+    assert client.delete(f"/api/admin/chores/{cid}", headers=PIN).status_code == 200
+
+
+def test_house_chores_need_no_pin_with_the_wallet_off_or_no_pin_set(client, app_mod):
+    def add_change_delete(pid):
+        cid = client.post("/api/admin/chores", json=_new_chore(pid)).json()["id"]
+        url = f"/api/admin/chores/{cid}"
+        assert client.patch(url, json={"schedule_kind": "daily"}).status_code == 200
+        assert client.delete(url).status_code == 200
+    pid = _mk_person(client, "Ava")
+    client.post("/api/rewards/enable")                   # wallet on, no PIN
+    add_change_delete(pid)
+    client.post("/api/rewards/pin", json={"pin": "2468"})
+    fdb.kv_set(app_mod._db(), "rewards.launch", None)    # a PIN, wallet off
+    add_change_delete(pid)
+
+
 def test_switching_the_wallet_off_and_on_mid_day_keeps_a_done_chores_pay(
         client, app_mod, monkeypatch):
     """Review 2026-11-27: with the wallet off the wall freezes today unpriced

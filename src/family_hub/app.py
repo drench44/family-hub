@@ -2470,6 +2470,33 @@ def _guard_paid_today(c, cid: int, request: Request) -> None:
         require_parent(request)
 
 
+# What decides who a chore pays and how often. Its name, icon, times and place
+# in the list are not here: those never ask for the PIN.
+_PAY_FIELDS = ("kind", "active", "schedule_kind", "days_mask", "week_interval",
+               "interval_days", "assign_kind", "fixed_person_id",
+               "rotation_order", "rotate_every")
+
+
+def _pays(ch: dict | None) -> bool:
+    """A chore that earns and counts for the streak: a repeating house chore
+    that is switched on. A personal goal and a one-time item never do."""
+    return (ch is not None and bool(ch.get("active", 1))
+            and (ch.get("kind") or "house") == "house"
+            and ch["schedule_kind"] != "once")
+
+
+def _guard_pay_change(c, request: Request, old: dict | None,
+                      new: dict | None) -> None:
+    """Adding, changing or deleting a house chore changes what a child earns,
+    so with the wallet on all three need the parent PIN, the same way (owner,
+    2027-01-01). ``old`` is None for a new chore, ``new`` for a deleted one."""
+    if not rewards_active(c) or not (_pays(old) or _pays(new)):
+        return
+    if old is None or new is None or any(
+            old.get(k) != new.get(k) for k in _PAY_FIELDS):
+        require_parent(request)
+
+
 def _fix_floor(c) -> dt.date:
     """The oldest day anyone may still change without the PIN."""
     now = _now_local()
@@ -4422,10 +4449,11 @@ def admin_delete_person(pid: int, request: Request):
 
 
 @app.post("/api/admin/chores")
-def admin_add_chore(ch: ChoreIn):
+def admin_add_chore(ch: ChoreIn, request: Request):
     c = _db()
     merged = ch.model_dump()
     _validate_chore(merged)
+    _guard_pay_change(c, request, None, merged)
     kind = merged["schedule_kind"]
     # A one-time chore stores its single due date as rotation_epoch; daily/weekly
     # chores anchor to today.
@@ -4452,11 +4480,6 @@ def admin_patch_chore(cid: int, ch: ChorePatch, request: Request):
     row = _chore_row(c, cid)
     fields = ch.model_dump(exclude_unset=True)
     _reject_null_nonnullable(fields, _CHORE_NONNULL_PATCH)
-    # Turning a house chore into a personal goal (or back) changes what a
-    # child earns, so with the wallet on it needs the parent PIN.
-    if ("kind" in fields and fields["kind"] != row.get("kind", "house")
-            and rewards_active(c)):
-        require_parent(request)
     # Turning it off, or into a one-time item, drops what it paid today;
     # giving it to someone else moves that pay.
     owner_change = any(k in fields and fields[k] != row.get(k) for k in (
@@ -4501,6 +4524,9 @@ def admin_patch_chore(cid: int, ch: ChorePatch, request: Request):
         fields["rotation_epoch"] = _today().isoformat()
     if "title" in fields:
         fields["title"] = fields["title"].strip()
+    # After the columns above are settled, so a form that sends back what is
+    # already there (the title was all that changed) is not a pay change.
+    _guard_pay_change(c, request, row, {**row, **fields})
     if fields.pop("keep_turn", False):
         active_ids = {p["id"] for p in fdb.list_people(c)}
         kept = _keep_turn(row, {**row, **fields}, _today(), active_ids)
@@ -4668,7 +4694,8 @@ def admin_preview_chore(ch: ChorePreviewIn):
 @app.delete("/api/admin/chores/{cid}")
 def admin_delete_chore(cid: int, request: Request):
     c = _db()
-    _chore_row(c, cid)  # raises 404 if it doesn't exist (existing helper behavior)
+    row = _chore_row(c, cid)  # raises 404 if it doesn't exist (existing helper behavior)
+    _guard_pay_change(c, request, row, None)
     _guard_paid_today(c, cid, request)
     fdb.delete_chore(c, cid)
     return {"ok": True}

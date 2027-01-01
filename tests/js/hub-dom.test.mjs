@@ -3533,6 +3533,33 @@ test('one person\'s screen: opens on them, never with chores off, and lets the c
   assert.equal(ctx.read('openView'), null, 'chores are off');
 });
 
+test('one person\'s screen: Edit chores opens the editor, survives a repaint, and starts off next time', () => {
+  const ctx = mountTrips([]);
+  const full = new FakeEl(ctx.registry);
+  full._id = 'person-full';
+  ctx.registry['person-full'] = full;
+  ctx.sandbox._kid = SAMPLE_PEOPLE[0];
+  ctx.read('closeOverlay(); hubData = { date: "2026-08-14", people: [_kid] }; openOverlay("person:1"); modalShown = () => false;'
+    + ' globalThis.__ed = []; openChoreEditor = (s) => { globalThis.__ed.push(s); };');
+  const tap = (sel, dataset = {}) => ctx.fire({ closest: (q) => (q === sel ? { dataset } : null) });
+  assert.doesNotMatch(full.innerHTML, /data-edit-chore/);
+  tap('[data-solo-edit]');
+  assert.match(full.innerHTML, /data-edit-chore/);
+  assert.match(full.innerHTML, /data-del-chore/);
+  assert.equal(ctx.read('momentBlocked()'), true, 'the celebration waits for the edit');
+  ctx.read('renderPersonFull()');   // what a poll does
+  assert.match(full.innerHTML, /data-edit-chore/);
+  tap('[data-edit-chore]', { editChore: '10' });
+  tap('[data-add-chore]', { addChore: '1' });
+  assert.equal(JSON.stringify(ctx.read('globalThis.__ed')), '[{"mode":"edit","choreId":10},{"mode":"add","personId":1}]');
+  tap('[data-solo-edit]');
+  assert.doesNotMatch(full.innerHTML, /data-edit-chore/);
+  assert.equal(ctx.read('momentBlocked()'), false);
+  tap('[data-solo-edit]');
+  ctx.read('closeOverlay(); openOverlay("person:1")');
+  assert.doesNotMatch(full.innerHTML, /data-edit-chore/, 'opens ready to tick');
+});
+
 test('one person\'s screen follows every poll: a tick shows, a failed poll says so, nobody left goes home', async () => {
   const ctx = mountTrips([]);
   const full = new FakeEl(ctx.registry);
@@ -16890,6 +16917,15 @@ const PIN_WRITES = [
   { name: 'deleting a person', method: 'DELETE', url: '/api/admin/people/1',
     open: (r) => openPerson(WALLET(), r),
     act: async (s) => { await s.tap('[data-pdel="1"]'); await s.sandbox.confirmDelete(); } },
+  { name: 'adding a house chore', method: 'POST', url: '/api/admin/chores',
+    open: (r) => openPerson(WALLET(), r),
+    act: (s) => s.sandbox.submitChore('/api/admin/chores', 'POST', { title: 'Clean Bedroom', fixed_person_id: 1 }) },
+  { name: 'changing a house chore', method: 'PATCH', url: '/api/admin/chores/7',
+    open: (r) => openPerson(WALLET(), r),
+    act: (s) => s.sandbox.submitChore('/api/admin/chores/7', 'PATCH', { days_mask: 1 }) },
+  { name: 'deleting a house chore', method: 'DELETE', url: '/api/admin/chores/7',
+    open: (r) => openPerson(WALLET(), r),
+    act: async (s) => { s.sandbox.openDeleteConfirm(7); await s.sandbox.confirmDelete(); } },
   { name: 'turning a card off', method: 'PATCH', url: '/api/integrations/weather',
     open: (r) => mountSettings({ page: 'cards', hub: cardsHub(), routes: r }),
     act: (s) => s.press('[data-integ-toggle="weather"]') },

@@ -2892,7 +2892,7 @@ function momentPending(now = Date.now()) {
    are fine: the last chore may just have been ticked there. */
 function momentBlocked() {
   return Object.keys(MODAL_CLOSERS).some(modalShown)
-    || (overlayOpen() && personOf(openView) === null && (openView !== 'chores' || choreState.editing))
+    || (overlayOpen() && (personOf(openView) !== null ? personEditing : openView !== 'chores' || choreState.editing))
     || isTextField(document.activeElement)
     || document.visibilityState === 'hidden';
 }
@@ -4054,6 +4054,7 @@ function openOverlay(view) {
     renderChoresFull(hubData ? hubData.people : null);  // instant paint, today
   } else if (personOf(view) !== null) {
     content.innerHTML = lookPageHtml('person-full');
+    personEditing = false;   // always open in check-off mode
     renderPersonFull();   // what the last poll brought; every poll repaints it
     if (openView === null) return;   // that person is gone
   } else if (view === 'todos') {
@@ -7010,13 +7011,13 @@ async function submitChore(url, method, body, form, people) {
   const savedFor = [];
   try {
     for (const b of bodies) {
-      // jParent: with the chore wallet on, turning a house chore into a
-      // personal goal (or back) needs the parent PIN
+      // jParent: with the chore wallet on, adding a house chore or changing
+      // what one pays needs the parent PIN
       await jParent(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(b),
-      }, 'Changing whether a chore earns money needs a parent.');
+      }, 'Adding or changing a house chore needs a parent.');
       savedFor.push(b.fixed_person_id);
     }
   } catch (e) {
@@ -7049,8 +7050,8 @@ function previewChore(body) {
 }
 
 async function openChoreEditor(seed) {
-  // data-add-chore/data-edit-chore only render inside the chores overlay's
-  // edit mode, so openView is always truthy ('chores') here. Remember it: if
+  // data-add-chore/data-edit-chore only render in the edit mode of the chores
+  // overlay or one person's screen, so openView is always truthy here. Remember it: if
   // the idle timer or a home tap runs closeAllOverlays() while this fetch is
   // in flight, openView goes back to null, and this must NOT reopen a modal
   // over a wall the user (or the idle return) already left: same stale-async
@@ -7384,7 +7385,7 @@ async function confirmDelete() {
     ? `/api/admin/people/${target.id}` : `/api/admin/chores/${target.id}`;
   try {
     if (target.kind === 'person') await jParent(url, { method: 'DELETE' }, 'Deleting a person needs a parent.');
-    else await j(url, { method: 'DELETE' });
+    else await jParent(url, { method: 'DELETE' }, 'Deleting a house chore needs a parent.');
   } catch (e) {
     showToast(e.message || 'Couldn’t delete — check the hub and try again.');
     return;
@@ -7467,6 +7468,12 @@ document.addEventListener('click', (e) => {
   if (chedit) {
     choreState.editing = !choreState.editing;
     renderChoresFull(hubData ? hubData.people : null);
+    return;
+  }
+  // the same, on one person's screen
+  if (e.target.closest('[data-solo-edit]')) {
+    personEditing = !personEditing;
+    renderPersonFull();
     return;
   }
   // chores day browser nav
