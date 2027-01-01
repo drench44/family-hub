@@ -502,7 +502,7 @@ every card), **People and chores**, the **Chore wallet**,
 **How it works** and **About and health** look after the hub itself. Every setting has
 one plain line that says what it does, saves the moment you change it, and says
 so when it could not. **Look** has a live picture of the wall (or your phone),
-so you see a theme, a color or a season's photo on your own cards as you tap. With a parent PIN set, money, turning a card off, deleting
+so you see a theme, a color or a season's photo on your own cards as you tap. With a parent PIN set, money, house chores (with the wallet on), turning a card off, deleting
 a person, calendar links, cameras and signing out of iCloud ask for it.
 
 ![The Settings page: a live picture of your own wall that changes as you tap a theme, a color, a column style or a season's photo, and the list of groups on a phone](settings.jpg)

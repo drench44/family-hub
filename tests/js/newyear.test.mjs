@@ -41,7 +41,7 @@ function hub({ now = EVE(23, 59, 30), look = 'newyear-castle', still = false, ct
       querySelector: () => null, querySelectorAll: () => [],
     },
     hubData: null, hubDataAt: null, AWAY_FRESH_MS: 210000, phone: false, blocked: false, focus: [],
-    lastInteraction: 0, idle: true, idleReturnEnabled: () => box.idle, openView: 'cameras', choreState: { editing: false }, typing: false, isTextField: () => box.typing,
+    lastInteraction: 0, idle: true, idleReturnEnabled: () => box.idle, openView: 'cameras', choreState: { editing: false }, personEditing: false, personOf: (v) => (String(v || '').startsWith('person:') ? v.slice(7) : null), typing: false, isTextField: () => box.typing,
     phoneLayoutActive: () => box.phone, momentBlocked: () => box.blocked, surfaceOpen: () => box.blocked,
     closeAllOverlays: () => { box.blocked = false; },
     modalShown: (id) => !!els[id] && !els[id].classList.contains('hidden'),
@@ -131,7 +131,8 @@ test('it waits for a page in use, then joins at the right second', () => {
   assert.equal(h.open(), true, 'left alone for ten seconds, the page goes home');
   assert.equal(h.box.numbers[0], '20', 'at the right second');
   for (const [why, over] of [['half typed', { typing: true }], ['Settings', { openView: 'settings' }],
-    ['the chore list being edited', { choreState: { editing: true } }], ['told to stay', { idle: false }]]) {
+    ['the chore list being edited', { choreState: { editing: true } }],
+    ['one person\'s chores being edited', { openView: 'person:1', personEditing: true }], ['told to stay', { idle: false }]]) {
     const t = hub();
     Object.assign(t.box, { blocked: true }, over);
     t.run(20);

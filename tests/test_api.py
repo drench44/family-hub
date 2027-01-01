@@ -8761,8 +8761,49 @@ def test_switching_a_house_chore_back_on_needs_the_pin(client, app_mod):
     _enable(client)
     url = f"/api/admin/chores/{cid}"
     assert client.patch(url, json={"active": 0}, headers=PIN).status_code == 200
+    # off, it pays nothing: its schedule is free to change
+    assert client.patch(url, json={"schedule_kind": "days", "days_mask": 3}).status_code == 200
     assert client.patch(url, json={"active": 1}).status_code == 403
     assert client.patch(url, json={"active": 1}, headers=PIN).status_code == 200
+    assert client.patch(url, json={"active": 0}, headers=PIN).status_code == 200
+    assert client.delete(url).status_code == 200
+
+
+def test_changing_only_how_many_days_apart_needs_the_pin(client, app_mod):
+    pid, _, _ = _kid_with_history(client, app_mod)
+    _enable(client)
+    cid = client.post("/api/admin/chores", headers=PIN, json=_new_chore(
+        pid, schedule_kind="interval", days_mask=0, interval_days=7)).json()["id"]
+    url = f"/api/admin/chores/{cid}"
+    assert client.patch(url, json={"interval_days": 1}).status_code == 403
+    assert client.patch(url, json={"interval_days": 1}, headers=PIN).status_code == 200
+
+
+def test_a_rename_with_leftover_fields_needs_no_pin(client, app_mod):
+    """A daily chore for one person ignores days, weeks and turns, so values
+    left in the form are dropped before the change is judged."""
+    pid, cid, _ = _kid_with_history(client, app_mod)
+    _enable(client)
+    r = client.patch(f"/api/admin/chores/{cid}", json={
+        "title": "Plates", "days_mask": 16, "week_interval": 2, "interval_days": 3,
+        "rotation_order": [pid], "rotate_every": "week"})
+    assert r.status_code == 200 and r.json()["title"] == "Plates"
+
+
+def test_a_goal_still_holding_pay_needs_the_pin(client, app_mod, monkeypatch):
+    """Done, paid out, then made a personal goal: today's row still holds the
+    pay, so removing it is a parent action though a goal never earns."""
+    now = _house_now(12)
+    pid, cid = _wallet_on(client, app_mod, monkeypatch, now)
+    client.get("/api/hub")
+    client.post(f"/api/chores/{cid}/complete")
+    client.get("/api/hub")
+    assert client.post(f"/api/rewards/payout/{pid}", headers=PIN).status_code == 200
+    url = f"/api/admin/chores/{cid}"
+    assert client.patch(url, json={"kind": "personal"}, headers=PIN).status_code == 200
+    assert client.patch(url, json={"active": 0}).status_code == 403
+    assert client.delete(url).status_code == 403
+    assert client.delete(url, headers=PIN).status_code == 200
 
 
 def test_edits_that_change_no_pay_need_no_pin(client, app_mod):

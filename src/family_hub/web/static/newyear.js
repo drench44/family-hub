@@ -76,7 +76,7 @@ function nyNobodyHome(now) {
 function nyMayOpen(now) {
   if (nyNobodyHome(now)) return false;
   if (surfaceOpen() && !phoneLayoutActive() && idleReturnEnabled() && !isTextField(document.activeElement)
-      && !modalShown('chore-modal') && !choreState.editing && openView !== 'settings'
+      && !modalShown('chore-modal') && !choreState.editing && !(personOf(openView) !== null && personEditing) && openView !== 'settings'
       && now - lastInteraction >= NY_LEFT_OPEN_MS) closeAllOverlays();
   return !momentBlocked();
 }

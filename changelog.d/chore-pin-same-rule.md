@@ -1,6 +1,7 @@
 ### Added
 
 - One person's screen has an **Edit chores** button, so you can add, change or delete their chores right there. Tap their name to open it.
+- Streak celebrations and the New Year's countdown wait until you are done editing chores there.
 
 ### Changed
 
