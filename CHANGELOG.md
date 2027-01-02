@@ -12,6 +12,13 @@ fragments, and anything under `## [Unreleased]`, into a dated version via
 
 ## [Unreleased]
 
+## [1.80.5] — 2027-01-02
+
+### Changed
+
+- The question after a shield saves a streak is clearer. The buttons now say **Keep my streak** (uses the shield) and **Start over at 0** (keeps the shield), in place of Keep it and Give it back. Doing nothing still keeps the streak.
+- It also says what happened: yesterday wasn't finished, and a shield saved the streak.
+
 ## [1.80.4] — 2027-01-01
 
 ### Added
