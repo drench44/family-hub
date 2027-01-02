@@ -1808,7 +1808,7 @@ test('walletPartPlan: what Paid says, sends and leaves', () => {
 test('shieldOfferHtml: keep or give back the day after a save, then Undo', () => {
   const saved = { ...R, shield_offer: { day: '2026-12-06', state: 'saved', streak: 2 } };
   const h = sandbox.shieldOfferHtml(saved, 3);
-  assert.match(h, /You missed yesterday\. A shield saved your 2-day streak\./);
+  assert.match(h, /Yesterday wasn’t finished\. A shield saved your 2-day streak\./);
   // each answer says what happens to the streak AND the shield, on the button
   // that does it (owner, 2027-01-02: what "it" was could be read either way)
   assert.match(h, /data-shield-choice="keep" data-shield-pid="3" data-shield-day="2026-12-06"><span>Keep my streak<\/span> <small>uses the shield<\/small>/);
@@ -2038,6 +2038,17 @@ test('walletHelpParas: says badges stay, only when a bonus is on', () => {
   assert.doesNotMatch(sandbox.walletHelpParas({ ...w, bonus_on: false }).join(' '), /gold badge/);
   assert.match(sandbox.walletHelpParas({ ...w, restart_on: true }).join(' '), /The count on the card starts over too/);
   assert.doesNotMatch(sandbox.walletHelpParas({ ...w, restart_on: false }).join(' '), /starts over too/);
+});
+
+test('walletHelpParas: names the shield buttons as the card does', () => {
+  const w = { cents_per_chore: 30, bonus_on: true, milestones: [[100, 10000]], levels_on: false,
+    levels: [], shields_on: true, shield_every: 20, shield_max: 2, fix_cutoff: '09:00' };
+  const help = sandbox.walletHelpParas(w).join(' ');
+  const card = sandbox.shieldOfferHtml({ ...R, shield_offer: { day: '2026-12-06', state: 'saved', streak: 2 } }, 3);
+  const labels = [...card.matchAll(/<span>([^<]+)<\/span> <small>/g)].map((m) => m[1]);
+  assert.equal(labels.length, 2);
+  for (const l of labels) assert.ok(help.includes(`Tap ${l}`), `the help does not name "${l}"`);
+  assert.match(help, /or do nothing, and the streak goes on/);
 });
 
 test('walletHelpParas: says how streak only works', () => {

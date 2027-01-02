@@ -2207,7 +2207,7 @@ function shieldOfferHtml(r, pid, opts = {}) {
   if (o.state !== 'saved') return '';
   const n = Math.max(0, Number(o.streak) || 0);
   return `<div class="shield-offer">${SHIELD_SVG(true)}`
-    + `<span class="shield-offer-text">You missed yesterday. A shield saved your ${n}-day streak.</span>`
+    + `<span class="shield-offer-text">Yesterday wasn’t finished. A shield saved your ${n}-day streak.</span>`
     + `<span class="shield-offer-acts">`
     + btn('keep', 'Keep my streak', ' shield-btn-keep', 'uses the shield')
     + btn('give_back', 'Start over at 0', '', 'keeps the shield')
