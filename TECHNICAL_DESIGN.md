@@ -564,7 +564,8 @@ A shield can be given back (the owner, 2026-12-07, after one was spent on a
 child's 2-day streak). A miss still spends a shield by itself, so a child
 who never looks never loses a long run. The day after a saved day, the
 card's `reward.shield_offer` (`{day, state: 'saved', streak}`) draws one
-line under the card head: **Keep it** or **Give it back**. kv
+box under the card head: **Keep my streak** (`keep`, uses the shield) or
+**Start over at 0** (`give_back`, keeps the shield). kv
 `rewards.shield_choice` maps person id to `{day: 'kept' | 'given_back'}`
 (`wallet.set_shield_choice`, one IMMEDIATE transaction).
 `rewards.run_state(given_back=...)` judges a given-back day `given_back`:

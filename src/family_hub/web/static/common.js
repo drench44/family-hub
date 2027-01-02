@@ -2184,7 +2184,9 @@ function walletPayCardHtml(k, today) {
 /* The day after a shield saved a run, one line under the card head asks
    whether to keep the save or give the shield back and start over (owner,
    2026-12-07: a shield spent on a 2-day streak wasn't worth it). After a
-   give-back it says so, with an Undo until midnight. r.shield_offer comes
+   give-back it says so, with an Undo until midnight. Each answer names what
+   happens to the streak and to the shield: "Keep it" and "Give it back" left
+   both guessing what "it" was (owner, 2027-01-02). r.shield_offer comes
    from the server ({day, state: 'saved'|'given_back', streak}); none, or a
    readonly/editing card, draws nothing. Pure. */
 function shieldOfferHtml(r, pid, opts = {}) {
@@ -2192,24 +2194,23 @@ function shieldOfferHtml(r, pid, opts = {}) {
   if (!o || opts.readonly || opts.editing) return '';
   const id = Number(pid);
   const day = escapeHtml(String(o.day || ''));
-  const btn = (choice, label, cls, title) => `<button class="shield-btn ${cls}" type="button"`
-    + ` data-shield-choice="${choice}" data-shield-pid="${id}" data-shield-day="${day}"`
-    + (title ? ` title="${title}"` : '') + `>${label}</button>`;
+  const btn = (choice, label, cls, sub) => `<button class="shield-btn${cls}" type="button"`
+    + ` data-shield-choice="${choice}" data-shield-pid="${id}" data-shield-day="${day}">`
+    + `<span>${label}</span> <small>${sub}</small></button>`;
   if (o.state === 'given_back') {
     return `<div class="shield-offer shield-offer-back">${SHIELD_SVG(true)}`
       + `<span class="shield-offer-text">Started over at 0. Shield kept for later.</span>`
       + `<span class="shield-offer-acts">`
-      + btn('undo', 'Undo', 'shield-btn-quiet', 'Put the save back and keep the streak')
+      + btn('undo', 'Undo', '', 'get my streak back')
       + `</span></div>`;
   }
   if (o.state !== 'saved') return '';
   const n = Math.max(0, Number(o.streak) || 0);
   return `<div class="shield-offer">${SHIELD_SVG(true)}`
-    + `<span class="shield-offer-text">A shield saved your ${n}-day streak yesterday.</span>`
+    + `<span class="shield-offer-text">You missed yesterday. A shield saved your ${n}-day streak.</span>`
     + `<span class="shield-offer-acts">`
-    + btn('keep', 'Keep it', 'shield-btn-keep', 'Keep the streak going')
-    + btn('give_back', 'Give it back', 'shield-btn-quiet',
-      'Start over at 0 and keep the shield for a longer streak')
+    + btn('keep', 'Keep my streak', ' shield-btn-keep', 'uses the shield')
+    + btn('give_back', 'Start over at 0', '', 'keeps the shield')
     + `</span></div>`;
 }
 
@@ -2844,7 +2845,7 @@ function walletHelpParas(w) {
     `The 🔥 line counts days in a row where every house chore got done. A day with nothing due counts too, and away days are skipped.${bonuses ? ` The streak bonus pays ${bonuses}, and starts again after.${s.restart_on ? ' The count on the card starts over too, so the next day says 1.' : ''} Each one you reach leaves a gold badge that takes the place of the 🔥 for good, even if the streak breaks later. Tap it to see them all.` : ''}`,
   ];
   if (s.shields_on && s.shield_max > 0) {
-    paras.push(`Shields keep one bad day from wiping out a streak. Everyone gets one free shield to start. After that you earn one for every ${s.shield_every} good days, up to ${s.shield_max}. A missed day uses a shield instead of starting over. The next day your card asks if you want to keep that save. Tap Give it back to start over at 0 and keep the shield for a longer streak. You can undo that until midnight.`);
+    paras.push(`Shields keep one bad day from wiping out a streak. Everyone gets one free shield to start. After that you earn one for every ${s.shield_every} good days, up to ${s.shield_max}. A missed day uses a shield instead of starting over. The next day your card asks if that is what you want. Tap Keep my streak, or do nothing, and the streak goes on. Tap Start over at 0 to keep the shield for a longer streak instead. You can undo that until midnight.`);
   }
   paras.push(`Forgot to tap something? Yesterday can be fixed until ${cutoff}. After that a parent needs to enter the PIN.`);
   paras.push('A parent can set someone to streak only, with Earns money in Settings, under People and chores. Their streak and shields still count, but their chores add no money and no streak bonus is paid.');

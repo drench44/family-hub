@@ -1808,15 +1808,15 @@ test('walletPartPlan: what Paid says, sends and leaves', () => {
 test('shieldOfferHtml: keep or give back the day after a save, then Undo', () => {
   const saved = { ...R, shield_offer: { day: '2026-12-06', state: 'saved', streak: 2 } };
   const h = sandbox.shieldOfferHtml(saved, 3);
-  assert.match(h, /A shield saved your 2-day streak yesterday\./);
-  assert.match(h, /data-shield-choice="keep" data-shield-pid="3" data-shield-day="2026-12-06"/);
-  assert.match(h, /data-shield-choice="give_back"/);
-  assert.match(h, />Keep it</);
-  assert.match(h, />Give it back</);
+  assert.match(h, /You missed yesterday\. A shield saved your 2-day streak\./);
+  // each answer says what happens to the streak AND the shield, on the button
+  // that does it (owner, 2027-01-02: what "it" was could be read either way)
+  assert.match(h, /data-shield-choice="keep" data-shield-pid="3" data-shield-day="2026-12-06"><span>Keep my streak<\/span> <small>uses the shield<\/small>/);
+  assert.match(h, /data-shield-choice="give_back"[^>]*><span>Start over at 0<\/span> <small>keeps the shield<\/small>/);
   assert.doesNotMatch(h, /undo/);
   const back = sandbox.shieldOfferHtml({ ...R, shield_offer: { day: '2026-12-06', state: 'given_back' } }, 3);
   assert.match(back, /Started over at 0\. Shield kept for later\./);
-  assert.match(back, /data-shield-choice="undo"/);
+  assert.match(back, /data-shield-choice="undo"[^>]*><span>Undo<\/span> <small>get my streak back<\/small>/);
   assert.doesNotMatch(back, /give_back|"keep"/);
   // nothing to ask, a wallet error, a past day or edit mode: no line
   assert.equal(sandbox.shieldOfferHtml(R, 3), '');

@@ -257,8 +257,8 @@ def test_todo_and_reminder_rows_and_actions_are_big_tap_targets():
 
 
 def test_shield_answer_buttons_are_44px_targets():
-    # The day after a save, a child taps Keep it / Give it back / Undo on the
-    # card (2026-12-07). Each is its own tap target, and no later rule may
+    # The day after a save, a child taps Keep my streak / Start over at
+    # 0 / Undo on the card (2026-12-07). Each is its own tap target, and no later rule may
     # shrink it; the line is in the card's flow, never fixed or blurred.
     rule = _css_rule(".shield-btn")
     m = re.search(r"min-height:\s*(\d+)px", rule)

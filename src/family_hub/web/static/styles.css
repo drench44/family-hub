@@ -2201,28 +2201,30 @@ body.integ-off-right_now .now-line + .spacer { display: block; }
 }
 /* The day after a shield saved a run: keep the save, or give the shield
    back and start over. A quiet box in the shield's warm hue under the card
-   head: the sentence on one row, the answers right-aligned under it (on
+   head: the sentence on one row, the answers side by side under it (on
    one row with them, the 360px card squeezed the sentence into five
-   lines). Gone at midnight. Buttons are 44px tap targets. */
+   lines). Each answer says what it does to the streak, and under that what
+   it does to the shield. Gone at midnight. Buttons are 44px tap targets. */
 .shield-offer {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px;
-  margin: 2px 0 4px; padding: 8px 4px 0 10px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin: 2px 0 4px; padding: 8px 10px;
   border-radius: 10px;
   background: color-mix(in srgb, var(--warn) 12%, transparent);
   font-size: 14px; color: var(--ink);
 }
 .shield-offer .shield { flex: none; }
 .shield-offer-text { flex: 1 1 0; min-width: 0; }
-.shield-offer-acts { flex: 1 0 100%; display: flex; justify-content: flex-end; }
+.shield-offer-acts { flex: 1 0 100%; display: flex; gap: 8px; }
 .shield-offer-back .shield-offer-text { color: var(--dim); }
 .shield-btn {
-  flex: none; min-height: 44px; padding: 0 12px;
-  border: 0; border-radius: 8px; background: none;
-  font: inherit; font-weight: 600; color: var(--ink);
+  flex: 1 1 0; min-width: 0; min-height: 44px; padding: 4px 6px;
+  border: 1px solid var(--edge); border-radius: 8px; background: none;
+  font: inherit; font-weight: 600; line-height: 1.25; color: var(--ink);
   cursor: pointer;
 }
-.shield-btn-keep { color: var(--warn-text); }
-.shield-btn-quiet { color: var(--dim); }
+.shield-btn span, .shield-btn small { display: block; }
+.shield-btn small { font-size: 12px; font-weight: 400; color: var(--dim); }
+.shield-btn-keep { border-color: var(--warn); color: var(--warn-text); }
 
 .chore-row {
   display: flex; align-items: center; gap: 12px;
