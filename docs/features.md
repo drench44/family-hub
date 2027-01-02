@@ -91,9 +91,9 @@ After the last bonus the count keeps going, or starts over at 1 if you prefer.
 Streaks count calendar days, so a light schedule moves as fast as a full one,
 and shields let one missed day pass without starting over. Everyone gets one
 free shield to start (once; a reset doesn't bring it back), then earns more. A
-missed day uses a shield by itself, and the next day the card asks: **Keep it**,
-or **Give it back** to start over at 0 and save the shield for a longer streak
-(with an Undo until midnight). A shield is never used on a streak of 0. Personal
+missed day uses a shield by itself, and the next day the card asks: **Keep my
+streak**, or **Start over at 0** to keep the shield for a longer streak (with an
+Undo until midnight). If nobody answers, the streak goes on. A shield is never used on a streak of 0. Personal
 goals (reading, vitamins) stay on the card without earning. Settings shows the
 projected cost per week, month and year before you save, and keeps each child's
 payouts. Under each wallet it sums up what came in since the last full payout ("Since
